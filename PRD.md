@@ -41,6 +41,8 @@
 > multi-tenant service moves to **P8** and the product outcome loop to
 > **P9** (§9). FR-604 is narrowed by ADR-26: surfaces stay stateless, and
 > objects that belong to no run live in a control-plane store.
+> *Same day, owner:* P7's exit gains a swarm reaching the merge gate (v14
+> console spec; assessment `.specify/assessments/production-console/decision.md` M7).
 
 ---
 
@@ -824,7 +826,7 @@ tenancy and self-serve onboarding stay FR-1000.
 | P4 | MCP surface, maintenance loop (DAPER), fleet scale | SC-1..3 at target |
 | P5 | Triage + tidy-up (Tier 0/1), operator-run, single tenant | one unfamiliar repository triaged, a mechanical backlog fixed through governed runs, before/after delta recorded |
 | P6 | Capability & risk audit (Tier 2) + evidence bundle | one repository audited end-to-end with SC-7 held and a bundle handed over |
-| P7 | Team console (FR-1500), one company, self-hosted | in one project with at least three people in distinct roles: a work item started from chat reaches merge with every decision routed by role and recorded with a real principal; one pipeline or agent change goes draft → measure → publish; one automation from an external trigger goes shadow → live |
+| P7 | Team console (FR-1500), one company, self-hosted | in one project with at least three people in distinct roles: a work item started from chat reaches merge with every decision routed by role and recorded with a real principal; one pipeline or agent change goes draft → measure → publish; one automation from an external trigger goes shadow → live; one swarm with an internal roster and one external agent session reaches the merge gate with every acceptance criterion verified by Kroker or a person |
 | P8 | Hosted multi-tenant service | NFR-8 adversarial test green; FR-1002 container tier live; a tenant onboards without operator assistance |
 | P9 | Product outcome loop | one hypothesis pre-registered, shipped, and decided by its own rule (SC-11/SC-12) |
 

@@ -35,7 +35,7 @@ test-results/
 playwright-report/
 /graphs/
 
-# v13 console design sources (local only)
-/docs/reference/Pipeline management prototype-project/
-/docs/reference/kroker-ui-spec-v13.md
+# v13/v14 console design sources (local only)
+/docs/reference/Pipeline management prototype-project*/
+/docs/reference/kroker-ui-spec-v1[3-9].md
 /docs/evidence/
