@@ -1,21 +1,25 @@
 <!--
 Sync Impact Report
-- Version change: template (unversioned) → 1.0.0
-- Modified principles: none (first fill of the template)
-- Added principles: I. Contract First · II. Plane Boundary and Content Classes ·
-  III. Agents Never Judge (Trust Zones) · IV. Deterministic, Framework-Free Engine ·
-  V. Every Action Has a Principal · VI. Safety and Quality Are Never Paid ·
-  VII. Measured Before Trusted · VIII. Repository Hygiene
-- Added sections: Architecture Constraints; Development Workflow; Governance
-- Removed sections: none
+- Version change: 1.0.0 → 1.1.0 (MINOR: Development Workflow materially expanded;
+  Principle I's freeze rule restated at programme level; no principle removed)
+- Modified principles: I. Contract First — "a slice's contract merges first"
+  → the programme's contracts freeze at gate 2, changes only by change request
+- Added sections: Development Workflow → "Programme delivery" (phases 0–5,
+  gates, three independent track waterfalls) and "Change control"
+- Removed sections: none (the slice workflow is narrowed to single-track work)
 - Templates:
-  ✅ .specify/templates/tasks-template.md — track labels [CT] [BE] [FE] [QA] [INF]
+  ✅ .specify/templates/tasks-template.md — track note: one tasks file per track
+     for programme work; single-track features unchanged
   ✅ .specify/templates/plan-template.md — no change needed (Constitution Check is
      generated from this file)
   ✅ .specify/templates/spec-template.md — no change needed
+  ✅ .specify/assessments/production-console/decision.md — "How delivery runs"
+  ✅ docs/roadmap/console.md — milestones are content, order from p7-delivery.md
+  ✅ CLAUDE.md — points at docs/roadmap/p7-delivery.md
 - Follow-up TODOs: none
-Sources: .specify/assessments/production-console/ (concept.md, decision.md),
-AGENTS.md, docs/framework.md, docs/documentation-rules.md, docs/adr.md.
+Sources: docs/roadmap/p7-delivery.md (owner decision 2026-11-24);
+v1.0.0 sources: .specify/assessments/production-console/, AGENTS.md,
+docs/framework.md, docs/documentation-rules.md, docs/adr.md.
 -->
 # Kroker Constitution
 
@@ -33,8 +37,10 @@ is implemented.
   against the contract.
 - Every operation declares its permission (`x-kroker-permission`) and, for
   Enterprise features, its capability (`x-kroker-capability`).
-- A slice's contract merges first and then freezes; changes after the freeze are
-  their own contract PR.
+- Contracts freeze before any track builds on them. For programme work every
+  contract of the programme freezes together at gate 2 (Development Workflow);
+  afterwards a contract changes only by change request. Single-track work
+  merges its contract first, as its own PR.
 
 *Rationale:* backend, frontend and tests are built in parallel only if one
 artifact all three can trust exists before any of them starts.
@@ -176,19 +182,60 @@ decisions that outlive it are recorded as ADRs in `docs/adr.md`.
 
 ## Development Workflow
 
-1. **Discovery.** Program-level work is assessed under `.specify/assessments/`;
-   a `go` decision lists the slices handed to `/speckit-specify`.
-2. **One spec per slice.** `.specify/specs/<NNN>-<slice>/spec.md` states the
-   behaviour and the acceptance scenarios for every track; tracks never get
-   separate specs.
-3. **Plan by track.** `plan.md` has a section per track — contract `[CT]`,
-   backend `[BE]`, frontend `[FE]`, tests `[QA]`, infrastructure `[INF]` — and a
-   Constitution Check table with one row per principle above.
-4. **Contract first.** The slice's first task merges its contract; tracks then
-   run in parallel on the frozen contract.
-5. **Integration and exit.** The frontend switches from mocks to the real API,
-   end-to-end tests run on the compose stack, the exit check runs, and the
-   slice closes with `verification.md`.
+Work is either **programme work** — several tracks (backend, frontend, tests)
+building one product increment, such as P7 — or **single-track work** — an
+engine fix, an engine-quality item, a change one track can finish alone.
+
+### Programme delivery (waterfall)
+
+Programme work runs as one waterfall. Each phase ends at a gate the owner
+signs; nothing from a later phase starts before its gate. The programme's
+delivery plan (for P7: `docs/roadmap/p7-delivery.md`) lists the content.
+
+0. **Prerequisites.** The repository describes the process it will follow.
+1. **Architecture freeze.** Discovery under `.specify/assessments/` ends with a
+   `go`; every ADR of the programme is accepted and every open question that
+   could change a contract is answered (by the owner, or by a measurement whose
+   code is thrown away).
+2. **Specification and contracts freeze.** One programme spec
+   (`.specify/specs/<NNN>-<programme>/`, split by domain if large) with every
+   acceptance scenario, and **all** contracts: the HTTP contracts and
+   agent-gateway tools in `api/`, the engine contracts in `sdlc.contracts`
+   (workflow inputs, signals, queries, event hints, search attributes), the
+   data model with its zones and DB roles, and the activity → queue map. The
+   toolchain that checks them (lint, codegen, oasdiff, emitted-vs-contract,
+   drift, schemathesis, MSW) is built in this phase. Each track owner signs
+   that the set is enough to build their track alone.
+3. **Three independent track waterfalls** — backend `[BE]` (with
+   infrastructure), frontend `[FE]`, tests `[QA]`. A track reads only the frozen
+   spec and contracts, never another track's code or progress. CI checks every
+   track against the contract daily (BE by schemathesis and the emitted
+   OpenAPI, FE by the generated client on MSW, QA by running on MSW). Each
+   track has its own `plan` section, its own tasks file and its own exit gate.
+4. **Integration.** The frontend switches from MSW to the real API; the QA
+   suite runs on every deployment shape the programme promises. Defects go to
+   the owning track; contract defects go through change control.
+5. **Acceptance.** The programme's exit checks are demonstrated on the
+   integrated system and recorded in `verification.md`.
+
+### Change control
+
+After gate 2 a contract changes only by a change request: a written reason,
+the diff, sign-off from all three track owners, a version bump, regeneration,
+and an entry in `api/CHANGELOG.md`. A track never works around a contract it
+believes is wrong; it files the request and builds against the contract as
+written until the request is decided.
+
+### Single-track work
+
+1. **One spec per feature.** `.specify/specs/<NNN>-<feature>/spec.md` states the
+   behaviour and the acceptance scenarios.
+2. **Plan.** `plan.md` with the Constitution Check table, one row per
+   principle above.
+3. **Contract first** where the feature touches a contract: its contract PR
+   merges before the code; during a programme's phases 3–4 that PR is a change
+   request.
+4. **Exit.** The feature closes with `verification.md`.
 
 A plan that violates a principle records the violation and its justification
 in Complexity Tracking; an unjustified violation blocks the plan.
@@ -207,4 +254,4 @@ rule applies and the conflict is fixed by amending one of them.
 - **Compliance:** `/speckit-plan` fills the Constitution Check; `/speckit-analyze`
   and code review treat a violated MUST as critical.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-22 | **Last Amended**: 2026-11-22
+**Version**: 1.1.0 | **Ratified**: 2026-11-22 | **Last Amended**: 2026-11-24

@@ -199,6 +199,11 @@ E-109; the other seven are inside P7 but do not gate its exit.
 
 ## Platform milestones and the engine-quality track
 
+*Amended 2026-11-24 (owner):* the milestones below are P7's **content**; the
+order of delivery is the waterfall in [`p7-delivery.md`](p7-delivery.md)
+(architecture freeze → all contracts frozen → backend, frontend and tests
+tracks → integration → acceptance).
+
 *Added 2026-11-22 (owner rescope).* P7 is delivered on a production
 platform in milestones M0…M10 (assessment
 `.specify/assessments/production-console/`, verdict go;
@@ -219,16 +224,19 @@ three engine items run beside M0–M3 with deadlines inside P7:
   `.workspace/tasks/2026-11-21-calibration-cold-start-deadlock.md`.
   Auto-approve needs a calibrated bucket and samples only accrue from
   auto-approves, so an empty ledger makes every SOFT gate HARD. **Must close
-  before M4**: the v13 gate tiles (spec §4.2, §14 rule 3) offer "asks if
+  before phase 4 (integration)**; in the backend track it is BE-3, before the
+  decision services of BE-5: the v13 gate tiles (spec §4.2, §14 rule 3) offer "asks if
   n% sure".
 - [ ] **Q2 — Collector verdict from the contract test's exit** → SC-1 (P4
   exit); card `.workspace/tasks/2026-11-19-validator-artifacts-mask-green-tests.md`.
   R026's three SC-1 misses were all the validator/collector-artifact class.
-  **Must close before M5**: P7's exit has a work item reach merge.
+  **Must close before phase 4 (integration)**, BE-3 in the backend track:
+  P7's exit has a work item reach merge.
 - [ ] **Q3 — Memory benefit measured** → SC-4; card
   `.workspace/tasks/2026-11-21-sc4-proxy-immobility.md`. R027 showed no
-  measurable on/off benefit. Not a P7 gate, but settle it with OQ-11 before
-  E-99's memory screen ships, so the screen does not sell an unmeasured
+  measurable on/off benefit. Not a P7 gate, but it is measured in phase 1
+  because it feeds OQ-11, which must be answered before the contracts freeze,
+  and before E-99's memory screen ships, so the screen does not sell an unmeasured
   effect.
 
 ## What moves between phases

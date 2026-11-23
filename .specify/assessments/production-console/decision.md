@@ -34,27 +34,30 @@ the feature target, and a swarm reaching merge as part of P7's exit.
 - **Success metrics**: problem.md Success Metrics; each milestone's exit check.
 - **Carried-forward open questions**: §22.
 
-**How delivery runs.** One Spec Kit feature per *slice* of a milestone
-(`.specify/specs/<NNN>-<slice>/`): one `spec.md` for the behaviour, one
-`plan.md` with a section per track (contract, backend, frontend, tests,
-infrastructure), one `tasks.md` whose tasks carry a track label
-(`[CT] [BE] [FE] [QA] [INF]`) and `[P]` where parallel. The contract lives in
-`api/` in the repository, not in the feature folder; a slice's first task
-merges its contract, which then freezes and is generated into both sides.
-Every plan's Constitution Check reads `.specify/memory/constitution.md`.
+**How delivery runs** *(amended 2026-11-24, owner; replaces the
+slice-by-slice delivery recorded on 2026-11-22).* P7 is delivered as one
+waterfall, `docs/roadmap/p7-delivery.md`, under the constitution v1.1.0
+Development Workflow: phase 0 prerequisites → phase 1 architecture freeze
+(every ADR of §20 accepted, every question of §22 answered) → phase 2 one P7
+spec and **all** contracts (`api/`, `sdlc.contracts`, data model, queue map)
+plus their toolchain, frozen at gate 2 → phase 3 three independent track
+waterfalls (backend with infrastructure, frontend, tests), each reading only
+the frozen contracts → phase 4 integration → phase 5 acceptance of P7's exit.
+After gate 2 a contract changes only by change request. Every plan's
+Constitution Check reads `.specify/memory/constitution.md`.
 
-First slices to specify:
-
-| Slice | Milestone | Content |
-|---|---|---|
-| 027 — API contract foundation | M0 (first half) | `api/` layout, lint, codegen both sides, CI gates, MSW scaffolding, django-modern-rest skeletons, `GET /api/v1/capabilities`, `ee/` boundary |
-| 028 — Contract for existing surfaces | M0 (second half) | today's dashboard, board and chat routes in the contract; backend ported, SPA on the generated client, FastAPI deleted |
-| Q2 — collector verdict from the contract test's exit | engine track | before M5 |
-| 029+ — M1 identity and projects; M2 storage; M3 isolation and queues | M1–M3 | in parallel after M0 |
+The first spec is the P7 programme spec (phase 2). Engine-quality items
+Q1–Q3 are single-track work with their own specs (round 026 is closed; its SC-1 miss is Q2).
 
 ---
 
 ## 19. Milestones
+
+*Since 2026-11-24 the milestones are the **content** of P7, not its order of
+delivery: the order is the waterfall of `docs/roadmap/p7-delivery.md`, where
+each milestone's content lands in the backend, frontend and tests tracks and
+its exit check becomes a test in the tests track. The dependency notes after
+the table now order work inside the backend track.*
 
 Each milestone ends with the whole system working, the suite green, and the
 exit check automated where it can be. Epic ids refer to
@@ -126,7 +129,7 @@ track with a deadline inside P7 (tracked in `docs/roadmap/console.md`).
 | Risk | Mitigation |
 |---|---|
 | django-modern-rest is alpha (0.17.0, breaking minors monthly) | Exact pin; thin controllers; upgrades as their own PR with the `dmr-upgrade` skill; the contract and schemathesis catch behaviour drift |
-| Platform milestones (M0–M3) delay visible features | Each ends with a shippable system; M4 can start its frontend on MSW mocks during M2–M3 |
+| Platform milestones (M0–M3) delay visible features | *Since 2026-11-24:* the frontend track builds every screen on MSW from gate 2, beside the backend's platform stages (`docs/roadmap/p7-delivery.md`) |
 | Scope: v14 adds two milestones to P7, and M7 is on its exit path (owner, 2026-11-22) | M6–M7 start after M5; M8's pipeline half runs beside them; the engine-quality track must be closed before M7, since a swarm that reaches merge needs Q2's honest verdicts |
 | Visibility limits on custom attributes or query shapes | Attribute list fixed in §13.1 fits the Postgres limits; a derived metrics store is the escape hatch |
 | gVisor slows package installs and builds, or breaks a toolchain | M3 measures it on the benchmark corpus; per-tier fallback to rootless + seccomp; `microvm` where KVM exists |

@@ -18,5 +18,5 @@ the repo. `AGENTS.md` explains the distinction.
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan:
-`.specify/specs/024-two-worker-pools/plan.md`
+`docs/roadmap/p7-delivery.md`
 <!-- SPECKIT END -->
