@@ -1,0 +1,16 @@
+# Kroker contract lint — starter (phase 2, delivery plan §3.3)
+# The toolchain task hardens this: x-kroker-permission-required,
+# content-class-on-class-B, example-per-response, open-enum, capability rules
+# as a redocly plugin with Kroker's own rules.
+extends:
+  - recommended
+rules:
+  operation-operationId: error
+  operation-4xx-response: error
+  operation-tag-defined: error
+  operation-summary: error
+  tags-alphabetical: off
+  no-unresolved-refs: error
+  no-identical-paths: error
+  path-parameters-defined: error
+  no-server-example.com: error

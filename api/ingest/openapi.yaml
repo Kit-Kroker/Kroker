@@ -1,0 +1,31 @@
+openapi: 3.1.0
+info:
+  title: Kroker Ingest API
+  version: 0.1.0
+  description: |
+    Channel B — data plane → control plane, outbound HTTPS only
+    (concept.md §6.2): workers post run event hints (ADR-31) and fetch the
+    control-plane data an activity needs. Authenticated as the data plane
+    with the installation credential (P7 token; hybrid mTLS client
+    certificate, concept.md §10.5).
+  contact:
+    name: Kroker
+    url: https://github.com/kit-kroker/Kroker
+servers:
+  - url: /ingest/v1
+security:
+  - dataPlaneToken: []
+tags:
+  - name: hints
+    description: Run event hints posted by kroker-light workers (ADR-31)
+  - name: lookups
+    description: Agent-access grants, secret references, automation run-as identity
+paths: {}
+components:
+  securitySchemes:
+    dataPlaneToken:
+      type: http
+      scheme: bearer
+      description: >
+        Data-plane credential per installation; can only post events and
+        read what activities need (concept.md §10.5).

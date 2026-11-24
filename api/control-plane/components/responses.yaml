@@ -1,0 +1,49 @@
+# Standard problem+json responses — $ref from any operation.
+Problem400:
+  description: Bad request — malformed input.
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas/core/core.yaml#/Problem'
+Problem401:
+  description: Unauthenticated — no valid session or token.
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas/core/core.yaml#/Problem'
+Problem403:
+  description: Forbidden — the principal lacks the permission, or the operation refuses this principal kind (e.g. decisions refuse agent sessions).
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas/core/core.yaml#/Problem'
+Problem404:
+  description: Not found — or an `x-kroker-capability` operation with the capability off.
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas/core/core.yaml#/Problem'
+Problem409:
+  description: Conflict — duplicate, or an `Idempotency-Key` reused with a different body.
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas/core/core.yaml#/Problem'
+Problem412:
+  description: Stale write — `If-Match` ETag does not match the current entity.
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas/core/core.yaml#/Problem'
+Problem422:
+  description: Semantically invalid — validation failed.
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas/core/core.yaml#/Problem'
+Problem429:
+  description: Rate limited or quota exhausted (gateway quotas answer "wait").
+  content:
+    application/problem+json:
+      schema:
+        $ref: './schemas/core/core.yaml#/Problem'

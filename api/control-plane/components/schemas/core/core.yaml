@@ -1,0 +1,75 @@
+# Shared control-plane schemas — owned by the orchestrator. $ref, never copy.
+Problem:
+  type: object
+  description: RFC 9457 problem+json with a stable machine-readable code.
+  required: [type, title, status, code]
+  properties:
+    type:
+      type: string
+      format: uri-reference
+    title:
+      type: string
+    status:
+      type: integer
+    detail:
+      type: string
+    instance:
+      type: string
+      format: uri-reference
+    code:
+      type: string
+      description: Stable Kroker error code, e.g. validation_failed, not_a_person, stale_if_match, capability_off.
+      examples: [validation_failed]
+Principal:
+  type: object
+  description: >
+    Three principal kinds (concept.md §10.4). Every decision, claim,
+    evidence, Brain edit and audit row records one.
+  required: [id, kind]
+  properties:
+    id:
+      type: string
+      description: usr_ for people, kroker for the system, ses_ for agent sessions.
+    kind:
+      type: string
+      enum: [person, kroker, agent_session]
+      x-open-enum: true
+    display_name:
+      type: string
+    agent_session:
+      type: object
+      description: Present only when kind is agent_session.
+      required: [role, on_behalf_of]
+      properties:
+        role:
+          type: string
+          enum: [researcher, builder, reviewer, auditor, coordinator]
+        on_behalf_of:
+          type: object
+          required: [type, id]
+          properties:
+            type:
+              type: string
+              enum: [person, project]
+            id:
+              type: string
+              description: usr_ or prj_ id.
+ProjectRef:
+  type: object
+  required: [id, name]
+  properties:
+    id:
+      type: string
+      description: prj_ prefixed.
+    name:
+      type: string
+    colour:
+      type: string
+PageInfo:
+  type: object
+  description: Envelope convention — every list returns {items, next_cursor}.
+  required: [next_cursor]
+  properties:
+    next_cursor:
+      type: [string, 'null']
+      description: Opaque cursor; null on the last page.
