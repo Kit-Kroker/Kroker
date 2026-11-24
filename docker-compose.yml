@@ -1,6 +1,9 @@
 services:
   temporal:
-    image: temporalio/temporal:latest
+    # Pinned (P7-OQ-12, 2026-11-24): CLI 1.10.0 / Server 1.32.2 / UI 2.56.1,
+    # the image `latest` resolved to on this host. Measurements of priority
+    # and fairness keys hold only for this version; upgrade deliberately.
+    image: temporalio/temporal@sha256:003508da05989e7cf0d583cfce521c4bb2732e733574e3040db8f1284783baa2
     # Loopback only: the dev server has no auth, and reaching 7233 is enough
     # to start workflows and signal gate approvals (SECURITY.md).
     ports:

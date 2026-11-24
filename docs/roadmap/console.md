@@ -18,7 +18,10 @@ in P8 ([`service-platform.md`](service-platform.md)).
 distinct roles: a work item started from chat reaches merge with every
 decision routed by role and recorded with a real principal; one pipeline or
 agent change goes draft → measure → publish; one automation from an
-external trigger goes shadow → live.
+external trigger goes shadow → live; one swarm with an internal roster and
+one external agent session reaches the merge gate with every acceptance
+criterion verified by Kroker or a person (added 2026-11-22, owner; v14
+console spec, design milestone M7).
 
 **What it starts from.** The v5 console (FR-601, round 018) already has the
 `@kroker/ui` library (FR-1400), Fleet, Inbox, the run page (Graph and Board
@@ -194,8 +197,59 @@ onto one of these; P7 adds the parts marked Partial, Planned and New.
 The exit path is E-93, E-94, E-95, E-96, E-97, E-98, E-102, E-104, E-108,
 E-109; the other seven are inside P7 but do not gate its exit.
 
+## Platform milestones and the engine-quality track
+
+*Amended 2026-11-24 (owner):* the milestones below are P7's **content**; the
+order of delivery is the waterfall in [`p7-delivery.md`](p7-delivery.md)
+(architecture freeze → all contracts frozen → backend, frontend and tests
+tracks → integration → acceptance).
+
+*Added 2026-11-22 (owner rescope).* P7 is delivered on a production
+platform in milestones M0…M10 (assessment
+`.specify/assessments/production-console/`, verdict go;
+milestones in `decision.md` §19, architecture in `concept.md`): M0 API-first contract,
+parity and the `ee/` boundary, M1 identity and projects with agent
+principals (E-93, E-94), M2 production storage with trust-zone schemas, M3
+execution isolation and fleet scale, M4–M5 the shell, daily loop and chat,
+M6 agent gateway and Company Brain, M7 swarm mode (parked spec revived;
+part of P7's exit, owner 2026-11-22), M8 factory and Lab, M9 reach, M10
+hybrid readiness. v14's new screens (swarm view, Brain, Connected agents,
+Lab, editions) have no epic ids yet; they are numbered when the v14 spec is
+admitted to the PRD.
+
+The console's exit is only honest on a factory that finishes its work, so
+three engine items run beside M0–M3 with deadlines inside P7:
+
+- [ ] **Q1 — Calibration cold start** → SC-6, FR-301 (soft gates); card
+  `.workspace/tasks/2026-11-21-calibration-cold-start-deadlock.md`.
+  Auto-approve needs a calibrated bucket and samples only accrue from
+  auto-approves, so an empty ledger makes every SOFT gate HARD. **Must close
+  before phase 4 (integration)**; in the backend track it is BE-3, before the
+  decision services of BE-5: the v13 gate tiles (spec §4.2, §14 rule 3) offer "asks if
+  n% sure".
+- [ ] **Q2 — Collector verdict from the contract test's exit** → SC-1 (P4
+  exit); card `.workspace/tasks/2026-11-19-validator-artifacts-mask-green-tests.md`.
+  R026's three SC-1 misses were all the validator/collector-artifact class.
+  **Must close before phase 4 (integration)**, BE-3 in the backend track:
+  P7's exit has a work item reach merge.
+- [ ] **Q3 — Memory benefit measured** → SC-4; card
+  `.workspace/tasks/2026-11-21-sc4-proxy-immobility.md`. R027 showed no
+  measurable on/off benefit. Not a P7 gate. OQ-11 was answered without it
+  (2026-11-24: banks per repository), so it runs in the backend track (BE-3)
+  and must close before E-99's memory screen is integrated, so the screen does not sell an unmeasured
+  effect.
+
 ## What moves between phases
 
+- **Fleet scale leaves P4 for P7's M3** (owner, 2026-11-22). Sandbox per
+  code task, harness workers on several hosts and object storage replace
+  worker-specific queues (AP-2.6). P4 keeps SC-1..3 on the existing topology.
+- **P5's clone and git-environment cards are absorbed by M3**
+  (`tidyup-fix-run-needs-github-origin`, `safe-directory-env-ignored-on-clone`,
+  `build-probe-clone-hardlinks-cross-device`); P5's demonstration is re-run
+  after M3 to record its before/after delta. P2's residual — a restart under
+  the same workflow id leaves stale `sdlc/*` branches — is settled by M3's
+  deterministic checkpoint branches.
 - **E-60 splits.** Principals and roles inside one company are E-94 (P7).
   SSO, per-tenant roles and authenticated remote MCP stay E-60 (P8).
 - **E-59 stays P8.** P7 enforces the access matrix through containment with

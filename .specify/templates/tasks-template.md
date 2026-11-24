@@ -13,9 +13,15 @@ description: "Task list template for feature implementation"
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
-## Format: `[ID] [P?] [Story] Description`
+## Format: `[ID] [P?] [Track] [Story] Description`
 
 - **[P]**: Can run in parallel (different files, no dependencies)
+- **[Track]**: Which track owns the task (constitution, Development Workflow):
+  `[CT]` contract, `[BE]` backend, `[FE]` frontend, `[QA]` tests, `[INF]` infrastructure.
+  Programme work (constitution, Programme delivery): one tasks file per track
+  (`tasks-be.md`, `tasks-fe.md`, `tasks-qa.md`); no track starts before gate 2
+  freezes every contract, and a contract change after it is a change request.
+  Single-track work: one `tasks.md`; its `[CT]` tasks come first.
 - **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
 - Include exact file paths in descriptions
 

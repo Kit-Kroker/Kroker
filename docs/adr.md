@@ -9,7 +9,10 @@ and the 2026-10-11 amendments to ADR-2, ADR-6, ADR-9 and ADR-12 carry
 the agent architecture plan's decisions (see
 `docs/roadmap/agent-architecture-plan.md`; targets there are marked
 per `docs/documentation-rules.md`). ADR-22 was amended again on
-2026-11-11 to admit swarm mode as a second mode.
+2026-11-11 to admit swarm mode as a second mode. ADR-27…ADR-36 and the
+2026-11-24 amendment to ADR-9 were drafted in P7's phase 1 and accepted by
+the owner at gate 1 on 2026-11-24 (`docs/roadmap/p7-delivery.md`); none is
+built.
 
 ## 12. Architecture decision records
 
@@ -95,6 +98,33 @@ per `docs/documentation-rules.md`). ADR-22 was amended again on
   routing off by default (`docs/operations/worker-pools.md`). *The
   five-pool amendment stays plan (AP-2.5b):* pools routed per role (§9),
   with worktree affinity and shared storage as prerequisites.
+  *Amended 2026-11-24 (accepted at P7 gate 1; not built; concept §14.4):*
+  **eight task queues**, AP-2.5b's five plus three. `kroker-orchestrator`
+  (workflows only), `kroker-light` (event hints, notifications, store and
+  board writes, control-plane lookups), `kroker-llm` (tool-less LLM role
+  calls), `kroker-repo-read` (read-only ReAct roles), `kroker-sandbox`
+  (today's harness class, renamed), `kroker-memory` (recall, retain,
+  reflect, Brain ingestion), and two system-zone queues for the Lab,
+  `kroker-eval` and `kroker-hidden`, polled only by their own worker
+  processes with their own credentials. A queue is not a process: a
+  one-node install runs `worker-core` (orchestrator, light, llm, memory),
+  `worker-sandbox`, and separate `worker-eval` and `worker-hidden`.
+  `pools.py` becomes the single authority mapping **every** activity to one
+  queue class (LLM roles take theirs from `RoleSpec`), checked by round
+  024's AST walk and wire recorder. Agent-zone credentials cannot schedule
+  on a system-zone queue (Temporal authorization by mTLS identity in
+  `prod`). Renaming `ai-sdlc` **drains, it does not cut over**: new runs
+  start on the new queues, workers keep polling the old ones until their
+  last run closes. Worktree affinity is no longer a prerequisite: ADR-29's
+  sandbox per task replaces it. Fairness across projects is quotas and
+  bounds first, then Temporal fairness keys (**P7-OQ-12**, measured and
+  adopted 2026-11-24 on the pinned Server 1.32.2): the fairness key is the
+  project id, set by Kroker when it starts work, with
+  `matching.useNewMatcher`, `matching.enableFairness` and
+  `matching.enableMigration` on in the `prod` profile; priority keys are
+  internal, putting system work ahead of agent work. Neither is a contract
+  field. Both order tasks per partition, so they are approximate at low
+  volume.
 - **ADR-10 Claim-check for all large payloads.** 2MB history limit as a
   design forcing-function; `ArtifactRef{kind, uri, sha256}` everywhere.
   *Diff claim-check + the 2MB mechanism built 2026-11-20 (E-92):*
@@ -423,3 +453,335 @@ per `docs/documentation-rules.md`). ADR-22 was amended again on
   it to one project's task graph, and a single file is not a multi-user
   service). *Trade-off:* a second stateful system to migrate, back up and
   restore; on-prem packaging (FR-1006) ships it as one more container.
+
+### P7 architecture (accepted at gate 1)
+
+ADR-27…ADR-36 and the 2026-11-24 amendment to ADR-9 were drafted in P7's
+phase 1 and **accepted by the owner at gate 1 on 2026-11-24**
+(`docs/roadmap/p7-delivery.md`). They are targets: nothing in them is built,
+and each stays marked *not built* until it lands. The architecture they
+record is `.specify/assessments/production-console/concept.md` (decisions
+D1–D18, cited per ADR); the open questions they name were answered before
+gate 1 (`.specify/assessments/production-console/open-questions.md`).
+
+- **ADR-27 API-first contract; Django + django-modern-rest for the HTTP layer
+  of both planes** *(accepted 2026-11-24 at P7 gate 1; not built; replaces the
+  FastAPI rows of ARCHITECTURE §13; concept D2, D3, D4, D11, §11, §12)*.
+  Every HTTP surface and every agent-gateway tool is written first as a
+  contract in `api/`: OpenAPI 3.1 per plane (`control-plane`, `data-plane`,
+  `ingest`) and one JSON Schema per MCP tool. Pydantic DTOs
+  (`datamodel-code-generator`) and the TypeScript client (`openapi-typescript`
+  + `openapi-fetch`) and MSW mocks are generated from it and committed. CI
+  holds the contract: redocly lint with Kroker's rules, `oasdiff` against
+  `main` (no breaking change inside a major version), the server-emitted
+  OpenAPI equal to the contract, codegen drift, schemathesis against a live
+  server. Conventions: `/api/v1` and `/data/v1`, prefixed opaque ids, RFC
+  9457 problem responses with a stable `code`, cursor pagination,
+  `Idempotency-Key` on starts, `ETag`/`If-Match` on editable configuration,
+  `x-kroker-permission` on every operation, `x-kroker-capability` on
+  Enterprise ones, open enums. The HTTP services (`kroker_server`,
+  `kroker_gateway`) run Django with **django-modern-rest pinned to an exact
+  version** on uvicorn; controllers stay thin and call services. Django
+  lives only there: `sdlc` never imports it, and `sdlc.contracts` holds the
+  pure pydantic models the planes share with workflows. **One code path:**
+  the SPA, the chat assistant, the operator MCP and the CLI all act through
+  the public API as the acting principal; the `operator/tools.py` verb
+  bridge stops being a write path. The FastAPI app is deleted once its
+  routes are ported; nothing new is written on it. *Rejected:* FastAPI
+  (owner); Django Ninja (stable, but does not validate responses as
+  strictly); DRF (serializer layer duplicates the DTOs); code-first with the
+  spec emitted from code (the frontend and tests would wait for the
+  backend); an LLM keeping code and spec in sync. *Trade-off:* the library
+  is alpha (0.17, breaking minors monthly), held by the exact pin, an
+  upgrade as its own change, and schemathesis catching behaviour drift; the
+  contract is written before anything runs, so a wrong contract costs a
+  change request in three tracks.
+- **ADR-28 Control plane and data plane, three channels, content classes**
+  *(accepted 2026-11-24 at P7 gate 1; not built; extends ADR-26; concept D1,
+  D9, D10, §6.1–§6.3, §9, §15)*. Kroker is two planes. The **control plane**
+  holds who, what and where: companies, projects, members and roles, "Who
+  decides", chat, automations, connection metadata, secret *references*,
+  definitions and live pointers, agent connections, audit, the public API
+  and Temporal's server. The **data plane** holds the customer's content and
+  execution: repositories and sandboxes, artifacts, memory, Brain, the
+  board, harness session events, secret values, every worker, the
+  data-plane gateway, the agent gateway and the Lab. Exactly three channels
+  join them: **(A)** control → data only through Temporal (start, signal,
+  query; workers long-poll), **(B)** data → control only through the
+  outbound ingest API with a plane credential, **(C)** browser → data plane
+  for content, with a short-lived token the control plane mints. Content
+  classes decide placement: **A** customer content (code, diffs, artifacts,
+  prompts, memory, session events, secret values) only in the data plane;
+  **B** work metadata people write (titles, chat) in the control plane,
+  encrypted in hybrid with a customer-held key and decoded in the browser
+  through a codec endpoint on the data-plane gateway (**P7-OQ-H1**, owner
+  2026-11-24), so every class-B field carries `x-kroker-content-class: B`
+  in the contract from the start; **C** configuration and **D**
+  identity and audit in the control plane. Stores: Postgres for the control
+  DB, the data DB, Temporal (advanced visibility) and Hindsight;
+  S3-compatible object storage (MinIO self-hosted) for artifacts, Brain
+  bodies and Temporal payload offload; SQLite and local disk leave
+  production, and the board moves to Postgres as ADR-21's trade-off
+  foresaw. Secrets live behind a `SecretsBackend` in the data plane
+  (Community: envelope-encrypted in the data DB; Enterprise: Vault, KMS);
+  the control plane never stores a value. Enforcement: import-linter
+  forbids control-plane packages from importing artifact, memory, board and
+  harness modules; a schema test finds no class-A column in the control
+  DB; the data-plane contract holds every content route and the
+  control-plane contract none. *Rejected:* one flat service (hybrid becomes
+  a rewrite); the control plane calling into the customer network (needs
+  inbound access); keeping SQLite and local stores behind a volume (no
+  second host, no restore drill); secrets in the control DB. *Trade-off:*
+  two deployables and a token exchange where one service would do for a
+  single install; the split is paid for now so hybrid (M10) is a deployment
+  change, not a data migration.
+- **ADR-29 Sandbox per code task, no worker affinity; sandbox tiers**
+  *(accepted 2026-11-24 at P7 gate 1; not built; supersedes AP-2.6;
+  implements ARCHITECTURE §10's container tier; concept D8, §14.1, §14.5)*.
+  Every code task runs in its own sandbox, addressed by a deterministic id.
+  The harness activity creates it if absent, attaches if present, and
+  re-creates it from the task's last **checkpoint branch** (pushed to the
+  git remote) and **session snapshot** (object store) if its host is gone.
+  No activity needs a particular worker, so worker-specific queues are not
+  needed, and a restart under the same workflow id reuses deterministic
+  branch names instead of leaving stale ones. The harness worker becomes a
+  launcher; CLIs, toolchains and the worktree live in the sandbox image with
+  the containment hook layer (ADR-17). One `SandboxRuntime` protocol serves
+  tiers: `script` (Monty, in-process, no OS access: code-mode tool
+  orchestration and small agent scripts), `container` (rootless with gVisor
+  where present, otherwise rootless with seccomp: harness CLIs, builds,
+  tests, verification), `container-nested` (Sysbox: Docker inside),
+  `microvm` (Kata or Firecracker: Lab evaluation, hardened repository
+  profile where KVM exists), and `process` for development and tests only.
+  Every OS tier gets egress only through an allowlisting proxy, only its
+  task's secrets, a read-only root, no capabilities and cgroup limits;
+  evaluation sandboxes also get no network, fresh state and no scoring
+  inside. A `remote` adapter (E2B, Daytona) is allowed self-hosted at the
+  customer and never the default. **Measured (P7-OQ-5, 2026-11-24):** on the
+  five round-026 branches `runsc` cost 1.15× `runc` on install + test (worst
+  1.19×) with identical test results, so **gVisor is the Community default**
+  for the `container` tier and rootless + seccomp the fallback; Kata on QEMU
+  cost 1.28× plus its VM start. The corpus is small Python only; re-measure
+  on the first heavy one. *Rejected:* worker-specific task queues
+  (AP-2.6: affinity, and a lost host loses the task); a shared session
+  volume across hosts; one technology for all three jobs. *Trade-off:* an
+  image to build and a runtime to operate per host; gVisor slows I/O-heavy
+  work, which the measurement prices before it becomes the default.
+- **ADR-30 OIDC identity; every surface acts through the public API as a
+  principal** *(accepted 2026-11-24 at P7 gate 1; not built; absorbs the
+  E-94 design; retires the operator verb bridge as a write path; concept
+  D4, D5, §10.1–§10.3, §10.5)*. People sign in by **OIDC
+  authorization-code with PKCE**, performed by the API as backend for
+  frontend; the browser holds an `HttpOnly`, `Secure`, `SameSite=Lax`
+  session cookie and a CSRF token, never a token in JavaScript. A first-run
+  bootstrap creates the Owner from a one-time install link. Machines act
+  for people with **personal access tokens** (hashed, scoped, expiring,
+  revocable): the CLI and MCP clients in P7, OAuth 2.1 for remote MCP in
+  P8. The chat assistant has no standing write permission: a card's confirm
+  runs the action as the person who confirmed it. Authorization is
+  permission strings (`work.start`, `decision.answer`, `pipeline.publish`…)
+  mapped from per-project roles in one reviewed table; every contract
+  operation declares its permission and a generated test walks operation ×
+  role. Answering a decision requires the role "Who decides" maps for that
+  kind in the run's project; the workflow still decides first answer wins
+  (ADR-26). Every query is project-scoped through the principal's
+  memberships. Planes trust each other by credential: a data-plane token
+  (mTLS in hybrid) on ingest, a minutes-long JWT verified against the API's
+  JWKS on the gateway, mTLS to Temporal in `prod`. **Decided (owner
+  2026-11-24):** installs without an IdP use Keycloak from an optional `idp`
+  compose profile (**P7-OQ-3**); the CLI always goes through the API, and
+  the compose `dev` profile signs in a dev principal for local use
+  (**P7-OQ-7**). Roles (**P7-OQ-4**): seven fixed Community roles — Owner,
+  Tech lead, Product owner, Developer, Designer, QA, Viewer — as an open
+  enum, custom roles in `ee/`. They are implemented by a small core module,
+  not a third-party library: a `Membership(user, project, role)` model, the
+  `ROLE_PERMISSIONS` table, an auth backend implementing `ahas_perm(user,
+  perm, obj=project)` on Django 5.2's async backends, and a project-scoped
+  manager that refuses unscoped queries, all behind the `AccessControl`
+  extension point (PyCasbin's RBAC with domains is the first candidate for
+  `ee/` custom roles). Compared and rejected: django-guardian (a row per
+  permission per object, no roles), django-role-permissions (global roles),
+  django-rules (sync, quiet), OpenFGA / SpiceDB (another service). *Rejected:* our
+  own password store; JWTs in browser storage; a verb bridge per surface
+  (each surface re-implements authorization and audit). *Trade-off:* an IdP
+  becomes an install prerequisite (or a bundled one to operate), and every
+  internal surface pays an HTTP hop it skipped before.
+- **ADR-31 The run read model is Temporal visibility; real-time is event
+  hints** *(accepted 2026-11-24 at P7 gate 1; not built; retires the E-10
+  fleet poller; concept D6, D7, §13)*. Every Kroker workflow upserts custom
+  search attributes on Temporal advanced visibility (Postgres):
+  `KrokerCompanyId`, `KrokerProjectId`, `KrokerSource`,
+  `KrokerExternalRef`, `KrokerGraphSha`, `KrokerArm`, `KrokerOutcome`,
+  `KrokerPendingKinds`, `KrokerStage`, `KrokerTitle`, `KrokerMode`, and for
+  swarms `KrokerCriteriaVerified` and `KrokerClaimsUsed`. Work lists,
+  "For me" and badge counters are visibility list and count queries; card
+  detail comes from the run's own query. Visibility is eventually
+  consistent and the UI says so by reflecting the user's own writes
+  optimistically. Real-time is **hints, not state**: a `publish_event`
+  activity posts ids, kinds and a sequence number to ingest; ingest writes
+  a short-lived hint row and `NOTIFY`s; every API replica's `LISTEN` feeds
+  SSE on `/api/v1/events`, with `Last-Event-ID` resume; clients refetch.
+  Live harness content is class A and streams from the data-plane gateway,
+  not through hints. Adding the attributes and the activity are workflow
+  changes under the replay rules (patch-gated, replay corpus in CI).
+  *Rejected:* a run-index table projected from events (copies run state
+  against ADR-26, needs reconciliation, puts class-B data in two places); a
+  WebSocket hub carrying authoritative state; Redis in P7. *Trade-off:*
+  list filters are bounded by visibility's attribute limits and lack of
+  joins (fallback: fold the two Int attributes into one Keyword; later a
+  derived, rebuildable metrics store, never a source of truth).
+  `KrokerTitle` and title search are self-hosted only: search attributes
+  are not encrypted, so in hybrid the title lives in the encrypted memo
+  (P7-OQ-H1).
+- **ADR-32 Trust zones; agent sessions are principals; the agent gateway is
+  the only way in for agents** *(accepted 2026-11-24 at P7 gate 1; not built;
+  extends ADR-21's advisory/authoritative split to every agent-written
+  object; concept D13, D14, §6.4, §8.3, §10.4)*. Inside the data plane an
+  **agent zone** (Brain, claims, leases, evidence, advisory status,
+  sandboxes and their branches, experiment code, drafts) is separated from
+  a **system zone** (verdicts, verified status, gate outcomes, the Lab
+  registry and its transitions, case sets, the hidden set, lab rules). The
+  split is physical: separate tables with DB roles `kroker_agent` and
+  `kroker_system` (the agent role has no write grant on system tables),
+  separate buckets, separate task queues and credentials. **No agent
+  principal writes the system zone, by the absence of a tool, not by a
+  filter.** There are three principal kinds — person, Kroker (system),
+  agent session — and every claim, evidence, Brain edit, experiment and
+  decision row records one; an agent session also records its locked role
+  and on-behalf-of (a person or a project) and never exceeds it (the
+  intersection of the role's tools with that principal's permissions or
+  the project's agent-access grants). Every agent, Kroker's own harness and
+  swarm sessions included, reaches Kroker only through the **agent gateway**
+  (MCP, data plane): one role per session, tools from the role table
+  generated from `api/agent-gateway/`, quotas per session, experiment,
+  swarm and day that answer "wait" rather than fail, a read log of every
+  Brain document version read, an injection filter that quarantines and
+  never auto-releases, and risky-action escalation that opens a decision
+  and denies by default. Decision endpoints accept person principals only;
+  an agent's "approve" is a proposal. ADR-6 extends to sessions: a reviewer
+  or auditor may not judge its own session's work or work by the same model
+  family. The operator MCP stays separate: it acts as a person through the
+  public API (ADR-30); the agent gateway acts as an agent session; they
+  share no token. A CI test proves no tool in `roles.yaml` maps to a
+  system-zone write. *Rejected:* trusting agents to respect rules; a
+  content classifier that refuses "scores" in text (bypassable, false
+  refusals); internal agents calling stores directly; external agents on
+  the operator MCP. *Trade-off:* every agent call pays a gateway hop and a
+  token, and Kroker's existing harness sessions move behind it.
+- **ADR-33 Company Brain: versioned documents with per-edit revert;
+  Hindsight is recall built from it** *(accepted 2026-11-24 at P7 gate 1;
+  not built; amends FR-401's memory surface; concept D15, §8.3, §9)*. The
+  shared workspace agents and people write is a data-plane **Company Brain**
+  service in the agent zone: spaces with per-role permissions (settings
+  mirrored from control-plane configuration), markdown documents with
+  versions, diffs and a 3-way merge for concurrent edits (a real conflict
+  yields two revertible versions), revert of one edit or of everything one
+  session wrote, quarantine from the gateway's injection filter, write
+  quotas per session and day. Rows live in the data DB; bodies are
+  content-addressed in the object store, so near-identical versions cost
+  their differences; unreferenced versions compact, and versions a run's
+  read log references never do. Reverting a version reopens the tasks whose
+  evidence read it (ADR-32's read log). Protected spaces revert only through
+  a person's decision. Brain is never where scores or verdicts live, and
+  nothing reads one from it. Hindsight stays, as recall built from Brain by
+  a `kroker-memory` ingestion. **Decided (OQ-11, owner 2026-11-24):** banks
+  stay per repository; a project's recall is the union of its repositories'
+  banks, and the API exposes recall by project, so the choice stays behind
+  it. Q3's measurement of memory benefit must close before the Recall
+  screen is integrated, not before gate 1. *Rejected:* Hindsight as the shared
+  workspace (semantic recall has no versions or revert); git as the store
+  (every edit a commit, conflicts as merge failures); a wiki product
+  (another system outside the zones and the read log). *Trade-off:* a new
+  stateful service with growth to bound (quotas, compaction) and an
+  injection surface to police.
+- **ADR-34 Swarm is its own workflow family, with leases, system-zone
+  verdicts and the chain's merge gate** *(accepted 2026-11-24 at P7 gate 1;
+  not built; implements the ADR-22 amendment of 2026-11-11 and revives the
+  parked swarm spec; concept D16, §14.2, §18.4)*. `SwarmWorkflow` owns the
+  goal, the criteria, the roster, the bounds (budget, claims, wall-clock)
+  and every verdict; it sits beside `GraphWorkflow` and leaves chain
+  replay, memo keys and benchmark records untouched. Each roster member is
+  an `AgentSessionWorkflow` child: claim through the gateway, run its role
+  (an LLM activity, or a harness in a sandbox for code), post evidence,
+  wait; it holds a gateway token for its locked role, so internal agents
+  obey the same tools and quotas as external ones; continue-as-new bounds
+  its history. External sessions run outside Kroker; their claims and
+  evidence arrive as signals from the gateway, and their code lands on
+  their own branch, verified in a Kroker sandbox. Claims carry **leases**
+  that a workflow timer expires; optimistic concurrency on the board picks
+  one winner. **Verification is a system activity**: deterministic checks
+  in a sandbox write the verdict row. This settles ADR-22's open items:
+  when no check can decide, the workflow opens `swarm.checks_undecided` for
+  the role "Who decides" names; risky actions from any harness open
+  `agent.risky_action` through the gateway and an unanswered one is denied;
+  the agent board (ADR-21) is the coordination surface. A rejection caused
+  by a Brain version is reported with that version and its author. All
+  criteria verified leads to the chain's merge gate with the same required
+  checks and absolute floor; a reached bound ends in a named terminal
+  status; a new roster starts in shadow, recording verdicts without
+  reaching merge. Swarms run on `kroker-orchestrator` (ADR-9 amendment).
+  **Decided (P7-OQ-10, owner 2026-11-24):** the five swarm roles are gateway
+  **permission roles**; a roster entry is a pair (permission role, agent
+  definition from the registry), e.g. (builder, `dev`), (reviewer, `qa`), and
+  ADR-6's family check runs on the agent definition's model. Fairness
+  between projects' swarms uses Temporal fairness keys per project
+  (P7-OQ-12, adopted 2026-11-24; ADR-9 amendment) behind the gateway's
+  quotas and the swarm's bounds. *Rejected:* a coordinator
+  LLM choosing the next agent; swarm as a node type in the graph.
+  *Trade-off:* a second workflow family to test and replay, and a mode
+  whose benefit over the chain is to be measured (chain vs swarm in
+  Metrics), not assumed.
+- **ADR-35 Lab: case-set splits, a separate hidden evaluator, only the
+  hidden score publishes** *(accepted 2026-11-24 at P7 gate 1; not built;
+  extends FR-1507 and FR-1513 and BENCHMARK.md's held-out oracles; concept
+  D17, §8.3, §14.3, §18.5)*. The Lab is draft → measure → publish at scale
+  for pipeline and agent definitions. Its registry, lifecycle transitions,
+  metrics and archive (islands, lineage, parent selection) are system-zone
+  rows; agents only write proposals (`lab.propose`, `lab.submit`,
+  `lab.compare`, `lab.flag`). Each submission passes anti-gaming gates (AST
+  and task-specific semgrep rules; a refusal costs no quota), then the
+  **evaluator** on `kroker-eval` runs the dev and validation case sets in a
+  `microvm` sandbox holding only the experiment's code and the case
+  inputs, with scoring outside the sandbox, then audit heuristics and the
+  archive. Finalists a person approves (`lab.finalists`) go to the
+  **hidden evaluator** on `kroker-hidden`: fresh variants generated from
+  hidden templates with a logged seed, a fresh sandbox, aggregates out. Its
+  bucket and credentials are held by nothing else. Only the hidden score
+  publishes; a winner becomes a draft definition that still goes through
+  the change strip and prompt-gate. Metrics include the validation − hidden
+  gap as the Goodhart signal, reported in the DRI digest. **Decided (P7-OQ-9,
+  owner 2026-11-24):** the `deveval-*` cases get the hidden tier first; the
+  tests track writes their generators. A benchmark without generators stays
+  out of the hidden tier. *Rejected:*
+  one evaluator that also sees the hidden set; agents writing metrics.
+  *Trade-off:* two extra worker processes with their own credentials even
+  on a one-node install, KVM for the `microvm` tier, and generators written
+  by hand per benchmark.
+- **ADR-36 Editions: open core plus source-available `ee/`, extension
+  points, capabilities** *(accepted 2026-11-24 at P7 gate 1; not built;
+  changes the repository licence once P7-OQ-6 lands; concept D18, §17.1)*.
+  One repository and one image set serve both editions. The core is
+  everything one team needs end to end; `ee/` (source-available, Kroker
+  Enterprise licence) adds identity federation, cross-team governance,
+  compliance, money, scale packaging and support. **Safety and quality are
+  never paid**: containment, gates, ADR-6, per-task sandboxes, trust zones,
+  secret handling, multi-host execution, benchmarks and the Lab's isolation
+  are core. `ee/` registers implementations of the core's extension points
+  (`IdentityProvider`, `AccessControl`, `DecisionRouter`, `PolicyStore`,
+  `BudgetLedger`, `SecretsBackend`, `AuditSink`, `MemoryScope`,
+  `MetricsScope`) through entry points; nothing outside `ee/` imports it,
+  and CI runs the core suite with `ee/` deleted and publishes that tree as
+  a `kroker-foss` mirror. A licence is an offline-signed file (seats,
+  projects, expiry) checked at start and daily; on expiry Enterprise
+  settings turn read-only after a grace period and running work never
+  stops. Operations that belong to Enterprise declare
+  `x-kroker-capability` and return `404` when it is off; the SPA renders
+  from `GET /api/v1/capabilities`, never from the edition name, and
+  Community shows no padlocks. **Decided (P7-OQ-6, owner
+  2026-11-24):** the core moves from Apache-2.0 to MIT before the first
+  external install, after its legal review; until then it stays
+  Apache-2.0. *Rejected:* a private Enterprise package (two release
+  trains, drift); edition checks scattered in code. *Trade-off:* the
+  extension points must exist in the core before anything uses them, and
+  every Enterprise feature carries a capability flag through contract,
+  server and UI.
