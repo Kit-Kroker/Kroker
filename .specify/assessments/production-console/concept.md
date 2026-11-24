@@ -182,7 +182,7 @@ contains every content route and the control-plane contract none.
 | Class | Examples | Where it may live |
 |---|---|---|
 | A — customer content | source, diffs, artifacts, prompts and completions, memory, session events, test output | Data plane only |
-| B — work metadata written by people | work-item titles, chat messages, decision titles and leads | Control plane in P7. **Hybrid: open question OQ-H1** (encrypt with a customer-held key, or move to the data plane) |
+| B — work metadata written by people | work-item titles, chat messages, decision titles and leads | Control plane. **Hybrid (P7-OQ-H1, answered 2026-11-24):** encrypted with a customer-held key and decoded in the browser through a codec endpoint on the data-plane gateway; fields marked `x-kroker-content-class: B` in the contract; `KrokerTitle` and title search self-hosted only |
 | C — configuration | graphs, agent configs, gate policy, routing, bindings | Control plane; reaches runs by hash at start |
 | D — identity and audit | users, memberships, tokens, audit log | Control plane |
 
@@ -346,7 +346,7 @@ customer-held key, so workflow inputs and results are opaque in our Temporal;
 the Temporal UI and our API decode only through the customer's codec server
 when a person inside the customer network asks. Inputs the control plane
 itself creates (a start request typed by a person) are class B and follow
-OQ-H1.
+P7-OQ-H1: encrypted with the same customer-held key.
 
 ---
 
@@ -522,7 +522,7 @@ flowchart TB
 | Temporal large payloads | object store | data | object store | Temporal external storage / payload offload |
 | Board task graph and events | data DB (Postgres) | data | data DB | `BoardStore` Postgres backend (ARCHITECTURE §13 names it) |
 | Harness session events | data DB, append-only | data | data DB | Tail for SSE; compacted into a snapshot in the object store at checkpoints |
-| Memory | Hindsight | data | Hindsight | Bank ↔ project is OQ-11 |
+| Memory | Hindsight | data | Hindsight | Bank per repository; a project recalls the union of its repositories' banks (OQ-11, answered 2026-11-24) |
 | Audit log | control DB, append-only | control | control DB | Policy diffs for FR-1514 |
 | Metrics | derived: Temporal visibility + run outcomes in the object store + decision timestamps | both | derived | No metrics DB in P7 |
 | Agent connection (token hash, role, on-behalf-of, grants, revoked) | control DB | control | control DB | Class D, like a person's token |
@@ -545,7 +545,8 @@ flowchart TB
   frontend). The browser gets an `HttpOnly`, `Secure`, `SameSite=Lax` session
   cookie and a CSRF token; no token is ever stored in browser JavaScript.
 - Any OIDC provider works. For installs without one the compose bundle can
-  start a bundled IdP (choice in OQ-3). A first-run bootstrap creates the
+  start a bundled IdP: Keycloak, in an optional `idp` profile (P7-OQ-3,
+  answered 2026-11-24). A first-run bootstrap creates the
   Owner from an install-time one-time link.
 - `GET /api/v1/me` returns the principal, their projects and their role in
   each; the SPA renders from it.
@@ -565,6 +566,10 @@ flowchart TB
   `pipeline.publish`, `connection.bind`…). Roles map to permission sets in
   code (one table, reviewed like code). Roles are per project; Owner is also
   company-wide.
+  The seven Community roles are Owner, Tech lead, Product owner, Developer,
+  Designer, QA and Viewer (P7-OQ-4, answered 2026-11-24); custom roles are
+  Enterprise. A small core module on Django's async auth API implements
+  them (ADR-30), with no third-party roles library.
 - Every contract operation declares `x-kroker-permission`; CI fails an
   operation without one. A generated test walks every operation × role and
   asserts allow or deny against the matrix.
@@ -584,8 +589,10 @@ flowchart TB
   (a project or a named person), whose budget and permissions bound it.
 - **One role per session, locked by the gateway.** Another role needs another
   connection (v14 rule 17). Roles: researcher, builder, reviewer, auditor,
-  coordinator; Kroker's pipeline roles (dev, reviewer, qa, …) map onto these
-  when they run inside a swarm.
+  coordinator. These are **permission roles** (what the gateway lets a
+  session do); a swarm roster entry pairs one with an agent definition from
+  the registry, e.g. (builder, `dev`), (reviewer, `qa`) (P7-OQ-10, answered
+  2026-11-24).
 - **An agent can never exceed its on-behalf-of.** A session acting for a
   person gets the intersection of the role's tools and that person's project
   permissions. A session acting for a project gets the role's tools and the
@@ -1024,14 +1031,16 @@ Rules:
 - **Renaming `ai-sdlc` drains, it does not cut over.** Running workflows are
   bound to their queue. New runs start on `kroker-orchestrator`; workers keep
   polling `ai-sdlc` and `ai-sdlc-harness` until the last run started there
-  closes, the same grace-retention rule as OQ-10. Replay of stored histories
+  closes, the same grace-retention rule as PRD OQ-10. Replay of stored histories
   stays green because queue names are not part of the commands that replay
   compares (proven in round 024, R7).
 - **Fairness across projects.** One swarm must not hold every
   `kroker-sandbox` slot. The first line is the gateway's quotas and the
   swarm's bounds; the second is Temporal's task-queue priority and fairness
   keys per project, adopted once verified on the server version we pin
-  (OQ-12).
+  (P7-OQ-12: measured and adopted 2026-11-24 on Server 1.32.2; the
+  fairness key is the project id, set by Kroker, priority is internal, and
+  neither is a contract field; `measurements/p7-oq12-priority-fairness.md`).
 - **Hybrid.** Every worker runs in the data plane, in the company's
   namespace. The control plane only starts and signals workflows on
   `kroker-orchestrator`; schedules (automations) do the same.
@@ -1081,7 +1090,10 @@ and secret rules do.
 **Default to be confirmed by measurement.** gVisor costs time on I/O-heavy
 work (package installs, builds) and has compatibility gaps. M3 runs the
 benchmark corpus under `runc`, `runsc` and Kata and fixes the Community
-default and the per-tier fallbacks from that measurement (OQ-5).
+default and the per-tier fallbacks from that measurement (P7-OQ-5).
+*Measured 2026-11-24 in phase 1:* `runsc` cost 1.15× `runc` on install +
+test with identical test results, so gVisor is the Community default
+(`measurements/p7-oq5-sandbox-runtimes.md`).
 
 ---
 
@@ -1182,7 +1194,8 @@ Decided in v14 §16 (owner, 2026-11-22): open core on the PostHog model.
   NOTICE file today; moving the core to MIT means the licence files and
   headers, `pyproject.toml`'s `license`, and the legal review v14 asks for
   before the first public release. Until that lands the core stays
-  Apache-2.0 (OQ-6).
+  Apache-2.0 (P7-OQ-6, answered 2026-11-24: before the first external
+  install).
 - **What goes where** follows v14 §16.2: Community is everything one team
   needs end to end; Enterprise is identity, cross-team governance,
   compliance, money, scale packaging and support; agent safety and agent
@@ -1331,12 +1344,15 @@ Hosted multi-tenant operation, self-serve sign-up, billing and metering
 
 ## Assumptions to Validate
 
-- gVisor's cost on real builds is acceptable for the Community default (M3
-  measurement, OQ-5).
+- gVisor's cost on real builds is acceptable for the Community default
+  (P7-OQ-5: 1.15× on a small Python corpus, 2026-11-24; heavy builds not
+  yet measured).
 - django-modern-rest stays usable through its alpha releases behind thin
   controllers (risk in §21).
 - Temporal advanced visibility on Postgres carries the §13.1 attributes and
   queries (M2).
-- Temporal task-queue fairness keys are mature on the pinned server (OQ-12).
+- Temporal task-queue fairness keys are mature on the pinned server
+  (P7-OQ-12: they work on Server 1.32.2 behind an opt-in; adopted
+  2026-11-24).
 - Agents connected through the gateway can do useful work inside the tool
   sets of v14 §8.5 (M6).

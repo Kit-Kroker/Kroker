@@ -51,7 +51,7 @@ planes.
 ## Affected Users & Stakeholders
 
 - **Users**: team members in one company (Owner, Tech lead, Product owner,
-  Developer, Designer, QA, Viewer — final list OQ-4) — today they cannot use
+  Developer, Designer, QA, Viewer — confirmed by P7-OQ-4, 2026-11-24) — today they cannot use
   Kroker at all: there is one implicit operator and no identity.
 - **Users**: developers' own coding agents (Claude Code, Codex, Cursor) —
   today they reach Kroker only through a local stdio MCP with a

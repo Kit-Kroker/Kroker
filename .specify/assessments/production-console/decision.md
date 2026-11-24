@@ -76,7 +76,7 @@ the old M6–M8 become M8–M10.
 | **M7** | Swarm mode (new; parked spec revived) | `kroker-orchestrator` as a workflow-only queue; `SwarmWorkflow`, `AgentSessionWorkflow`, board claims with leases and evidence, system-zone verdicts, `swarm.checks_undecided` and `agent.risky_action` decisions, Brain-causality reopen, shared merge gate, shadow rosters; Swarm run view; Home and New work item in swarm mode; chain vs swarm in Metrics | **P7 exit part 4:** one swarm with an internal roster and one external session reaches the merge gate with every criterion verified by Kroker or a person; chain replay and benchmark records byte-identical before and after |
 | **M8** | Factory and Lab (E-102, E-104, E-103, E-105) | Definitions in the control DB with live pointer; draft → measure → publish for pipelines then agents; shadow mode and `agent.custom`; layered config; proposals measured before applied; **Lab**: registry and lifecycle, dev/validation/hidden case sets and generators, anti-gaming gates, `kroker-eval` and `kroker-hidden` queues with their own worker processes and credentials, on the `microvm` tier with no network, archive with islands, audit heuristics, daily `lab.finalists`, Lab screens including "View as · an agent session" | **P7 exit part 2:** one pipeline or agent change goes draft → measure → publish, with the Lab path (gated → evaluated → finalist → approved → scored → publish) shown once on the Kroker SDLC bench |
 | **M9** | Reach (E-108, E-109) | Connections, bindings, access matrix enforced by containment and by the gateway; model routing; automations with triggers through `intake.issue`, shadow → live | **P7 exit part 3:** one automation from an external trigger goes shadow → live |
-| **M10** | Hybrid readiness | Control plane and data plane deployed separately; Helm charts; namespace per company; payload codec and codec server; RLS on `company_id`; data-plane gateway and agent gateway on their own origins; OQ-H1 settled | Control plane in one network, data plane in another with outbound connections only; a schema scan finds no class-A column in the control DB; a full chain run and a full swarm run work across the split |
+| **M10** | Hybrid readiness | Control plane and data plane deployed separately; Helm charts; namespace per company; payload codec and codec server; RLS on `company_id`; data-plane gateway and agent gateway on their own origins; P7-OQ-H1 settled | Control plane in one network, data plane in another with outbound connections only; a schema scan finds no class-A column in the control DB; a full chain run and a full swarm run work across the split |
 
 Off the exit path, after M4, in parallel with M5–M9: E-100 live session and
 steer, E-101 pull to local, E-106 harness catalogue, E-107 agent builder
@@ -102,13 +102,16 @@ track with a deadline inside P7 (tracked in `docs/roadmap/console.md`).
 | Restart under the same workflow id leaves stale `sdlc/*` branches | P2 residual | M3 (deterministic checkpoint branches) |
 | Q1 calibration cold start: every SOFT gate behaves as HARD | P3 (SC-6) | Engine track, **before M4** (gate tiles offer "asks if n% sure") |
 | Q2 collector verdict masks green contract tests | P4 (SC-1 = 0.60) | Engine track, **before M5** (P7's exit needs a work item to reach merge) |
-| Q3 no measurable memory benefit | P3 (SC-4) | Engine track, with OQ-11, before Brain → Recall ships in M5 |
+| Q3 no measurable memory benefit | P3 (SC-4) | Engine track (backend track BE-3), before the Recall screen is integrated; OQ-11 answered without it |
 | Swarm mode (parked spec, ADR-22 amendment) | intent 2026-11-11 | M7 |
 | Audit depth E-52…E-56 | P6 | After P7 (unchanged) |
 
 ---
 
 ## 20. ADRs to record
+
+*Recorded in `docs/adr.md` and accepted by the owner at P7 gate 1 on
+2026-11-24; none is built.*
 
 | ADR | Title | Amends |
 |---|---|---|
@@ -122,7 +125,7 @@ track with a deadline inside P7 (tracked in `docs/roadmap/console.md`).
 | ADR-33 | Company Brain: versioned documents with per-edit revert; Hindsight as recall built from it | Amends FR-401's memory surface |
 | ADR-34 | Swarm as its own workflow family with leases, system-zone verdicts and the chain's merge gate | Implements the ADR-22 amendment; revives the parked swarm spec |
 | ADR-35 | Lab: case-set splits, a separate hidden evaluator, only the hidden score publishes | Extends FR-1507 and FR-1513; BENCHMARK.md's held-out oracles |
-| ADR-36 | Editions: MIT core plus source-available `ee/`, extension points, capabilities | Changes the repository licence (OQ-6) |
+| ADR-36 | Editions: MIT core plus source-available `ee/`, extension points, capabilities | Changes the repository licence (P7-OQ-6) |
 
 ## 21. Risks
 
@@ -138,27 +141,34 @@ track with a deadline inside P7 (tracked in `docs/roadmap/console.md`).
 | Prompt injection through Brain | Injection filter and quarantine; lab rules read-only; side-effecting tools never take Brain text as permission; risky actions escalate |
 | External agents act outside Kroker's sandboxes | They write only to their own branch through the gateway; everything they produce is verified in a Kroker sandbox before any verdict |
 | Brain and registry growth (the BitGN 45 GB failure) | Write quotas per session and day, content-addressed bodies, compaction of unreferenced versions, raw logs expire |
-| Hidden-set generators are hand work per benchmark | Start with the Kroker SDLC bench only (OQ-9); a benchmark without generators stays out of the hidden tier |
+| Hidden-set generators are hand work per benchmark | Start with the `deveval-*` cases of the Kroker SDLC bench (P7-OQ-9); a benchmark without generators stays out of the hidden tier |
 | Queue rename strands runs on `ai-sdlc` | Old queues stay polled until their last run closes; the doctor reports runs left per old queue |
 | Two HTTP stacks during migration | M0 deletes FastAPI at its exit; nothing new is written on it |
 | Workflow changes for search attributes and event hints break replay | Patch-gated, replay corpus in CI as for every workflow change |
-| Class-B data in a hosted control plane | OQ-H1 decided before M10, not after |
+| Class-B data in a hosted control plane | P7-OQ-H1 answered 2026-11-24: customer-key encryption, class-B fields marked in the contract |
 
 ## 22. Open questions
 
-| # | Question | Needed by |
+Options, recommendations and the owner's answers for gate 1:
+`open-questions.md` (2026-11-24).
+
+*Answered 2026-11-24 (owner) unless marked as being measured; ids renamed from OQ-n to
+P7-OQ-n, OQ-11 keeps its PRD number. Under the waterfall every answer is due
+at gate 1.*
+
+| # | Question | Answer |
 |---|---|---|
-| OQ-11 | Memory bank per console project or per repository (PRD) | M5 recall reads |
-| OQ-H1 | Class-B data in hybrid: encrypt with a customer key, or keep chat and titles in the data plane | M10 |
-| OQ-3 | Bundled IdP for installs without one (Keycloak, Zitadel, or none and require the customer's) | M1 |
-| OQ-4 | Final role list: v14 §13.1 lists ten roles, v14 §16.3's Community set lists seven | M1 |
-| OQ-5 | *Mostly decided (§14.5):* four tiers behind `SandboxRuntime`. Open: confirm gVisor as the Community default after M3's `runc` / `runsc` / Kata measurement | M3 |
-| OQ-6 | *Decided in v14 §16:* MIT core plus source-available `ee/`. Open: when the relicensing from Apache-2.0 lands, and the legal review | before first external install |
-| OQ-7 | Does the single-user local mode (`sdlc run` without a server) survive, or does the CLI always go through the API | M1 |
-| OQ-8 | *Decided 2026-11-22 (owner):* a swarm reaching the merge gate is part of P7's exit (M7, exit part 4; PRD §9 amended) | — |
-| OQ-9 | Which benchmark gets the Lab's hidden tier first, and who writes its generators | M8 |
-| OQ-12 | Temporal task-queue priority and fairness keys per project: mature enough on the pinned server version, or quotas only | M7 |
-| OQ-10 | Do Kroker's pipeline roles (dev, reviewer, qa…) map onto the five swarm roles, or do swarm rosters define their own | M7 |
+| OQ-11 | Memory bank per console project or per repository (PRD) | Per repository; project recall is the union of its repositories' banks; the API is project-scoped either way. Q3 no longer gates gate 1 |
+| P7-OQ-H1 | Class-B data in hybrid | Encrypted with a customer-held key, codec-server pattern; class-B fields carry `x-kroker-content-class: B` from gate 2; `KrokerTitle` and title search are self-hosted only |
+| P7-OQ-3 | Bundled IdP | Keycloak in an optional `idp` compose profile; licence checked in P7-OQ-6's legal review |
+| P7-OQ-4 | Role list, and the library behind roles | Seven fixed Community roles (Owner, Tech lead, Product owner, Developer, Designer, QA, Viewer) as an open enum; custom roles are Enterprise. Implemented by a small core module on Django's async auth API (`Membership`, `ROLE_PERMISSIONS`, an `ahas_perm` backend, a project-scoped manager) behind `AccessControl`; no third-party roles library |
+| P7-OQ-5 | Community sandbox default | **Measured 2026-11-24:** `runsc` (gVisor) is the default for the `container` tier: install + test 1.15× `runc`, test results identical; rootless + seccomp is the fallback; Kata stays `microvm` (`measurements/p7-oq5-sandbox-runtimes.md`) |
+| P7-OQ-6 | When relicensing to MIT lands | Before the first external install; does not block gate 1 |
+| P7-OQ-7 | Local `sdlc run` without a server | No: the CLI always goes through the API; the `dev` compose profile signs in a dev principal |
+| P7-OQ-8 | Swarm in P7's exit | *Decided 2026-11-22:* yes (M7, exit part 4) |
+| P7-OQ-9 | Lab hidden tier | `deveval-*` cases first; the QA track writes the generators |
+| P7-OQ-12 | Temporal priority and fairness keys | **Measured and adopted 2026-11-24 (owner):** both work on the pinned Server 1.32.2 (fairness behind three dynamic configs, per partition); proposed: fairness key = project id, priority internal, neither in the contract (`measurements/p7-oq12-priority-fairness.md`) |
+| P7-OQ-10 | Pipeline roles vs swarm roles | Both, on different axes: the five swarm roles are gateway permission roles; a roster entry is (permission role, agent definition) |
 
 ---
 
@@ -169,10 +179,10 @@ call taken here; each is the author's call for the owner to confirm.
 
 | v14 says | This design | Why |
 |---|---|---|
-| §16.1: core under MIT | Stays Apache-2.0 until relicensing lands as its own task (OQ-6) | The repository's LICENSE, NOTICE and `pyproject.toml` say Apache-2.0; changing them is a legal act, not a refactor |
+| §16.1: core under MIT | Stays Apache-2.0 until relicensing lands as its own task (P7-OQ-6) | The repository's LICENSE, NOTICE and `pyproject.toml` say Apache-2.0; changing them is a legal act, not a refactor |
 | §16.5: Community `SecretsBackend` "encrypted in the database" | Encrypted in the **data** DB, never the control DB | D10: secrets are content-adjacent and must stay in the data plane for hybrid |
 | §16.3: "several worker pools", HA and Helm are Enterprise | Multi-host scaling and per-task sandboxes are core; Enterprise sells HA packaging, Helm topology and support | v14 §16.2 itself: agent safety is never paid, and the sandbox is a safety boundary |
-| §13.1 ten roles vs §16.3 seven Community roles | Open (OQ-4) | Needs the owner's list before M1's permission matrix |
+| §13.1 ten roles vs §16.3 seven Community roles | Seven fixed in Community; Marketing, Lead and Platform engineer are Enterprise custom roles (P7-OQ-4, owner 2026-11-24) | Needs the owner's list before M1's permission matrix |
 | §6.2: "the service rejects writes of those kinds" (scores in Brain) | Enforced structurally: no tool writes the system zone, nothing reads scores from Brain; no content classifier | A classifier on free text is bypassable and produces false refusals |
 | §5.5: "paused on a Brain edit" | Requires the gateway's read log (§6.4) | Without recorded reads the causal link cannot be computed |
 | §8.5: external sessions get `repo.write (own branch)` | Allowed, with verification always in a Kroker sandbox (§14.2) | External agents run outside Kroker's containment |

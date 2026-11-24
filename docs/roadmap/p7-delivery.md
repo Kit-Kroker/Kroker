@@ -51,21 +51,27 @@ queues · ADR-30 OIDC identity · ADR-31 run read model and event hints ·
 ADR-32 trust zones and agent gateway · ADR-33 Company Brain · ADR-34 swarm ·
 ADR-35 Lab · ADR-36 editions and `ee/`.
 
-**Open questions, all closed:**
+**Open questions, all closed** (options and recommendations:
+`.specify/assessments/production-console/open-questions.md`):
 
-| Question | How it closes |
+*Status 2026-11-24: nine answered by the owner; P7-OQ-5 measured (gVisor
+is the default); P7-OQ-12 measured and adopted (fairness key =
+project id).*
+
+| Question | Status |
 |---|---|
-| OQ-3 bundled IdP · OQ-4 role list · OQ-7 local `sdlc run` · OQ-10 pipeline roles vs swarm roles · OQ-9 Lab benchmark and generators | owner decision |
-| OQ-11 memory bank per project or repository · OQ-H1 class-B data in hybrid | owner decision |
-| OQ-5 Community sandbox default | **measurement**: runc / runsc / Kata on the benchmark corpus (an architecture spike, its code is thrown away) |
-| OQ-12 Temporal priority and fairness keys | **measurement** on the pinned server version |
-| OQ-6 relicensing | date and legal review set; may land later, does not block contracts |
+| P7-OQ-3 bundled IdP · P7-OQ-7 local `sdlc run` · P7-OQ-9 Lab benchmark and generators · P7-OQ-10 pipeline roles vs swarm roles · OQ-11 memory bank · P7-OQ-H1 class-B data in hybrid · P7-OQ-6 relicensing date · P7-OQ-4 role list and its implementation | answered (recommendations accepted) |
+| P7-OQ-5 Community sandbox default | **measured**: gVisor (`runsc`) is the default, 1.15× `runc` on install + test |
+| P7-OQ-12 Temporal priority and fairness keys | **measured and adopted**: fairness key = project id, priority internal, neither in the contract |
 
-**Engine-quality questions** Q1–Q3 are not architecture, but Q3 (memory
-benefit) feeds OQ-11; its measurement runs in this phase.
+**Engine-quality questions** Q1–Q3 are not architecture. OQ-11 was answered
+without Q3, so all three sit in the backend track (BE-3).
 
 **Gate 1 — architecture freeze:** all ADRs accepted, every OQ above has an
 answer written into concept.md, C4 diagrams match the ADRs.
+**Signed by the owner on 2026-11-24:** ADR-27…ADR-36 and the ADR-9
+amendment accepted; every question answered or measured; concept.md's
+diagrams checked against the answers (none contradicts them).
 
 ## 3. Phase 2 — specification and contracts
 
@@ -89,6 +95,7 @@ If one is left out, the backend's own parts will not fit together.
 | Ingest | `api/ingest/openapi.yaml` | worker → control plane |
 | Agent gateway | `api/agent-gateway/tools/*.yaml`, `roles.yaml` | every MCP tool, the role → tool table |
 | Examples | `api/examples/` | one named example per response and per scenario; mocks and tests read them |
+| CLI | the control-plane contract | every CLI command as an operation (P7-OQ-7: the CLI always goes through the API) |
 | Engine contracts | `src/sdlc/contracts/` (pydantic) | workflow start inputs, signals, queries, event hints, search attributes |
 | Data model | `docs/data-model/` (DDL + zone map) | control DB, data DB, agent zone / system zone, DB roles |
 | Queues | ADR-9 amendment table | activity → queue class, eight queues |
@@ -96,7 +103,8 @@ If one is left out, the backend's own parts will not fit together.
 ### 3.3 Toolchain
 
 Built in this phase, because a contract nobody can check is not frozen:
-redocly lint with Kroker rules, codegen both sides (pydantic DTOs,
+redocly lint with Kroker rules (including `x-kroker-content-class` on
+every class-B field, P7-OQ-H1), codegen both sides (pydantic DTOs,
 `openapi-typescript` client, MSW handlers), oasdiff, emitted-vs-contract
 diff, codegen drift, schemathesis harness, import-linter boundaries, the
 `ee/`-deleted CI job. Generated code is committed.
@@ -119,7 +127,7 @@ Bottom-up, so each layer stands on a finished one:
 |---|---|---|
 | BE-1 | Platform | Postgres control and data DBs with zone schemas and roles, MinIO and payload offload, Temporal on Postgres with advanced visibility, compose `prod`, edge proxy and TLS, backup and restore (M2) |
 | BE-2 | Execution | `SandboxRuntime` tiers, sandbox per code task, eight queues with drain, harness on two hosts, checkpoints, `SecretsBackend`, system-zone closure (M3) |
-| BE-3 | Engine quality | Q1 calibration cold start, Q2 collector verdict (engine track); Q3's outcome from phase 1 applied |
+| BE-3 | Engine quality | Q1 calibration cold start, Q2 collector verdict, Q3 memory benefit (engine track); Q3 closes before the Recall screen is integrated |
 | BE-4 | API services | `kroker_server`, `kroker_gateway` on dmr; identity, sessions, PATs, permission matrix, audit (M1); port of today's routes and deletion of FastAPI (M0) |
 | BE-5 | Product services | run read model and event hints, decisions and routing, work, chat and the assistant turn workflow, read surfaces, MCP re-pointed at the API (M4–M5) |
 | BE-6 | Agent layer | agent gateway, Company Brain, swarm workflows (M6–M7) |

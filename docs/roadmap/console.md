@@ -234,9 +234,9 @@ three engine items run beside M0–M3 with deadlines inside P7:
   P7's exit has a work item reach merge.
 - [ ] **Q3 — Memory benefit measured** → SC-4; card
   `.workspace/tasks/2026-11-21-sc4-proxy-immobility.md`. R027 showed no
-  measurable on/off benefit. Not a P7 gate, but it is measured in phase 1
-  because it feeds OQ-11, which must be answered before the contracts freeze,
-  and before E-99's memory screen ships, so the screen does not sell an unmeasured
+  measurable on/off benefit. Not a P7 gate. OQ-11 was answered without it
+  (2026-11-24: banks per repository), so it runs in the backend track (BE-3)
+  and must close before E-99's memory screen is integrated, so the screen does not sell an unmeasured
   effect.
 
 ## What moves between phases
