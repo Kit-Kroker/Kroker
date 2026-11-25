@@ -1,0 +1,13 @@
+openapi: 3.1.0
+info:
+  title: Codegen TypeScript fixture ingest
+  version: 1.0.0
+servers:
+  - url: /ingest/v1
+paths:
+  /hints:
+    post:
+      operationId: postHint
+      responses:
+        '202':
+          description: The hint was taken

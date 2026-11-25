@@ -1,0 +1,63 @@
+openapi: 3.1.0
+info:
+  title: Codegen TypeScript fixture data plane
+  version: 1.0.0
+servers:
+  - url: /data/v1
+paths:
+  /artifacts/{artifact_id}:
+    get:
+      operationId: getArtifact
+      parameters:
+        - name: artifact_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [7d, 30d, 90d]
+            default: 30d
+      responses:
+        '200':
+          description: The artifact
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Artifact'
+    patch:
+      operationId: patchArtifact
+      parameters:
+        - name: artifact_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArtifactPatch'
+      responses:
+        '200':
+          description: The patched artifact
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Artifact'
+components:
+  schemas:
+    Artifact:
+      type: object
+      required: [artifact_id]
+      properties:
+        artifact_id:
+          type: string
+    ArtifactPatch:
+      type: object
+      properties:
+        note:
+          type: string

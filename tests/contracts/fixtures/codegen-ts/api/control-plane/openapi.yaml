@@ -1,0 +1,88 @@
+openapi: 3.1.0
+info:
+  title: Codegen TypeScript fixture control plane
+  version: 1.0.0
+servers:
+  - url: /api/v1
+paths:
+  /me:
+    get:
+      operationId: getMe
+      responses:
+        '200':
+          $ref: '#/components/responses/Person'
+  /runs:
+    post:
+      operationId: startRun
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunInput'
+      responses:
+        '201':
+          description: The run that started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '409':
+          description: The run already exists
+  /runs/{run_id}:
+    get:
+      operationId: getRun
+      parameters:
+        - name: run_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Run'
+components:
+  schemas:
+    Mode:
+      type: string
+      enum: [chain, swarm]
+    Person:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    Run:
+      type: object
+      required: [run_id, mode]
+      properties:
+        run_id:
+          type: string
+        mode:
+          $ref: '#/components/schemas/Mode'
+        period:
+          type: string
+          default: 30d
+    RunInput:
+      type: object
+      required: [project_id]
+      properties:
+        project_id:
+          type: string
+        mode:
+          $ref: '#/components/schemas/Mode'
+  responses:
+    Person:
+      description: The person who is signed in
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Person'
+    Run:
+      description: One run
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Run'
