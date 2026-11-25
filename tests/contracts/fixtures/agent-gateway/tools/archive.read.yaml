@@ -1,0 +1,8 @@
+# A stand-in tool for the role-table check (T018). Only `name` and
+# `x-kroker-zone` are real here; api/agent-gateway/README.md has the shape.
+name: archive.read
+x-kroker-zone: agent
+input:
+  type: object
+output:
+  type: object

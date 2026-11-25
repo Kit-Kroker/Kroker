@@ -1,0 +1,14 @@
+# A valid role table: the five roles FR-GW-002 names, each with the tools it
+# gives them — board.read (every role) and board.release (the three that
+# claim) included (R-18).
+roles:
+  researcher:
+    tools: [brain.read, brain.write, board.claim, board.release, board.evidence, lab.propose, lab.submit, sandbox.run, archive.read, board.read]
+  builder:
+    tools: [brain.read, brain.write, board.claim, board.release, board.evidence, repo.write, tests.run, sandbox.run, board.read]
+  reviewer:
+    tools: [brain.read, brain.write, board.claim, board.release, review.comment, lab.compare, board.read]
+  auditor:
+    tools: [brain.read, brain.write, metrics.read, activity.read, lab.flag, board.read]
+  coordinator:
+    tools: [brain.read, brain.write, board.create_task, archive.read, board.read]

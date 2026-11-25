@@ -34,20 +34,32 @@ permission of the oracle goes undeclared.
 **Zone rule (concept.md §6.4):** no tool maps to a system-zone write. System
 zone holds task/criterion verdicts, gate verdicts, the Lab registry
 transitions, case sets and the hidden set. `lab.propose` / `lab.submit`
-write proposal rows only; every lifecycle transition is a system row. A
-test generated from `roles.yaml` asserts no tool reaches the system zone.
+write proposal rows only; every lifecycle transition is a system row.
 
 ## `roles.yaml` — the role → tool table (v14 §8.5)
 
 ```yaml
 roles:
   researcher:      # permission role, one per agent session, locked by the gateway
-    tools: [brain.read, board.read, lab.compare, …]
+    tools: [brain.read, board.read, lab.propose, …]
   builder: …
   reviewer: …
   auditor: …
   coordinator: …
 ```
+
+**The table and the tools are checked (R-13).** `scripts/contracts/agent_roles.py`, run by
+`tests/contracts/test_agent_roles.py`, requires:
+
+- exactly the five roles above, each granting exactly the tools FR-GW-002 gives it
+  (`board.read` for all five, `board.release` for the three that claim);
+- every tool's `x-kroker-zone` to be `agent` — no tool reaches the system zone;
+- no tool name to hold `score`, `approve`, `verify`, `registry`, `hidden`, `rules.write` or
+  `verdict` as a whole dot-separated part;
+- every tool a role grants to exist as a tool file, and no tool file outside FR-GW-002.
+
+A role entry may carry more than `tools` (Brain-space write scopes, for instance); the check
+reads `tools` only.
 
 - A session holds exactly one role; another role needs another connection
   (v14 rule 17).
