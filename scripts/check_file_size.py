@@ -31,6 +31,7 @@ BASELINE_PATH = Path(".file-size-baseline.json")
 
 # A path is checked iff it is in scope and matches no exemption.
 IN_SCOPE_PREFIXES = (
+    "api/",
     "src/",
     "tests/",
     "scripts/",
@@ -54,6 +55,10 @@ EXEMPT_PATTERNS = (
     "build/*",
     "*/dist/*",
     "*/node_modules/*",
+    # generated contract code (spec 027, R-23): regenerated and drift-checked
+    # by scripts/contracts/codegen.py, never edited by hand
+    "src/kroker_api/*",
+    "interfaces/dashboard/frontend/src/api/generated/*",
     # generated lock files
     "uv.lock",
     "Cargo.lock",

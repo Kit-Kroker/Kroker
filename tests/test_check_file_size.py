@@ -112,3 +112,107 @@ def test_without_prune_an_unseen_entry_survives():
     errors, baseline = evaluate({}, {"src/sdlc/activities.py": 1430}, prune=False)
     assert errors == []
     assert baseline == {"src/sdlc/activities.py": 1430}
+
+
+# --- T004 (R-23): api/ joins the ratchet; generated API code is exempt. ---
+
+
+def test_api_contract_roots_and_path_files_are_checked():
+    # R-23: api/ is in scope, so the OpenAPI roots and their path fragments are governed.
+    assert is_checked("api/control-plane/openapi.yaml")
+    assert is_checked("api/data-plane/paths/board.yaml")
+
+
+def test_api_conventions_oracle_plugin_fixtures_and_examples_are_checked():
+    # R-23: examples stay in scope (they are small); conventions, oracle, plugin and rule
+    # fixtures are hand-written and governed like any other source.
+    assert is_checked("api/CONVENTIONS.md")
+    assert is_checked("api/permissions.yaml")
+    assert is_checked("api/redocly/plugins/kroker.js")
+    assert is_checked("api/redocly/tests/fixtures/permission-required/bad.yaml")
+    assert is_checked("api/examples/control-plane/identity/operation.case.yaml")
+
+
+def test_kroker_api_generated_dtos_are_exempt_including_nested_modules():
+    # R-23: src/kroker_api/* is generated pydantic DTOs, exempt at every depth.
+    assert not is_checked("src/kroker_api/__init__.py")
+    assert not is_checked("src/kroker_api/control_plane/identity.py")
+    assert not is_checked("src/kroker_api/agent_gateway/models.py")
+
+
+def test_dashboard_generated_api_client_is_exempt_at_every_depth():
+    # R-23: interfaces/dashboard/frontend/src/api/generated/* is generated, exempt at any depth.
+    assert not is_checked(
+        "interfaces/dashboard/frontend/src/api/generated/control-plane/schema.d.ts"
+    )
+    assert not is_checked("interfaces/dashboard/frontend/src/api/generated/control-plane/client.ts")
+    assert not is_checked("interfaces/dashboard/frontend/src/api/generated/data-plane/schema.d.ts")
+    assert not is_checked("interfaces/dashboard/frontend/src/api/generated/msw/handlers.ts")
+    assert not is_checked("interfaces/dashboard/frontend/src/api/generated/msw/coverage.test.ts")
+
+
+# --- T004 chaos: where the scope change could go wrong. ---
+# Each guard is paired with an assertion that only holds once the change lands,
+# so a guard cannot pass vacuously against the unextended scope.
+
+_DASH = "interfaces/dashboard/frontend/src/api"
+
+
+def test_api_prefix_matches_only_at_the_start_of_the_path():
+    # R-23: "api/" is a prefix, not a substring; look-alikes and nested api/ dirs stay out.
+    assert is_checked("api/x.yaml")
+    assert not is_checked("apis/x.yaml")
+    assert not is_checked("openapi/x.yaml")
+    assert not is_checked("tools/api/x.py")
+
+
+def test_hand_written_dashboard_api_layer_stays_checked():
+    # R-23: only generated/ is exempt; the hand-written layer beside it is governed.
+    assert not is_checked(f"{_DASH}/generated/control-plane/client.ts")
+    for name in ("client.ts", "errors.ts", "poll.ts", "board.api.ts"):
+        assert is_checked(f"{_DASH}/{name}"), name
+
+
+def test_dashboard_exemption_does_not_leak_to_neighbouring_trees():
+    # R-23: the exemption is anchored to the dashboard workspace and to src/api/generated.
+    assert not is_checked(f"{_DASH}/generated/x.ts")
+    assert is_checked("src/api/client.py")
+    assert is_checked("src/api/generated/x.py")
+    assert is_checked("interfaces/ui/src/api/client.ts")
+    assert is_checked("interfaces/ui/src/api/generated/x.ts")
+    assert is_checked("interfaces/dashboard/frontend/src/generated/x.ts")
+    assert is_checked("interfaces/dashboard/frontend/api/generated/x.ts")
+
+
+def test_generated_exemption_needs_the_exact_generated_segment():
+    # R-23: "generated" elsewhere in the path (or as a prefix of a segment) is not exempt.
+    assert not is_checked(f"{_DASH}/generated/x.ts")
+    assert is_checked(f"{_DASH}/generated-helpers/x.ts")
+    assert is_checked("interfaces/dashboard/frontend/src/generated/api/x.ts")
+    assert is_checked(f"{_DASH}/generatedx/x.ts")
+    assert is_checked(f"{_DASH}/client.generated.ts")
+
+
+def test_kroker_api_exemption_needs_the_package_directory_segment():
+    # R-23: the exemption is "src/kroker_api/*"; a same-prefixed file or package is governed.
+    assert not is_checked("src/kroker_api/x.py")
+    assert is_checked("src/kroker_api.py")
+    assert is_checked("src/kroker_api_tests/x.py")
+    assert is_checked("src/kroker_apix/x.py")
+    assert is_checked("src/sdlc/kroker_api/x.py")
+    assert is_checked("tests/kroker_api/test_x.py")
+
+
+def test_generators_of_the_exempt_output_stay_governed():
+    # R-23: the code that produces exempt output is itself under the ceiling.
+    assert not is_checked("src/kroker_api/control_plane/identity.py")
+    assert is_checked("tests/contracts/test_codegen.py")
+    assert is_checked("scripts/contracts/codegen.py")
+
+
+def test_exemption_wins_over_the_api_prefix():
+    # R-23 + existing patterns: a path in api/ under node_modules or a lock file is exempt.
+    assert is_checked("api/x.yaml")
+    assert not is_checked("api/node_modules/x/index.js")
+    assert not is_checked("api/package-lock.json")
+    assert not is_checked("api/dist/bundle.js")

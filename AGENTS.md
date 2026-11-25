@@ -130,10 +130,12 @@ monsters, not a design guide.
 `.file-size-baseline.json` records pre-existing oversized files. Baselined
 files may shrink, never grow; entries delete themselves automatically once a
 file drops under 1000 lines. The ceiling covers authored code and living
-documentation (`src/`, `tests/`, `scripts/`, `interfaces/`, `agents/`,
+documentation (`src/`, `tests/`, `scripts/`, `interfaces/`, `api/`, `agents/`,
 `crew/`, `blueprints/`, `policy/`, `docs/`, root `*.md`). Historical records
 (`docs/superpowers/`), verbatim exports (`records/`), vendored data
-(`benchmarks/`, fixture schemas), and generated artifacts are exempt.
+(`benchmarks/`, fixture schemas), and generated artifacts are exempt, the
+generated contract code included (`src/kroker_api/` and the dashboard's
+`src/api/generated/`), which drift checks hold instead.
 `scripts/check_file_size.py` is the authority.
 
 ## Who may change what
