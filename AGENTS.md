@@ -185,5 +185,7 @@ Rule: **you touched a stage, you move it.**
 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
+shell commands, and other important information, read the current plan:
+`docs/roadmap/p7-delivery.md`; for phase-2 work (contracts and toolchain),
+`.specify/specs/027-p7-console/plan.md`
 <!-- SPECKIT END -->

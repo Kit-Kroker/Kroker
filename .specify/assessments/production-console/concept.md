@@ -189,6 +189,10 @@ contains every content route and the control-plane contract none.
 Decision-card text is authored by the workflow (ARCHITECTURE §8) and may quote
 content. Cards therefore carry a class-B *lead* and facts the workflow chose to
 publish, and link to class-A detail through the gateway.
+Model-written chat messages and retro-pass proposals follow the same rule: class
+B, text the workflow chose to publish, at most 4,000 characters per field, with
+customer content linked rather than embedded (owner ruling D1 at P7 gate 2,
+2026-11-25; spec 027-p7-console FR-CHT-012, FR-DEC-045).
 
 ### 6.4 Trust zones — the second axis
 
