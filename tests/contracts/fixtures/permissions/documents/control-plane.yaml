@@ -1,0 +1,41 @@
+openapi: 3.1.0
+x-kroker-permission: nowhere.read      # the document's own key: not an operation's
+paths:
+  /projects:
+    get:
+      operationId: projects_listProjects
+      x-kroker-permission: project.read
+  /company:
+    patch:
+      operationId: company_updateCompany
+      x-kroker-permission: company.update
+    get:                                # no operationId: still an operation
+      x-kroker-permission: project.read
+    x-kroker-permission: nowhere.read    # the path item's own key: not an operation's
+  /members:
+    post:
+      operationId: members_inviteMember
+      x-kroker-permission: member.manage
+  /audit:
+    get:
+      operationId: audit_listEvents
+      x-kroker-permission: audit.read
+  /agent-access/sessions:
+    post:
+      operationId: agentAccess_createSession
+      x-kroker-permission: agentsession.create
+  /me/preferences:
+    get:
+      operationId: people_getPreferences
+      x-kroker-permission: self
+  /health/planes:
+    get:
+      operationId: health_getPlanes
+      security: []
+      x-kroker-public: true
+      x-kroker-permission: public
+components:
+  schemas:
+    Holder:
+      type: object
+      x-kroker-permission: nowhere.read    # nested: not an operation's

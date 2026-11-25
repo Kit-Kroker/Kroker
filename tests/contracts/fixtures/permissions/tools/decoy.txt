@@ -1,0 +1,1 @@
+x-kroker-permission: nowhere.read

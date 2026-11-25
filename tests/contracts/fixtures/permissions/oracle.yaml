@@ -1,0 +1,144 @@
+# A stand-in permission oracle: the table in spec/spec-identity.md as data.
+roles:
+- id: owner
+  name: Owner
+- id: tech_lead
+  name: Tech lead
+- id: product_owner
+  name: Product owner
+- id: developer
+  name: Developer
+- id: designer
+  name: Designer
+- id: qa
+  name: QA
+- id: viewer
+  name: Viewer
+permissions:
+  project.read:
+    what: see the project
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: allow
+      developer: allow
+      designer: allow
+      qa: allow
+      viewer: allow
+  company.update:
+    what: company name and company-level settings
+    roles:
+      owner: company_owner
+      tech_lead: deny
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  work.cancel:
+    what: cancel a run
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: own
+      developer: own
+      designer: own
+      qa: own
+      viewer: deny
+  work.pull:
+    what: pull a task to local, push back, release
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: allow
+      designer: deny
+      qa: deny
+      viewer: deny
+  member.manage:
+    what: invite, change role, remove
+    roles:
+      owner: allow
+      tech_lead: not_owner
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  audit.read:
+    what: read the audit log
+    roles:
+      owner: allow
+      tech_lead: own
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  brain.write:
+    what: edit documents in spaces open to people
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: allow
+      developer: allow
+      designer: allow
+      qa: allow
+      viewer: deny
+  brain.revert:
+    what: revert an edit (unprotected spaces)
+    roles:
+      owner: allow
+      tech_lead: unprotected
+      product_owner: unprotected
+      developer: unprotected
+      designer: unprotected
+      qa: unprotected
+      viewer: deny
+  agent.edit:
+    what: same split as pipelines, for agents
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: allow
+      designer: deny
+      qa: deny
+      viewer: deny
+  agent.measure:
+    what: same split as pipelines, for agents
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: allow
+      designer: deny
+      qa: deny
+      viewer: deny
+  agent.publish:
+    what: same split as pipelines, for agents
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  agentsession.create:
+    what: connect an agent for me / for the project
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: self
+      developer: self
+      designer: self
+      qa: self
+      viewer: deny
+pseudo_permissions:
+  self:
+    what: any authenticated person acting on their own data. No role is consulted.
+  public:
+    what: 'no authentication. The operation carries `x-kroker-public: true`.'
+  dataplane.ingest:
+    what: the data-plane principal calling the outbound ingest API.

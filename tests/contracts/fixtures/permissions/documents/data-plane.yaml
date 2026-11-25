@@ -1,0 +1,26 @@
+openapi: 3.1.0
+paths:
+  /brain/{space_id}/documents:
+    put:
+      operationId: brain_writeDocument
+      x-kroker-permission: brain.write
+  /brain/{space_id}/revert:
+    post:
+      operationId: brain_revertDocument
+      x-kroker-permission: brain.revert
+  /agents/{agent_id}:
+    put:
+      operationId: agents_updateAgent
+      x-kroker-permission: agent.edit
+  /agents/{agent_id}/measure:
+    post:
+      operationId: agents_measureAgent
+      x-kroker-permission: agent.measure
+  /agents/{agent_id}/publish:
+    post:
+      operationId: agents_publishAgent
+      x-kroker-permission: agent.publish
+  /runs/{run_id}/cancel:
+    post:
+      operationId: runs_cancelRun
+      x-kroker-permission: work.cancel

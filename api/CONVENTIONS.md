@@ -106,7 +106,7 @@ never rename or add a path file without changing the root too.**
 
 | Extension | Means | Enforced by |
 |---|---|---|
-| `x-kroker-permission: <permission>` | the permission the principal needs; it exists in `api/permissions.yaml` | lint `kroker/permission-required`; the oracle check |
+| `x-kroker-permission: <permission>` | the permission the principal needs — on an operation, and on every agent-gateway tool; it exists in `api/permissions.yaml` | lint `kroker/permission-required`; the oracle check (`scripts/contracts/permissions.py`: existence, and no permission left unused) |
 | `x-kroker-capability: <capability>` | Enterprise-gated; `404` when the capability is off | lint `kroker/capability-404` |
 | `x-kroker-principal: person` | person principals only; a documented `403` with `code: not_a_person` | lint `kroker/person-only` |
 | `x-kroker-starts-work: true` | starts work that outlives the request; takes `Idempotency-Key` and documents `409` | lint `kroker/starts-work-idempotency` |
@@ -127,7 +127,10 @@ never rename or add a path file without changing the root too.**
   `connection.bind`, …). The role → permission matrix is frozen in
   `api/permissions.yaml` (R-11): an **oracle for tests**, not served by any
   API. Roles → permission sets live in code, tested equal to the oracle; the
-  contract only names the required permission.
+  contract only names the required permission. Every operation and every
+  agent-gateway tool names exactly one; a tool call is intersected with the
+  permissions of the person it acts for, so a tool without a permission is a
+  contract error.
 - Seven Community roles: Owner (also company-wide), Tech lead, Product
   owner, Developer, Designer, QA, Viewer. Agent permission roles:
   researcher, builder, reviewer, auditor, coordinator — one per session,

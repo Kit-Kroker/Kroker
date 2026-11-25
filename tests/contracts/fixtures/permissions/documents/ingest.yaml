@@ -1,0 +1,6 @@
+openapi: 3.1.0
+paths:
+  /hints:
+    post:
+      operationId: hints_ingestHint
+      x-kroker-permission: dataplane.ingest

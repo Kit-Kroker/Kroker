@@ -13,6 +13,7 @@ description: What the tool does and what it may not do.
 x-kroker-zone: agent        # every tool writes the agent zone only; never system
 x-kroker-roles: [researcher, builder, reviewer, auditor, coordinator]
 x-kroker-quota: read        # quota class counted by the gateway ("wait" on exhaustion)
+x-kroker-permission: brain.read   # one permission of api/permissions.yaml; the call is checked against the person it acts for
 input:                      # JSON Schema 2020-12 for the MCP tool input
   type: object
 output:                     # JSON Schema 2020-12 for the tool result payload
@@ -22,6 +23,13 @@ output:                     # JSON Schema 2020-12 for the tool result payload
 Reuse the shared component schemas where a tool touches a shared object
 (`Principal`, `ProjectRef`, …) by relative `$ref` into
 `../control-plane/components/schemas/…` — one source of truth per schema.
+
+**Every tool names exactly one permission of `api/permissions.yaml` in
+`x-kroker-permission` (R-11).** A tool call is intersected with the
+permissions of the person it acts for (FR-GW-004, FR-GW-006), so a tool
+without one has nothing to check against. `scripts/contracts/permissions.py`
+checks that every tool's permission exists in the oracle and that no
+permission of the oracle goes undeclared.
 
 **Zone rule (concept.md §6.4):** no tool maps to a system-zone write. System
 zone holds task/criterion verdicts, gate verdicts, the Lab registry

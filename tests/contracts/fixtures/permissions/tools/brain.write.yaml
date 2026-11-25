@@ -1,0 +1,11 @@
+name: brain.write
+title: A stand-in tool
+description: What the tool does and what it may not do.
+x-kroker-zone: agent
+x-kroker-roles: [researcher, builder]
+x-kroker-quota: read
+x-kroker-permission: brain.write
+input:
+  type: object
+output:
+  type: object
