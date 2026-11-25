@@ -1,0 +1,6 @@
+# agent-access — path items are written in phase 5.
+/agent-connections: {}
+/agent-connections/{session_id}: {}
+/projects/{project_id}/quotas: {}
+/brain/spaces: {}
+/brain/spaces/{space_id}: {}

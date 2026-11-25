@@ -1,0 +1,15 @@
+# agents — path items are written in phase 5.
+/agents: {}
+/agents/{agent_id}: {}
+/agents/{agent_id}/config: {}
+/agents/{agent_id}/draft: {}
+/agents/{agent_id}/draft/measure: {}
+/agents/{agent_id}/versions: {}
+/agents/{agent_id}/live: {}
+/agents/{agent_id}/publish: {}
+/agents/{agent_id}/dry-run: {}
+/harnesses: {}
+/harnesses/{harness_id}/install: {}
+/builder/sessions: {}
+/builder/sessions/{session_id}/messages: {}
+/builder/sessions/{session_id}: {}

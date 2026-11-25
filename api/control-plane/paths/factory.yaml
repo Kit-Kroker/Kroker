@@ -1,0 +1,21 @@
+# factory — path items are written in phase 5.
+/pipelines: {}
+/pipelines/{pipeline_id}: {}
+/pipelines/{pipeline_id}/draft: {}
+/pipelines/{pipeline_id}/draft/measure: {}
+/measurements/{run_id}: {}
+/pipelines/{pipeline_id}/publish: {}
+/pipelines/{pipeline_id}/versions: {}
+/pipelines/{pipeline_id}/versions/{version_id}: {}
+/pipelines/{pipeline_id}/live: {}
+/graphs/catalog: {}
+/graphs/shipped: {}
+/graphs/parse: {}
+/graphs/serialize: {}
+/graphs/validate: {}
+/graphs: {}
+/graphs/{sha}: {}
+/compare: {}
+/interfaces: {}
+/benchmarks: {}
+/benchmarks/{run_id}/score: {}

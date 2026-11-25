@@ -1,0 +1,9 @@
+# decisions — path items are written in phase 5.
+/decisions: {}
+/decisions/{decision_id}: {}
+/decisions/{decision_id}/answer: {}
+/proposals: {}
+/proposals/{proposal_id}: {}
+/proposals/{proposal_id}/measure: {}
+/proposals/{proposal_id}/apply: {}
+/proposals/{proposal_id}/dismiss: {}

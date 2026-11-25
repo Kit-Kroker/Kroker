@@ -1,0 +1,7 @@
+# automations — path items are written in phase 5.
+/automations: {}
+/automation-templates: {}
+/automations/{automation_id}: {}
+/automations/{automation_id}/enabled: {}
+/automations/{automation_id}/go-live: {}
+/automations/{automation_id}/runs: {}

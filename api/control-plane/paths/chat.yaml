@@ -1,0 +1,7 @@
+# chat — path items are written in phase 5.
+/chat/threads: {}
+/chat/threads/{thread_id}: {}
+/chat/threads/{thread_id}/messages: {}
+/chat/threads/{thread_id}/cards/{card_id}/confirm: {}
+/chat/threads/{thread_id}/cards/{card_id}/cancel: {}
+/chat/threads/{thread_id}/participants/{user_id}: {}

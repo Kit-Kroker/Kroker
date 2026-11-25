@@ -1,0 +1,4 @@
+# lab — path items are written in phase 5.
+/lab/rules/draft: {}
+/lab/rules/publish: {}
+/lab/experiments/{experiment_id}/draft: {}

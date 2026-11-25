@@ -1,0 +1,10 @@
+# identity — path items are written in phase 5.
+/me: {}
+/me/preferences: {}
+/me/pats: {}
+/me/pats/{pat_id}: {}
+/auth/login: {}
+/auth/callback: {}
+/auth/logout: {}
+/bootstrap/owner: {}
+/gateway-tokens: {}

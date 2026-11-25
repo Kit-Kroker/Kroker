@@ -1,0 +1,9 @@
+# connections — path items are written in phase 5.
+/connections: {}
+/connections/{connection_id}: {}
+/projects/{project_id}/bindings: {}
+/projects/{project_id}/agent-access: {}
+/models: {}
+/models/providers: {}
+/models/routing: {}
+/budgets: {}

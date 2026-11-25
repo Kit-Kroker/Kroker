@@ -12,6 +12,12 @@ info:
     `paths/<domain>.yaml`. Content classes per concept.md §6.3; class-A
     content is never served here — the browser reads it from the data-plane
     gateway.
+
+    One run resource, `/runs` (CR-01). Lab reads are data-plane operations;
+    this plane keeps only Lab drafts and the decisions a person makes (CR-04).
+  license:
+    name: Apache License 2.0
+    identifier: Apache-2.0
   contact:
     name: Kroker
     url: https://github.com/kit-kroker/Kroker
@@ -22,39 +28,41 @@ security:
   - patBearer: []
 tags:
   - name: identity
-    description: Sessions, me, personal access tokens, bootstrap (M1, E-94)
+    description: Sessions, me, preferences, personal access tokens, bootstrap, gateway tokens (M1, E-94)
   - name: projects
-    description: Company, projects, members, roles, "Who decides" (M1, E-93)
+    description: Company, people, projects, members, roles, "Who decides" (M1, E-93)
   - name: capabilities
-    description: Edition, flags and limits the SPA renders from (v14 §16.4)
+    description: Capabilities, licence upload and plane health; the SPA renders from these (v14 §16.4)
   - name: audit
     description: Append-only audit log (class D)
   - name: decisions
-    description: Pending decisions routed to roles, first answer wins (E-96)
+    description: Pending decisions routed to roles, first answer wins (E-96); proposals (FR-DEC-040 to FR-DEC-044)
   - name: work
-    description: Work items and runs with provenance (E-97); parity fleet routes
+    description: Runs with provenance, one resource (E-97); parity fleet routes; task pull, push and release
   - name: chat
     description: Threads, messages, cards; confirm executes as the person (E-98)
   - name: events
     description: SSE stream over run event hints (ADR-31)
   - name: factory
-    description: Pipeline definitions, draft → measure → publish (E-102, E-104)
+    description: Pipeline definitions, draft to measure to publish (E-102, E-104); graphs, compare, interfaces, benchmarks
   - name: agents
-    description: Agent definitions, layered config, harness catalogue (E-103, E-106, E-107)
+    description: Agent definitions, layered config, harness catalogue, builder sessions (E-103, E-106, E-107)
   - name: lab
-    description: Lab registry reads and management; lifecycle transitions are system-zone (ADR-35)
+    description: Lab writes only, rules draft and publish and experiment to draft (CR-04); Lab reads are data plane; lifecycle transitions are system-zone (ADR-35)
   - name: automations
-    description: Trigger, action, run-as, budget owner; shadow → live (E-109)
+    description: Trigger, action, run-as, budget owner; shadow to live (E-109); templates
   - name: connections
-    description: Integrations, bindings, agent access, model routing (E-108)
-  - name: gateway
-    description: Agent connections, quotas, Brain space settings (M6, class C/D)
+    description: Integrations, bindings, agent access, models, routing, budgets (E-108)
+  - name: agent-access
+    description: Agent connections, quota settings, Brain space settings (M6, class C/D). Named agent-access, not gateway (CR-23)
   - name: metrics
-    description: Runs, decision wait time, per project and source (E-99)
+    description: KPIs, closed runs, run time, by source, chain vs swarm, decision waits (E-99)
 paths:
   # identity — paths/identity.yaml
   /me:
     $ref: './paths/identity.yaml#/~1me'
+  /me/preferences:
+    $ref: './paths/identity.yaml#/~1me~1preferences'
   /me/pats:
     $ref: './paths/identity.yaml#/~1me~1pats'
   /me/pats/{pat_id}:
@@ -67,9 +75,13 @@ paths:
     $ref: './paths/identity.yaml#/~1auth~1logout'
   /bootstrap/owner:
     $ref: './paths/identity.yaml#/~1bootstrap~1owner'
+  /gateway-tokens:
+    $ref: './paths/identity.yaml#/~1gateway-tokens'
   # projects — paths/projects.yaml
   /company:
     $ref: './paths/projects.yaml#/~1company'
+  /people:
+    $ref: './paths/projects.yaml#/~1people'
   /projects:
     $ref: './paths/projects.yaml#/~1projects'
   /projects/{project_id}:
@@ -83,6 +95,10 @@ paths:
   # capabilities — paths/capabilities.yaml
   /capabilities:
     $ref: './paths/capabilities.yaml#/~1capabilities'
+  /license:
+    $ref: './paths/capabilities.yaml#/~1license'
+  /health/planes:
+    $ref: './paths/capabilities.yaml#/~1health~1planes'
   # audit — paths/audit.yaml
   /audit:
     $ref: './paths/audit.yaml#/~1audit'
@@ -93,15 +109,37 @@ paths:
     $ref: './paths/decisions.yaml#/~1decisions~1{decision_id}'
   /decisions/{decision_id}/answer:
     $ref: './paths/decisions.yaml#/~1decisions~1{decision_id}~1answer'
+  /proposals:
+    $ref: './paths/decisions.yaml#/~1proposals'
+  /proposals/{proposal_id}:
+    $ref: './paths/decisions.yaml#/~1proposals~1{proposal_id}'
+  /proposals/{proposal_id}/measure:
+    $ref: './paths/decisions.yaml#/~1proposals~1{proposal_id}~1measure'
+  /proposals/{proposal_id}/apply:
+    $ref: './paths/decisions.yaml#/~1proposals~1{proposal_id}~1apply'
+  /proposals/{proposal_id}/dismiss:
+    $ref: './paths/decisions.yaml#/~1proposals~1{proposal_id}~1dismiss'
   # work — paths/work.yaml
-  /work-items:
-    $ref: './paths/work.yaml#/~1work-items'
-  /work-items/{work_item_id}:
-    $ref: './paths/work.yaml#/~1work-items~1{work_item_id}'
   /runs:
     $ref: './paths/work.yaml#/~1runs'
+  /runs/counters:
+    $ref: './paths/work.yaml#/~1runs~1counters'
   /runs/{run_id}:
     $ref: './paths/work.yaml#/~1runs~1{run_id}'
+  /runs/{run_id}/graph:
+    $ref: './paths/work.yaml#/~1runs~1{run_id}~1graph'
+  /runs/{run_id}/decisions:
+    $ref: './paths/work.yaml#/~1runs~1{run_id}~1decisions'
+  /runs/{run_id}/steer:
+    $ref: './paths/work.yaml#/~1runs~1{run_id}~1steer'
+  /runs/{run_id}/cancel:
+    $ref: './paths/work.yaml#/~1runs~1{run_id}~1cancel'
+  /runs/{run_id}/tasks/{task_id}/pull:
+    $ref: './paths/work.yaml#/~1runs~1{run_id}~1tasks~1{task_id}~1pull'
+  /runs/{run_id}/tasks/{task_id}/push:
+    $ref: './paths/work.yaml#/~1runs~1{run_id}~1tasks~1{task_id}~1push'
+  /runs/{run_id}/tasks/{task_id}/release:
+    $ref: './paths/work.yaml#/~1runs~1{run_id}~1tasks~1{task_id}~1release'
   # chat — paths/chat.yaml
   /chat/threads:
     $ref: './paths/chat.yaml#/~1chat~1threads'
@@ -111,6 +149,10 @@ paths:
     $ref: './paths/chat.yaml#/~1chat~1threads~1{thread_id}~1messages'
   /chat/threads/{thread_id}/cards/{card_id}/confirm:
     $ref: './paths/chat.yaml#/~1chat~1threads~1{thread_id}~1cards~1{card_id}~1confirm'
+  /chat/threads/{thread_id}/cards/{card_id}/cancel:
+    $ref: './paths/chat.yaml#/~1chat~1threads~1{thread_id}~1cards~1{card_id}~1cancel'
+  /chat/threads/{thread_id}/participants/{user_id}:
+    $ref: './paths/chat.yaml#/~1chat~1threads~1{thread_id}~1participants~1{user_id}'
   # events — paths/events.yaml
   /events:
     $ref: './paths/events.yaml#/~1events'
@@ -121,18 +163,40 @@ paths:
     $ref: './paths/factory.yaml#/~1pipelines~1{pipeline_id}'
   /pipelines/{pipeline_id}/draft:
     $ref: './paths/factory.yaml#/~1pipelines~1{pipeline_id}~1draft'
+  /pipelines/{pipeline_id}/draft/measure:
+    $ref: './paths/factory.yaml#/~1pipelines~1{pipeline_id}~1draft~1measure'
+  /measurements/{run_id}:
+    $ref: './paths/factory.yaml#/~1measurements~1{run_id}'
+  /pipelines/{pipeline_id}/publish:
+    $ref: './paths/factory.yaml#/~1pipelines~1{pipeline_id}~1publish'
   /pipelines/{pipeline_id}/versions:
     $ref: './paths/factory.yaml#/~1pipelines~1{pipeline_id}~1versions'
   /pipelines/{pipeline_id}/versions/{version_id}:
     $ref: './paths/factory.yaml#/~1pipelines~1{pipeline_id}~1versions~1{version_id}'
   /pipelines/{pipeline_id}/live:
     $ref: './paths/factory.yaml#/~1pipelines~1{pipeline_id}~1live'
-  /pipelines/{pipeline_id}/measurements:
-    $ref: './paths/factory.yaml#/~1pipelines~1{pipeline_id}~1measurements'
-  /measurements/{measurement_id}:
-    $ref: './paths/factory.yaml#/~1measurements~1{measurement_id}'
-  /pipelines/{pipeline_id}/publish:
-    $ref: './paths/factory.yaml#/~1pipelines~1{pipeline_id}~1publish'
+  /graphs/catalog:
+    $ref: './paths/factory.yaml#/~1graphs~1catalog'
+  /graphs/shipped:
+    $ref: './paths/factory.yaml#/~1graphs~1shipped'
+  /graphs/parse:
+    $ref: './paths/factory.yaml#/~1graphs~1parse'
+  /graphs/serialize:
+    $ref: './paths/factory.yaml#/~1graphs~1serialize'
+  /graphs/validate:
+    $ref: './paths/factory.yaml#/~1graphs~1validate'
+  /graphs:
+    $ref: './paths/factory.yaml#/~1graphs'
+  /graphs/{sha}:
+    $ref: './paths/factory.yaml#/~1graphs~1{sha}'
+  /compare:
+    $ref: './paths/factory.yaml#/~1compare'
+  /interfaces:
+    $ref: './paths/factory.yaml#/~1interfaces'
+  /benchmarks:
+    $ref: './paths/factory.yaml#/~1benchmarks'
+  /benchmarks/{run_id}/score:
+    $ref: './paths/factory.yaml#/~1benchmarks~1{run_id}~1score'
   # agents — paths/agents.yaml
   /agents:
     $ref: './paths/agents.yaml#/~1agents'
@@ -142,6 +206,8 @@ paths:
     $ref: './paths/agents.yaml#/~1agents~1{agent_id}~1config'
   /agents/{agent_id}/draft:
     $ref: './paths/agents.yaml#/~1agents~1{agent_id}~1draft'
+  /agents/{agent_id}/draft/measure:
+    $ref: './paths/agents.yaml#/~1agents~1{agent_id}~1draft~1measure'
   /agents/{agent_id}/versions:
     $ref: './paths/agents.yaml#/~1agents~1{agent_id}~1versions'
   /agents/{agent_id}/live:
@@ -154,22 +220,30 @@ paths:
     $ref: './paths/agents.yaml#/~1harnesses'
   /harnesses/{harness_id}/install:
     $ref: './paths/agents.yaml#/~1harnesses~1{harness_id}~1install'
+  /builder/sessions:
+    $ref: './paths/agents.yaml#/~1builder~1sessions'
+  /builder/sessions/{session_id}/messages:
+    $ref: './paths/agents.yaml#/~1builder~1sessions~1{session_id}~1messages'
+  /builder/sessions/{session_id}:
+    $ref: './paths/agents.yaml#/~1builder~1sessions~1{session_id}'
   # lab — paths/lab.yaml
-  /lab/case-sets:
-    $ref: './paths/lab.yaml#/~1lab~1case-sets'
-  /lab/experiments:
-    $ref: './paths/lab.yaml#/~1lab~1experiments'
-  /lab/experiments/{experiment_id}:
-    $ref: './paths/lab.yaml#/~1lab~1experiments~1{experiment_id}'
-  /lab/finalists:
-    $ref: './paths/lab.yaml#/~1lab~1finalists'
+  /lab/rules/draft:
+    $ref: './paths/lab.yaml#/~1lab~1rules~1draft'
+  /lab/rules/publish:
+    $ref: './paths/lab.yaml#/~1lab~1rules~1publish'
+  /lab/experiments/{experiment_id}/draft:
+    $ref: './paths/lab.yaml#/~1lab~1experiments~1{experiment_id}~1draft'
   # automations — paths/automations.yaml
   /automations:
     $ref: './paths/automations.yaml#/~1automations'
+  /automation-templates:
+    $ref: './paths/automations.yaml#/~1automation-templates'
   /automations/{automation_id}:
     $ref: './paths/automations.yaml#/~1automations~1{automation_id}'
-  /automations/{automation_id}/state:
-    $ref: './paths/automations.yaml#/~1automations~1{automation_id}~1state'
+  /automations/{automation_id}/enabled:
+    $ref: './paths/automations.yaml#/~1automations~1{automation_id}~1enabled'
+  /automations/{automation_id}/go-live:
+    $ref: './paths/automations.yaml#/~1automations~1{automation_id}~1go-live'
   /automations/{automation_id}/runs:
     $ref: './paths/automations.yaml#/~1automations~1{automation_id}~1runs'
   # connections — paths/connections.yaml
@@ -183,22 +257,34 @@ paths:
     $ref: './paths/connections.yaml#/~1projects~1{project_id}~1agent-access'
   /models:
     $ref: './paths/connections.yaml#/~1models'
+  /models/providers:
+    $ref: './paths/connections.yaml#/~1models~1providers'
   /models/routing:
     $ref: './paths/connections.yaml#/~1models~1routing'
-  # gateway — paths/gateway.yaml
+  /budgets:
+    $ref: './paths/connections.yaml#/~1budgets'
+  # agent-access — paths/agent-access.yaml
   /agent-connections:
-    $ref: './paths/gateway.yaml#/~1agent-connections'
+    $ref: './paths/agent-access.yaml#/~1agent-connections'
   /agent-connections/{session_id}:
-    $ref: './paths/gateway.yaml#/~1agent-connections~1{session_id}'
-  /quotas:
-    $ref: './paths/gateway.yaml#/~1quotas'
+    $ref: './paths/agent-access.yaml#/~1agent-connections~1{session_id}'
+  /projects/{project_id}/quotas:
+    $ref: './paths/agent-access.yaml#/~1projects~1{project_id}~1quotas'
   /brain/spaces:
-    $ref: './paths/gateway.yaml#/~1brain~1spaces'
+    $ref: './paths/agent-access.yaml#/~1brain~1spaces'
   /brain/spaces/{space_id}:
-    $ref: './paths/gateway.yaml#/~1brain~1spaces~1{space_id}'
+    $ref: './paths/agent-access.yaml#/~1brain~1spaces~1{space_id}'
   # metrics — paths/metrics.yaml
-  /metrics/runs:
-    $ref: './paths/metrics.yaml#/~1metrics~1runs'
+  /metrics/kpis:
+    $ref: './paths/metrics.yaml#/~1metrics~1kpis'
+  /metrics/closed-runs:
+    $ref: './paths/metrics.yaml#/~1metrics~1closed-runs'
+  /metrics/run-time:
+    $ref: './paths/metrics.yaml#/~1metrics~1run-time'
+  /metrics/by-source:
+    $ref: './paths/metrics.yaml#/~1metrics~1by-source'
+  /metrics/chain-vs-swarm:
+    $ref: './paths/metrics.yaml#/~1metrics~1chain-vs-swarm'
   /metrics/decisions:
     $ref: './paths/metrics.yaml#/~1metrics~1decisions'
 components:
@@ -207,13 +293,19 @@ components:
       type: apiKey
       in: cookie
       name: kroker_session
-      description: HttpOnly, Secure, SameSite=Lax session from the OIDC PKCE flow (concept.md §10.1).
+      description: >-
+        HttpOnly, Secure, SameSite=Lax session from the OIDC PKCE flow
+        (concept.md §10.1). Under this scheme every unsafe method (POST, PUT,
+        PATCH, DELETE) must also carry the CSRF header `X-CSRF-Token`
+        (CR-20, FR-ID-001); a write without a valid token is refused with
+        403. No token is stored in browser JavaScript.
     patBearer:
       type: http
       scheme: bearer
       description: Personal access token for the CLI and MCP clients (concept.md §10.2).
 x-kroker-notes: >-
-  Path items live one level deep per resource; a domain needing a sub-path
-  not listed here reports it to the orchestrator instead of editing the
-  root. Parity routes from today's dashboard carry
-  `x-kroker-parity: <today's route>` so M0's parity job can check coverage.
+  Every path item lives in its domain's `paths/<domain>.yaml`; a domain
+  needing a path not listed here reports it to the orchestrator instead of
+  editing the root. Parity routes from today's dashboard carry
+  `x-kroker-parity: <today's route>`, and the parity check asserts that each
+  old route appears exactly once (R-21).

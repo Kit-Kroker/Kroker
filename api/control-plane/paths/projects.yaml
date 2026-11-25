@@ -1,0 +1,8 @@
+# projects — path items are written in phase 5.
+/company: {}
+/people: {}
+/projects: {}
+/projects/{project_id}: {}
+/projects/{project_id}/members: {}
+/projects/{project_id}/members/{member_id}: {}
+/projects/{project_id}/deciders: {}

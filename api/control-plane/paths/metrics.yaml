@@ -1,0 +1,7 @@
+# metrics — path items are written in phase 5.
+/metrics/kpis: {}
+/metrics/closed-runs: {}
+/metrics/run-time: {}
+/metrics/by-source: {}
+/metrics/chain-vs-swarm: {}
+/metrics/decisions: {}
