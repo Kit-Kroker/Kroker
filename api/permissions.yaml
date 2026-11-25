@@ -1,0 +1,422 @@
+# The permission oracle (research R-11; gate-2 ruling D2).
+#
+# The role -> permission matrix of spec-identity.md, "Permission matrix"
+# (FR-ID-031), frozen as data. It is an ORACLE FOR TESTS and no API serves
+# it:
+#
+# - every `x-kroker-permission` on an operation or a tool names a permission
+#   or a pseudo-permission defined here, and every one defined here is used;
+# - the server's role -> permission sets (BE-4 `ROLE_PERMISSIONS`) and the
+#   generated matrix test (QA-2) are held equal to this file;
+# - scripts/contracts/permissions.py compares every cell with the spec's
+#   table, so a change is made to the table and to this file together.
+#   After gate 2 that change is a change request.
+#
+# A cell is one of:
+#   allow           allowed (the spec's solid dot)
+#   deny            refused (the spec's dash)
+#   own             allowed for the caller's own object only
+#   not_owner       allowed for every member except an Owner
+#   unprotected     allowed in Brain spaces that are not protected
+#   company_owner   a company operation: the company Owner only
+#   self            allowed for the caller themself, never on behalf of the
+#                   project (the spec's split cell "allowed / refused")
+# Any cell other than `deny` means allowed, with the named limit.
+
+roles:
+  - id: owner
+    name: Owner
+  - id: tech_lead
+    name: Tech lead
+  - id: product_owner
+    name: Product owner
+  - id: developer
+    name: Developer
+  - id: designer
+    name: Designer
+  - id: qa
+    name: QA
+  - id: viewer
+    name: Viewer
+
+permissions:
+  project.read:
+    what: see the project, its work, chats (by visibility), decisions, artifacts, metrics, Brain, Lab
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: allow
+      developer: allow
+      designer: allow
+      qa: allow
+      viewer: allow
+  company.update:
+    what: company name and company-level settings
+    roles:
+      owner: company_owner
+      tech_lead: deny
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  project.create:
+    what: create a project
+    roles:
+      owner: company_owner
+      tech_lead: deny
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  project.update:
+    what: name, goal, colour, description
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  member.manage:
+    what: invite, change role, remove
+    roles:
+      owner: allow
+      tech_lead: not_owner
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  deciders.update:
+    what: edit "Who decides"
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  audit.read:
+    what: read the audit log
+    roles:
+      owner: allow
+      tech_lead: own
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  work.start:
+    what: start a chain or a swarm; confirm "Queue work"
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: allow
+      developer: allow
+      designer: allow
+      qa: allow
+      viewer: deny
+  work.steer:
+    what: steer a run or a swarm
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: allow
+      designer: deny
+      qa: allow
+      viewer: deny
+  work.cancel:
+    what: cancel a run
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: own
+      developer: own
+      designer: own
+      qa: own
+      viewer: deny
+  work.pull:
+    what: pull a task to local, push back, release
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: allow
+      designer: deny
+      qa: deny
+      viewer: deny
+  decision.answer:
+    what: answer a decision whose kind maps to a role the caller holds
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: allow
+      developer: allow
+      designer: allow
+      qa: allow
+      viewer: deny
+  chat.post:
+    what: post in chats the caller can see; create chats
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: allow
+      developer: allow
+      designer: allow
+      qa: allow
+      viewer: deny
+  chat.manage:
+    what: participants, visibility of a chat the caller is in
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: allow
+      developer: allow
+      designer: allow
+      qa: allow
+      viewer: deny
+  pipeline.edit:
+    what: edit drafts, discard, save versions, new pipeline
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: allow
+      designer: deny
+      qa: deny
+      viewer: deny
+  pipeline.measure:
+    what: measure a draft
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: allow
+      designer: deny
+      qa: deny
+      viewer: deny
+  pipeline.publish:
+    what: publish, make live, make an older version live
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  agent.edit:
+    what: same split as pipelines, for agents and agent overrides
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: allow
+      designer: deny
+      qa: deny
+      viewer: deny
+  agent.measure:
+    what: same split as pipelines, for agents and agent overrides
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: allow
+      designer: deny
+      qa: deny
+      viewer: deny
+  agent.publish:
+    what: same split as pipelines, for agents and agent overrides
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  proposal.measure:
+    what: measure a proposal
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: allow
+      developer: allow
+      designer: deny
+      qa: allow
+      viewer: deny
+  proposal.apply:
+    what: apply a measured proposal as a version; dismiss a proposal
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  harness.install:
+    what: install a harness
+    roles:
+      owner: company_owner
+      tech_lead: deny
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  automation.edit:
+    what: create, edit, switch on/off
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  automation.golive:
+    what: make an automation live
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  automation.run:
+    what: Run now
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: allow
+      designer: deny
+      qa: allow
+      viewer: deny
+  connection.manage:
+    what: connect, fix, remove a company connection; add model providers and keys
+    roles:
+      owner: company_owner
+      tech_lead: deny
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  connection.bind:
+    what: bind connected resources to the project
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  access.edit:
+    what: Agent access, Brain-space permissions, quotas, model routing for the project
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  budget.edit:
+    what: budgets of the company and projects
+    roles:
+      owner: allow
+      tech_lead: deny
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  agentsession.create:
+    what: connect an agent on behalf of me, or of the project
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: self
+      developer: self
+      designer: self
+      qa: self
+      viewer: deny
+  agentsession.revoke:
+    what: revoke a session
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: own
+      developer: own
+      designer: own
+      qa: own
+      viewer: deny
+  brain.write:
+    what: edit documents in spaces open to people
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: allow
+      developer: allow
+      designer: allow
+      qa: allow
+      viewer: deny
+  brain.revert:
+    what: revert an edit (unprotected spaces); in protected spaces only the Owner, others ask
+    roles:
+      owner: allow
+      tech_lead: unprotected
+      product_owner: unprotected
+      developer: unprotected
+      designer: unprotected
+      qa: unprotected
+      viewer: deny
+  brain.quarantine:
+    what: keep quarantined or release as quoted text
+    roles:
+      owner: allow
+      tech_lead: allow
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  lab.rules.edit:
+    what: edit Lab rules through a draft
+    roles:
+      owner: allow
+      tech_lead: deny
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+  license.manage:
+    what: enter or replace the licence key
+    roles:
+      owner: company_owner
+      tech_lead: deny
+      product_owner: deny
+      developer: deny
+      designer: deny
+      qa: deny
+      viewer: deny
+
+# Outside the role matrix. `self` and `public` are permissions an operation
+# declares; `dataplane.ingest` is held by one principal.
+pseudo_permissions:
+  self:
+    what: any authenticated person acting on their own data (preferences, own access tokens, own sessions). No role is consulted.
+  public:
+    what: "no authentication. The operation carries `x-kroker-public: true`."
+  dataplane.ingest:
+    what: the data-plane principal calling the outbound ingest API. It is not a role, and no person holds it.
