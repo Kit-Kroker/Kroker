@@ -1,0 +1,95 @@
+openapi: 3.1.0
+info:
+  title: examples fixture
+  version: 0.0.0
+paths:
+  /api/v1/projects:
+    get:
+      operationId: projects_listProjects
+      tags: [projects]
+      responses:
+        '200':
+          description: a page of projects
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectPage'
+        '403':
+          $ref: '#/components/responses/Problem403'
+  /api/v1/projects/{project_id}:
+    parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema: {type: string}
+    delete:
+      operationId: projects_deleteProject
+      tags: [projects]
+      responses:
+        '204':
+          description: deleted; no body
+  /api/v1/runs:
+    post:
+      operationId: runs_startRun
+      tags: [runs]
+      responses:
+        '201':
+          description: started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '403':
+          $ref: '#/components/responses/Problem403'
+        '409':
+          $ref: '#/components/responses/Problem409'
+components:
+  schemas:
+    ProjectRef:
+      type: object
+      properties:
+        id: {type: string, pattern: '^prj_[a-z0-9]+$'}
+        name: {type: string}
+      required: [id, name]
+      additionalProperties: false
+    PageInfo:
+      type: object
+      properties:
+        next_cursor: {type: [string, 'null']}
+      required: [next_cursor]
+      additionalProperties: false
+    ProjectPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/ProjectRef'}
+        page_info: {$ref: '#/components/schemas/PageInfo'}
+      required: [items, page_info]
+    Run:
+      type: object
+      properties:
+        id: {type: string}
+        mode: {type: string, enum: [chain, swarm]}
+        parent: {$ref: '#/components/schemas/Run'}
+      required: [id, mode]
+    Problem:
+      type: object
+      properties:
+        status: {type: integer}
+        code: {type: string}
+        title: {type: string}
+      required: [status, code, title]
+  responses:
+    Problem403:
+      description: forbidden
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Problem409:
+      description: conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

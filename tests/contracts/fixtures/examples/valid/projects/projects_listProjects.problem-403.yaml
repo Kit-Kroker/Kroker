@@ -1,0 +1,2 @@
+summary: A viewer without project access
+value: {status: 403, code: not_in_mapped_role, title: Forbidden}

@@ -1,0 +1,5 @@
+summary: One project on the first page
+value:
+  items:
+    - {id: prj_alpha, name: Alpha}
+  page_info: {next_cursor: null}

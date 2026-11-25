@@ -39,3 +39,10 @@ playwright-report/
 /docs/reference/Pipeline management prototype-project*/
 /docs/reference/kroker-ui-spec-v1[3-9].md
 /docs/evidence/
+
+# Contract examples sit in directories named after domains, and two of
+# those names are also ignore patterns above (`runs/`, `artifacts/` — the
+# data-plane artifacts domain). Re-include the example trees, so an example
+# file is never silently dropped from a commit.
+!api/examples/**
+!tests/contracts/fixtures/examples/**
