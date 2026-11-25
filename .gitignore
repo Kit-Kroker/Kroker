@@ -42,7 +42,12 @@ playwright-report/
 
 # Contract examples sit in directories named after domains, and two of
 # those names are also ignore patterns above (`runs/`, `artifacts/` — the
-# data-plane artifacts domain). Re-include the example trees, so an example
-# file is never silently dropped from a commit.
-!api/examples/**
-!tests/contracts/fixtures/examples/**
+# data-plane artifacts domain); the contract fixtures hold such example trees
+# too. A bare pattern matches at any depth, so those directories were
+# ignored and their files silently dropped from commits. Re-include exactly
+# those two names inside the example and fixture trees; every other rule
+# keeps applying there.
+!api/examples/**/runs/
+!api/examples/**/artifacts/
+!tests/contracts/fixtures/**/runs/
+!tests/contracts/fixtures/**/artifacts/

@@ -1,0 +1,3 @@
+summary: The chain run's completion event, ingested
+x-kroker-scenario: AS-EXIT1-01
+value: {accepted: 1}

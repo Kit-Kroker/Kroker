@@ -1,0 +1,30 @@
+# Scenarios the API contract does not exemplify, and why.
+#
+# Checked by scripts/contracts/scenarios.py: an entry names a scenario of the
+# spec (AS-<area>-<nn>) or every scenario of an area (AS-<area>-*, allowed for
+# a non-API area only), carries a reason, and is removed once an example
+# covers its scenario. This is the complete list of scenarios without an
+# example, including areas the check does not require one for.
+exemptions:
+  - id: AS-PLT-*
+    reason: >-
+      Platform scenarios (restarts, sandbox hosts, backup and restore, storage
+      profiles, sandbox isolation) are proven by deployment drills and grant
+      tests, not by an API response; the PLT area is non-API, so the check
+      needs no entry. It is listed so that this file names every scenario
+      without an example.
+  - id: AS-HYB-05
+    reason: >-
+      A network topology (the control plane in network C, the data plane in D,
+      outbound only): proven on the split-plane deployment (FR-EXIT-002), not
+      by an API response.
+  - id: AS-HYB-06
+    reason: >-
+      Its outcome is browser behaviour on the split-plane deployment (titles
+      render decoded; sorting and searching by title are withheld): a property
+      of the deployment and its UI, not of any one response.
+  - id: AS-PAR-02
+    reason: >-
+      The CI scenario: it passes when the contract gates fail a change that
+      breaks a contract rule, so its evidence is these gates running in CI
+      (scripts/check_contracts.py), not an API response.

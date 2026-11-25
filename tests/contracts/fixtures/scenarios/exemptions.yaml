@@ -1,0 +1,9 @@
+exemptions:
+  - id: AS-PLT-*
+    reason: Platform scenarios are proven by deployment drills, not by an API response; the PLT area is non-API.
+  - id: AS-HYB-05
+    reason: A network topology, proven on the split-plane deployment.
+  - id: AS-HYB-06
+    reason: Its outcome is browser behaviour on the split-plane deployment, not the content of a response.
+  - id: AS-PAR-02
+    reason: The CI scenario; its evidence is the contract gates running in CI.

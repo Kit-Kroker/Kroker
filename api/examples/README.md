@@ -38,8 +38,27 @@ value:            # the actual response body (or headers+payload for SSE)
   case (`ok`, `empty`) is the operation's single 2xx response. A response
   with no body (`204`) takes `value: null`.
 - Acceptance scenarios set `x-kroker-scenario: <scenario-id>` on the Example
-  Object; the tests track maps scenarios to tests by that id.
+  Object; the tests track maps scenarios to tests by that id. The id is one
+  of the spec's (`AS-<area>-<nn>`, cited in
+  `.specify/specs/027-p7-console/spec*.md`) — any other value is an error.
+  Every API-facing scenario needs at least one example or an entry with a
+  reason in `scenario-exemptions.yaml`; CI checks both
+  (`scripts/contracts/scenarios.py`).
 - Examples never contain real secrets or customer content — synthetic data
   only.
 - Every response class declared by an operation (`200`, each documented 4xx)
   has at least one example. A response without content (`204`) needs none.
+
+## Exemptions
+
+`scenario-exemptions.yaml` lists the scenarios the contract does not
+exemplify, and why:
+
+```yaml
+exemptions:
+  - id: AS-HYB-05      # one scenario, or every scenario of an area: AS-PLT-*
+    reason: …
+```
+
+An entry names a scenario of the spec, or an area (for a non-API area only);
+it carries a reason, and it is removed once an example covers its scenario.

@@ -94,6 +94,20 @@ def split_example_name(stem: str) -> tuple[str, str] | None:
     return operation_id, case
 
 
+def example_files(directory: Path) -> list[Path]:
+    """Every example file (``*.yaml`` / ``*.yml``) under ``directory``, in
+    path order, whatever its depth. A directory that does not exist is empty."""
+    directory = Path(directory)
+    return sorted(
+        (
+            path
+            for path in directory.rglob("*")
+            if path.is_file() and path.suffix in EXAMPLE_SUFFIXES
+        ),
+        key=str,
+    )
+
+
 def load_examples(directory: Path) -> tuple[list[Example], list[Finding]]:
     """Read every example under ``directory`` (a plane's examples directory).
 
@@ -104,15 +118,7 @@ def load_examples(directory: Path) -> tuple[list[Example], list[Finding]]:
     directory = Path(directory)
     examples: list[Example] = []
     findings: list[Finding] = []
-    files = sorted(
-        (
-            path
-            for path in directory.rglob("*")
-            if path.is_file() and path.suffix in EXAMPLE_SUFFIXES
-        ),
-        key=str,
-    )
-    for path in files:
+    for path in example_files(directory):
         parts = path.relative_to(directory).parts
         name = split_example_name(path.stem) if len(parts) == 2 else None
         if name is None:
@@ -122,13 +128,19 @@ def load_examples(directory: Path) -> tuple[list[Example], list[Finding]]:
     return examples, findings
 
 
-def read_value(example: Example) -> Any:
-    """The ``value`` of an example file; raises :class:`ExampleError`."""
+def read_yaml(path: Path) -> Any:
+    """What a YAML file holds; raises :class:`ExampleError` when it cannot
+    be read."""
     try:
-        loaded = yaml.safe_load(example.path.read_text(encoding="utf-8"))
+        return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     except (yaml.YAMLError, UnicodeDecodeError, OSError) as error:
         reason = str(error).splitlines()[0] if str(error) else type(error).__name__
         raise ExampleError(f"cannot be read as YAML: {reason}") from error
+
+
+def read_value(example: Example) -> Any:
+    """The ``value`` of an example file; raises :class:`ExampleError`."""
+    loaded = read_yaml(example.path)
     if not isinstance(loaded, Mapping) or "value" not in loaded:
         raise ExampleError("not an Example Object: expected a mapping with an inline value")
     return loaded["value"]

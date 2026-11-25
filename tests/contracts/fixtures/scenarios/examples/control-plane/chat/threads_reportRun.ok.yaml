@@ -1,0 +1,3 @@
+summary: The thread reports a finished run
+x-kroker-scenario: AS-CHT-02
+value: {run_id: run_1, state: completed}
