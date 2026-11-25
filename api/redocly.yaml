@@ -1,9 +1,18 @@
-# Kroker contract lint — starter (phase 2, delivery plan §3.3)
-# The toolchain task hardens this: x-kroker-permission-required,
-# content-class-on-class-B, example-per-response, open-enum, capability rules
-# as a redocly plugin with Kroker's own rules.
+# Kroker contract lint (delivery plan §3.3; hardened in phase 2, T013).
+#
+# `npx redocly lint` from api/ lints every document under `apis:`; name one
+# entry to lint it alone. The eleven kroker rules come from the plugin in
+# redocly/plugins/kroker.js and are pinned by its fixture tests
+# (redocly/tests; npm -w api test). The baseline rules below come from the
+# phase-2 starter config; no-unused-components is raised to error so a
+# schema no path reaches cannot hide outside every rule's reach.
+#
+# Class A (customer content) is legal only in the data-plane document, so
+# that entry alone relaxes kroker/content-class with allowClassA (R-01).
 extends:
   - recommended
+plugins:
+  - ./redocly/plugins/kroker.js
 rules:
   operation-operationId: error
   operation-4xx-response: error
@@ -14,3 +23,26 @@ rules:
   no-identical-paths: error
   path-parameters-defined: error
   no-server-example.com: error
+  no-unused-components: error
+  kroker/permission-required: error
+  kroker/operation-id-shape: error
+  kroker/content-class: error
+  kroker/example-per-response: error
+  kroker/open-enum: error
+  kroker/capability-404: error
+  kroker/starts-work-idempotency: error
+  kroker/editable-if-match: error
+  kroker/person-only: error
+  kroker/mode-union: error
+  kroker/public-explicit: error
+apis:
+  control-plane:
+    root: control-plane/openapi.yaml
+  data-plane:
+    root: data-plane/openapi.yaml
+    rules:
+      kroker/content-class:
+        severity: error
+        allowClassA: true
+  ingest:
+    root: ingest/openapi.yaml
