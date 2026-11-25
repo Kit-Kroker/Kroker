@@ -1,0 +1,11 @@
+openapi: 3.1.0
+info:
+  title: bundle fixture
+  version: 0.0.0
+paths:
+  /a:
+    $ref: './paths.yaml#/~1a'
+components:
+  schemas:
+    Wrapped:
+      $ref: './missing.yaml#/Text'

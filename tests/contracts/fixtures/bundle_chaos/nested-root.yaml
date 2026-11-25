@@ -1,0 +1,20 @@
+openapi: 3.1.0
+info:
+  title: nested bundle fixture
+  version: 0.0.0
+paths:
+  /n:
+    get:
+      operationId: mut_nestedGet
+      summary: nested
+      tags: [mut]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: './outer.yaml#/Outer'
+              examples:
+                probe:
+                  value: {inner: hi}

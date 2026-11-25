@@ -1,0 +1,3 @@
+Inner:
+  type: string
+  x-kroker-content-class: B

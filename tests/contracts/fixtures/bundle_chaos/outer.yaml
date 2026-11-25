@@ -1,0 +1,5 @@
+Outer:
+  type: object
+  properties:
+    inner:
+      $ref: './inner.yaml#/Inner'

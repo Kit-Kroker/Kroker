@@ -1,0 +1,15 @@
+/a:
+  get:
+    operationId: mut_probeGet
+    summary: probe
+    tags: [mut]
+    responses:
+      '200':
+        description: ok
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Text'
+            examples:
+              probe:
+                value: hi

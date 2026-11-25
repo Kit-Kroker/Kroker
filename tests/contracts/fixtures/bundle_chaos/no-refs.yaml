@@ -1,0 +1,21 @@
+openapi: 3.1.0
+info:
+  title: no refs fixture
+  version: 0.0.0
+paths:
+  /plain:
+    get:
+      operationId: mut_plainGet
+      summary: plain
+      tags: [mut]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: string
+                x-kroker-content-class: B
+              examples:
+                probe:
+                  value: hi
