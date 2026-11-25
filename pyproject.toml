@@ -62,6 +62,13 @@ dev = [
     "ruff>=0.16.6",
     "mypy>=2.3",
     "pre-commit>=4",
+    # P7 phase-2 contract toolchain, pinned exactly (spec 027 plan.md
+    # "Technical Context"): generated DTOs, contract conformance, import
+    # boundaries. Check scripts are in scripts/contracts/; `uv lock` carries
+    # the hashes.
+    "datamodel-code-generator==0.102.0",
+    "schemathesis==4.34.2",
+    "import-linter==2.17",
 ]
 # Plain logfire: upstream's `pydantic-ai` extra no longer exists (removed by
 # logfire 5.x; uv warns on every sync), and the integration ships in core --
@@ -122,7 +129,10 @@ pythonpath = [".", "src"]
 #   pytest -m temporal              # integration tests only
 #   pytest -m "slow or temporal"    # everything
 #   pytest -m ""                    # truly everything (overrides addopts)
-addopts = "-q -m 'not slow and not temporal and not docker and not prompt_eval and not crew and not mcp'"
+# `docker`, `prompt_eval`, `crew` and `mcp` are opt-in the same way (daemon,
+# tokens, a real coding CLI, a built binary); `contract` runs schemathesis
+# against the bundled contract (tests/schemathesis).
+addopts = "-q -m 'not slow and not temporal and not docker and not prompt_eval and not crew and not mcp and not contract'"
 markers = [
     "slow: builds a venv or otherwise takes >10s",
     "temporal: spawns an ephemeral Temporal dev-server via WorkflowEnvironment",
@@ -132,4 +142,5 @@ markers = [
     "crew: needs a real coding CLI on PATH; drives one crew round end to end",
     "mcp: spawns the built kroker-mcp binary (scripts/check_mcp.py builds it)",
     "clause: cites a numbered clause from a slice's <stage>.md contract",
+    "contract: runs schemathesis against the bundled contract (stub server, or KROKER_CONTRACT_BASE_URL)",
 ]

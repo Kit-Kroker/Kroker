@@ -47,6 +47,7 @@ default. Enable them explicitly when relevant to your change:
 | `live` | spawns a real harness CLI, spends tokens | `SDLC_LIVE_TESTS=1 pytest -m live` |
 | `prompt_eval` | A/B-scores a role prompt via promptfoo, spends tokens | `SDLC_PROMPT_EVAL=1 pytest -m prompt_eval` |
 | `docker` | needs a running Docker daemon | `pytest -m docker` |
+| `contract` | runs schemathesis against the bundled contract (stub server, or `KROKER_CONTRACT_BASE_URL`) | `pytest -m contract` |
 | `crew` | needs a real coding CLI on PATH, drives one crew round | `pytest -m crew` |
 
 `pytest -m "slow or temporal"` runs everything except the token-spending /
