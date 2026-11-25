@@ -17,9 +17,8 @@ Problem:
       type: string
       format: uri-reference
     code:
-      type: string
-      description: Stable Kroker error code, e.g. validation_failed, not_a_person, stale_if_match, capability_off.
-      examples: [validation_failed]
+      $ref: '#/ProblemCode'
+      description: Stable Kroker error code; one of the registered codes.
 Principal:
   type: object
   description: >
@@ -44,6 +43,7 @@ Principal:
         role:
           type: string
           enum: [researcher, builder, reviewer, auditor, coordinator]
+          x-open-enum: false
         on_behalf_of:
           type: object
           required: [type, id]
@@ -51,6 +51,7 @@ Principal:
             type:
               type: string
               enum: [person, project]
+              x-open-enum: false
             id:
               type: string
               description: usr_ or prj_ id.
@@ -73,3 +74,291 @@ PageInfo:
     next_cursor:
       type: [string, 'null']
       description: Opaque cursor; null on the last page.
+ProblemCode:
+  type: string
+  description: >-
+    The registered problem codes. Open: a client must handle a code it does
+    not know as a generic problem of its status. By status. 403: not_a_person
+    (person principals only), automation_context, not_in_mapped_role,
+    scope_missing (the token lacks the scope this operation needs). 404:
+    capability_off. 409: decision_stale, card_already_confirmed,
+    idempotency_mismatch. 412: stale_if_match. 422: validation_failed,
+    roster_family_uncovered. 429: quota_wait.
+  enum:
+    - validation_failed
+    - not_a_person
+    - automation_context
+    - not_in_mapped_role
+    - scope_missing
+    - capability_off
+    - decision_stale
+    - card_already_confirmed
+    - idempotency_mismatch
+    - stale_if_match
+    - roster_family_uncovered
+    - quota_wait
+  x-open-enum: true
+DecisionRef:
+  type: object
+  description: >-
+    A decision's address and the version its caller saw. The id encodes the
+    stable workflow id and the pending key; it is an address, not a secret.
+  required: [id, version]
+  properties:
+    id:
+      type: string
+      pattern: '^dec_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
+    version:
+      type: integer
+      minimum: 1
+      description: >-
+        The decision's version. An answer names the version it was shown; a
+        closed or superseded decision, or an older version, is refused with
+        409 decision_stale.
+DecisionKind:
+  type: string
+  description: >-
+    The catalogue of decision kinds (spec-decisions.md, "Catalogue of decision
+    kinds"). Open: a client renders a kind it does not know with its label,
+    lead and buttons (FR-X-016). "Who decides" uses these identifiers.
+  enum:
+    - clarify
+    - triage.hold
+    - gate.architecture
+    - gate.plan
+    - gate.task
+    - tool.escalation
+    - design.review
+    - gate.merge
+    - gate.deploy
+    - budget
+    - factory.measured
+    - lab.finalists
+    - swarm.checks_undecided
+    - agent.risky_action
+    - brain.revert_protected
+  x-open-enum: true
+Channel:
+  type: string
+  description: The surface a write arrived through. Audit rows carry it (FR-ID-070).
+  enum: [browser, token, chat_confirm, notification, automation, gateway]
+  x-open-enum: true
+ContentClass:
+  type: string
+  description: >-
+    The content classes (concept.md §6.3). A, customer content: data plane
+    only, never in this contract. B, work metadata written by people, and the
+    text a workflow chooses to publish: control plane, encrypted with the
+    customer's key in hybrid. C, configuration. D, identity and audit.
+  enum: [A, B, C, D]
+  x-open-enum: false
+RunMode:
+  type: string
+  description: >-
+    How a run executes: a chain through the stage graph, or a swarm.
+  enum: [chain, swarm]
+  x-open-enum: false
+Money:
+  type: object
+  description: >-
+    An amount and its currency. The amount is in the currency's major unit
+    (dollars for USD), because a model cost item can be a fraction of a cent.
+    It is for display and limits, not exact arithmetic.
+  required: [amount, currency]
+  properties:
+    amount:
+      type: number
+    currency:
+      type: string
+      pattern: '^[A-Z]{3}$'
+      description: ISO 4217 currency code.
+Period:
+  type: string
+  description: A metrics window, counted back from now (FR-RD-010).
+  enum: [7d, 30d, 90d]
+  x-open-enum: false
+  default: 30d
+EventHint:
+  description: >-
+    A real-time hint (FR-RT-001): what changed and where. Ids and a sequence
+    number only, never content; the client refetches what the ids point to.
+    Open: a client ignores a type it does not know. Every member carries
+    sequence, increasing per stream and the SSE id and Last-Event-ID value,
+    and project_id. run_id is the run's stable workflow id.
+  oneOf:
+    - $ref: '#/EventHintRunStarted'
+    - $ref: '#/EventHintRunOutcomeChanged'
+    - $ref: '#/EventHintDecisionOpened'
+    - $ref: '#/EventHintDecisionClosed'
+    - $ref: '#/EventHintCardProposed'
+    - $ref: '#/EventHintMessagePosted'
+    - $ref: '#/EventHintSwarmCountersChanged'
+    - $ref: '#/EventHintSessionStateChanged'
+  discriminator:
+    propertyName: type
+    mapping:
+      run.started: '#/EventHintRunStarted'
+      run.outcome_changed: '#/EventHintRunOutcomeChanged'
+      decision.opened: '#/EventHintDecisionOpened'
+      decision.closed: '#/EventHintDecisionClosed'
+      card.proposed: '#/EventHintCardProposed'
+      message.posted: '#/EventHintMessagePosted'
+      swarm.counters_changed: '#/EventHintSwarmCountersChanged'
+      session.state_changed: '#/EventHintSessionStateChanged'
+EventHintRunStarted:
+  type: object
+  required: [type, sequence, project_id, run_id]
+  properties:
+    type:
+      type: string
+      const: run.started
+    sequence:
+      type: integer
+      minimum: 1
+    project_id:
+      type: string
+      pattern: '^prj_'
+    run_id:
+      type: string
+      x-kroker-content-class: D
+  additionalProperties: false
+EventHintRunOutcomeChanged:
+  type: object
+  required: [type, sequence, project_id, run_id]
+  properties:
+    type:
+      type: string
+      const: run.outcome_changed
+    sequence:
+      type: integer
+      minimum: 1
+    project_id:
+      type: string
+      pattern: '^prj_'
+    run_id:
+      type: string
+      x-kroker-content-class: D
+  additionalProperties: false
+EventHintDecisionOpened:
+  type: object
+  required: [type, sequence, project_id, run_id, decision_id]
+  properties:
+    type:
+      type: string
+      const: decision.opened
+    sequence:
+      type: integer
+      minimum: 1
+    project_id:
+      type: string
+      pattern: '^prj_'
+    run_id:
+      type: string
+      x-kroker-content-class: D
+    decision_id:
+      type: string
+      pattern: '^dec_'
+  additionalProperties: false
+EventHintDecisionClosed:
+  type: object
+  required: [type, sequence, project_id, run_id, decision_id]
+  properties:
+    type:
+      type: string
+      const: decision.closed
+    sequence:
+      type: integer
+      minimum: 1
+    project_id:
+      type: string
+      pattern: '^prj_'
+    run_id:
+      type: string
+      x-kroker-content-class: D
+    decision_id:
+      type: string
+      pattern: '^dec_'
+  additionalProperties: false
+EventHintCardProposed:
+  type: object
+  required: [type, sequence, project_id, run_id, thread_id, card_id]
+  properties:
+    type:
+      type: string
+      const: card.proposed
+    sequence:
+      type: integer
+      minimum: 1
+    project_id:
+      type: string
+      pattern: '^prj_'
+    run_id:
+      type: string
+      x-kroker-content-class: D
+    thread_id:
+      type: string
+      pattern: '^cht_'
+    card_id:
+      type: string
+      pattern: '^crd_'
+  additionalProperties: false
+EventHintMessagePosted:
+  type: object
+  required: [type, sequence, project_id, thread_id, message_id]
+  properties:
+    type:
+      type: string
+      const: message.posted
+    sequence:
+      type: integer
+      minimum: 1
+    project_id:
+      type: string
+      pattern: '^prj_'
+    run_id:
+      type: string
+      x-kroker-content-class: D
+    thread_id:
+      type: string
+      pattern: '^cht_'
+    message_id:
+      type: string
+      pattern: '^msg_'
+  additionalProperties: false
+EventHintSwarmCountersChanged:
+  type: object
+  required: [type, sequence, project_id, run_id]
+  properties:
+    type:
+      type: string
+      const: swarm.counters_changed
+    sequence:
+      type: integer
+      minimum: 1
+    project_id:
+      type: string
+      pattern: '^prj_'
+    run_id:
+      type: string
+      x-kroker-content-class: D
+  additionalProperties: false
+EventHintSessionStateChanged:
+  type: object
+  required: [type, sequence, project_id, session_id]
+  properties:
+    type:
+      type: string
+      const: session.state_changed
+    sequence:
+      type: integer
+      minimum: 1
+    project_id:
+      type: string
+      pattern: '^prj_'
+    run_id:
+      type: string
+      x-kroker-content-class: D
+    session_id:
+      type: string
+      pattern: '^ses_'
+  additionalProperties: false

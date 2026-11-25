@@ -47,3 +47,82 @@ Problem429:
     application/problem+json:
       schema:
         $ref: './schemas/core/core.yaml#/Problem'
+Problem403NotAPerson:
+  description: Forbidden — the operation accepts person principals only (code not_a_person).
+  content:
+    application/problem+json:
+      schema:
+        allOf:
+          - $ref: './schemas/core/core.yaml#/Problem'
+          - type: object
+            properties:
+              status:
+                type: integer
+                const: 403
+              code:
+                type: string
+                const: not_a_person
+Problem403AutomationContext:
+  description: Forbidden — the caller acts in an automation context, and this operation is a person's decision (code automation_context).
+  content:
+    application/problem+json:
+      schema:
+        allOf:
+          - $ref: './schemas/core/core.yaml#/Problem'
+          - type: object
+            properties:
+              status:
+                type: integer
+                const: 403
+              code:
+                type: string
+                const: automation_context
+Problem403NotInMappedRole:
+  description: Forbidden — the caller's role is not a role this decision kind maps to (code not_in_mapped_role).
+  content:
+    application/problem+json:
+      schema:
+        allOf:
+          - $ref: './schemas/core/core.yaml#/Problem'
+          - type: object
+            properties:
+              status:
+                type: integer
+                const: 403
+              code:
+                type: string
+                const: not_in_mapped_role
+Problem409DecisionStale:
+  description: Conflict — the decision is closed or superseded, or the request names an older version (code decision_stale).
+  content:
+    application/problem+json:
+      schema:
+        allOf:
+          - $ref: './schemas/core/core.yaml#/Problem'
+          - type: object
+            properties:
+              status:
+                type: integer
+                const: 409
+              code:
+                type: string
+                const: decision_stale
+Problem409CardAlreadyConfirmed:
+  description: Conflict — another person confirmed the card first. The problem names that person (code card_already_confirmed).
+  content:
+    application/problem+json:
+      schema:
+        allOf:
+          - $ref: './schemas/core/core.yaml#/Problem'
+          - type: object
+            properties:
+              status:
+                type: integer
+                const: 409
+              code:
+                type: string
+                const: card_already_confirmed
+              confirmed_by:
+                type: string
+                pattern: '^usr_'
+                description: The person who confirmed the card.
