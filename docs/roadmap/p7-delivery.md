@@ -91,7 +91,7 @@ If one is left out, the backend's own parts will not fit together.
 | Contract | Where | Covers |
 |---|---|---|
 | Control-plane API | `api/control-plane/openapi.yaml` | identity, projects, decisions, work, chat, factory, Lab, automations, connections, metrics, events (SSE), audit, capabilities |
-| Data-plane gateway | `api/data-plane/openapi.yaml` | artifacts, memory, board, sessions |
+| Data-plane gateway | `api/data-plane/openapi.yaml` | artifacts, memory, board, sessions, Brain (documents, versions, revert, quarantine, recall), Lab reads, quota usage, secrets (write), codec |
 | Ingest | `api/ingest/openapi.yaml` | worker → control plane |
 | Agent gateway | `api/agent-gateway/tools/*.yaml`, `roles.yaml` | every MCP tool, the role → tool table |
 | Examples | `api/examples/` | one named example per response and per scenario; mocks and tests read them |
@@ -160,9 +160,9 @@ agent principal); no import of a hand-written API type left.
 |---|---|---|
 | QA-1 | Test plan | every acceptance scenario of the spec mapped to a test, a level and an owner |
 | QA-2 | Contract tests | schemathesis stateful links, permission-matrix test generated from `x-kroker-permission` |
-| QA-3 | End-to-end | Playwright scenarios for every flow, run first against the SPA on MSW |
+| QA-3 | End-to-end | Playwright scenarios for every flow, run first against the SPA on MSW; axe accessibility scan per screen (WCAG 2.2 AA, keyboard, focus); browser matrix (Chrome, Edge, Firefox on Windows and Linux; + Safari on macOS) |
 | QA-4 | Adversarial | sandbox escape, non-allowlisted host, system-zone queue and bucket, injection into Brain, agent principal on decision endpoints |
-| QA-5 | Operations | restore drill, kill-a-container, lose-a-harness-host, 5 runs on 2 hosts, cross-plane run |
+| QA-5 | Operations | restore drill, kill-a-container, lose-a-harness-host, 5 runs on 2 hosts, cross-plane run; 7-day wait on a decision with a time-skipped engine; timing run for list/detail p95 and start acknowledgement |
 | QA-6 | Exit checks | P7 exit parts 1–4 and every milestone exit check of §19 automated |
 
 **Track gate:** the whole suite exists, is green on MSW where it can run
