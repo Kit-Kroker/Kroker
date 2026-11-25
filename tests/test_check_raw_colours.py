@@ -170,3 +170,21 @@ def test_clean_tree_passes(tmp_path: Path) -> None:
     )
     result = run_check(tmp_path)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_generated_api_is_exempt(tmp_path: Path) -> None:
+    # T022: the generated dashboard client and MSW handlers are not hand-written UI.
+    write(
+        tmp_path
+        / "interfaces"
+        / "dashboard"
+        / "frontend"
+        / "src"
+        / "api"
+        / "generated"
+        / "msw"
+        / "handlers.ts",
+        "export const c = '#fff';\n",
+    )
+    result = run_check(tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr

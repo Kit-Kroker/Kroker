@@ -347,11 +347,11 @@ def test_h20_main_refuses_what_it_does_not_know_before_running_anything(monkeypa
     assert codegen.main([]) == 2
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert captured.err == "usage: codegen.py <step>... — steps: python, ts\n"
+    assert captured.err == "usage: codegen.py <step>... — steps: python, ts, msw\n"
     assert codegen.main(["python", "no-such-step"]) == 2
     assert (
         capsys.readouterr().err
-        == "usage: codegen.py <step>... — steps: python, ts; no such step: no-such-step\n"
+        == "usage: codegen.py <step>... — steps: python, ts, msw; no such step: no-such-step\n"
     )
 
 
@@ -661,7 +661,7 @@ def test_c17_both_entry_points_refuse_an_unknown_step():
         assert run.returncode == 2, run.stderr
         assert (
             run.stderr
-            == "usage: codegen.py <step>... — steps: python, ts; no such step: no-such-step\n"
+            == "usage: codegen.py <step>... — steps: python, ts, msw; no such step: no-such-step\n"
         )
 
 

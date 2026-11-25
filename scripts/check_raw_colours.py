@@ -6,8 +6,9 @@ font-family name literal in a .vue or .ts file is a defect. This script
 scans the trees, reports every hit as path:line and exits 1.
 
 Exempt subtrees, matched as path segments: tokens/ (the palette itself),
-api/mock/ (fixture data) and __fixtures__/ (generated dumps). A directory
-merely containing one of those substrings is not exempt.
+api/mock/ (fixture data), api/generated/ (the generated client and MSW
+handlers) and __fixtures__/ (generated dumps). A directory merely containing
+one of those substrings is not exempt.
 
 The gate is deliberately context-free: '#fade' inside a querySelector
 string is flagged like any hex literal (qa-chaos pin, T003). Regex holes
@@ -37,7 +38,7 @@ RGB = re.compile(r"rgba?\(", re.IGNORECASE)
 FONT = re.compile(r"""font-family\s*:\s*["'][^"']+["']""", re.IGNORECASE)
 
 EXEMPT_SEGMENTS = frozenset({"tokens", "__fixtures__"})
-EXEMPT_PAIRS = frozenset({("api", "mock")})
+EXEMPT_PAIRS = frozenset({("api", "mock"), ("api", "generated")})
 
 SCANNED_SUFFIXES = (".vue", ".ts")
 

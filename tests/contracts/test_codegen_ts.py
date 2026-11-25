@@ -286,7 +286,7 @@ def test_h11_a_plane_is_served_where_its_first_server_says():
 
 
 def test_h12_the_step_is_called_ts():
-    assert list(codegen.STEPS) == ["python", "ts"]
+    assert list(codegen.STEPS) == ["python", "ts", "msw"]
 
 
 def test_c1_the_tool_runs_nowhere_near_a_redocly_config_and_with_the_timeout(tmp_path, monkeypatch):
