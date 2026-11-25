@@ -85,8 +85,8 @@ never rename or add a path file without changing the root too.**
   `ETag` / `If-Match`; a stale write is `412`.
 - Under the `sessionCookie` scheme every unsafe method (`POST`, `PUT`,
   `PATCH`, `DELETE`) carries the CSRF header `X-CSRF-Token`; a write without
-  a valid token is refused with `403` (CR-20, FR-ID-001). The `pat` bearer
-  scheme is not cookie-based and needs none.
+  a valid token is refused with `403` `csrf_rejected` (CR-20, FR-ID-001).
+  The `pat` bearer scheme is not cookie-based and needs none.
 - Every operation declares: `operationId` (`<domain>_<verb><Object>`),
   exactly one domain tag, a `security` requirement, `x-kroker-permission`,
   documented 4xx responses.

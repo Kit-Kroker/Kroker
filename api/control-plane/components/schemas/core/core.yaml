@@ -80,8 +80,9 @@ ProblemCode:
     The registered problem codes. Open: a client must handle a code it does
     not know as a generic problem of its status. By status. 403: not_a_person
     (person principals only), automation_context, not_in_mapped_role,
-    scope_missing (the token lacks the scope this operation needs). 404:
-    capability_off. 409: decision_stale, card_already_confirmed,
+    scope_missing (the token lacks the scope this operation needs),
+    csrf_rejected (a write under the session cookie without a valid CSRF
+    token). 404: capability_off. 409: decision_stale, card_already_confirmed,
     idempotency_mismatch. 412: stale_if_match. 422: validation_failed,
     roster_family_uncovered. 429: quota_wait.
   enum:
@@ -90,6 +91,7 @@ ProblemCode:
     - automation_context
     - not_in_mapped_role
     - scope_missing
+    - csrf_rejected
     - capability_off
     - decision_stale
     - card_already_confirmed

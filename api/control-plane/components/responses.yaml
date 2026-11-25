@@ -92,6 +92,21 @@ Problem403NotInMappedRole:
               code:
                 type: string
                 const: not_in_mapped_role
+Problem403CsrfRejected:
+  description: Forbidden — a write under the session cookie carried no valid X-CSRF-Token (code csrf_rejected).
+  content:
+    application/problem+json:
+      schema:
+        allOf:
+          - $ref: './schemas/core/core.yaml#/Problem'
+          - type: object
+            properties:
+              status:
+                type: integer
+                const: 403
+              code:
+                type: string
+                const: csrf_rejected
 Problem409DecisionStale:
   description: Conflict — the decision is closed or superseded, or the request names an older version (code decision_stale).
   content:

@@ -298,7 +298,7 @@ components:
         (concept.md §10.1). Under this scheme every unsafe method (POST, PUT,
         PATCH, DELETE) must also carry the CSRF header `X-CSRF-Token`
         (CR-20, FR-ID-001); a write without a valid token is refused with
-        403. No token is stored in browser JavaScript.
+        403 csrf_rejected. No token is stored in browser JavaScript.
     patBearer:
       type: http
       scheme: bearer
