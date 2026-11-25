@@ -3,12 +3,28 @@ info:
   title: Kroker Data-Plane Gateway API
   version: 0.1.0
   description: |
-    Content reads for the browser, channel C (concept.md §6.2): artifacts,
-    memory, board, live harness sessions — all class A, data plane only.
-    Authenticated by a short-lived JWT the control-plane API mints for a
-    principal, verified against its JWKS; no session state in the gateway
-    (concept.md §10.5). In hybrid the codec endpoint decodes class-B fields
-    in the browser (P7-OQ-H1).
+    Content for the browser, channel C (concept.md §6.2): artifacts, memory
+    and recall, the board, swarm activity, live harness sessions, Brain, Lab
+    reads, quota usage, secrets and the codec. This is the only contract
+    where class-A content appears; it is data plane only.
+
+    Authenticated by a short-lived gateway token that the control plane mints
+    for the caller (`identity_mintGatewayToken`); the gateway holds no
+    session state (concept.md §10.5). Every operation declares
+    `x-kroker-permission`, checked against the token's claims with the same
+    permission oracle as the control plane, `api/permissions.yaml`.
+
+    Brain is data plane (CR-06): people read and write Brain documents here,
+    with versions, revert, quarantine and recall. Lab reads are data plane
+    too (CR-04): the Lab registry is system zone, and the control plane
+    never connects into the data plane. Scores and gaps an agent principal
+    may not see are served as the schema's `hidden` sentinel, never dropped.
+
+    In hybrid the codec endpoint decodes class-B fields in the browser
+    (P7-OQ-H1).
+  license:
+    name: Apache License 2.0
+    identifier: Apache-2.0
   contact:
     name: Kroker
     url: https://github.com/kit-kroker/Kroker
@@ -18,17 +34,25 @@ security:
   - gatewayJwt: []
 tags:
   - name: artifacts
-    description: Claim-check artifacts, diffs, recall snapshots (E-99)
+    description: Claim-check artifacts, their versions and content (E-99)
   - name: memory
-    description: Memory banks per repository, kinds, recall links (E-99, OQ-11)
+    description: Memory banks per repository, and recall (E-99, OQ-11)
   - name: board
-    description: Agent board task graph, claims, evidence, verdicts (reads)
+    description: The run board, its tasks, events and stats, plus the two person writes, claim and update a task (CR-10, CR-21)
+  - name: swarm
+    description: Swarm activity of a run (E-97)
   - name: sessions
     description: Harness session event streams, live and replayed (E-100)
-  - name: codec
-    description: Class-B decode endpoint for hybrid (P7-OQ-H1)
   - name: brain
-    description: Brain documents, versions, quarantine (reads; settings live in the control plane)
+    description: Brain documents, versions, revert, quarantine and recent edits (CR-06); space settings live in the control plane
+  - name: lab
+    description: Lab reads, experiments, islands, case sets, rules, health and finalists (CR-04); Lab writes are system-zone only
+  - name: quotas
+    description: Quota usage; quota settings live in the control plane (CR-14)
+  - name: secrets
+    description: Secret values, write-only; the control plane holds references only (FR-CON-011)
+  - name: codec
+    description: Class-B decode and encode for hybrid (FR-HYB-003, FR-HYB-004)
 paths: {}
 components:
   securitySchemes:
@@ -36,4 +60,10 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Short-lived (minutes) JWT listing the principal's project ids (concept.md §10.5).
+      description: >-
+        The browser's gateway token, minted by the control plane
+        (`identity_mintGatewayToken`). It carries the caller's principal and,
+        per project, the caller's role, plus the Brain space grants (R-19).
+        The gateway checks each operation's `x-kroker-permission` against
+        those claims. Lifetime 10 minutes (FR-PLT-004); the SPA refreshes it
+        before expiry.

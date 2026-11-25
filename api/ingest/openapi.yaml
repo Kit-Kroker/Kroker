@@ -4,10 +4,17 @@ info:
   version: 0.1.0
   description: |
     Channel B — data plane → control plane, outbound HTTPS only
-    (concept.md §6.2): workers post run event hints (ADR-31) and fetch the
-    control-plane data an activity needs. Authenticated as the data plane
-    with the installation credential (P7 token; hybrid mTLS client
-    certificate, concept.md §10.5).
+    (concept.md §6.2). The data plane posts run event hints, heartbeats and
+    audit rows, publishes chat messages, cards and proposals on behalf of a
+    run, and fetches the control-plane data an activity needs.
+
+    Authenticated as the data plane with the installation credential (P7
+    token; hybrid mTLS client certificate, concept.md §10.5). Every
+    operation requires the one permission `dataplane.ingest`, which only the
+    data-plane principal holds; no role grants it (`api/permissions.yaml`).
+  license:
+    name: Apache License 2.0
+    identifier: Apache-2.0
   contact:
     name: Kroker
     url: https://github.com/kit-kroker/Kroker
@@ -17,15 +24,19 @@ security:
   - dataPlaneToken: []
 tags:
   - name: hints
-    description: Run event hints posted by kroker-light workers (ADR-31)
+    description: Run event hints, heartbeat and audit rows posted by the data plane (ADR-31, FR-ID-061, FR-ID-071)
   - name: lookups
-    description: Agent-access grants, secret references, automation run-as identity
+    description: What an activity or the agent gateway asks of the control plane — agent access, secret references, run-as identity, agent sessions, Brain space permissions, quota settings
+  - name: published
+    description: Chat messages, proposed cards and proposals published on behalf of a run; text is bounded and customer content is linked, never embedded (FR-PLT-003)
 paths: {}
 components:
   securitySchemes:
     dataPlaneToken:
       type: http
       scheme: bearer
-      description: >
-        Data-plane credential per installation; can only post events and
-        read what activities need (concept.md §10.5).
+      description: >-
+        The data-plane credential, one per installation. It can only post
+        hints, heartbeats, audit rows and published text, and read what
+        activities need (concept.md §10.5). It holds the single permission
+        dataplane.ingest and is never a person or a role.
