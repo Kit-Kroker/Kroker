@@ -1,0 +1,6 @@
+name: bad.nopointer
+input:
+  type: object
+  properties:
+    x: {$ref: '../schemas.yaml'}
+output: {type: object}

@@ -1,0 +1,16 @@
+# A tool whose schemas are written out in full.
+name: board.claim
+x-kroker-zone: agent
+input:
+  type: object
+  required: [task]
+  properties:
+    task: {type: string}
+    filter:
+      type: object
+      properties:
+        state: {type: string, enum: [open, done]}
+output:
+  type: object
+  properties:
+    ok: {type: boolean}

@@ -1,0 +1,6 @@
+name: bad.selfref
+input:
+  type: object
+  properties:
+    x: {$ref: '#/x'}
+output: {type: object}

@@ -1,0 +1,6 @@
+name: bad.outside
+input:
+  type: object
+  properties:
+    x: {$ref: '../../../../README.md#/x'}
+output: {type: object}

@@ -1,0 +1,6 @@
+name: bad.deep
+input:
+  type: object
+  properties:
+    x: {$ref: '../schemas.yaml#/ProjectRef/properties/id'}
+output: {type: object}

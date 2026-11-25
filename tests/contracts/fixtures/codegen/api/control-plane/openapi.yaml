@@ -1,0 +1,7 @@
+# The root of the fixture `api`: a valid document with nothing in it, so that
+# `generate` can bundle a plane from here.
+openapi: 3.1.0
+info:
+  title: Codegen fixture control plane
+  version: 1.0.0
+paths: {}

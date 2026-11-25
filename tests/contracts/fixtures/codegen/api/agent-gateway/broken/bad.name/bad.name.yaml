@@ -1,0 +1,6 @@
+name: other.name
+input:
+  type: object
+  properties:
+    x: {type: string}
+output: {type: object}

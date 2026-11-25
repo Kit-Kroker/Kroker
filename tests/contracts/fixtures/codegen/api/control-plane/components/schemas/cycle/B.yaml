@@ -1,0 +1,4 @@
+B:
+  type: object
+  properties:
+    back: {$ref: './A.yaml#/A'}

@@ -1,0 +1,6 @@
+name: bad.missing-file
+input:
+  type: object
+  properties:
+    x: {$ref: '../no-such.yaml#/X'}
+output: {type: object}

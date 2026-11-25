@@ -1,0 +1,6 @@
+name: board_claim
+input:
+  type: object
+  properties:
+    x: {type: string}
+output: {type: object}

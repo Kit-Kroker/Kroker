@@ -1,0 +1,9 @@
+# A plane that declares no schema at all.
+openapi: 3.1.0
+info:
+  title: Empty codegen fixture
+  version: 1.0.0
+paths: {}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: kroker_session}

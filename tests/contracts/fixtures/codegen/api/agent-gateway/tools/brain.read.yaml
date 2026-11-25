@@ -1,0 +1,13 @@
+# A tool that reuses shared schemas of the control plane: one straight from the
+# tool, one through a list, one through the schema it references.
+name: brain.read
+input:
+  type: object
+  properties:
+    project: {$ref: '../../control-plane/components/schemas/core/core.yaml#/ProjectRef'}
+    scope:
+      anyOf:
+        - {type: 'null'}
+        - {$ref: '../../control-plane/components/schemas/core/core.yaml#/Owner'}
+output:
+  type: object

@@ -1,0 +1,44 @@
+# A bundled control-plane document small enough to read. The tests place `Run`
+# and `Mode` in the `work` domain and `Project` in `projects`; `Problem` is
+# left shared. `run_id` and `status` carry constraints, which is what tells
+# an annotation from a call to `constr()`; the response shows a reference
+# that sits deeper than `components.schemas`.
+openapi: 3.1.0
+info:
+  title: Codegen fixture
+  version: 1.0.0
+paths:
+  /projects:
+    get:
+      operationId: projects_list
+      responses:
+        '200':
+          $ref: '#/components/responses/Projects'
+components:
+  schemas:
+    Problem:
+      type: object
+      required: [status]
+      properties:
+        status: {type: integer, minimum: 100, maximum: 599}
+    Mode:
+      type: string
+      enum: [single, swarm]
+    Run:
+      type: object
+      required: [run_id, mode]
+      properties:
+        run_id: {type: string, pattern: '^run_'}
+        mode: {$ref: '#/components/schemas/Mode'}
+    Project:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        run: {$ref: '#/components/schemas/Run'}
+  responses:
+    Projects:
+      description: listed
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Project'}

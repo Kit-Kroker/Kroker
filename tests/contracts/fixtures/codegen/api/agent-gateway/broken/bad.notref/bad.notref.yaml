@@ -1,0 +1,6 @@
+name: bad.notref
+input:
+  type: object
+  properties:
+    x: {$ref: 42}
+output: {type: object}

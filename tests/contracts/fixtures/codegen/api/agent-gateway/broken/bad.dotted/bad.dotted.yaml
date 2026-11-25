@@ -1,0 +1,6 @@
+name: bad.dotted
+input:
+  type: object
+  properties:
+    x: {$ref: '../dot.yaml#/a.b'}
+output: {type: object}

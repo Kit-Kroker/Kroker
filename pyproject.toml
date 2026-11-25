@@ -95,7 +95,9 @@ line-length = 100
 # file-size ratchet's exemption in scripts/check_file_size.py). ruff format
 # rewrites python fences inside .md and dedents body-context snippets to module
 # level, which corrupts approved plan artifacts.
-extend-exclude = ["benchmarks/cases", "docs/superpowers"]
+# src/kroker_api/ is generated from the contract (scripts/contracts/codegen.py,
+# spec 027 R-02) in the generator's own layout; it stays under mypy (`files`).
+extend-exclude = ["benchmarks/cases", "docs/superpowers", "src/kroker_api"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

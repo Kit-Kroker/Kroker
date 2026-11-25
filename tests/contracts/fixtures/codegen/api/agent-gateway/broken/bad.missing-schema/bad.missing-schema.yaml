@@ -1,0 +1,6 @@
+name: bad.missing-schema
+input:
+  type: object
+  properties:
+    x: {$ref: '../schemas.yaml#/Missing'}
+output: {type: object}

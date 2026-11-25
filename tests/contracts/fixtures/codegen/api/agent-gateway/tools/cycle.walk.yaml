@@ -1,0 +1,8 @@
+# A tool that reaches two schemas that reference each other.
+name: cycle.walk
+input:
+  type: object
+  properties:
+    start: {$ref: '../../control-plane/components/schemas/cycle/A.yaml#/A'}
+output:
+  type: object

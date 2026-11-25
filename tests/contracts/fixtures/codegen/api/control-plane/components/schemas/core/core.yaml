@@ -1,0 +1,11 @@
+# Shared schemas the tool fixtures reference. `Owner` is reached only through `ProjectRef`.
+ProjectRef:
+  type: object
+  required: [id]
+  properties:
+    id: {type: string}
+    owner: {$ref: '#/Owner'}
+Owner:
+  type: object
+  properties:
+    name: {type: string}

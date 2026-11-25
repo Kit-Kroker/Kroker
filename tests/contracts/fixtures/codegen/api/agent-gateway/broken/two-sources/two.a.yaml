@@ -1,0 +1,6 @@
+name: two.a
+input:
+  type: object
+  properties:
+    x: {$ref: '../../../control-plane/components/schemas/core/core.yaml#/Owner'}
+output: {type: object}
