@@ -1,0 +1,18 @@
+openapi: 3.1.0
+info:
+  title: Kroker fixture
+  version: 0.0.0
+paths:
+  /api/v1/identity/me:
+    get:
+      operationId: identity_getMe
+      tags: [identity]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: string
+                enum: [owner, member]
+                x-open-enum: false

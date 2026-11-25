@@ -1,0 +1,12 @@
+openapi: 3.1.0
+info:
+  title: Kroker fixture
+  version: 0.0.0
+paths:
+  /api/v1/identity/me:
+    get:
+      operationId: agentaccess_createConnection
+      tags: [agent-access]
+      responses:
+        '200':
+          description: ok

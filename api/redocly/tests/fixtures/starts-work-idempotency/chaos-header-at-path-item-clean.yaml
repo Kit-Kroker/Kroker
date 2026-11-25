@@ -1,0 +1,21 @@
+openapi: 3.1.0
+info:
+  title: Kroker fixture
+  version: 0.0.0
+paths:
+  /api/v1/identity/me:
+    parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: identity_getMe
+      tags: [identity]
+      x-kroker-starts-work: true
+      responses:
+        '200':
+          description: ok
+        '409':
+          description: refused

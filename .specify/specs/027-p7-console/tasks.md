@@ -58,7 +58,7 @@ plan.md §Who writes what). Authors do not commit; the orchestrator does.
 
 ### Lint rules (R-01)
 
-- [ ] T011 [INF] Write failing fixture tests `api/redocly/tests/rules.test.mjs` (`node --test`) with one good and one bad mini-document per rule under `api/redocly/tests/fixtures/<rule>/{good,bad}.yaml`: `permission-required`, `operation-id-shape`, `content-class`, `example-per-response`, `open-enum`, `capability-404`, `starts-work-idempotency`, `editable-if-match`, `person-only`, `mode-union`, `public-explicit`. Add `"test": "node --test redocly/tests"` to `api/package.json`. Verify: `npm -w api test` fails (plugin missing).
+- [x] T011 [INF] Write failing fixture tests `api/redocly/tests/rules.test.mjs` (`node --test`) with one good and one bad mini-document per rule under `api/redocly/tests/fixtures/<rule>/{good,bad}.yaml`: `permission-required`, `operation-id-shape`, `content-class`, `example-per-response`, `open-enum`, `capability-404`, `starts-work-idempotency`, `editable-if-match`, `person-only`, `mode-union`, `public-explicit`. Add `"test": "node --test redocly/tests"` to `api/package.json`. Verify: `npm -w api test` fails (plugin missing).
 - [ ] T012 [INF] Implement `api/redocly/plugins/kroker.js` with the eleven rules (research R-01; class A allowed only in the data-plane document; `content-class` exempts strings with `format`, `enum` or `pattern`). Verify: `npm -w api test` green.
 - [ ] T013 [INF] Harden `api/redocly.yaml`: load the plugin; per-document `apis:` entries for control-plane, data-plane, ingest; all `kroker/*` rules `error`. Verify: `npx -w api redocly lint` passes on the empty-path roots from Phase 2.
 

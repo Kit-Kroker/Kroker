@@ -1,0 +1,24 @@
+openapi: 3.1.0
+info:
+  title: Kroker fixture
+  version: 0.0.0
+paths:
+  /api/v1/identity/me:
+    get:
+      operationId: identity_getMe
+      tags: [identity]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StartRun'
+components:
+  schemas:
+    StartRun:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [chain, swarm, hybrid]

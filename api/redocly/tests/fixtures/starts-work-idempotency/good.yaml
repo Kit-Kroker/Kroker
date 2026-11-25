@@ -1,0 +1,21 @@
+openapi: 3.1.0
+info:
+  title: Kroker fixture
+  version: 0.0.0
+paths:
+  /api/v1/work/runs:
+    post:
+      operationId: work_startRun
+      tags: [work]
+      x-kroker-starts-work: true
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        '202':
+          description: accepted
+        '409':
+          description: conflict

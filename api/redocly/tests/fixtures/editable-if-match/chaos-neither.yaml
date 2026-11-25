@@ -1,0 +1,13 @@
+openapi: 3.1.0
+info:
+  title: Kroker fixture
+  version: 0.0.0
+paths:
+  /api/v1/identity/me:
+    get:
+      operationId: identity_getMe
+      tags: [identity]
+      x-kroker-editable: true
+      responses:
+        '200':
+          description: ok

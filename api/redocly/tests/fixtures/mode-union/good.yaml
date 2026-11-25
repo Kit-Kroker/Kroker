@@ -1,0 +1,31 @@
+openapi: 3.1.0
+info:
+  title: Kroker fixture
+  version: 0.0.0
+paths:
+  /api/v1/work/runs/preview:
+    get:
+      operationId: work_previewRun
+      tags: [work]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StartRun'
+components:
+  schemas:
+    StartRun:
+      x-kroker-mode-fields: true
+      oneOf:
+        - type: object
+          required: [mode]
+          properties:
+            mode:
+              const: chain
+        - type: object
+          required: [mode]
+          properties:
+            mode:
+              const: swarm

@@ -1,0 +1,14 @@
+openapi: 3.1.0
+info:
+  title: Kroker fixture
+  version: 0.0.0
+paths:
+  /api/v1/identity/health:
+    get:
+      operationId: identity_getHealth
+      tags: [identity]
+      security: []
+      x-kroker-public: true
+      responses:
+        '200':
+          description: ok

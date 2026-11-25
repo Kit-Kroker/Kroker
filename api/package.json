@@ -2,6 +2,9 @@
   "name": "kroker-contracts",
   "private": true,
   "description": "Kroker's HTTP contracts (api/) and the toolchain that checks them. Private npm workspace: tooling only, never published.",
+  "scripts": {
+    "test": "node --test redocly/tests/rules.test.mjs"
+  },
   "devDependencies": {
     "@redocly/cli": "2.83.0",
     "openapi-typescript": "7.13.0"

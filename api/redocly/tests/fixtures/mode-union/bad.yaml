@@ -1,0 +1,20 @@
+openapi: 3.1.0
+info:
+  title: Kroker fixture
+  version: 0.0.0
+paths:
+  /api/v1/work/runs/preview:
+    get:
+      operationId: work_previewRun
+      tags: [work]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mode:
+                    type: string
+                    enum: [chain, swarm]
