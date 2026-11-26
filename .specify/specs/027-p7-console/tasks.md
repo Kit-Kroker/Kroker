@@ -88,7 +88,7 @@ plan.md §Who writes what). Authors do not commit; the orchestrator does.
 
 ### One entry point, CI (R-09, R-24)
 
-- [ ] T029 [INF] Test first: `tests/contracts/test_check_contracts.py` — the wrapper runs the steps in the R-09 order, stops at the first failure with the step's name, and `--only a,b` runs just those. Verify: `pytest tests/contracts/test_check_contracts.py -q` fails (wrapper missing) — it passes with T030.
+- [x] T029 [INF] Test first: `tests/contracts/test_check_contracts.py` — the wrapper runs the steps in the R-09 order, stops at the first failure with the step's name, and `--only a,b` runs just those. Verify: `pytest tests/contracts/test_check_contracts.py -q` fails (wrapper missing) — it passes with T030.
 - [ ] T030 [INF] `scripts/check_contracts.py`: `npm ci -w api` → lint → bundle → examples → scenarios → permissions → agent roles → engine-contract drift (T038) → parity → codegen check → oasdiff; `--only` flag. Verify: `pytest tests/contracts/test_check_contracts.py -q && python scripts/check_contracts.py --only lint,bundle,examples,scenarios,permissions,roles,codegen,oasdiff` (the `engine` step joins with T038 and `parity` with T077; the full run is T078).
 - [ ] T031 [INF] CI and verify (R-24): in `.github/workflows/ci.yml` add job `contracts` (setup Python 3.13 + Node from `.nvmrc`, `uv sync --frozen --extra dev`, one `run: python scripts/check_contracts.py`), job `core-without-ee` (`run: python scripts/check_core_without_ee.py`), and a `run: uv run --no-sync lint-imports` step in `test`; in `scripts/verify.py` add gates `imports` (after `mypy`), `contracts` (after `ui`), `core-without-ee` (last). Verify: `pytest tests/test_verify.py -q && python scripts/verify.py`.
 
