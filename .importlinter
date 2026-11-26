@@ -1,0 +1,64 @@
+# Import contracts, R-10 (research.md, R-10; tasks.md, T027). `lint-imports` checks them; T031
+# wires it into CI and scripts/verify.py as the gate `imports`. tests/contracts/
+# test_import_boundaries.py proves every contract, live or staged, and fails when a staged
+# contract's package exists but the contract is still staged.
+#
+# Why some contracts are staged: import-linter refuses a contract whose source package does not
+# exist ("Module 'x' does not exist."), and a refused file checks nothing. So a contract whose
+# package is not created yet is written out below in its exact text, commented, with the step
+# that enables it. Enable one by removing the leading "# " from each line of its block, and,
+# when its source is a top-level package, by adding that package to root_packages.
+#
+# root_packages is written one package per line on purpose: on a single line import-linter 2.17
+# reads it as one string and fails with "Could not find package 's' in your Python path."
+#
+# Keep this file ASCII: import-linter reads it in the locale's encoding, and a byte that is not
+# ASCII makes it exit 1 wherever the locale is not UTF-8.
+
+[importlinter]
+root_packages =
+    sdlc
+include_external_packages = True
+
+[importlinter:contract:sdlc-does-not-import-kroker-api]
+name = sdlc does not import kroker_api
+type = forbidden
+source_modules =
+    sdlc
+forbidden_modules =
+    kroker_api
+
+# Staged: enabled when kroker_api exists (phase 5: also add kroker_api to root_packages; the
+# include_external_packages switch is then no longer needed).
+# [importlinter:contract:kroker-api-does-not-import-sdlc]
+# name = kroker_api does not import sdlc
+# type = forbidden
+# source_modules =
+#     kroker_api
+# forbidden_modules =
+#     sdlc
+
+# Staged: enabled in T032, when sdlc.contracts exists (sdlc is already a root package).
+# [importlinter:contract:sdlc-contracts-does-not-import-engine-runtime]
+# name = sdlc.contracts does not import the engine's runtime
+# type = forbidden
+# source_modules =
+#     sdlc.contracts
+# forbidden_modules =
+#     sdlc.workflows
+#     sdlc.activities
+#     sdlc.stages
+#     sdlc.harness
+
+# Staged: enabled in BE-4 when kroker_server exists (FR-PLT-005; concept 12: the plane rule
+# of 6.2 and class A of 6.3). Also add kroker_server to root_packages.
+# [importlinter:contract:control-plane-does-not-import-content-modules]
+# name = kroker_server does not import content modules
+# type = forbidden
+# source_modules =
+#     kroker_server
+# forbidden_modules =
+#     sdlc.artifacts
+#     sdlc.memory
+#     sdlc.board
+#     sdlc.harness
