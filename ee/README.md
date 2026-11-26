@@ -30,7 +30,8 @@ Constitution VI ("Safety and Quality Are Never Paid"):
 ## How the rule is enforced
 
 `scripts/check_core_without_ee.py` copies the tracked tree (`git ls-files`) to
-a temporary directory, deletes `ee/`, installs, and runs the fast pytest tier.
+a temporary directory, deletes `ee/`, makes the copy a checkout of one commit
+with the checkout's `node_modules/` linked in, and runs the fast pytest tier.
 It runs as the CI job `core-without-ee` and as the `scripts/verify.py` gate of
 the same name, so a core import of `ee/` fails the build even where `ee/` is
 present.
