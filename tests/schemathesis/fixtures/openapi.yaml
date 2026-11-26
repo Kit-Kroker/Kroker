@@ -1,0 +1,177 @@
+openapi: 3.1.0
+info:
+  title: Kroker Fixture API
+  version: 0.1.0
+  description: |
+    The document the schemathesis harness is proven on (R-08). It is not a
+    plane. It has the shapes a plane has - path parameters, a required
+    header, a request body, problem responses, a response without content
+    and OpenAPI links - in five operations, so that the harness can be shown
+    to pass against examples that conform and to fail against a server that
+    drifts. Its examples lie beside it in the layout api/examples/README.md
+    describes.
+servers:
+  - url: /fixture/v1
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      summary: List widgets
+      responses:
+        "200":
+          description: One page of widgets
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WidgetPage'
+        "401":
+          description: No credential
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      operationId: createWidget
+      summary: Create a widget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WidgetCreate'
+      responses:
+        "201":
+          description: The widget, created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Widget'
+          links:
+            getWidget:
+              operationId: getWidget
+              parameters:
+                widget_id: $response.body#/id
+        "400":
+          description: The widget is not valid
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "409":
+          description: A widget of that name exists
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /widgets/{widget_id}:
+    parameters:
+      - name: widget_id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getWidget
+      summary: One widget
+      responses:
+        "200":
+          description: The widget
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Widget'
+          links:
+            updateWidget:
+              operationId: updateWidget
+              parameters:
+                widget_id: $response.body#/id
+                If-Match: $response.body#/etag
+        "404":
+          description: No such widget
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    patch:
+      operationId: updateWidget
+      summary: Update a widget
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WidgetCreate'
+      responses:
+        "200":
+          description: The widget, updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Widget'
+          links:
+            deleteWidget:
+              operationId: deleteWidget
+              parameters:
+                widget_id: $response.body#/id
+        "404":
+          description: No such widget
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        "412":
+          description: The etag does not match
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      operationId: deleteWidget
+      summary: Delete a widget
+      responses:
+        "204":
+          description: Deleted; nothing is returned
+components:
+  schemas:
+    Widget:
+      type: object
+      required: [id, name, etag]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        etag:
+          type: string
+    WidgetCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+    WidgetPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Widget'
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string

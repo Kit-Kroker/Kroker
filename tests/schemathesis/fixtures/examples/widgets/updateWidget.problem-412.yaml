@@ -1,0 +1,5 @@
+summary: The etag is stale
+value:
+  type: about:blank
+  title: Precondition failed
+  status: 412

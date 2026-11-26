@@ -1,0 +1,9 @@
+summary: A full page
+value:
+  items:
+  - id: wid_01h9
+    name: sprocket
+    etag: '"1"'
+  - id: wid_01h9
+    name: cog
+    etag: '"4"'
