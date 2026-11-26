@@ -51,3 +51,5 @@ playwright-report/
 !api/examples/**/artifacts/
 !tests/contracts/fixtures/**/runs/
 !tests/contracts/fixtures/**/artifacts/
+# the pinned oasdiff release that scripts/contracts/oasdiff.py downloads and checks
+/.cache/oasdiff/
