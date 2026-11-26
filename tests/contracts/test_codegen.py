@@ -347,11 +347,11 @@ def test_h20_main_refuses_what_it_does_not_know_before_running_anything(monkeypa
     assert codegen.main([]) == 2
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert captured.err == "usage: codegen.py <step>... — steps: python, ts, msw\n"
+    assert captured.err == "usage: codegen.py <step>... — steps: python, ts, msw, check\n"
     assert codegen.main(["python", "no-such-step"]) == 2
     assert (
-        capsys.readouterr().err
-        == "usage: codegen.py <step>... — steps: python, ts, msw; no such step: no-such-step\n"
+        capsys.readouterr().err == "usage: codegen.py <step>... — steps: python, ts, msw, check; "
+        "no such step: no-such-step\n"
     )
 
 
@@ -660,8 +660,8 @@ def test_c17_both_entry_points_refuse_an_unknown_step():
         )
         assert run.returncode == 2, run.stderr
         assert (
-            run.stderr
-            == "usage: codegen.py <step>... — steps: python, ts, msw; no such step: no-such-step\n"
+            run.stderr == "usage: codegen.py <step>... — steps: python, ts, msw, check; "
+            "no such step: no-such-step\n"
         )
 
 
@@ -792,3 +792,199 @@ def test_a11_a_generator_that_complains_on_stdout_is_reported_too(tmp_path, monk
     monkeypatch.setattr(codegen.subprocess, "run", complain)
     message = refusal(plane)
     assert message == "datamodel-codegen failed for api/control-plane/openapi.yaml:\nonly on stdout"
+
+
+# ---- the `check` step: drift against the git index (T023) ----
+DRIFT_HEADER = (
+    "check codegen: drift — these generated paths differ from the index (? = not in the index):\n"
+)
+DRIFT_GENERATED = ("pkg", "web")
+USAGE = "usage: codegen.py <step>... — steps: python, ts, msw, check"
+
+
+def checkmod():
+    return importlib.import_module("scripts.contracts.codegen_check")
+
+
+def git(root: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(root), *args], capture_output=True, text=True, check=True
+    ).stdout
+
+
+def committed_copy(tmp_path: Path, files: dict[str, str]) -> Path:
+    root = tmp_path / "copy"
+    git(tmp_path, "init", "-q", "copy")
+    for path, text in files.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(text, encoding="utf-8")
+    git(root, "add", "-A")
+    identity = ["-c", "user.name=qa", "-c", "user.email=qa@example.invalid"]
+    git(root, *identity, "-c", "commit.gpgsign=false", "commit", "-qm", "generated")
+    return root
+
+
+def stand_in(root: Path, calls: list[str], writes: dict[str, dict[str, str]]) -> dict:
+    def step(name: str) -> Callable[[], int]:
+        def run() -> int:
+            calls.append(name)
+            for path, text in writes.get(name, {}).items():
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text, encoding="utf-8")
+            return 0
+
+        return run
+
+    return {name: step(name) for name in ("python", "ts", "msw")}
+
+
+def test_h24_drift_regenerated_files_equal_the_index_so_check_passes(tmp_path, capsys):
+    root = committed_copy(tmp_path, {"pkg/a.py": "same\n", "web/b.ts": "same\n"})
+    calls: list[str] = []
+    writes = {"python": {"pkg/a.py": "same\n"}, "ts": {"web/b.ts": "same\n"}}
+    assert checkmod().check(stand_in(root, calls, writes), root, DRIFT_GENERATED) == 0
+    assert capsys.readouterr() == ("check codegen ok: no drift in pkg, web\n", "")
+    assert calls == ["python", "ts", "msw"]
+    assert git(root, "status", "--porcelain") == ""
+
+
+def test_h25_drift_an_edited_committed_file_fails_as_modified(tmp_path, capsys):
+    root = committed_copy(tmp_path, {"pkg/a.py": "edited by hand\n", "web/b.ts": "same\n"})
+    writes = {"python": {"pkg/a.py": "generated\n"}, "ts": {"web/b.ts": "same\n"}}
+    assert checkmod().check(stand_in(root, [], writes), root, DRIFT_GENERATED) == 1
+    assert capsys.readouterr() == ("", DRIFT_HEADER + "M\tpkg/a.py\n")
+
+
+def test_h26_drift_the_check_step_is_registered_and_named_in_the_usage(capsys):
+    assert list(codegen.STEPS) == ["python", "ts", "msw", "check"]
+    assert codegen.STEPS["check"] is codegen.step_check
+    assert codegen.main([]) == 2
+    assert capsys.readouterr().err == USAGE + "\n"
+    assert codegen.main(["no-such-step"]) == 2
+    assert capsys.readouterr().err == f"{USAGE}; no such step: no-such-step\n"
+
+
+def test_h27_drift_main_check_hands_the_regenerations_over_in_order(monkeypatch):
+    checkmod()
+    received: list[list[str]] = []
+
+    def recorder(steps):
+        received.append(list(steps))
+        return 0
+
+    monkeypatch.setattr(codegen, "check", recorder, raising=False)
+    steps = {"python": lambda: 0, "ts": lambda: 0, "msw": lambda: 0, "check": codegen.step_check}
+    monkeypatch.setattr(codegen, "STEPS", steps)
+    assert codegen.main(["check"]) == 0
+    assert received == [["python", "ts", "msw"]]
+
+
+def test_h28_drift_a_file_missing_from_the_index_is_reported_as_untracked(tmp_path, capsys):
+    root = committed_copy(tmp_path, {"README.md": "not generated\n"})
+    writes = {"python": {"pkg/a.py": "gen\n"}, "ts": {"web/b.ts": "gen\n"}}
+    assert checkmod().check(stand_in(root, [], writes), root, DRIFT_GENERATED) == 1
+    assert capsys.readouterr() == ("", DRIFT_HEADER + "?\tpkg/a.py\n?\tweb/b.ts\n")
+
+
+def test_c19_drift_a_file_no_longer_generated_is_deleted(tmp_path, capsys):
+    root = committed_copy(tmp_path, {"pkg/stale.py": "old\n"})
+    steps = stand_in(root, [], {}) | {"python": lambda: (root / "pkg/stale.py").unlink() or 0}
+    assert checkmod().check(steps, root, DRIFT_GENERATED) == 1
+    assert capsys.readouterr().err == DRIFT_HEADER + "D\tpkg/stale.py\n"
+
+
+def test_c20_drift_the_lines_are_sorted_by_path_across_kinds(tmp_path, capsys):
+    root = committed_copy(
+        tmp_path,
+        {
+            ".gitignore": "web/ignored.ts\n",
+            "pkg/edited.py": "edited\n",
+            "web/last.ts": "edited\n",
+        },
+    )
+    writes = {
+        "python": {"pkg/edited.py": "original\n"},
+        "ts": {"web/ignored.ts": "gen\n", "web/last.ts": "original\n"},
+    }
+    assert git(root, "status", "--porcelain") == ""
+    assert checkmod().check(stand_in(root, [], writes), root, DRIFT_GENERATED) == 1
+    listed = "M\tpkg/edited.py\n?\tweb/ignored.ts\nM\tweb/last.ts\n"
+    assert capsys.readouterr().err == DRIFT_HEADER + listed
+
+
+def test_c21_drift_changes_only_in_the_working_tree_are_not_drift(tmp_path):
+    root = committed_copy(tmp_path, {"pkg/a.py": "a\n", "web/b.ts": "b\n"})
+    (root / "pkg/a.py").unlink()
+    (root / "web/b.ts").write_text("hand edit\n", encoding="utf-8")
+    writes = {"python": {"pkg/a.py": "a\n"}, "ts": {"web/b.ts": "b\n"}}
+    assert checkmod().check(stand_in(root, [], writes), root, DRIFT_GENERATED) == 0
+    assert (root / "pkg/a.py").read_text(encoding="utf-8") == "a\n"
+    assert (root / "web/b.ts").read_text(encoding="utf-8") == "b\n"
+
+
+def test_c22_drift_a_failing_step_stops_the_check_before_git(tmp_path, capsys):
+    calls: list[str] = []
+    steps = stand_in(tmp_path, calls, {}) | {"ts": lambda: 3}
+    assert checkmod().check(steps, tmp_path, DRIFT_GENERATED) == 3
+    assert (calls, capsys.readouterr()) == (["python"], ("", ""))
+
+
+def test_c23_drift_a_root_outside_any_repository_is_a_codegen_error(tmp_path, capsys):
+    with pytest.raises(codegen.CodegenError) as caught:
+        checkmod().check(stand_in(tmp_path, [], {}), tmp_path, DRIFT_GENERATED)
+    message = str(caught.value)
+    assert re.fullmatch(r"git ls-files failed in .+: fatal: not a git repository.*", message)
+    assert capsys.readouterr() == ("", "")
+
+
+def test_c24_drift_git_that_cannot_start_is_a_codegen_error(tmp_path, monkeypatch, capsys):
+    def explode(*args, **kwargs):
+        raise OSError("no such interpreter")
+
+    monkeypatch.setattr(checkmod().subprocess, "run", explode)
+    with pytest.raises(codegen.CodegenError) as caught:
+        checkmod().check(stand_in(tmp_path, [], {}), tmp_path, DRIFT_GENERATED)
+    assert str(caught.value) == "could not run git: no such interpreter"
+    assert capsys.readouterr() == ("", "")
+
+
+def test_c25_drift_the_constants_name_what_codegen_uses():
+    assert checkmod().REGENERATE == ("python", "ts", "msw")
+    assert checkmod().GENERATED == (codegen.PACKAGE_HOME, codegen.TS_HOME)
+
+
+def test_c26_drift_only_the_generated_paths_are_measured(tmp_path):
+    root = committed_copy(tmp_path, {"README.md": "kept\n"})
+    (root / "README.md").write_text("edited\n", encoding="utf-8")
+    (root / "notes.txt").write_text("scratch\n", encoding="utf-8")
+    assert checkmod().check(stand_in(root, [], {}), root, DRIFT_GENERATED) == 0
+    assert git(root, "status", "--porcelain") == " M README.md\n?? notes.txt\n"
+
+
+def test_c27_drift_an_error_of_a_step_passes_on_unchanged(tmp_path, capsys):
+    error = codegen.CodegenError("the contract is broken")
+
+    def broken():
+        raise error
+
+    with pytest.raises(codegen.CodegenError) as caught:
+        checkmod().check(stand_in(tmp_path, [], {}) | {"python": broken}, tmp_path, DRIFT_GENERATED)
+    assert caught.value is error
+    assert capsys.readouterr() == ("", "")
+
+
+def test_c28_drift_a_bytecode_cache_is_not_drift_ignored_or_not(tmp_path, capsys):
+    root = committed_copy(tmp_path, {".gitignore": "pkg/inner/__pycache__/\n"})
+    writes = {"ts": dict.fromkeys(["pkg/inner/__pycache__/a.pyc", "web/__pycache__/b.pyc"], "x")}
+    assert checkmod().check(stand_in(root, [], writes), root, DRIFT_GENERATED) == 0
+    assert capsys.readouterr() == ("check codegen ok: no drift in pkg, web\n", "")
+    assert all((root / cache).exists() for cache in writes["ts"])
+
+
+def test_c29_drift_only_the_directory_name_excuses_a_file(tmp_path, capsys):
+    root = committed_copy(tmp_path, {".gitignore": "__pycache__/\n", "pkg/edited.py": "edited\n"})
+    names = ["pkg/edited.py", "pkg/__pycache__.py", "pkg/cache.py", "pkg/x__pycache__/d.py"]
+    writes = {"python": dict.fromkeys([*names, "pkg/inner/__pycache__/a.pyc"], "gen\n")}
+    assert checkmod().check(stand_in(root, [], writes), root, DRIFT_GENERATED) == 1
+    listed = "?\tpkg/__pycache__.py\n?\tpkg/cache.py\nM\tpkg/edited.py\n?\tpkg/x__pycache__/d.py\n"
+    assert capsys.readouterr().err == DRIFT_HEADER + listed

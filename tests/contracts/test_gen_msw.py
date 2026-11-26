@@ -211,7 +211,7 @@ def test_h8_the_msw_step_mirrors_only_its_own_directory(tmp_path, monkeypatch, c
 
 
 def test_h9_the_step_is_called_msw_and_the_step_modules_are_split():
-    assert list(codegen.STEPS) == ["python", "ts", "msw"]
+    assert list(codegen.STEPS) == ["python", "ts", "msw", "check"]
     modules = {}
     for name in ("codegen_python", "codegen_ts", "codegen_msw"):
         try:

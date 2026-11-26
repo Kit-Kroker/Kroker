@@ -2,11 +2,12 @@
 
 This is the command and the public module: it keeps the step order, the shared
 helpers and the names the scripts and tests use. The steps themselves live in
-``codegen_python.py``, ``codegen_ts.py`` and ``codegen_msw.py`` (T023 adds
-``codegen_check.py``); the split follows reviewer ruling D for T021.
+``codegen_python.py``, ``codegen_ts.py`` and ``codegen_msw.py``, and the drift
+step in ``codegen_check.py``; the split follows reviewer ruling D for T021.
 
 Nothing generated holds a timestamp or a path of the machine, so a second run
-writes the same bytes.
+writes the same bytes and ``check`` can regenerate in place and ask git what
+moved.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from scripts.contracts.bundle import PLANES, BundleError, bundle
+from scripts.contracts.codegen_check import GENERATED, REGENERATE, check
 from scripts.contracts.codegen_common import (
     API_DIR,
     REPO_ROOT,
@@ -97,6 +99,7 @@ __all__ = [
     "GENERATOR_FLAGS",
     "METHODS",
     "MSW_DIR",
+    "GENERATED",
     "MSW_HOME",
     "MSW_PLANES",
     "PACKAGE",
@@ -104,6 +107,7 @@ __all__ = [
     "PACKAGE_DOC",
     "PACKAGE_HOME",
     "PLAIN",
+    "REGENERATE",
     "REPO_ROOT",
     "SCHEMAS",
     "STEPS",
@@ -134,6 +138,7 @@ __all__ = [
     "base_url_name",
     "bare_call",
     "bundle",
+    "check",
     "client_source",
     "client_test",
     "generate",
@@ -149,6 +154,7 @@ __all__ = [
     "qualify",
     "schema_domains",
     "server_url",
+    "step_check",
     "step_msw",
     "step_python",
     "step_ts",
@@ -260,10 +266,17 @@ def step_msw() -> int:
     return 0
 
 
+def step_check() -> int:
+    """The drift step: regenerate every generated family in place, then fail on
+    any drift from the index."""
+    return check({name: STEPS[name] for name in REGENERATE})
+
+
 STEPS: dict[str, Callable[[], int]] = {
     "python": step_python,
     "ts": step_ts,
     "msw": step_msw,
+    "check": step_check,
 }
 
 
