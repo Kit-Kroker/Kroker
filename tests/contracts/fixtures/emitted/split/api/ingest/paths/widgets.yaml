@@ -1,0 +1,32 @@
+get:
+  operationId: listWidgets
+  responses:
+    '200':
+      description: The widgets.
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: '../components/widget.yaml#/Widget'
+post:
+  operationId: createWidget
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/widget.yaml#/WidgetCreate'
+  responses:
+    '201':
+      description: The widget.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/widget.yaml#/Widget'
+    '400':
+      description: The request is not valid.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/widget.yaml#/Problem'

@@ -1,0 +1,15 @@
+openapi: 3.1.0
+info:
+  title: Widget API
+  version: 1.0.0
+paths:
+  /widgets:
+    $ref: './paths/widgets.yaml'
+components:
+  schemas:
+    Widget:
+      $ref: './components/widget.yaml#/Widget'
+    WidgetCreate:
+      $ref: './components/widget.yaml#/WidgetCreate'
+    Problem:
+      $ref: './components/widget.yaml#/Problem'
