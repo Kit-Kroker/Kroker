@@ -40,8 +40,11 @@ forbidden_modules =
 #     sdlc
 
 # Enabled in T032, with src/sdlc/contracts (sdlc is already a root package). R-10 names
-# sdlc.activities as well: it joins the day that package exists - import-linter refuses a
-# contract that names a module missing under a root package.
+# sdlc.activities as well. RULED on COMMIT-T032-DONE (F-T32-1, 27 Nov 2026): a live import
+# contract names only modules that exist in this tree - import-linter refuses the whole file
+# over a module missing under a root package, which is exactly why T027 staged this block.
+# sdlc.activities joins this list the day that package exists (phase 5 or BE-4);
+# test_h17 of tests/contracts/test_import_boundaries.py pins the rule.
 [importlinter:contract:sdlc-contracts-does-not-import-engine-runtime]
 name = sdlc.contracts does not import the engine's runtime
 type = forbidden
