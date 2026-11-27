@@ -145,11 +145,13 @@ STOP = "check contracts: stopped at {} (status {}); not run: {}"
 
 def _selection(argv: list[str] | None, names: list[str]) -> list[str]:
     """The steps to run, in the table's order; a usage error on any name that is not a step."""
+    # ASCII only in what the wrapper prints: under a locale that is not UTF-8 a character
+    # outside ASCII makes the write fail (tests/contracts/test_check_contracts_ascii.py).
     parser = argparse.ArgumentParser(
         prog="check_contracts.py",
-        description="Run the contract checks in order — "
+        description="Run the contract checks in order - "
         + ", ".join(names)
-        + " — and stop at the first that fails.",
+        + " - and stop at the first that fails.",
         allow_abbrev=False,
         **_COLOUR_OFF,
     )
