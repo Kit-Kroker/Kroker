@@ -3,7 +3,7 @@
 This file pins `sdlc.contracts.hints` against the T036 contract
 (`.workspace/tmp/2026-11-27-p7-T036-contract.md`), Part D's happy rows H01-H12: the eight
 members of `EventHint` (I1), each as `core.yaml` writes it, ids and a sequence number only (I11).
-H01-H12 are written by qa-happy (T036); the refusals (C01-C17) are written by qa-chaos in
+H01-H12 are written by qa-happy (T036); the refusals (C01-C18) are written by qa-chaos in
 `tests/contracts/test_hints_chaos.py`, which takes its good instances from this file through
 `HINT_EVENTS` and `good_hint()`. The module is imported inside `_hints()`, never at the top of the
 file, so that red is one failure per test, each with its type. Every good instance comes from one

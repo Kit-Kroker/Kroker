@@ -1,7 +1,7 @@
 """The event hints, the refusals: what `sdlc.contracts.hints` must not accept (T036).
 
 Complements `test_hints.py` (the happy path). This file pins the refusals of T036's Part D,
-`.workspace/tmp/2026-11-27-p7-T036-contract.md` (FR-RT-001; I2, I4-I8, I12, I13); C01-C17 are
+`.workspace/tmp/2026-11-27-p7-T036-contract.md` (FR-RT-001; I2, I4-I8, I12, I13); C01-C18 are
 written by qa-chaos. The good dicts come from the first file, through `good_hint()`; a variant is
 a copy of one, changed in the field under test. Every row runs on both doors unless it names one;
 bytes have no JSON text, so a bytes value is offered in Python alone. The module is imported
@@ -24,7 +24,7 @@ def _hints():
     return hints
 
 
-# --- T036: C01–C17, written by qa-chaos ---
+# --- T036: C01–C18, written by qa-chaos ---
 
 
 # Every ValidationError a row raises is kept here; C16 runs those rows and judges what they raised.

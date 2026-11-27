@@ -1,10 +1,10 @@
 """The search attributes: concept §13.1's thirteen run-read-model attributes, ADR-31, FR-HYB-004.
 
 This file pins `sdlc.contracts.search_attributes` against the T037 contract
-(`.workspace/tmp/2026-11-27-p7-T037-contract.md`), Part C's happy rows H01-H12: each of the thirteen
+(`.workspace/tmp/2026-11-27-p7-T037-contract.md`), Part C's happy rows H01-H13: each of the thirteen
 attributes by its name, its type, its set-when text verbatim and its self-hosted-only flag (only
 `KrokerTitle` carries it), and the module's own type alias, model, registry and `__all__` (S1-S9).
-H01-H12 are written by qa-happy (T037); the refusals (C01-C10) are written by qa-chaos in
+H01-H13 are written by qa-happy (T037); the refusals (C01-C13) are written by qa-chaos in
 `tests/contracts/test_search_attributes_chaos.py`. The module is imported inside `_module()`, never
 at the top of the file, so that red is one failure per test, each with its type. Every expected
 value comes from the one table, `ROWS`, below the helper.
@@ -47,7 +47,7 @@ TYPES = ("Keyword", "KeywordList", "Text", "Int")
 # The module's four public names, in order (S9).
 ALL_NAMES = ["SearchAttribute", "SearchAttributeType", "SearchAttributes", "SEARCH_ATTRIBUTES"]
 
-# --- T037: H01–H12, written by qa-happy ---
+# --- T037: H01–H13, written by qa-happy ---
 
 
 # H01 — S5: the registry's keys are exactly the thirteen names of the table, in the table's order.

@@ -5,7 +5,7 @@ This file pins `sdlc.contracts.published` against the T036 contract
 (`.workspace/tmp/2026-11-27-p7-T036-contract.md`), Part D's happy rows H20-H29: the three bodies
 `PublishedMessage`, `ProposedCard` and `PublishedProposal`, every text bounded at 4,000 code points
 (P2), every other field a reference, a token, an enum or a principal (P3-P7). H20-H29 are written
-by qa-happy (T036); the refusals (C30-C44) are written by qa-chaos in
+by qa-happy (T036); the refusals (C30-C48) are written by qa-chaos in
 `tests/contracts/test_published_chaos.py`, which takes its good instances from this file through
 `good_message()`, `good_card()` and `good_proposal()`. The module is imported inside `_published()`,
 never at the top of the file, so that red is one failure per test, each with its type. The good
@@ -58,7 +58,7 @@ def good_proposal() -> dict:
     }
 
 
-# --- T036: H20–H28, written by qa-happy ---
+# --- T036: H20–H29, written by qa-happy ---
 
 
 # H20 — P5: a kroker message of a person, its text of exactly 4,000 characters and two artifact

@@ -1,7 +1,7 @@
 """The published text, the refusals: what `sdlc.contracts.published` must not accept (T036).
 
 Complements `test_published.py` (the happy path). This file pins the refusals of T036's Part D,
-`.workspace/tmp/2026-11-27-p7-T036-contract.md` (FR-CHT-012, FR-DEC-045; P1-P9); C30-C44 are
+`.workspace/tmp/2026-11-27-p7-T036-contract.md` (FR-CHT-012, FR-DEC-045; P1-P9); C30-C48 are
 written by qa-chaos. The good dicts come from the first file, through `good_message()`,
 `good_card()` and `good_proposal()`; a variant is a copy of one, changed in the field under test.
 Every row runs on both doors unless it names one; bytes have no JSON text, so a bytes value is
@@ -25,7 +25,7 @@ def _published():
     return published
 
 
-# --- T036: C30–C44, written by qa-chaos ---
+# --- T036: C30–C48, written by qa-chaos ---
 
 
 # Every ValidationError a row raises is kept here; C44 runs those rows and judges what they raised.
