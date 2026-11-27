@@ -675,12 +675,12 @@ def test_h21_each_existing_step_calls_its_own_modules_main_once(monkeypatch):
     ]
 
 
-# H22 — W7: install runs `npm ci -w api` from the repository root, and returns the fake's status.
-def test_h22_install_runs_npm_ci_for_the_api_workspace_from_the_root(monkeypatch, tmp_path):
+# H22 — W7, Amendment 8: install runs `npm ci` from the repository root, every workspace.
+def test_h22_install_runs_npm_ci_for_every_workspace_from_the_root(monkeypatch, tmp_path):
     wrapper = _wrapper()
     _fake_tool(_only_on_path(monkeypatch, tmp_path / "bin", tmp_path), "npm")
     assert wrapper.step_install() == 3
-    assert _tool_log(tmp_path) == [f"npm|cwd={wrapper.REPO_ROOT}|args=ci -w api"]  # H22
+    assert _tool_log(tmp_path) == [f"npm|cwd={wrapper.REPO_ROOT}|args=ci"]  # H22
 
 
 # H23 — W6: lint runs the installed CLI's `lint` from api/, through node, and returns its status.
@@ -735,7 +735,7 @@ def test_h27_a_child_exiting_three_fails_the_step_with_its_status(
     wrapper = _wrapper()
     if step == "install":
         _fake_tool(_only_on_path(monkeypatch, tmp_path / "bin", tmp_path), "npm")
-        command = "npm ci -w api"
+        command = "npm ci"
     else:
         cli = _fake_cli(monkeypatch, wrapper, tmp_path)
         _fake_tool(_only_on_path(monkeypatch, tmp_path / "bin", tmp_path), "node")
@@ -921,7 +921,7 @@ def test_h28_a_child_killed_by_a_signal_fails_the_step_with_that_status(
     assert wrapper.step_install() == -9
     out, err = capsys.readouterr()
     assert out == ""
-    assert err == "check install: error: npm ci -w api exited -9\n"
+    assert err == "check install: error: npm ci exited -9\n"
 
 
 def _command_with(bin_dir: Path, *arguments: str, cwd: Path) -> subprocess.CompletedProcess[str]:

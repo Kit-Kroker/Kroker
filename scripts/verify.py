@@ -42,15 +42,23 @@ GATES: tuple[tuple[str, list[str]], ...] = (
     ("ruff-format", ["ruff", "format", "--check", "."]),
     ("file-size", [sys.executable, "scripts/check_file_size.py", "--full"]),
     ("mypy", ["mypy", "src"]),
+    # T027's import contracts (.importlinter): the test job's step after mypy.
+    ("imports", ["lint-imports"]),
     ("pytest", [sys.executable, "-m", "pytest", "-q"]),
     (
         "pytest-temporal",
         [sys.executable, "-m", "pytest", "-m", "temporal", "-q", *_TEMPORAL_IGNORES],
     ),
     ("ui", [sys.executable, "scripts/check_ui.py"]),
+    # P7's contract checks (T030's wrapper). Its install step is `npm ci` at the
+    # root, every workspace, so what the gates after it need is still installed.
+    ("contracts", [sys.executable, "scripts/check_contracts.py"]),
     # The Rust + parity tier (022): must run AFTER the fast tier so its
     # pytest step reuses nothing the fast tier failed to build.
     ("mcp", [sys.executable, "scripts/check_mcp.py"]),
+    # The fast tier in a copy of the tree without ee/ (T028): the slowest, and
+    # it links the node_modules/ the gates before it leave installed.
+    ("core-without-ee", [sys.executable, "scripts/check_core_without_ee.py"]),
 )
 
 

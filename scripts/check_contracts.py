@@ -1,6 +1,6 @@
 """P7's one entry point for the contract checks (T030): the steps of R-09, in order.
 
-`python scripts/check_contracts.py` runs every step of ``STEPS`` — ``npm ci -w api``, redocly lint,
+`python scripts/check_contracts.py` runs every step of ``STEPS`` — ``npm ci``, redocly lint,
 the bundle, the examples, the scenario ids, the permission oracle, the agent roles, the codegen
 drift check, oasdiff — and stops at the first that fails, naming it and what was not run.
 ``--only lint,bundle`` runs just those, still in the table's order.
@@ -9,11 +9,11 @@ drift check, oasdiff — and stops at the first that fails, naming it and what w
 The two child-process steps FAIL when ``npm`` or ``node`` is not on PATH; they never skip. A
 skipped check is a green run that checked nothing (``scripts/check_ui.py`` skips, and says why).
 
-``install`` is the task's own command, and it is narrower than it looks. ``npm ci -w api`` installs
-the ``api`` workspace only: measured on 2026-11-27 with npm 10.9.3, in a checkout where every
-workspace was installed (237 entries), it left 26 — the dashboard's and the UI's packages were
-removed. Run it in a checkout meant for the contract checks, or run ``npm ci`` again before
-anything else needs those packages.
+``install`` runs ``npm ci`` at the repository root: every workspace, by the orchestrator's ruling of
+2026-11-27. It is not the task's own ``npm ci -w api``: measured on 2026-11-27 with npm 10.9.3, in a
+checkout where every workspace was installed (237 entries), it left 26 — the dashboard's and the
+UI's packages were removed. ``npm ci`` removes ``node_modules`` and installs it again from the
+lockfile, every workspace.
 """
 
 from __future__ import annotations
@@ -71,8 +71,8 @@ def _child(step: str, command: list[str], cwd: Path, env: dict[str, str] | None 
 
 
 def step_install() -> int:
-    """`npm ci -w api`, from the repository root."""
-    return _child("install", ["npm", "ci", "-w", "api"], REPO_ROOT)
+    """``npm ci``, from the repository root: every workspace."""
+    return _child("install", ["npm", "ci"], REPO_ROOT)
 
 
 def step_lint() -> int:

@@ -28,12 +28,15 @@ def test_every_step_is_a_workspace_aware_npm_invocation():
             assert args[0] == sys.executable, f"non-npm step must run python: {args}"
 
 
-def test_ci_invokes_this_script_and_never_npm_directly():
+def test_ci_invokes_this_script_and_runs_npm_only_as_npm_ci():
     ci = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
     runs = [ln.split("run:", 1)[1].strip() for ln in ci.splitlines() if "run:" in ln]
     assert any("check_ui.py" in r for r in runs), "ci.yml must invoke the wrapper"
-    assert not any(r.startswith(("npm", "npx")) for r in runs), (
-        "a bare npm/npx run: line breaks tests/test_verify.py parity"
+    assert not any(r.startswith("npx") for r in runs), (
+        "a bare npx run: line breaks tests/test_verify.py parity"
+    )
+    assert not any(r.startswith("npm") and r != "npm ci" for r in runs), (
+        "a bare npm run: line breaks tests/test_verify.py parity; only `npm ci` is setup"
     )
 
 

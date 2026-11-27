@@ -37,6 +37,11 @@ jobs:
       - name: Mypy
         run: uv run --no-sync mypy src
 
+      # T027's import contracts (.importlinter), after mypy: both read the tree,
+      # neither runs a test. scripts/verify.py pairs it with its `imports` gate.
+      - name: Import contracts
+        run: uv run --no-sync lint-imports
+
       - name: Pytest
         run: uv run --no-sync pytest
 
@@ -103,3 +108,75 @@ jobs:
       # the venv python (pytest and the sdlc package live there).
       - name: MCP gate
         run: uv run --no-sync python scripts/check_mcp.py
+
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      # oasdiff's mode follows the tag api-v1.0.0 alone
+      # (scripts/contracts/oasdiff.py): a clone without the tag runs the step in
+      # report mode and passes, gating nothing. fetch-depth 0 brings every tag
+      # (actions/checkout: "0 indicates all history for all branches and tags").
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      # The version file is the dashboard frontend's: the plan's Node for redocly,
+      # TypeScript codegen and MSW, and the only .nvmrc in the tree.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: interfaces/dashboard/frontend/.nvmrc
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Install dependencies (from uv.lock)
+        run: uv sync --frozen --extra dev
+
+      # One command line, deliberately. tests/test_verify.py pairs every command
+      # of this file with a gate in scripts/verify.py; the install (npm ci, every
+      # workspace), redocly and oasdiff live inside the wrapper. It runs through
+      # uv so the wrapper imports yaml, jsonschema and referencing from the venv,
+      # not from this job's bare python. And it is the whole wrapper: the job is
+      # red until the contract set is written, at the step that is red.
+      - name: Contracts gate
+        run: uv run --no-sync python scripts/check_contracts.py
+
+  core-without-ee:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      # Node 22, not the dashboard's file (which says 20): this job runs the whole
+      # default tier, and on Node 20.20.2 two tests of tests/contracts/test_parity.py
+      # fail by the deprecation banner redocly 2.83.0 prints on every call there.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Install dependencies (from uv.lock)
+        run: uv sync --frozen --extra dev
+
+      # Setup, not a gate: the one npm call outside a wrapper.
+      # scripts/check_core_without_ee.py installs nothing and links this checkout's
+      # node_modules/ into its copy; without it 127 tests of the default tier fail
+      # there (T028). tests/test_verify.py and tests/test_check_ui.py exempt exactly
+      # this command, as they exempt `uv sync --frozen`.
+      - name: Install node_modules (from package-lock.json)
+        run: npm ci
+
+      # One command line, deliberately (the pairing above). Through uv so that the
+      # script's sys.executable -- the python that runs pytest in the copy -- is
+      # the venv's.
+      - name: Core without ee
+        run: uv run --no-sync python scripts/check_core_without_ee.py
