@@ -4,7 +4,8 @@
 # contract's package exists but the contract is still staged.
 #
 # Why some contracts are staged: import-linter refuses a contract whose source package does not
-# exist ("Module 'x' does not exist."), and a refused file checks nothing. So a contract whose
+# exist ("Module 'x' does not exist."), or that names a module missing under a root package (an
+# absent external one it tolerates), and a refused file checks nothing. So a contract whose
 # package is not created yet is written out below in its exact text, commented, with the step
 # that enables it. Enable one by removing the leading "# " from each line of its block, and,
 # when its source is a top-level package, by adding that package to root_packages.
@@ -38,17 +39,18 @@ forbidden_modules =
 # forbidden_modules =
 #     sdlc
 
-# Staged: enabled in T032, when sdlc.contracts exists (sdlc is already a root package).
-# [importlinter:contract:sdlc-contracts-does-not-import-engine-runtime]
-# name = sdlc.contracts does not import the engine's runtime
-# type = forbidden
-# source_modules =
-#     sdlc.contracts
-# forbidden_modules =
-#     sdlc.workflows
-#     sdlc.activities
-#     sdlc.stages
-#     sdlc.harness
+# Enabled in T032, with src/sdlc/contracts (sdlc is already a root package). R-10 names
+# sdlc.activities as well: it joins the day that package exists - import-linter refuses a
+# contract that names a module missing under a root package.
+[importlinter:contract:sdlc-contracts-does-not-import-engine-runtime]
+name = sdlc.contracts does not import the engine's runtime
+type = forbidden
+source_modules =
+    sdlc.contracts
+forbidden_modules =
+    sdlc.workflows
+    sdlc.stages
+    sdlc.harness
 
 # Staged: enabled in BE-4 when kroker_server exists (FR-PLT-005; concept 12: the plane rule
 # of 6.2 and class A of 6.3). Also add kroker_server to root_packages.

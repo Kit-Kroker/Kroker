@@ -24,9 +24,9 @@ ENABLED_BE4 = "enabled in BE-4 when kroker_server exists"
 FORBIDDEN = {
     "kroker-api-does-not-import-sdlc": ["sdlc"],
     "sdlc-does-not-import-kroker-api": ["kroker_api"],
+    # R-10 also names sdlc.activities; it joins once it exists: lint-imports refuses a missing one.
     "sdlc-contracts-does-not-import-engine-runtime": [
         "sdlc.workflows",
-        "sdlc.activities",
         "sdlc.stages",
         "sdlc.harness",
     ],
@@ -464,3 +464,19 @@ def test_c07_a_contract_whose_source_is_missing_stops_the_tool(tmp_path):
     result = run_lint(copy)
     assert result.returncode == 1, result.stdout + result.stderr
     assert f"Module '{SOURCES[I07]}' does not exist." in result.stdout, result.stdout
+
+
+# --- T032: H17, appended by qa-happy after Amendment 7 (the un-staging of T027's block) ---
+
+
+# H17 — Amendment 8: a live contract names only modules that exist among those under a root
+# package: each such module exists by source_exists; an external one is the tool's to tolerate.
+def test_h17_every_module_under_a_root_package_that_a_live_contract_names_exists():
+    roots = _list(session_options()["root_packages"])
+    for cid, contract in live_contracts().items():
+        named = _as_list(contract["source_modules"]) + _as_list(contract["forbidden_modules"])
+        # The tool refuses an absent module under a root package; an absent external one it keeps.
+        for module in named:
+            if top(module) not in roots:
+                continue
+            assert source_exists(module), f"live contract {cid} names {module}, not in the tree"
