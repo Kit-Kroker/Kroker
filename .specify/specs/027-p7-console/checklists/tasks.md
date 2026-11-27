@@ -15,7 +15,7 @@
 
 ## Paths and verify commands
 
-- [ ] CHK004 — Does every task have exact paths and a verify command? [Completeness; tasks.md:28-30] — 66 of 80 do; Phase 5 and Phase 6 by their shared `cc --only` line (tasks.md:113-114, :137). Fourteen do not: T003, T018, T029, T035, T036, T037, T039, T040, T042, T044, T069, T070, T079, T080. T075's verify is "reviewer reads". T069 and T070 do not restate the tools' directory, which only T068 names → Gap 1
+- [x] CHK004 — Does every task have exact paths and a verify command? [Completeness; tasks.md:28-30] — 66 of 80 do; Phase 5 and Phase 6 by their shared `cc --only` line (tasks.md:113-114, :137). Fourteen do not: T003, T018, T029, T035, T036, T037, T039, T040, T042, T044, T069, T070, T079, T080. T075's verify is "reviewer reads". T069 and T070 do not restate the tools' directory, which only T068 names → Gap 1
 
 ## Traceability
 
@@ -25,13 +25,13 @@
 
 ## Dependencies
 
-- [ ] CHK008 — Are the dependencies complete, and do `[P]` tasks touch different files? [Consistency; tasks.md:19, 166-173] — no, in four places. T025 is parallel to T024, but `diff_emitted.py` runs the `oasdiff` binary that T024 downloads (research R-07). T039 and T040 are both `[P]` and both edit `tests/data_model/test_annotations.py` (tasks.md:101-102). T061's create-connection result "returns the … role's tools" (tasks.md:132) is drawn from `roles.yaml`, which T071 writes in a parallel phase. T068 runs beside T069 and T070 but carries no `[P]` → Gap 2
+- [x] CHK008 — Are the dependencies complete, and do `[P]` tasks touch different files? [Consistency; tasks.md:19, 166-173] — no, in four places. T025 is parallel to T024, but `diff_emitted.py` runs the `oasdiff` binary that T024 downloads (research R-07). T039 and T040 are both `[P]` and both edit `tests/data_model/test_annotations.py` (tasks.md:101-102). T061's create-connection result "returns the … role's tools" (tasks.md:132) is drawn from `roles.yaml`, which T071 writes in a parallel phase. T068 runs beside T069 and T070 but carries no `[P]` → Gap 2
 - [~] CHK009 — Can each verify pass when its task ends? [Ambiguity; tasks.md:87 (T030), :67 (T019), :100 (T038)] — T030's cannot: `python scripts/check_contracts.py` runs every step at the end of Phase 3, and two of them cannot pass there — engine-contract drift, whose input arrives with T038, and parity, a strict xfail until T077. The task should say which steps skip while their input is absent, or verify with `--only` → Gap 2
 
 ## The verify.py contract
 
 - [x] CHK010 — Are the constraints of `scripts/verify.py` and `tests/test_verify.py` honoured? [Consistency; scripts/verify.py:40-55; tests/test_verify.py:46-60; tasks.md:88 (T031)] — yes. Each new CI line is one Python entry point (`python scripts/check_contracts.py`, `python scripts/check_core_without_ee.py`) or `lint-imports`, and each has a gate with the same two-token key. The `pip install` and `uv sync` lines are exempt by the test. Node comes from `actions/setup-node` and `npm ci` runs inside the wrapper, so no `npm` line reaches the test. `ruff < mypy < pytest` is kept. The `contract` marker is registered and excluded from `addopts` (T001), so the schemathesis self-test and the `docker` test stay opt-in in CI and in verify alike
-- [ ] CHK011 — Will the gates that already exist accept what the tasks generate? [Conflict; pyproject.toml:91, 109-112; scripts/check_raw_colours.py:31-42; tasks.md:73 (T022), :71 (T020), :156 (T074)] — no provision is made. `ruff check .` and `ruff format --check .` will read the generated `src/kroker_api/` modules, and ruff excludes two other paths only. The raw-colour gate scans every `.ts` under `interfaces/dashboard/frontend/src` and flags `#` followed by 3–8 hex digits; the generated MSW handlers will contain them as soon as an example carries a colour or an issue reference. `mypy src` covers the generated package: T074 names it, T020 does not. Only the file-size ceiling exempts generated paths (R-23) → Gap 2
+- [x] CHK011 — Will the gates that already exist accept what the tasks generate? [Conflict; pyproject.toml:91, 109-112; scripts/check_raw_colours.py:31-42; tasks.md:73 (T022), :71 (T020), :156 (T074)] — no provision is made. `ruff check .` and `ruff format --check .` will read the generated `src/kroker_api/` modules, and ruff excludes two other paths only. The raw-colour gate scans every `.ts` under `interfaces/dashboard/frontend/src` and flags `#` followed by 3–8 hex digits; the generated MSW handlers will contain them as soon as an example carries a colour or an issue reference. `mypy src` covers the generated package: T074 names it, T020 does not. Only the file-size ceiling exempts generated paths (R-23) → Gap 2
 - [~] CHK012 — Do the tasks keep `AGENTS.md` true? [Dependency; constitution.md:149-150; tasks.md:36 (T001), :39 (T004); AGENTS.md:45-50, :131] — no. T001 adds a pytest marker and T004 moves the file-size ceiling over `api/`. The marker table and the list of covered directories in AGENTS.md say otherwise, and no task edits them → Gap 3
 
 ## Format
@@ -119,3 +119,17 @@ VERDICT: fixes-needed
 - BLOCKING gaps: 1 (1) · non-blocking notes: 1 (2)
 
 VERDICT: fixes-needed
+
+---
+
+# Bookkeeping — the markers brought current through T037 (28 Nov 2026, 00:14)
+
+By the implementer seat under the orchestrator's ruling received at 23:53 (`.workspace/tmp/p7-t038/ruling-orchestrator-2353.txt`, item 2; ordered again in `ruling-orchestrator-0006.txt`), in one pass over the three checklists. Not a reviewer's pass: no question was re-judged and no row's text changed. Each row in the table was marked open with a finding; a later pass of this file records that finding resolved, and the rows named hold it. Each evidence row was read again at its site on 28 Nov 2026.
+
+| Row | Was | Is | Its finding | Resolved by |
+|---|---|---|---|---|
+| CHK004 | open | done | pass 1, finding 1 | CHK014 (pass 2) |
+| CHK008 | open | done | pass 1, finding 2 | CHK015 (pass 2) |
+| CHK011 | open | done | pass 1, finding 2 | CHK017 (pass 2) |
+
+Open after this pass: **CHK021**, as the reviewer left it. Read on 28 Nov 2026: T036 is ticked - written, committed and accepted, its contract having settled the change's shape for the ingest body (F-T36-9) and frozen the three bodies without an idempotency key (F-T36-7), its reviewer approving both defaults; T049 and T067 are open, and for them the plan's two findings are still open (plan.md:22-27): what the referenced change is, and whether the ingest rows carry a key. The partial rows are the reviewer's and are not touched.
