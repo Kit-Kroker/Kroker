@@ -1,9 +1,11 @@
 """The contracts wrapper's help where the locale is not UTF-8 (rulings 7 and 8; T030's sibling).
 
-`scripts/check_contracts.py` writes its `--help` with argparse, and its description holds two
-em dashes. Where the locale is not UTF-8 that help cannot be printed. The default tier runs under
-UTF-8 and cannot see it. These tests run the wrapper as a command under a locale that is not
-UTF-8, and prove that environment first, so that nothing passes vacuously.
+`scripts/check_contracts.py` writes its `--help` with argparse. Its description held two em
+dashes until the fix of 27 Nov 2026 (commit `7f25bccc5f`) made it ASCII: before that fix, where
+the locale was not UTF-8, the help could not be printed. The default tier runs under UTF-8 and
+cannot see it. These tests now pin that the help stays ASCII: they run the wrapper as a command
+under a locale that is not UTF-8, and prove that environment first, so that nothing passes
+vacuously.
 """
 
 from __future__ import annotations

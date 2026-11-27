@@ -1,10 +1,11 @@
 """The `dec_` codec: sdlc.contracts.ids (CR-02; api/CONVENTIONS.md 67-74; T032).
 
 This file pins the decision id: its round trip, its vectors, its refusals, its forge and
-its surface. H01-H12 are written by qa-happy (T032); the block below their marker is
-qa-chaos's (T032, C01-C15). The codec is imported inside each test, never at the top of
-the file, so that red is one failure per test, each with its type. The workflow part of
-every id in these tests is the standard library's encoding, not a codec of this file's.
+its surface. H01-H14 are written by qa-happy (T032) and C01-C20 by qa-chaos (T032); H13-H14
+and C16-C20 came by addendum, after amendments of the contract. The codec is imported inside
+each test, never at the top of the file, so that red is one failure per test, each with its
+type. The workflow part of every id in these tests is the standard library's encoding, not a
+codec of this file's.
 """
 
 import ast
