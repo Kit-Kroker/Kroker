@@ -1,8 +1,9 @@
 """P7's one entry point for the contract checks (T030): the steps of R-09, in order.
 
 `python scripts/check_contracts.py` runs every step of ``STEPS`` — ``npm ci``, redocly lint,
-the bundle, the examples, the scenario ids, the permission oracle, the agent roles, the codegen
-drift check, oasdiff — and stops at the first that fails, naming it and what was not run.
+the bundle, the examples, the scenario ids, the permission oracle, the agent roles, the
+engine-contract drift check, the codegen drift check, oasdiff — and stops at the first that
+fails, naming it and what was not run.
 ``--only lint,bundle`` runs just those, still in the table's order.
 ``tests/contracts/test_check_contracts.py`` is the contract of this behaviour (T029).
 
@@ -37,6 +38,7 @@ from scripts.contracts import (
     agent_roles,
     bundle,
     codegen,
+    engine_drift,
     oasdiff,
     permissions,
     scenarios,
@@ -116,6 +118,11 @@ def step_roles() -> int:
     return agent_roles.main()
 
 
+def step_engine() -> int:
+    """The engine-contract drift check: the models' JSON Schema against the documents'."""
+    return engine_drift.main()
+
+
 def step_codegen() -> int:
     """The drift check: regenerate in place, then fail on any drift from the index."""
     return codegen.main(["check"])
@@ -134,6 +141,7 @@ STEPS: tuple[tuple[str, Callable[[], int]], ...] = (
     ("scenarios", step_scenarios),
     ("permissions", step_permissions),
     ("roles", step_roles),
+    ("engine", step_engine),
     ("codegen", step_codegen),
     ("oasdiff", step_oasdiff),
 )

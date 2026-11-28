@@ -26,6 +26,7 @@ R09_ORDER = (
     "scenarios",
     "permissions",
     "roles",
+    "engine",
     "codegen",
     "oasdiff",
 )
