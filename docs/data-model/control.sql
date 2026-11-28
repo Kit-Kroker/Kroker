@@ -1,0 +1,432 @@
+-- Kroker's control store (T039): the tables of the design's "Control store" section, in its order
+-- (.specify/specs/027-p7-console/data-model.md). Every column line ends `-- class:<B|C|D>`;
+-- tests/data_model/test_annotations.py reads them. `company_id` is the first column of every
+-- table. Roles and grants are T040's roles.sql; the apply on Postgres is T041's test.
+-- A reference to a table defined EARLIER in this file is a FOREIGN KEY line. One to a table
+-- defined LATER is named in a comment above its table: these lines allow no ALTER TABLE.
+-- company_id itself is no foreign key: company's key is (company_id, id) and its row is one
+-- per install; every reference to another table is a composite key WITH company_id.
+
+-- one row per install (FR-ID-010).
+CREATE TABLE company (
+    company_id text NOT NULL, -- class:D
+    id text NOT NULL, -- class:D
+    name text NOT NULL, -- class:D
+    licence_ref text, -- class:D
+    PRIMARY KEY (company_id, id)
+);
+
+CREATE TABLE person (
+    company_id text NOT NULL, -- class:D
+    id text NOT NULL, -- class:D
+    oidc_subject text NOT NULL, -- class:D
+    email text NOT NULL, -- class:D
+    display_name text NOT NULL, -- class:D
+    title text, -- class:D
+    PRIMARY KEY (company_id, id),
+    UNIQUE (company_id, oidc_subject)
+);
+
+-- one role per person per project is the UNIQUE line. At least one company Owner at all
+-- times (FR-ID-012/013) is not a constraint a table can hold.
+-- references project, defined below.
+CREATE TABLE membership (
+    company_id text NOT NULL, -- class:D
+    id text NOT NULL, -- class:D
+    person text NOT NULL, -- class:D
+    project text NOT NULL, -- class:D
+    role text NOT NULL, -- class:D
+    PRIMARY KEY (company_id, id),
+    UNIQUE (company_id, person, project),
+    FOREIGN KEY (company_id, person) REFERENCES person (company_id, id)
+);
+
+-- references project, defined below.
+CREATE TABLE invite (
+    company_id text NOT NULL, -- class:D
+    id text NOT NULL, -- class:D
+    project text NOT NULL, -- class:D
+    role text NOT NULL, -- class:D
+    email text NOT NULL, -- class:D
+    expires_at timestamptz NOT NULL, -- class:D
+    accepted_at timestamptz, -- class:D
+    PRIMARY KEY (company_id, id)
+);
+CREATE INDEX invite_email_idx ON invite (company_id, project, email);
+
+-- only the token's hash is stored; decision scope starts false (FR-ID-033).
+CREATE TABLE pat (
+    company_id text NOT NULL, -- class:D
+    id text NOT NULL, -- class:D
+    person text NOT NULL, -- class:D
+    token_hash text NOT NULL, -- class:D
+    project_scope text[] NOT NULL DEFAULT '{}', -- class:D
+    decision_scope boolean NOT NULL DEFAULT false, -- class:D
+    expires_at timestamptz, -- class:D
+    revoked_at timestamptz, -- class:D
+    last_used_at timestamptz, -- class:D
+    PRIMARY KEY (company_id, id),
+    FOREIGN KEY (company_id, person) REFERENCES person (company_id, id)
+);
+
+-- (FR-ID-050).
+CREATE TABLE person_preference (
+    company_id text NOT NULL, -- class:D
+    person text NOT NULL, -- class:D
+    theme text NOT NULL, -- class:D
+    pinned_threads text[] NOT NULL DEFAULT '{}', -- class:D
+    PRIMARY KEY (company_id, person, theme),
+    FOREIGN KEY (company_id, person) REFERENCES person (company_id, id)
+);
+
+-- single use (FR-ID-003) is the service's check, not a constraint here.
+CREATE TABLE bootstrap_link (
+    company_id text NOT NULL, -- class:D
+    token_hash text NOT NULL, -- class:D
+    used_at timestamptz, -- class:D
+    PRIMARY KEY (company_id, token_hash)
+);
+
+CREATE TABLE project (
+    company_id text NOT NULL, -- class:C
+    id text NOT NULL, -- class:C
+    name text NOT NULL, -- class:B
+    goal text, -- class:B
+    description text, -- class:B
+    colour text, -- class:C
+    PRIMARY KEY (company_id, id)
+);
+
+CREATE TABLE project_repository (
+    company_id text NOT NULL, -- class:C
+    project text NOT NULL, -- class:C
+    repository text NOT NULL, -- class:C
+    PRIMARY KEY (company_id, project, repository),
+    FOREIGN KEY (company_id, project) REFERENCES project (company_id, id)
+);
+
+-- never a Viewer: the role holds the answer permission (FR-ID-022).
+CREATE TABLE deciders (
+    company_id text NOT NULL, -- class:C
+    project text NOT NULL, -- class:C
+    decision_kind text NOT NULL, -- class:C
+    role text NOT NULL, -- class:C
+    PRIMARY KEY (company_id, project, decision_kind, role),
+    FOREIGN KEY (company_id, project) REFERENCES project (company_id, id)
+);
+
+-- (FR-CHT-001/009).
+CREATE TABLE chat_thread (
+    company_id text NOT NULL, -- class:C
+    id text NOT NULL, -- class:C
+    project text NOT NULL, -- class:C
+    run_id text, -- class:C
+    visibility text NOT NULL, -- class:C
+    title text NOT NULL, -- class:B
+    PRIMARY KEY (company_id, id),
+    FOREIGN KEY (company_id, project) REFERENCES project (company_id, id)
+);
+
+CREATE TABLE chat_participant (
+    company_id text NOT NULL, -- class:D
+    thread text NOT NULL, -- class:D
+    person text NOT NULL, -- class:D
+    PRIMARY KEY (company_id, thread, person),
+    FOREIGN KEY (company_id, thread) REFERENCES chat_thread (company_id, id),
+    FOREIGN KEY (company_id, person) REFERENCES person (company_id, id)
+);
+
+CREATE TABLE chat_message (
+    company_id text NOT NULL, -- class:D
+    id text NOT NULL, -- class:D
+    thread text NOT NULL, -- class:D
+    kind text NOT NULL, -- class:D
+    principal text NOT NULL, -- class:D
+    channel text NOT NULL, -- class:D
+    created_at timestamptz NOT NULL, -- class:D
+    text text NOT NULL, -- class:B
+    PRIMARY KEY (company_id, id),
+    FOREIGN KEY (company_id, thread) REFERENCES chat_thread (company_id, id)
+);
+
+-- proposed, then confirmed once and bound to payload_hash (FR-CHT-004).
+CREATE TABLE chat_card (
+    company_id text NOT NULL, -- class:C
+    id text NOT NULL, -- class:C
+    thread text NOT NULL, -- class:C
+    kind text NOT NULL, -- class:C
+    payload_hash text NOT NULL, -- class:C
+    state text NOT NULL, -- class:C
+    confirmed_by text, -- class:C
+    confirmed_at timestamptz, -- class:C
+    action text, -- class:C
+    rows jsonb NOT NULL, -- class:B
+    PRIMARY KEY (company_id, id),
+    CHECK (state IN ('proposed', 'confirmed', 'cancelled')),
+    FOREIGN KEY (company_id, thread) REFERENCES chat_thread (company_id, id)
+);
+
+CREATE TABLE definition (
+    company_id text NOT NULL, -- class:C
+    id text NOT NULL, -- class:C
+    kind text NOT NULL, -- class:C
+    name text NOT NULL, -- class:C
+    scope text NOT NULL, -- class:C
+    PRIMARY KEY (company_id, id),
+    CHECK (kind IN ('pipeline', 'agent'))
+);
+
+-- immutable: no update or delete grant (T040's roles.sql).
+CREATE TABLE definition_version (
+    company_id text NOT NULL, -- class:C
+    id text NOT NULL, -- class:C
+    definition text NOT NULL, -- class:C
+    scope text NOT NULL, -- class:C
+    content_sha text NOT NULL, -- class:C
+    body jsonb NOT NULL, -- class:C
+    saved_by text NOT NULL, -- class:C
+    created_at timestamptz NOT NULL, -- class:C
+    PRIMARY KEY (company_id, id),
+    CHECK (scope IN ('instance', 'project')),
+    FOREIGN KEY (company_id, definition) REFERENCES definition (company_id, id)
+);
+
+-- at most one per definition and scope (FR-FAC-001): the primary key holds it.
+CREATE TABLE definition_draft (
+    company_id text NOT NULL, -- class:C
+    definition text NOT NULL, -- class:C
+    scope text NOT NULL, -- class:C
+    base_version text, -- class:C
+    changes jsonb NOT NULL, -- class:C
+    etag text NOT NULL, -- class:C
+    PRIMARY KEY (company_id, definition, scope),
+    FOREIGN KEY (company_id, definition) REFERENCES definition (company_id, id)
+);
+
+-- (FR-FAC-005/006).
+CREATE TABLE live_pointer (
+    company_id text NOT NULL, -- class:C
+    definition text NOT NULL, -- class:C
+    scope text NOT NULL, -- class:C
+    version text NOT NULL, -- class:C
+    moved_by text NOT NULL, -- class:C
+    moved_at timestamptz NOT NULL, -- class:C
+    PRIMARY KEY (company_id, definition, scope),
+    FOREIGN KEY (company_id, definition) REFERENCES definition (company_id, id),
+    FOREIGN KEY (company_id, version) REFERENCES definition_version (company_id, id)
+);
+
+-- one change per proposal (FR-DEC-042).
+CREATE TABLE proposal (
+    company_id text NOT NULL, -- class:C
+    id text NOT NULL, -- class:C
+    project text NOT NULL, -- class:C
+    definition text NOT NULL, -- class:C
+    measurement_run_id text, -- class:C
+    state text NOT NULL, -- class:C
+    verdict text, -- class:C
+    now jsonb, -- class:B
+    proposed jsonb, -- class:B
+    why text, -- class:B
+    PRIMARY KEY (company_id, id),
+    FOREIGN KEY (company_id, project) REFERENCES project (company_id, id),
+    FOREIGN KEY (company_id, definition) REFERENCES definition (company_id, id)
+);
+
+-- an automation starts in shadow (FR-AUT-001).
+CREATE TABLE automation (
+    company_id text NOT NULL, -- class:C
+    id text NOT NULL, -- class:C
+    project text NOT NULL, -- class:C
+    name text NOT NULL, -- class:B
+    trigger jsonb NOT NULL, -- class:C
+    action jsonb NOT NULL, -- class:C
+    run_as text NOT NULL, -- class:C
+    budget_owner text, -- class:C
+    mode text NOT NULL DEFAULT 'shadow', -- class:C
+    enabled boolean NOT NULL DEFAULT true, -- class:C
+    PRIMARY KEY (company_id, id),
+    CHECK (mode IN ('shadow', 'live')),
+    FOREIGN KEY (company_id, project) REFERENCES project (company_id, id)
+);
+
+-- owners connect (FR-CON-001).
+CREATE TABLE connection (
+    company_id text NOT NULL, -- class:C
+    id text NOT NULL, -- class:C
+    kind text NOT NULL, -- class:C
+    scopes text[] NOT NULL DEFAULT '{}', -- class:C
+    egress_host text NOT NULL, -- class:C
+    secret_ref text NOT NULL, -- class:C
+    status text NOT NULL, -- class:C
+    connected_by text NOT NULL, -- class:C
+    PRIMARY KEY (company_id, id),
+    FOREIGN KEY (company_id, connected_by) REFERENCES person (company_id, id)
+);
+
+-- leads bind.
+CREATE TABLE binding (
+    company_id text NOT NULL, -- class:C
+    project text NOT NULL, -- class:C
+    connection text NOT NULL, -- class:C
+    resource text NOT NULL, -- class:C
+    PRIMARY KEY (company_id, project, connection, resource),
+    FOREIGN KEY (company_id, project) REFERENCES project (company_id, id),
+    FOREIGN KEY (company_id, connection) REFERENCES connection (company_id, id)
+);
+
+-- (FR-CON-005).
+CREATE TABLE agent_access_grant (
+    company_id text NOT NULL, -- class:C
+    project text NOT NULL, -- class:C
+    agent_role text NOT NULL, -- class:C
+    tool text NOT NULL, -- class:C
+    level text NOT NULL, -- class:C
+    PRIMARY KEY (company_id, project, agent_role, tool),
+    CHECK (level IN ('none', 'read', 'write', 'test', 'comment')),
+    FOREIGN KEY (company_id, project) REFERENCES project (company_id, id)
+);
+
+-- the secret's value is never here (FR-CON-011).
+CREATE TABLE model_source (
+    company_id text NOT NULL, -- class:C
+    id text NOT NULL, -- class:C
+    kind text NOT NULL, -- class:C
+    secret_ref text, -- class:C
+    models text[] NOT NULL DEFAULT '{}', -- class:C
+    data_terms text, -- class:C
+    PRIMARY KEY (company_id, id)
+);
+
+-- ADR-6 is checked at write, not by a constraint here.
+CREATE TABLE model_routing (
+    company_id text NOT NULL, -- class:C
+    project text NOT NULL, -- class:C
+    role text NOT NULL, -- class:C
+    model text NOT NULL, -- class:C
+    source text NOT NULL, -- class:C
+    fallback text, -- class:C
+    PRIMARY KEY (company_id, project, role, model),
+    FOREIGN KEY (company_id, project) REFERENCES project (company_id, id),
+    FOREIGN KEY (company_id, source) REFERENCES model_source (company_id, id)
+);
+
+-- A project's budget names its project; the company's own budget names none, by an empty
+-- project. The design's key fields name no project.
+CREATE TABLE budget (
+    company_id text NOT NULL, -- class:C
+    scope text NOT NULL, -- class:C
+    project text NOT NULL DEFAULT '', -- class:C
+    month date NOT NULL, -- class:C
+    cap numeric NOT NULL, -- class:C
+    PRIMARY KEY (company_id, scope, project, month),
+    CHECK (scope IN ('company', 'project')),
+    CHECK ((scope = 'company') = (project = ''))
+);
+
+-- the role never changes (FR-GW-001/012). on_behalf_of names a person or a project - an id,
+-- not one of two values: no CHECK can hold a reference to either.
+CREATE TABLE agent_connection (
+    company_id text NOT NULL, -- class:D
+    id text NOT NULL, -- class:D
+    project text NOT NULL, -- class:D
+    client text NOT NULL, -- class:D
+    internal text NOT NULL, -- class:D
+    role text NOT NULL, -- class:D
+    model_family text NOT NULL, -- class:D
+    family_verified boolean NOT NULL DEFAULT false, -- class:D
+    on_behalf_of text NOT NULL, -- class:D
+    token_hash text NOT NULL, -- class:D
+    state text NOT NULL, -- class:D
+    revoked_at timestamptz, -- class:D
+    PRIMARY KEY (company_id, id),
+    FOREIGN KEY (company_id, project) REFERENCES project (company_id, id)
+);
+
+-- the defaults are FR-GW-020's.
+CREATE TABLE quota_setting (
+    company_id text NOT NULL, -- class:C
+    project text NOT NULL, -- class:C
+    scope text NOT NULL, -- class:C
+    "limit" integer NOT NULL, -- class:C
+    value numeric NOT NULL, -- class:C
+    PRIMARY KEY (company_id, project, scope, "limit"),
+    FOREIGN KEY (company_id, project) REFERENCES project (company_id, id)
+);
+
+-- Lab rules are read-only for every role (FR-BRN-014).
+CREATE TABLE brain_space_setting (
+    company_id text NOT NULL, -- class:C
+    id text NOT NULL, -- class:C
+    project text NOT NULL, -- class:C
+    name text NOT NULL, -- class:C
+    protected boolean NOT NULL DEFAULT false, -- class:C
+    cap_mb integer, -- class:C
+    role_permissions jsonb NOT NULL, -- class:C
+    PRIMARY KEY (company_id, id),
+    FOREIGN KEY (company_id, project) REFERENCES project (company_id, id)
+);
+
+-- (FR-ID-042).
+CREATE TABLE licence (
+    company_id text NOT NULL, -- class:D
+    file bytea NOT NULL, -- class:D
+    seats integer NOT NULL, -- class:D
+    projects integer, -- class:D
+    expires_at timestamptz NOT NULL, -- class:D
+    grace_until timestamptz, -- class:D
+    PRIMARY KEY (company_id, expires_at)
+);
+
+-- append-only: no update or delete grant (FR-ID-070/071).
+CREATE TABLE audit_entry (
+    company_id text NOT NULL, -- class:D
+    id bigint GENERATED ALWAYS AS IDENTITY, -- class:D
+    principal text NOT NULL, -- class:D
+    principal_kind text NOT NULL, -- class:D
+    agent_role text, -- class:D
+    on_behalf_of text, -- class:D
+    channel text NOT NULL, -- class:D
+    action text NOT NULL, -- class:D
+    object text NOT NULL, -- class:D
+    project text, -- class:D
+    at timestamptz NOT NULL, -- class:D
+    policy_diff jsonb, -- class:D
+    PRIMARY KEY (company_id, id),
+    FOREIGN KEY (company_id, project) REFERENCES project (company_id, id)
+);
+CREATE INDEX audit_entry_at_idx ON audit_entry (company_id, at);
+
+-- a short retention window (FR-RT-003).
+CREATE TABLE event_hint (
+    company_id text NOT NULL, -- class:D
+    seq bigint GENERATED ALWAYS AS IDENTITY, -- class:D
+    project text NOT NULL, -- class:D
+    type text NOT NULL, -- class:D
+    run_id text NOT NULL, -- class:D
+    ids text[] NOT NULL DEFAULT '{}', -- class:D
+    at timestamptz NOT NULL, -- class:D
+    PRIMARY KEY (company_id, seq),
+    FOREIGN KEY (company_id, project) REFERENCES project (company_id, id)
+);
+CREATE INDEX event_hint_at_idx ON event_hint (company_id, at);
+
+-- reuse with another body is a 409, by the service.
+CREATE TABLE idempotency_key (
+    company_id text NOT NULL, -- class:D
+    key text NOT NULL, -- class:D
+    principal text NOT NULL, -- class:D
+    operation text NOT NULL, -- class:D
+    body_hash text NOT NULL, -- class:D
+    response_ref text NOT NULL, -- class:D
+    PRIMARY KEY (company_id, principal, operation, key)
+);
+
+-- (FR-ID-061).
+CREATE TABLE data_plane_heartbeat (
+    company_id text NOT NULL, -- class:D
+    at timestamptz NOT NULL, -- class:D
+    version text NOT NULL, -- class:D
+    health jsonb NOT NULL, -- class:D
+    PRIMARY KEY (company_id, at)
+);
