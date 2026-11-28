@@ -7,6 +7,15 @@ holds the one against the other - the task's three checks (every column tagged, 
 `company_id` on every table) and the design's table set, key fields and classes - and returns
 its findings as fifteen exact forms. The rows that pin every reading are
 `tests/data_model/test_annotations.py`.
+
+T040 extends it, additively. `parse_sql(text, qualified=True)` reads the data store's DDL,
+`docs/data-model/data.sql`, whose tables stand in schemas. `parse_data_design` and
+`design_roles` read the design's "Data store" and "Database roles" sections; `data_findings`
+holds the DDL against the design - every column tagged its table's class, the design's table
+set, each schema created above its tables. `parse_grants` and `roles_findings` read
+`docs/data-model/roles.sql` by a line grammar and name every write on a protected schema, and
+every membership of its writers, granted to an agent role. The rows are
+`tests/data_model/test_annotations_data.py`.
 """
 
 import re
@@ -41,6 +50,61 @@ BAD_NAME = (
     "(a lower-case identifier, optionally in double quotes)"
 )
 
+# T040: the data store's DDL, read qualified, and the roles file.
+CREATE_QTABLE = re.compile(r"CREATE TABLE (" + IDENT + r")\.(" + IDENT + r") \($")
+CREATE_SCHEMA = re.compile(r"CREATE SCHEMA (" + IDENT + r");$")
+DATA_SQL = ROOT / "docs/data-model/data.sql"
+ROLES_SQL = ROOT / "docs/data-model/roles.sql"
+AGENT_ROLES = ("kroker_agent", "kroker_gateway")
+PROTECTED_SCHEMAS = ("system", "secrets")
+PROTECTED_WRITERS = ("kroker_system", "kroker_secrets")
+WRITE_PRIVILEGES = ("INSERT", "UPDATE", "DELETE", "TRUNCATE", "CREATE", "ALL", "ALL PRIVILEGES")
+DATA_SECTION = "## Data store"
+ROLES_SECTION = "## Database roles"
+DATA_HEADING = re.compile(r"### Schema `(" + IDENT + ")`")
+DATA_ROW = re.compile(r"\| (" + IDENT + r") \| ([ABCD]) \|")
+NOT_ROLES = (
+    "a statement that is not the roles grammar's "
+    "(CREATE ROLE, GRANT, REVOKE - one line, upper-case keywords)"
+)
+NO_SCHEMA = " stands in a schema no line above it creates"
+PRIVILEGES = (
+    "SELECT",
+    "INSERT",
+    "UPDATE",
+    "DELETE",
+    "TRUNCATE",
+    "REFERENCES",
+    "TRIGGER",
+    "USAGE",
+    "CREATE",
+    "ALL",
+    "ALL PRIVILEGES",
+)
+_ONE_PRIVILEGE = "(?:" + "|".join(sorted(PRIVILEGES, key=len, reverse=True)) + ")"
+_PRIVS = "(?P<privs>" + _ONE_PRIVILEGE + "(?:, " + _ONE_PRIVILEGE + ")*)"
+_GRANTEES = "(?P<grantees>PUBLIC|" + IDENT + "(?:, " + IDENT + ")*)"
+_OBJECT = r"(?P<object>" + IDENT + r"(?:\." + IDENT + ")?)"
+_ALL_TABLES = r"ALL TABLES IN SCHEMA (?P<schema>" + IDENT + ")"
+_A_SCHEMA = r"SCHEMA (?P<schema>" + IDENT + ")"
+
+
+def _grant(verb: str, on: str, preposition: str) -> re.Pattern[str]:
+    """`GRANT` or `REVOKE` of privileges on a schema, on all a schema's tables, or on one table."""
+    return re.compile(verb + " " + _PRIVS + " ON " + on + " " + preposition + " " + _GRANTEES + ";")
+
+
+ROLE_STATEMENTS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("role", re.compile(r"CREATE ROLE (?P<role>" + IDENT + r") (?P<options>.+);")),
+    ("tables", _grant("GRANT", _ALL_TABLES, "TO")),
+    ("schema", _grant("GRANT", _A_SCHEMA, "TO")),
+    ("table", _grant("GRANT", "TABLE " + _OBJECT, "TO")),
+    ("revoke tables", _grant("REVOKE", _ALL_TABLES, "FROM")),
+    ("revoke schema", _grant("REVOKE", _A_SCHEMA, "FROM")),
+    ("revoke table", _grant("REVOKE", "TABLE " + _OBJECT, "FROM")),
+    ("membership", re.compile(r"GRANT (?P<role>" + IDENT + ") TO " + _GRANTEES + ";")),
+)
+
 
 class Column(NamedTuple):
     name: str
@@ -59,6 +123,17 @@ class Design(NamedTuple):
     letter: str
     lists: dict[str, list[str]]
     keys: list[str]
+
+
+class Grant(NamedTuple):
+    """One statement of `roles.sql` as its grammar reads it (T040): `kind` is one of `role`,
+    `schema`, `tables`, `table`, `membership`, `revoke schema`, `revoke tables`, `revoke table`."""
+
+    line: int
+    kind: str
+    privs: tuple[str, ...]
+    target: str
+    roles: tuple[str, ...]
 
 
 def _column_line(line: str) -> Column | str:
@@ -81,25 +156,36 @@ def _creates_table(line: str) -> bool:
     return len(words) > 1 and words[0].upper() == "CREATE" and words[1].upper() == "TABLE"
 
 
+def _creates_schema(line: str) -> bool:
+    """The line's first two words read `CREATE SCHEMA`, in any case (T040's D3')."""
+    words = line.split()
+    return len(words) > 1 and words[0].upper() == "CREATE" and words[1].upper() == "SCHEMA"
+
+
 def _finding(number: int, form: str, line: str) -> str:
     return "L" + str(number) + ": " + form + ": " + line
 
 
-def _read(text: str) -> tuple[list[Table], list[tuple[int, str]], list[tuple[int, int]]]:
-    """The grammar's reading: the tables, its findings by line, and each table's span of lines."""
+def _read(
+    text: str, qualified: bool = False
+) -> tuple[list[Table], list[tuple[int, str]], list[tuple[int, int]], list[tuple[str, int]]]:
+    """The grammar's reading: the tables, its findings by line, each table's span of lines, and -
+    the qualified grammar alone (T040) - each schema statement, by name and line."""
     lines = text.splitlines()
     tables: list[Table] = []
     found: list[tuple[int, str]] = []
     spans: list[tuple[int, int]] = []
+    schemas: list[tuple[str, int]] = []
     open_at: int | None = None
     for number, raw in enumerate(lines, 1):
         line = raw.strip()
         if open_at is None:
             if not line or line.startswith("--"):
                 continue
-            created = CREATE_TABLE.fullmatch(line)
+            created = (CREATE_QTABLE if qualified else CREATE_TABLE).fullmatch(line)
+            schema = CREATE_SCHEMA.fullmatch(line) if qualified else None
             if created is not None:
-                name = created.group(1)
+                name = created.group(1) + ("." + created.group(2) if qualified else "")
                 first = next((table.line for table in tables if table.name == name), None)
                 if first is not None:
                     found.append(
@@ -113,6 +199,10 @@ def _read(text: str) -> tuple[list[Table], list[tuple[int, str]], list[tuple[int
                 open_at = len(tables) - 1
             elif _creates_table(line):
                 found.append((number, _finding(number, NOT_CREATE, line)))
+            elif schema is not None:
+                schemas.append((schema.group(1), number))
+            elif _creates_schema(line):
+                found.append((number, _finding(number, NEITHER, line)))
             elif not (line.startswith(INDEX_PREFIXES) and line.endswith(";")):
                 found.append((number, _finding(number, NEITHER, line)))
             continue
@@ -130,12 +220,13 @@ def _read(text: str) -> tuple[list[Table], list[tuple[int, str]], list[tuple[int
     if open_at is not None:
         table = tables[open_at]
         found.append((table.line, f"L{table.line}: the body of {table.name} is never closed"))
-    return tables, found, spans
+    return tables, found, spans, schemas
 
 
-def parse_sql(text: str) -> list[Table]:
-    """The DDL's tables in file order, each with the columns the grammar records."""
-    return _read(text)[0]
+def parse_sql(text: str, qualified: bool = False) -> list[Table]:
+    """The DDL's tables in file order, each with the columns the grammar records. `qualified=True`
+    (T040) reads the data store's grammar: `CREATE SCHEMA` lines and tables named by schema."""
+    return _read(text, qualified)[0]
 
 
 def _items(text: str) -> list[str]:
@@ -264,7 +355,7 @@ def _against(table: Table, design: Design | None) -> list[str]:
 
 def findings(sql: str, design: str) -> list[str]:
     """The grammar's findings first, then table by table, then what the DDL lacks."""
-    tables, found, spans = _read(sql)
+    tables, found, spans, _ = _read(sql)
     wanted = parse_design(design)
     out = [text for _, text in found]
     for table, (begin, end) in zip(tables, spans, strict=True):
@@ -282,3 +373,220 @@ def findings(sql: str, design: str) -> list[str]:
 def real_findings() -> list[str]:
     """The two real files, read: the committed DDL against the committed design."""
     return findings(SQL.read_text(encoding="utf-8"), DESIGN.read_text(encoding="utf-8"))
+
+
+def _section(text: str, title: str) -> list[tuple[int, str]]:
+    """The numbered lines of the design section beginning `title`, up to the next `## `."""
+    lines = text.splitlines()
+    start = next((n for n, row in enumerate(lines) if row.startswith(title)), None)
+    if start is None:
+        raise ValueError("the design has no section whose title begins '" + title + "'")
+    end = next((n for n in range(start + 1, len(lines)) if lines[n].startswith("## ")), len(lines))
+    return list(enumerate(lines[start:end], start + 1))
+
+
+def parse_data_design(text: str) -> dict[str, Design]:
+    """The design's "Data store" section (T040): `<schema>.<table>` under the schema heading above
+    its row, each with its row's line and class letter - a data row names no column and no key."""
+    schema: str | None = None
+    design: dict[str, Design] = {}
+    for number, row in _section(text, DATA_SECTION):
+        heading = DATA_HEADING.match(row.strip())
+        if heading is not None:
+            schema = heading.group(1)
+        elif schema is not None:
+            read = DATA_ROW.match(row.strip())
+            if read is not None:
+                design[schema + "." + read.group(1)] = Design(number, read.group(2), {}, [])
+    return design
+
+
+def _roles_rows(text: str) -> list[tuple[str, int]]:
+    """The design's "Database roles" rows: each role's name and its row's line, in row order."""
+    rows: list[tuple[str, int]] = []
+    for number, row in _section(text, ROLES_SECTION):
+        stripped = row.strip()
+        if not (stripped.startswith("| ") and stripped.endswith("|")):
+            continue
+        first = CELL.split(stripped[1:-1])[0].strip()
+        if first and first != "Role" and not first.startswith("-"):
+            rows.append((first, number))
+    return rows
+
+
+def design_roles(text: str) -> list[str]:
+    """The design's "Database roles" section (T040): its rows' first cells, in row order."""
+    return [name for name, _ in _roles_rows(text)]
+
+
+def data_findings(sql: str, design: str) -> list[str]:
+    """The qualified grammar's line findings first; then table by table in file order - not in the
+    design; in a schema no statement above creates; its columns against the table's class - for a
+    table whose lines hold no grammar finding; then what the DDL lacks (T040's D7')."""
+    tables, found, spans, schemas = _read(sql, qualified=True)
+    wanted = parse_data_design(design)
+    out = [text for _, text in found]
+    for table, (begin, end) in zip(tables, spans, strict=True):
+        if any(begin <= line <= end for line, _ in found):
+            continue
+        rule = wanted.get(table.name)
+        at = f"L{table.line}: {table.name}"
+        if rule is None:
+            out.append(at + " is in the DDL and not in the design")
+            continue
+        schema_name = table.name.partition(".")[0]
+        if not any(name == schema_name and where < table.line for name, where in schemas):
+            out.append(f"L{table.line}: the table {table.name}" + NO_SCHEMA)
+        for column in table.columns:
+            if column.cls != rule.letter:
+                tagged = f"L{column.line}: {table.name}.{column.name} is tagged {column.cls}; "
+                given = (
+                    "the design gives the table class " + rule.letter + WHERE + str(rule.line) + ")"
+                )
+                out.append(tagged + given)
+    present = {table.name for table in tables}
+    out += [
+        name + " is in the design" + WHERE + str(row.line) + ") and not in the DDL"
+        for name, row in wanted.items()
+        if name not in present
+    ]
+    return out
+
+
+def real_data_findings() -> list[str]:
+    """The two real files, read: the committed data DDL against the committed design (T040)."""
+    return data_findings(DATA_SQL.read_text(encoding="utf-8"), DESIGN.read_text(encoding="utf-8"))
+
+
+def _statement(number: int, line: str) -> Grant | None:
+    """The line as one of the roles grammar's eight statements (T040's D5''), or None."""
+    for kind, pattern in ROLE_STATEMENTS:
+        read = pattern.fullmatch(line)
+        if read is None:
+            continue
+        groups = read.groupdict()
+        named = groups.get("grantees")
+        grantees = tuple(named.split(", ")) if named is not None else ()
+        if kind == "role":
+            return Grant(number, kind, (), "", (groups["role"],))
+        if kind == "membership":
+            return Grant(number, kind, (), groups["role"], grantees)
+        privs = tuple(groups["privs"].split(", "))
+        if len(set(privs)) != len(privs):
+            return None
+        target = groups.get("schema") or groups.get("object") or ""
+        if kind in ("table", "revoke table") and "." not in target:
+            target = "public." + target
+        return Grant(number, kind, privs, target, grantees)
+    return None
+
+
+def parse_grants(text: str) -> list[Grant]:
+    """The statements of `roles.sql` the grammar reads, in file order; a refused line is nothing."""
+    out: list[Grant] = []
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("--"):
+            continue
+        read = _statement(number, line)
+        if read is not None:
+            out.append(read)
+    return out
+
+
+def _reaches(role: str, target: str, members: dict[str, set[str]]) -> bool:
+    """`role` is a member of `target`, directly or through the file's membership lines
+    at any depth."""
+    seen: set[str] = set()
+    holders = {role}
+    while holders - seen:
+        holder = (holders - seen).pop()
+        seen.add(holder)
+        if holder in members.get(target, ()) or "PUBLIC" in members.get(target, ()):
+            return True
+        holders.update(
+            name for name, granted in members.items() if holder in granted or "PUBLIC" in granted
+        )
+    return False
+
+
+def roles_findings(
+    text: str,
+    design: str,
+    agent_roles: tuple[str, ...] = AGENT_ROLES,
+    protected: tuple[str, ...] = PROTECTED_SCHEMAS,
+    writers: tuple[str, ...] = PROTECTED_WRITERS,
+) -> list[str]:
+    """The grammar's findings first, then the roles against the design, then the writes on the
+    protected schemas, then the memberships of its writers - each group in line order (T040's D7'').
+    A REVOKE is never a finding: the check is on statements, not the net state (F-T40-5)."""
+    out: list[str] = []
+    statements: list[Grant] = []
+    created: dict[str, int] = {}
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("--"):
+            continue
+        read = _statement(number, line)
+        if read is None:
+            out.append(_finding(number, NOT_ROLES, line))
+            continue
+        statements.append(read)
+        if read.kind == "role":
+            name = read.roles[0]
+            if name in created:
+                out.append(
+                    f"L{number}: the role {name} is created twice (first at L{created[name]})"
+                )
+            else:
+                created[name] = number
+    wanted = _roles_rows(design)
+    named = {name for name, _ in wanted}
+    out += [
+        f"L{where}: the role {name} is created and is not in the design"
+        for name, where in created.items()
+        if name not in named
+    ]
+    out += [
+        name + " is in the design" + WHERE + str(where) + ") and not created"
+        for name, where in wanted
+        if name not in created
+    ]
+    members: dict[str, set[str]] = {}
+    for grant in statements:
+        if grant.kind == "membership":
+            members.setdefault(grant.target, set()).update(grant.roles)
+        elif grant.kind in ("schema", "tables", "table"):
+            writes = [priv for priv in grant.privs if priv in WRITE_PRIVILEGES]
+            if grant.target.partition(".")[0] not in protected or not writes:
+                continue
+            granted = ", ".join(writes)
+            on = grant.target + (".*" if grant.kind == "tables" else "")
+            out += [
+                f"L{grant.line}: {role} is granted {granted} on {on}"
+                for role in grant.roles
+                if role == "PUBLIC" or role in agent_roles
+            ]
+    for grant in statements:
+        if grant.kind != "membership":
+            continue
+        for role in grant.roles:
+            if role != "PUBLIC" and role not in agent_roles:
+                continue
+            if grant.target in writers:
+                out.append(f"L{grant.line}: {role} is made a member of {grant.target}")
+                continue
+            through = next(
+                (name for name in writers if _reaches(grant.target, name, members)), None
+            )
+            if through is not None:
+                out.append(
+                    f"L{grant.line}: {role} is made a member of {grant.target}, "
+                    f"through which it reaches {through}"
+                )
+    return out
+
+
+def real_roles_findings() -> list[str]:
+    """The two real files, read: the committed roles against the committed design (T040)."""
+    return roles_findings(ROLES_SQL.read_text(encoding="utf-8"), DESIGN.read_text(encoding="utf-8"))
