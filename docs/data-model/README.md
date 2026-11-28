@@ -1,9 +1,10 @@
 # The data model
 
-`docs/data-model/` holds the data model's DDL and its map. This page says what
-is frozen in the directory, how each file in it is checked, how to run those
-checks, how a file changes, what no check reads, and where the rules come
-from. The map is [zones.md](zones.md).
+`docs/data-model/` holds the data model's DDL and its two maps. This page says
+what is frozen in the directory, how each file in it is checked, how to run
+those checks, how a file changes, what no check reads, and where the rules
+come from. The maps are [zones.md](zones.md), the zone map, and
+[queues.md](queues.md), the activity to queue class map.
 
 ## What is frozen here
 
@@ -35,6 +36,7 @@ and the DDL it describes, in one commit (`docs/documentation-rules.md:102-111`).
 | `data.sql` | the data store: the schemas `agent`, `system` and `secrets`, and 22 tables | `pytest tests/data_model/test_annotations_data.py -q`, and with the other two `pytest -m docker tests/data_model -q` | 34, and 25 | the same |
 | `roles.sql` | the five database roles and their grants | `pytest tests/data_model/test_annotations_data.py -q`, and with the other two `pytest -m docker tests/data_model -q` | 34, and 25 | the same |
 | `zones.md` | the zone map: every table, bucket and queue with its zone, its writers and what enforces the assignment | `python scripts/check_file_size.py --full` | - | nothing - the ceiling alone |
+| `queues.md` | the queue map: every activity definition under `src/` with one of the eight queue classes, and one activity the concept names that no definition carries | `pytest tests/contracts/test_queue_map.py tests/contracts/test_queue_map_chaos.py -q` | 46 | nothing beyond the repository - a walk and a reader on the standard library, and the leaf `sdlc.pools` (`src/sdlc/pools.py:21`) |
 | `README.md` | this page | `python scripts/check_file_size.py --full` | - | the ceiling alone |
 
 The docker test reads the three SQL files together. It is
@@ -51,7 +53,7 @@ to 30 tries (`:25`). Without `docker` on PATH the file is skipped
 
 ## How to run the checks
 
-Four commands, each run from the repository's root.
+Five commands, each run from the repository's root.
 
 The first fast test reads `control.sql` by a line grammar and reports
 `40 passed`:
@@ -81,6 +83,13 @@ prints nothing and exits 0:
 python scripts/check_file_size.py --full
 ```
 
+The fifth walks every activity definition under `src/`, reads `queues.md`
+against the tree and puts each refusal on a copy of it; its 46 rows pass:
+
+```
+pytest tests/contracts/test_queue_map.py tests/contracts/test_queue_map_chaos.py -q
+```
+
 ## How a file changes here
 
 The design changes first, then the DDL, then the rows that hold it - in one
@@ -92,10 +101,12 @@ goes by a change request (`.specify/memory/constitution.md:223-224`).
 
 ## What no check reads
 
-No test reads the content of the two documents: the ceiling counts their
-lines and nothing more. Their rows for buckets and queues are the design's,
+No test reads the content of `zones.md`: the ceiling counts its lines and
+nothing more. Its rows for buckets and queues are the design's,
 and nothing in the tree holds those buckets or queues
-([zones.md](zones.md)). One grant differs from the design's word:
+([zones.md](zones.md)). `queues.md` is the exception: its test reads the
+map row by row against the tree, as `How to run the checks` says above.
+One grant differs from the design's word:
 `definition_version` is immutable by the design
 (`.specify/specs/027-p7-console/data-model.md:32`), and `roles.sql:32` gives
 `kroker_control` all seven privileges on it. No check reads the design's word;

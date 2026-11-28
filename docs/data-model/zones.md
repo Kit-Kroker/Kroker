@@ -261,10 +261,10 @@ The eight queues are the concept's
 column is the concept's worker process (`:1004-1008`, `:1020-1024`). None is in
 the tree: no queue of the eight names is in `src/*.py`. Today's queues are
 `ai-sdlc` (`src/sdlc/task_queue.py`) and `ai-sdlc-harness`
-(`src/sdlc/pools.py:38`). `src/` holds 130 `@activity.defn` lines, and no
-activity to class map is in the tree; `.specify/specs/027-p7-console/tasks.md:110`
-names the task that adds the map, with `queues.md` and
-`tests/contracts/test_queue_map.py`.
+(`src/sdlc/pools.py:38`). `src/` holds 130 `@activity.defn` lines, 125 of
+them decorators; the activity to class map is [queues.md](queues.md), held
+to the tree by `tests/contracts/test_queue_map.py` and its refusals in
+`tests/contracts/test_queue_map_chaos.py`.
 
 The concept states one rule for writing to a system-zone queue: "Agent gateway
 and sandbox credentials cannot schedule on `kroker-eval` or `kroker-hidden`;
@@ -291,8 +291,8 @@ finds none of them:
 
 - the six buckets: no object-store bucket is named in `src/*.py`;
 - the eight queues: today's queues are `ai-sdlc` and `ai-sdlc-harness`;
-- the activity to class map: `.specify/specs/027-p7-console/tasks.md:110`
-  names the task that adds it.
+- the activity to class map in code: the map is in the tree
+  ([queues.md](queues.md)) and nothing routes by it.
 
 A fourth is in the tree and held by no check: the immutability of
 `definition_version`, which the design states and no grant enforces (under
