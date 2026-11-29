@@ -1,0 +1,7 @@
+summary: Unauthenticated
+value:
+  type: about:blank
+  title: Unauthenticated
+  status: 401
+  detail: No valid session cookie or token.
+  code: unauthenticated

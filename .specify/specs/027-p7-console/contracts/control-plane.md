@@ -24,7 +24,7 @@ source, **par** `x-kroker-parity`.
 | identity_revokePat | DELETE /me/pats/{pat_id} | self | P | AS-ID-14 | CR-19 |
 | identity_startLogin | GET /auth/login | public | | FR-ID-001 | |
 | identity_completeLogin | GET /auth/callback | public | | FR-ID-001 | |
-| identity_logout | POST /auth/logout | self | | AS-ID-04 | |
+| identity_logoutSession | POST /auth/logout | self | | AS-ID-04 | |
 | identity_bootstrapOwner | POST /bootstrap/owner | public (one-time link) | I | FR-ID-003, AS-ID-05 | |
 | identity_mintGatewayToken | POST /gateway-tokens | project.read | | concept §10.5, R-19 | CR-05 |
 

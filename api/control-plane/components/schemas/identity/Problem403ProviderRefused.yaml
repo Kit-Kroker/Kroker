@@ -1,0 +1,13 @@
+# The 403 of GET /auth/callback: the OIDC provider refused the sign-in (it answered an error
+# instead of a code for this caller). No session is established.
+Problem403ProviderRefused:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          const: provider_refused

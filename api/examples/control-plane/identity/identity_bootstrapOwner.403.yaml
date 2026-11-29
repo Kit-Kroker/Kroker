@@ -1,0 +1,7 @@
+summary: The install link is spent or unknown
+value:
+  type: about:blank
+  title: Forbidden
+  status: 403
+  detail: The one-time link was used, or no such link exists.
+  code: bootstrap_link_invalid

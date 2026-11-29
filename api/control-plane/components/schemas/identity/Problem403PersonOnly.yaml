@@ -1,0 +1,15 @@
+# The 403 of the person-only rows (createPat, revokePat): the caller is not a person principal
+# (not_a_person), or a write under the session cookie carried no valid CSRF token
+# (csrf_rejected). A client tells the two apart by the code.
+Problem403PersonOnly:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          enum: [not_a_person, csrf_rejected]
+          x-open-enum: true

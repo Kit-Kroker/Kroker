@@ -1,0 +1,9 @@
+summary: An anonymous browser's who-am-I read is refused
+description: 'AS-ID-01: no data, no counts.'
+x-kroker-scenario: AS-ID-01
+value:
+  type: about:blank
+  title: Unauthenticated
+  status: 401
+  detail: No valid session cookie or token.
+  code: unauthenticated

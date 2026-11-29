@@ -1,0 +1,7 @@
+summary: The state does not match the login this browser started
+value:
+  type: about:blank
+  title: Bad request
+  status: 400
+  detail: The state parameter does not match; the exchange is refused.
+  code: validation_failed

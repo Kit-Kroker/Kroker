@@ -1,0 +1,7 @@
+summary: No token of the caller's has that id
+value:
+  type: about:blank
+  title: Not found
+  status: 404
+  detail: No personal access token of yours has the id pat_cli_02.
+  code: not_found

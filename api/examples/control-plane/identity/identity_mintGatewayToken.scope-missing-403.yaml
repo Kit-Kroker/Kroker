@@ -1,0 +1,7 @@
+summary: A project the caller is not a member of
+value:
+  type: about:blank
+  title: Forbidden
+  status: 403
+  detail: The caller is not a member of project prj_other_01.
+  code: scope_missing

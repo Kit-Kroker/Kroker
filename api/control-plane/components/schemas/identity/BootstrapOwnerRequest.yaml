@@ -1,0 +1,10 @@
+# The body of POST /bootstrap/owner: the one-time token of the install link (FR-ID-003).
+BootstrapOwnerRequest:
+  type: object
+  additionalProperties: false
+  required: [bootstrap_token]
+  properties:
+    bootstrap_token:
+      type: string
+      x-kroker-content-class: D
+      description: The token the install link carries; single-use.

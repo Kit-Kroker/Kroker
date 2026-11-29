@@ -1,0 +1,13 @@
+# The 409 of the Idempotency-Key rows (createPat, bootstrapOwner): the key was replayed with a
+# different body.
+Problem409IdempotencyMismatch:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          const: idempotency_mismatch

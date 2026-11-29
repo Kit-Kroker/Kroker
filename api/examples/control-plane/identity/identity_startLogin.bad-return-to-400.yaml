@@ -1,0 +1,7 @@
+summary: A return_to that is not a path of the console
+value:
+  type: about:blank
+  title: Bad request
+  status: 400
+  detail: return_to must be a path of the console, not an absolute URL.
+  code: validation_failed

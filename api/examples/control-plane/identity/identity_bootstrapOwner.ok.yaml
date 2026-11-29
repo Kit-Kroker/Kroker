@@ -1,0 +1,7 @@
+summary: The installer becomes the company Owner
+description: 'AS-ID-05: the link is spent after this; the audit log records the bootstrap.'
+x-kroker-scenario: AS-ID-05
+value:
+  id: usr_dana_01
+  kind: person
+  display_name: Dana Okafor

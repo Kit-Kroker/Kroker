@@ -1,0 +1,13 @@
+# The 403 of POST /bootstrap/owner: the install link's token is spent or unknown (FR-ID-003: the
+# link is single-use). One answer for both, so a caller cannot learn whether a token ever existed.
+Problem403BootstrapLink:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          const: bootstrap_link_invalid

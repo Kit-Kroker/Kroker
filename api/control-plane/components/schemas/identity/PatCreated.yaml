@@ -1,0 +1,15 @@
+# The create's 201: the token and, once, its secret (AS-ID-12). No other response carries a
+# secret; the server stores only the secret's hash.
+PatCreated:
+  allOf:
+    - $ref: 'Pat.yaml#/Pat'
+    - type: object
+      required: [secret]
+      properties:
+        secret:
+          type: string
+          x-kroker-content-class: D
+          description: >-
+            The token's secret, shown once in this response. The CLI and MCP clients send it as
+            the bearer token; the server keeps only its hash, so a lost secret is revoked and
+            recreated, never recovered.

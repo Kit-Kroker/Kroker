@@ -1,0 +1,15 @@
+# GET /me (FR-ID-005): who the caller is, from one read. The principal and each project are the
+# shared schemas by $ref; the preferences are the person's own.
+Me:
+  type: object
+  required: [principal, projects, preferences]
+  properties:
+    principal:
+      $ref: '../core/core.yaml#/Principal'
+    projects:
+      type: array
+      description: One entry per project the caller is a member of.
+      items:
+        $ref: 'MeProject.yaml#/MeProject'
+    preferences:
+      $ref: 'Preferences.yaml#/Preferences'

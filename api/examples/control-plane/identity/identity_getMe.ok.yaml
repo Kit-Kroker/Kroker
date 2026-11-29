@@ -1,0 +1,25 @@
+summary: 'Ann''s who-am-I read: her principal, two projects with role, her preferences'
+description: 'AS-ID-03: the console renders identity, the switcher and role controls from this one read.'
+x-kroker-scenario: AS-ID-03
+value:
+  principal:
+    id: usr_ann_01
+    kind: person
+    display_name: Ann Martin
+  projects:
+  - project:
+      id: prj_billing_01
+      name: Billing
+      colour: '#4f7cff'
+    description: Invoices, dunning and the billing gateway
+    role: tech_lead
+  - project:
+      id: prj_search_01
+      name: Search
+      colour: '#e0a526'
+    description: Search over runs, chats and Brain
+    role: developer
+  preferences:
+    theme: dark
+    pinned_threads:
+    - cht_pin_01

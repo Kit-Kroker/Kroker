@@ -1,0 +1,7 @@
+summary: No bootstrap token in the body
+value:
+  type: about:blank
+  title: Semantically invalid
+  status: 422
+  detail: bootstrap_token is required.
+  code: validation_failed

@@ -1,0 +1,7 @@
+summary: The session has ended already
+value:
+  type: about:blank
+  title: Unauthenticated
+  status: 401
+  detail: No valid session cookie.
+  code: unauthenticated

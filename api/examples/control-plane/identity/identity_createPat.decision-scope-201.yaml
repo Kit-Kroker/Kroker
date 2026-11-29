@@ -1,0 +1,14 @@
+summary: A token minted WITH the opt-in decision scope
+description: 'AS-ID-13: identity exemplifies the opt-in; the refusal without it is T048''s example (F-T45-7).'
+x-kroker-scenario: AS-ID-13
+value:
+  id: pat_decide_01
+  name: Decision answers from the CLI
+  project_scope:
+  - prj_billing_01
+  decision_scope: true
+  expires_at: '2027-05-01T00:00:00Z'
+  created_at: '2026-11-01T09:12:00Z'
+  revoked_at: null
+  last_used_at: null
+  secret: kpat_5f2a9c7e1d4b8a6f3c0e

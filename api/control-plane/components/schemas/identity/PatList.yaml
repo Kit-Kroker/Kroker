@@ -1,0 +1,13 @@
+# The list of the person's tokens: a cursor page (CONVENTIONS, lists). The item is the Pat, which
+# carries no secret. The cursor property is the shared one, by $ref.
+PatList:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      description: The person's tokens, newest first.
+      items:
+        $ref: 'Pat.yaml#/Pat'
+    next_cursor:
+      $ref: '../core/core.yaml#/PageInfo/properties/next_cursor'

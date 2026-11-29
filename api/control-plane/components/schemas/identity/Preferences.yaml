@@ -1,0 +1,17 @@
+# The person's preferences (CR-15; FR-ID-050): persisted per person across devices. Served inside
+# GET /me and returned by PATCH /me/preferences; the PATCH takes the fields it changes.
+Preferences:
+  type: object
+  required: [theme, pinned_threads]
+  properties:
+    theme:
+      type: string
+      enum: [dark, light]
+      x-open-enum: false
+      description: The console's theme; the stored value is one of a fixed set.
+    pinned_threads:
+      type: array
+      description: The chats the person pinned, most recent first; possibly empty.
+      items:
+        type: string
+        pattern: '^cht_'

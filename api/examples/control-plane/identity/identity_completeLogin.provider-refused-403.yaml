@@ -1,0 +1,7 @@
+summary: The provider refused the sign-in
+value:
+  type: about:blank
+  title: Forbidden
+  status: 403
+  detail: The provider answered access_denied; no session is established.
+  code: provider_refused

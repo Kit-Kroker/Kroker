@@ -1,0 +1,7 @@
+summary: An empty project scope
+value:
+  type: about:blank
+  title: Semantically invalid
+  status: 422
+  detail: project_scope must name at least one project.
+  code: validation_failed

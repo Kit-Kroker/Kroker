@@ -1,0 +1,23 @@
+# The mint's answer (CR-05; R-19; concept.md 10.5): a short-lived gateway token and the claims
+# it carries, spelled out so a client never has to parse the JWT to know what it holds.
+GatewayToken:
+  type: object
+  required: [access_token, token_type, expires_in, expires_at, claims]
+  properties:
+    access_token:
+      type: string
+      x-kroker-content-class: D
+      description: The gateway token, a JWT the data-plane gateway verifies against the API's JWKS.
+    token_type:
+      type: string
+      const: Bearer
+    expires_in:
+      type: integer
+      const: 600
+      description: The token's lifetime in seconds; ten minutes (FR-PLT-004).
+    expires_at:
+      type: string
+      format: date-time
+      description: When the token stops being accepted; the SPA mints again before it.
+    claims:
+      $ref: 'GatewayTokenClaims.yaml#/GatewayTokenClaims'

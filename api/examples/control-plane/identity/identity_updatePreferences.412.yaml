@@ -1,0 +1,7 @@
+summary: 'A stale If-Match: the preferences changed elsewhere'
+value:
+  type: about:blank
+  title: Stale write
+  status: 412
+  detail: The If-Match ETag is not the current one; read /me again.
+  code: stale_if_match

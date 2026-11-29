@@ -1,0 +1,13 @@
+# A 401 of the seven authenticated identity operations: no valid session cookie, no valid token,
+# or a token that was revoked (AS-ID-14). FR-ID-004; AS-ID-01, AS-ID-04.
+Problem401Unauthenticated:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 401
+        code:
+          type: string
+          const: unauthenticated

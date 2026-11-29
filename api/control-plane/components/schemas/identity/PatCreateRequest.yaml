@@ -1,0 +1,26 @@
+# The body of POST /me/pats: an explicit project scope, an expiry, and the decision-answer scope
+# opt-in (default off). FR-ID-033.
+PatCreateRequest:
+  type: object
+  additionalProperties: false
+  required: [name, project_scope, expires_at]
+  properties:
+    name:
+      type: string
+      x-kroker-content-class: D
+      description: A name the person gives the token, shown in My agents.
+    project_scope:
+      type: array
+      minItems: 1
+      description: The projects the token may act in; at least one, never "all" by default.
+      items:
+        type: string
+        pattern: '^prj_'
+    expires_at:
+      type: string
+      format: date-time
+      description: When the token stops working; required at creation.
+    decision_scope:
+      type: boolean
+      default: false
+      description: Whether the token may answer decisions; opt-in, off unless the person sets it.

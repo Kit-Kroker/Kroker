@@ -9,10 +9,12 @@ Problem:
       format: uri-reference
     title:
       type: string
+      x-kroker-content-class: D
     status:
       type: integer
     detail:
       type: string
+      x-kroker-content-class: D
     instance:
       type: string
       format: uri-reference
@@ -29,12 +31,14 @@ Principal:
     id:
       type: string
       description: usr_ for people, kroker for the system, ses_ for agent sessions.
+      x-kroker-content-class: D
     kind:
       type: string
       enum: [person, kroker, agent_session]
       x-open-enum: true
     display_name:
       type: string
+      x-kroker-content-class: D
     agent_session:
       type: object
       description: Present only when kind is agent_session.
@@ -55,6 +59,7 @@ Principal:
             id:
               type: string
               description: usr_ or prj_ id.
+              x-kroker-content-class: D
 ProjectRef:
   type: object
   required: [id, name]
@@ -62,10 +67,13 @@ ProjectRef:
     id:
       type: string
       description: prj_ prefixed.
+      x-kroker-content-class: D
     name:
       type: string
+      x-kroker-content-class: B
     colour:
       type: string
+      x-kroker-content-class: C
 PageInfo:
   type: object
   description: Envelope convention — every list returns {items, next_cursor}.
@@ -74,17 +82,20 @@ PageInfo:
     next_cursor:
       type: [string, 'null']
       description: Opaque cursor; null on the last page.
+      x-kroker-content-class: D
 ProblemCode:
   type: string
   description: >-
     The registered problem codes. Open: a client must handle a code it does
-    not know as a generic problem of its status. By status. 403: not_a_person
-    (person principals only), automation_context, not_in_mapped_role,
-    scope_missing (the token lacks the scope this operation needs),
-    csrf_rejected (a write under the session cookie without a valid CSRF
-    token). 404: capability_off. 409: decision_stale, card_already_confirmed,
-    idempotency_mismatch. 412: stale_if_match. 422: validation_failed,
-    roster_family_uncovered. 429: quota_wait.
+    not know as a generic problem of its status. By status. 401:
+    unauthenticated. 403: not_a_person (person principals only),
+    automation_context, not_in_mapped_role, scope_missing (the token lacks the
+    scope this operation needs), csrf_rejected (a write under the session
+    cookie without a valid CSRF token), bootstrap_link_invalid (the one-time
+    install link is spent or unknown), provider_refused (the OIDC provider
+    refused the sign-in). 404: capability_off, not_found. 409: decision_stale,
+    card_already_confirmed, idempotency_mismatch. 412: stale_if_match. 422:
+    validation_failed, roster_family_uncovered. 429: quota_wait.
   enum:
     - validation_failed
     - not_a_person
@@ -99,6 +110,10 @@ ProblemCode:
     - stale_if_match
     - roster_family_uncovered
     - quota_wait
+    - unauthenticated
+    - not_found
+    - bootstrap_link_invalid
+    - provider_refused
   x-open-enum: true
 DecisionRef:
   type: object

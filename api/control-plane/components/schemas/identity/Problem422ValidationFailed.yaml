@@ -1,0 +1,13 @@
+# The 422 of the operations with a body to validate (createPat: an empty project scope, a missing
+# expiry; bootstrapOwner: a missing token).
+Problem422ValidationFailed:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 422
+        code:
+          type: string
+          const: validation_failed

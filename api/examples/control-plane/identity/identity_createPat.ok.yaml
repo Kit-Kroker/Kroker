@@ -1,0 +1,15 @@
+summary: A token for two projects, without the decision scope; its secret, once
+description: 'AS-ID-12: the secret is shown here and never again.'
+x-kroker-scenario: AS-ID-12
+value:
+  id: pat_cli_01
+  name: CLI on laptop
+  project_scope:
+  - prj_billing_01
+  - prj_search_01
+  decision_scope: false
+  expires_at: '2027-05-01T00:00:00Z'
+  created_at: '2026-11-01T09:12:00Z'
+  revoked_at: null
+  last_used_at: '2026-11-28T10:15:00Z'
+  secret: kpat_5f2a9c7e1d4b8a6f3c0e

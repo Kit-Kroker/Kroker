@@ -1,0 +1,14 @@
+# The 403 of the unsafe operations that are not person-only (PATCH /me/preferences, POST
+# /auth/logout): a write under the session cookie carried no valid X-CSRF-Token. The pat bearer
+# scheme is not cookie-based and needs none.
+Problem403CsrfRejected:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          const: csrf_rejected

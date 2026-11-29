@@ -1,0 +1,9 @@
+summary: An old tab's who-am-I read after sign-out is refused
+description: 'AS-ID-04: nothing is shown until the person signs in again.'
+x-kroker-scenario: AS-ID-04
+value:
+  type: about:blank
+  title: Unauthenticated
+  status: 401
+  detail: The session has ended; sign in again.
+  code: unauthenticated

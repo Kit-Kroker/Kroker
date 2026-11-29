@@ -1,0 +1,21 @@
+summary: A ten-minute gateway token and its claims
+value:
+  access_token: eyJhbGciOiJSUzI1NiIsImtpZCI6ImsxIn0.eyJpc3MiOiJrcm9rZXIiLCJzdWIiOiJ1c3JfYW5uXzAxIiwiZXhwIjoxNzk1MzY1NzAwfQ.c2lnbmF0dXJl
+  token_type: Bearer
+  expires_in: 600
+  expires_at: '2026-11-28T10:25:00Z'
+  claims:
+    principal:
+      id: usr_ann_01
+      kind: person
+      display_name: Ann Martin
+    projects:
+    - project_id: prj_billing_01
+      role: tech_lead
+    - project_id: prj_search_01
+      role: developer
+    brain_space_grants:
+    - space_id: spc_brain_01
+      grants:
+      - brain.write
+      - brain.revert

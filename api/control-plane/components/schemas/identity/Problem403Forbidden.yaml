@@ -1,0 +1,15 @@
+# The 403 of POST /gateway-tokens: a write under the session cookie carried no valid CSRF token
+# (csrf_rejected), or a project named in the body is one the caller is not a member of
+# (scope_missing).
+Problem403Forbidden:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          enum: [csrf_rejected, scope_missing]
+          x-open-enum: true

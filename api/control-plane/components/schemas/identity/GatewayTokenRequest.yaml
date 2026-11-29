@@ -1,0 +1,14 @@
+# The body of POST /gateway-tokens: empty, or the subset of the caller's projects to mint for.
+GatewayTokenRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    project_ids:
+      type: array
+      minItems: 1
+      description: >-
+        The projects to mint for, each one the caller is a member of. Omitted: every project the
+        caller is a member of.
+      items:
+        type: string
+        pattern: '^prj_'

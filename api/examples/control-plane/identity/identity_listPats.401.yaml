@@ -1,0 +1,9 @@
+summary: A call with a revoked token is refused
+description: 'AS-ID-14: the next call after the revoke.'
+x-kroker-scenario: AS-ID-14
+value:
+  type: about:blank
+  title: Unauthenticated
+  status: 401
+  detail: The token was revoked.
+  code: unauthenticated

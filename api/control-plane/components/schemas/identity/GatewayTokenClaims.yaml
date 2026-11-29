@@ -1,0 +1,40 @@
+# The claims of a gateway token (R-19): the principal, its role per project, and its Brain space
+# grants. The gateway checks each operation's `x-kroker-permission` against them.
+GatewayTokenClaims:
+  type: object
+  required: [principal, projects, brain_space_grants]
+  properties:
+    principal:
+      $ref: '../core/core.yaml#/Principal'
+    projects:
+      type: array
+      description: One entry per project the token is minted for, with the caller's role in it.
+      items:
+        type: object
+        required: [project_id, role]
+        properties:
+          project_id:
+            type: string
+            pattern: '^prj_'
+          role:
+            type: string
+            enum: [owner, tech_lead, product_owner, developer, designer, qa, viewer]
+            x-open-enum: true
+            description: The caller's role in that project (the roles of api/permissions.yaml).
+    brain_space_grants:
+      type: array
+      description: What the caller may do in each Brain space it holds grants for.
+      items:
+        type: object
+        required: [space_id, grants]
+        properties:
+          space_id:
+            type: string
+            pattern: '^spc_'
+          grants:
+            type: array
+            items:
+              type: string
+              enum: [brain.write, brain.revert, brain.quarantine]
+              x-open-enum: true
+              description: A permission of api/permissions.yaml the caller holds in that space.

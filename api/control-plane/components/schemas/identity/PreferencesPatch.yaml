@@ -1,0 +1,10 @@
+# The body of PATCH /me/preferences: the fields to change, each optional. An absent field keeps
+# its stored value.
+PreferencesPatch:
+  type: object
+  additionalProperties: false
+  properties:
+    theme:
+      $ref: 'Preferences.yaml#/Preferences/properties/theme'
+    pinned_threads:
+      $ref: 'Preferences.yaml#/Preferences/properties/pinned_threads'

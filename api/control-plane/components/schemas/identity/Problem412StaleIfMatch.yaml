@@ -1,0 +1,13 @@
+# The 412 of PATCH /me/preferences: the If-Match ETag is not the preferences' current one, so the
+# write is refused rather than overwrite a change made elsewhere.
+Problem412StaleIfMatch:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 412
+        code:
+          type: string
+          const: stale_if_match

@@ -1,0 +1,6 @@
+summary: 'The preferences after the write: light theme, two pinned chats'
+value:
+  theme: light
+  pinned_threads:
+  - cht_pin_02
+  - cht_pin_01

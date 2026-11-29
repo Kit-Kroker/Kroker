@@ -1,0 +1,39 @@
+# A personal access token (CR-19; FR-ID-033, FR-ID-051). Its secret is never served here: it is
+# shown once, in the create's 201 (PatCreated). The server's `token_hash`, `company_id` and
+# `person` columns are never served either.
+Pat:
+  type: object
+  required: [id, name, project_scope, decision_scope, expires_at, created_at, revoked_at, last_used_at]
+  properties:
+    id:
+      type: string
+      pattern: '^pat_'
+    name:
+      type: string
+      x-kroker-content-class: D
+      description: The name the person gave the token (Settings, You, My agents).
+    project_scope:
+      type: array
+      minItems: 1
+      description: The projects the token may act in; an explicit scope (FR-ID-033).
+      items:
+        type: string
+        pattern: '^prj_'
+    decision_scope:
+      type: boolean
+      description: Whether the token may answer decisions; opt-in at creation, default off (FR-ID-033).
+    expires_at:
+      type: string
+      format: date-time
+      description: The expiry the person chose at creation; required, never open-ended.
+    created_at:
+      type: string
+      format: date-time
+    revoked_at:
+      type: [string, 'null']
+      format: date-time
+      description: Set once the person revokes the token; null while it lives.
+    last_used_at:
+      type: [string, 'null']
+      format: date-time
+      description: The last call that presented the token; null until the first.

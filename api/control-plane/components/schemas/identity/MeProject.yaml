@@ -1,0 +1,17 @@
+# A project as GET /me lists it: the shared reference (id, name, colour), the project's
+# description, and the caller's role in it. FR-ID-005.
+MeProject:
+  type: object
+  required: [project, description, role]
+  properties:
+    project:
+      $ref: '../core/core.yaml#/ProjectRef'
+    description:
+      type: string
+      x-kroker-content-class: B
+      description: The project's description, as its people wrote it.
+    role:
+      type: string
+      enum: [owner, tech_lead, product_owner, developer, designer, qa, viewer]
+      x-open-enum: true
+      description: The caller's role in the project (the roles of api/permissions.yaml).
