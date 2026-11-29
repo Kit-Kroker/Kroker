@@ -1,0 +1,5 @@
+summary: Redirects to the console with the HttpOnly session cookie set; the response carries no body
+headers:
+  Location: /
+  Set-Cookie: kroker_session=synthetic; Path=/; HttpOnly; Secure; SameSite=Lax
+value: null

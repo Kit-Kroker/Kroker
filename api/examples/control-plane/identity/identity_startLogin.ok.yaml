@@ -1,0 +1,4 @@
+summary: Redirects to the provider's authorization endpoint with a PKCE challenge; the response carries no body
+headers:
+  Location: https://idp.example/authorize?response_type=code&client_id=synthetic-client&redirect_uri=https%3A%2F%2Fconsole.example%2Fauth%2Fcallback&scope=openid&state=synthetic-state&code_challenge=synthetic-challenge&code_challenge_method=S256
+value: null

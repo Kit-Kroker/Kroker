@@ -225,10 +225,15 @@ def test_h13_the_examples_are_referenced_named_and_valid() -> None:
             status = token
         else:
             twos = [status_text for status_text in declared if status_text.startswith("2")]
-            if len(twos) != 1:
+            threes = [status_text for status_text in declared if status_text.startswith("3")]
+            if len(twos) == 1:
+                status = twos[0]
+            elif not twos and len(threes) == 1:
+                # no 2xx and one 3xx: the redirect is what `ok` names (B's contract, D3)
+                status = threes[0]
+            else:
                 failures.append(f"{name}: the operation does not have one 2xx response")
                 continue
-            status = twos[0]
         value_file = load(file)
         if "value" not in value_file:
             failures.append(f"{name} holds no value")
