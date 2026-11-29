@@ -23,6 +23,15 @@ value:            # the actual response body (or headers+payload for SSE)
   …
 ```
 
+A response without content — a redirect — carries its headers instead:
+
+```yaml
+summary: Redirects to the provider's authorization endpoint
+headers:                       # response headers, names mapped to strings
+  Location: https://provider.example/authorize?…
+value: null
+```
+
 ## Rules
 
 - `value` must validate against the operation's response schema — CI checks
@@ -35,8 +44,19 @@ value:            # the actual response body (or headers+payload for SSE)
   what the value looks like. A trailing token that names a response — three
   digits, `4xx`, `default` — must be one the operation declares:
   `problem-403` → `403`, `problem-409.first-answer-wins` → `409`. Any other
-  case (`ok`, `empty`) is the operation's single 2xx response. A response
-  with no body (`204`) takes `value: null`.
+  case (`ok`, `empty`) is the operation's single 2xx response — or, for an
+  operation that declares no 2xx, its single 3xx response (a redirecting
+  operation's `ok` is its redirect). A response with no body (`204`, `302`)
+  takes `value: null`.
+- `headers` is an optional mapping of header names to string values — the
+  response headers the example carries (`Location`, `Set-Cookie`). A name is
+  matched to the response's declared headers without regard to case. A
+  declared header is validated against its Header Object's schema when it has
+  one; an undeclared header is admitted and not validated. An example of a
+  response without content carries every header that response declares — a
+  redirect without its `Location` is an error. No other top-level key is
+  admitted than `summary`, `description`, `value`, `headers`,
+  `x-kroker-scenario` and `x-` extensions.
 - Acceptance scenarios set `x-kroker-scenario: <scenario-id>` on the Example
   Object; the tests track maps scenarios to tests by that id. The id is one
   of the spec's (`AS-<area>-<nn>`, cited in

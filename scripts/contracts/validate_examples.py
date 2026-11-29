@@ -11,6 +11,13 @@ each other:
   JSON schema — ``application/json``, or a ``+json`` type such as the
   ``application/problem+json`` every Kroker error uses (OpenAPI 3.1 schemas
   are JSON Schema 2020-12; ``format`` is an annotation and is not asserted);
+- an example's ``headers`` (a mapping of names to string values) names the
+  response's declared headers without regard to case; a declared header is
+  checked against its Header Object's schema when it has one, an undeclared
+  one is admitted unchecked, and an example of a response without content
+  carries every header that response declares;
+- no other top-level key is admitted than ``summary``, ``description``,
+  ``value``, ``headers``, ``x-kroker-scenario`` and ``x-`` extensions;
 - every declared response that has content has at least one example.
 
 Which response an example belongs to is decided by its case
@@ -40,6 +47,7 @@ METHODS = ("get", "put", "post", "delete", "patch", "head", "options", "trace")
 EXAMPLE_SUFFIXES = frozenset({".yaml", ".yml"})
 MAX_ERRORS_PER_EXAMPLE = 5
 MAX_REF_HOPS = 50
+EXAMPLE_KEYS = frozenset({"summary", "description", "value", "headers", "x-kroker-scenario"})
 DOCUMENT_URI = "urn:kroker:bundled-document"
 STATUS_LIKE = re.compile(r"\d{3}|[1-5]xx|default")
 LAYOUT = "<domain>/<operationId>.<case>.yaml"
@@ -146,6 +154,21 @@ def read_value(example: Example) -> Any:
     return loaded["value"]
 
 
+def read_headers(example: Example) -> dict[str, str]:
+    """The ``headers`` of an example file, a mapping of names to string values
+    (``{}`` when it carries none); raises :class:`ExampleError`."""
+    loaded = read_yaml(example.path)
+    if not isinstance(loaded, Mapping) or "headers" not in loaded:
+        return {}
+    headers = loaded["headers"]
+    if not isinstance(headers, Mapping):
+        raise ExampleError("headers is not a mapping of header names to string values")
+    for name, value in headers.items():
+        if not isinstance(name, str) or not isinstance(value, str):
+            raise ExampleError(f"header {name!r} is not a string value")
+    return dict(headers)
+
+
 def _declared(operation: Mapping[str, Any]) -> list[str]:
     responses = operation.get("responses")
     return [str(key) for key in responses] if isinstance(responses, Mapping) else []
@@ -153,6 +176,10 @@ def _declared(operation: Mapping[str, Any]) -> list[str]:
 
 def _is_success(key: str) -> bool:
     return key.isdigit() and 200 <= int(key) < 300
+
+
+def _is_redirect(key: str) -> bool:
+    return key.isdigit() and 300 <= int(key) < 400
 
 
 def resolve_status(case: str, operation: Mapping[str, Any]) -> str:
@@ -163,7 +190,8 @@ def resolve_status(case: str, operation: Mapping[str, Any]) -> str:
     ``[1-5]xx`` or ``default`` — names one, compared case-insensitively with
     the declared keys. Naming an undeclared response is an error: the example
     or the contract is wrong. A case naming none belongs to the operation's
-    single 2xx response.
+    single 2xx response — or, for an operation that declares no 2xx, to its
+    single 3xx response (a redirecting operation's ``ok`` is its redirect).
     """
     declared = _declared(operation)
     named: list[str] = []
@@ -182,6 +210,10 @@ def resolve_status(case: str, operation: Mapping[str, Any]) -> str:
     if named:
         return named[0]
     success = [key for key in declared if _is_success(key)]
+    if not success:
+        redirects = [key for key in declared if _is_redirect(key)]
+        if len(redirects) == 1:
+            return redirects[0]
     if len(success) != 1:
         raise ExampleError(
             "case names no response and the operation has not exactly one 2xx response "
@@ -220,11 +252,9 @@ def _at(document: Mapping[str, Any], pointer: str) -> Any:
     return node
 
 
-def _resolve_response(
-    document: Mapping[str, Any], operation: _Operation, key: str
-) -> tuple[Any, str]:
-    """The response object for a declared key and the pointer it was found at."""
-    pointer = f"/paths/{_escape(operation.path)}/{operation.method}/responses/{_escape(key)}"
+def _deref(document: Mapping[str, Any], pointer: str) -> tuple[Any, str]:
+    """The node at ``pointer``, following internal ``#/…`` references; with
+    the pointer it was finally found at."""
     node = _at(document, pointer)
     for _ in range(MAX_REF_HOPS):
         if not (isinstance(node, Mapping) and "$ref" in node):
@@ -235,6 +265,15 @@ def _resolve_response(
         pointer = ref[1:]
         node = _at(document, pointer)
     raise _Unresolved("reference chain too long")
+
+
+def _resolve_response(
+    document: Mapping[str, Any], operation: _Operation, key: str
+) -> tuple[Any, str]:
+    """The response object for a declared key and the pointer it was found at."""
+    return _deref(
+        document, f"/paths/{_escape(operation.path)}/{operation.method}/responses/{_escape(key)}"
+    )
 
 
 def _content(response: Any) -> Mapping[str, Any] | None:
@@ -338,6 +377,81 @@ def _check_value(
     ]
 
 
+def _check_keys(example: Example) -> list[Finding]:
+    """Findings about an example file's top-level keys: one for each key that
+    is not one of :data:`EXAMPLE_KEYS` or an ``x-`` extension, naming it."""
+    loaded = read_yaml(example.path)
+    if not isinstance(loaded, Mapping):
+        return []  # read_value reports it
+    return [
+        Finding(
+            example.path,
+            f"unknown key {key!r}: an example holds summary, description, value, headers "
+            "and x- extensions alone",
+        )
+        for key in loaded
+        if not (isinstance(key, str) and (key in EXAMPLE_KEYS or key.startswith("x-")))
+    ]
+
+
+def _check_headers(
+    document: Mapping[str, Any],
+    operation: _Operation,
+    example: Example,
+    key: str,
+    headers: Mapping[str, str],
+) -> list[Finding]:
+    """Findings about one example's headers, given the response they belong to.
+
+    Names are matched without regard to case. A declared header is checked
+    against its Header Object's schema when it has one; an undeclared one is
+    admitted unchecked. An example of a response without content carries every
+    header that response declares — with content, headers are never required.
+    """
+    try:
+        response, pointer = _resolve_response(document, operation, key)
+    except _Unresolved:
+        return []  # the document pass reports it
+    declared = response.get("headers") if isinstance(response, Mapping) else None
+    if not isinstance(declared, Mapping):
+        return []
+    carried = {name.lower(): name for name in headers}
+    body_less = _content(response) is None
+    findings: list[Finding] = []
+    for name, header in declared.items():
+        present = carried.get(str(name).lower())
+        if present is None:
+            if body_less:
+                findings.append(
+                    Finding(
+                        example.path,
+                        f"response {key} declares header {name}, which the example does not carry",
+                    )
+                )
+            continue
+        if not (isinstance(header, Mapping) and isinstance(header.get("schema"), Mapping)):
+            continue  # described only: there is no schema to check against
+        try:
+            validator = _validator(document, f"{pointer}/headers/{_escape(name)}/schema")
+            errors = sorted(
+                validator.iter_errors(headers[present]), key=lambda error: str(error.json_path)
+            )
+        except Exception as error:
+            return [
+                Finding(
+                    example.path,
+                    f"the {key} response's header {name} schema cannot be used: {error!r}",
+                )
+            ]
+        findings.extend(
+            Finding(
+                example.path, f"header {name} is not valid for response {key}: {_describe(error)}"
+            )
+            for error in errors[:MAX_ERRORS_PER_EXAMPLE]
+        )
+    return findings
+
+
 def _check_document(
     document: Mapping[str, Any],
     operations: Mapping[str, _Operation],
@@ -418,6 +532,13 @@ def validate_examples(document: Mapping[str, Any], directory: Path) -> list[Find
         except ExampleError as error:
             findings.append(Finding(example.path, str(error)))
             continue
+        findings.extend(_check_keys(example))
+        try:
+            headers = read_headers(example)
+        except ExampleError as error:
+            findings.append(Finding(example.path, str(error)))
+            continue
+        findings.extend(_check_headers(document, operation, example, key, headers))
         findings.extend(_check_value(document, operation, example, key, value))
     findings.extend(_check_document(document, operations, covered))
     return findings

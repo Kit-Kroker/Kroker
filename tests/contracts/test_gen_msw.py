@@ -89,6 +89,13 @@ def vitest_msw(home: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
+def coverage_test_count(home: Path) -> int:
+    """The generated coverage test's `it(` blocks — one per operation, the loop, each case check,
+    the 501 check; each is one test under vitest. The count is read from the file, never typed."""
+    coverage = (home / "src/api/generated/msw/coverage.test.ts").read_text(encoding="utf-8")
+    return len(re.findall(r"^  it\(", coverage, re.M))
+
+
 def dashboard(tmp_path: Path) -> Path:
     """A dashboard holding the generated client and the generated MSW files."""
     home = frontend(tmp_path / "dashboard")
@@ -161,9 +168,12 @@ def test_h5_default_ok_case_selection_and_unknown_case_are_generated(tmp_path):
 
 
 def test_h6_the_generated_coverage_passes_under_vitest(tmp_path):
-    run = vitest_msw(dashboard(tmp_path))
+    home = dashboard(tmp_path)
+    wanted = coverage_test_count(home)
+    run = vitest_msw(home)
     assert run.returncode == 0, run.stdout + run.stderr
-    assert re.search(r"^\s*Tests\s+3 passed", run.stdout, re.M), run.stdout
+    assert wanted > 0, "the generated coverage test holds no it("
+    assert re.search(rf"^\s*Tests\s+{wanted} passed", run.stdout, re.M), run.stdout
 
 
 def test_h7_empty_planes_give_a_passing_coverage_test(tmp_path):
@@ -486,6 +496,7 @@ def test_c14_a_204_example_is_served_through_the_generated_client(tmp_path):
     generated = home / "src/api/generated"
     codegen.generate_ts(generated, api)
     msw().generate_msw(generated, api, examples_dir)
+    wanted = coverage_test_count(home)
     run = vitest_msw(home)
     assert run.returncode == 0, run.stdout + run.stderr
-    assert re.search(r"^\s*Tests\s+2 passed", run.stdout, re.M), run.stdout
+    assert re.search(rf"^\s*Tests\s+{wanted} passed", run.stdout, re.M), run.stdout

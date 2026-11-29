@@ -8,6 +8,8 @@ The stub never reads a request to choose an answer: schemathesis sends bodies th
 no JSON at all, and methods a path does not declare. A path the document does not know gets 404, a
 method the path does not declare 405 with `Allow`, a case the operation does not have 501 with the
 cases it does have.
+The `headers` an example carries are sent with its answer; a response without content is answered
+with its headers alone — no body, no content type.
 
 The schemathesis harness (`test_schemathesis.py`) starts one stub per target unless
 `KROKER_CONTRACT_BASE_URL` names a server; the harness's self-test starts one on the fixture.
@@ -18,7 +20,7 @@ from __future__ import annotations
 import json
 import threading
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -29,6 +31,7 @@ from scripts.contracts.validate_examples import (
     ExampleError,
     iter_operations,
     load_examples,
+    read_headers,
     read_value,
     resolve_status,
 )
@@ -65,6 +68,7 @@ class Answer:
     status: int
     media_type: str | None  # None: the response has no content
     value: object
+    headers: dict[str, str] = field(default_factory=dict)  # the example's, names as carried
 
 
 @dataclass(frozen=True)
@@ -87,6 +91,7 @@ class Reply:
     media_type: str | None  # None when there is no body
     body: bytes  # b"" when there is no body
     allow: str | None  # only for 405
+    headers: dict[str, str] = field(default_factory=dict)  # sent as carried; {} when none
 
 
 @dataclass(frozen=True)
@@ -94,6 +99,7 @@ class _Entry:
     case: str
     status: int
     value: object
+    headers: dict[str, str]
 
 
 def _error(status: int, body: dict[str, object], allow: str | None = None) -> Reply:
@@ -147,10 +153,10 @@ def build_table(document: Mapping[str, Any], examples: Path) -> StubTable:
     """What the stub serves: the document's operations, each with its examples, and the server path.
 
     The first problem raises `StubError`, in this order: a document that is no mapping; a misplaced
-    example; then per example in path order — an operation that does not exist, a case or a value
-    the validator refuses, a status that is not a concrete number; then the first operation with
-    two examples of one case; then per operation in table order one without an example,
-    without `ok`, or with a response that cannot be reached; last the server path, taken
+    example; then per example in path order — an operation that does not exist, a case, a value
+    or headers the validator refuses, a status that is not a concrete number; then the first
+    operation with two examples of one case; then per operation in table order one without an
+    example, without `ok`, or with a response that cannot be reached; last the server path, taken
     without its trailing slashes. Nothing is read from the network and nothing listens.
     """
     if not isinstance(document, Mapping):
@@ -166,11 +172,14 @@ def build_table(document: Mapping[str, Any], examples: Path) -> StubTable:
             raise StubError(f"{example.path}: no operation {example.operation_id}")
         try:
             status, value = resolve_status(example.case, operation.node), read_value(example)
+            headers = read_headers(example)
         except ExampleError as error:
             raise StubError(f"{example.path}: {error}") from error
         if not status.isdigit():
             raise StubError(f"{example.path}: the stub needs a concrete status, not {status}")
-        cases.setdefault(example.operation_id, []).append(_Entry(example.case, int(status), value))
+        cases.setdefault(example.operation_id, []).append(
+            _Entry(example.case, int(status), value, headers)
+        )
     for example in loaded:  # path order: the first operation that has one case twice
         names = [entry.case for entry in cases[example.operation_id]]
         repeated = [name for name in names if names.count(name) > 1]
@@ -192,6 +201,7 @@ def build_table(document: Mapping[str, Any], examples: Path) -> StubTable:
                 entry.status,
                 _media_type(_response(document, operation, str(entry.status))),
                 entry.value,
+                dict(entry.headers),
             )
             for entry in sorted(entries, key=lambda entry: entry.case)
         )
@@ -246,9 +256,13 @@ def route(table: StubTable, method: str, path: str, case: str | None = None) -> 
         for answer in served.answers:
             if answer.name == wanted:
                 if answer.media_type is None:
-                    return Reply(answer.status, None, b"", None)
+                    return Reply(answer.status, None, b"", None, dict(answer.headers))
                 return Reply(
-                    answer.status, answer.media_type, json.dumps(answer.value).encode("utf-8"), None
+                    answer.status,
+                    answer.media_type,
+                    json.dumps(answer.value).encode("utf-8"),
+                    None,
+                    dict(answer.headers),
                 )
         return _error(501, {"case": wanted, "cases": [answer.name for answer in served.answers]})
     return _error(404, {"code": "not_found"})
@@ -301,6 +315,8 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_response(reply.status)
         if reply.allow is not None:
             self.send_header("Allow", reply.allow)
+        for name, value in reply.headers.items():
+            self.send_header(name, value)
         if with_body and reply.media_type is not None:
             self.send_header("Content-Type", reply.media_type)
         if with_body:

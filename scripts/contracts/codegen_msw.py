@@ -2,12 +2,16 @@
 
 The two browser planes are bundled; every example under
 ``api/examples/<plane>/`` is read with the example validator's rules (a case
-names a declared response; ``ok`` is the default). One handler is written per
-operation, typed by the plane's ``schema.d.ts``; ``x-kroker-example`` selects a
-case and an unknown case answers 501 with the case list. The coverage test calls
-every operation through the generated client against MSW and asserts a 2xx from
-its example. ``handlers.ts`` references that test, so the dashboard's typecheck
-judges it although the dashboard's tsconfig excludes test files. A ``trace``
+names a declared response — or the one 3xx of an operation that declares no 2xx;
+``ok`` is the default). One handler is pushed onto ``handlers`` per operation,
+under its own comment, typed by the plane's ``schema.d.ts``; ``x-kroker-example``
+selects a case and an unknown case answers 501 with the case list; a case's
+``headers`` are kept and answered with its status, without a body or a content
+type. The coverage test calls every operation through the generated client
+against MSW and asserts a 2xx from its example — or, for an operation whose
+``ok`` is a redirect, reads it under ``redirect: 'manual'`` and asserts its
+status and ``Location``. ``handlers.ts`` references that test, so the dashboard's
+typecheck judges it although the dashboard's tsconfig excludes test files. A ``trace``
 operation is refused: fetch does not send TRACE, so the dashboard could never
 call it and the coverage test could never pass.
 
@@ -37,15 +41,18 @@ from scripts.contracts.validate_examples import (
     ExampleError,
     iter_operations,
     load_examples,
+    read_headers,
     read_value,
     resolve_status,
 )
 
 MSW_PLANES = ("control-plane", "data-plane")
 EXAMPLES_DIR = REPO_ROOT / "api" / "examples"
+# One example as generated: its case, the status it names, its value, its headers as carried.
+_Row = tuple[str, int, Any, dict[str, str]]
 
 
-def _cases(document: Mapping[str, Any], examples: Path) -> dict[str, list[tuple[str, int, Any]]]:
+def _cases(document: Mapping[str, Any], examples: Path) -> dict[str, list[_Row]]:
     loaded, findings = load_examples(examples)
     if findings:
         raise CodegenError("; ".join(str(f) for f in findings))
@@ -58,7 +65,7 @@ def _cases(document: Mapping[str, Any], examples: Path) -> dict[str, list[tuple[
                 f"operation {op.operation_id} uses TRACE: fetch refuses TRACE "
                 "(browsers and Node alike), so the dashboard cannot call it"
             )
-    cases: dict[str, list[tuple[str, int, Any]]] = {name: [] for name in operations}
+    cases: dict[str, list[_Row]] = {name: [] for name in operations}
     for example in loaded:
         operation = operations.get(example.operation_id)
         if operation is None:
@@ -66,11 +73,12 @@ def _cases(document: Mapping[str, Any], examples: Path) -> dict[str, list[tuple[
         try:
             status = resolve_status(example.case, operation.node)
             value = read_value(example)
+            headers = read_headers(example)
         except ExampleError as error:
             raise CodegenError(f"{example.path}: {error}") from error
         if not status.isdigit():
             raise CodegenError(f"{example.path}: MSW needs a concrete status, not {status}")
-        cases[operation.operation_id].append((example.case, int(status), value))
+        cases[operation.operation_id].append((example.case, int(status), value, headers))
     for name, rows in cases.items():
         if not rows:
             raise CodegenError(f"operation {name} has no example")
@@ -85,7 +93,7 @@ def _cases(document: Mapping[str, Any], examples: Path) -> dict[str, list[tuple[
 
 def handlers_source(
     documents: Mapping[str, Mapping[str, Any]],
-    cases: Mapping[str, dict[str, list[tuple[str, int, Any]]]],
+    cases: Mapping[str, dict[str, list[_Row]]],
 ) -> str:
     # One site for both branches: the reference pulls the coverage test into the dashboard's
     # typecheck, whose tsconfig excludes `src/**/*.test.ts` (the T021 pattern, `client.ts`).
@@ -97,12 +105,11 @@ def handlers_source(
     ]
     if not any(cases[plane].values() for plane in MSW_PLANES):
         return "\n".join([*header_lines, "", "export const handlers = []", ""])
-    lines = [*header_lines, "import { HttpResponse, http } from 'msw'"]
+    lines = [*header_lines, "import { HttpResponse, http, type HttpHandler } from 'msw'"]
     for plane in MSW_PLANES:
         if any(cases[plane].values()):
             lines.append(f"import type {{ paths as {_alias(plane)} }} from '../{plane}/schema'")
-    lines.append("")
-    operations = []
+    lines += ["", "export const handlers: HttpHandler[] = []"]
     for plane in MSW_PLANES:
         document = documents[plane]
         alias = _alias(plane)
@@ -115,36 +122,47 @@ def handlers_source(
             base = (server_url(document) or "").strip("/")
             prefix = f"*/{base}/" if base else "*/"
             lines += [
+                "",
                 f"// {op.operation_id} — {op.method.upper()} {op.path}",
                 f"const {route_name} = {_ts_string(op.path)} satisfies keyof {alias}",
                 f"const {pattern_name} = {route_name}.replace("
                 "/\\{([^}]+)\\}/g, ':$1').replace(/^\\//, '')",
                 "",
+                "handlers.push(",
+                f"  http.{method}({_ts_string(prefix)} + {pattern_name}, ({{ request }}) => {{",
             ]
-            operations.append((method, prefix, pattern_name, rows))
-    lines.append("export const handlers = [")
-    for method, prefix, pattern_name, rows in operations:
-        lines.append(
-            f"  http.{method}({_ts_string(prefix)} + {pattern_name}, ({{ request }}) => {{"
-        )
-        lines.append("    const cases: Record<string, { status: number; body: unknown }> = {")
-        for name, status, value in rows:
-            body = json.dumps(value, ensure_ascii=False, default=str)
-            lines.append(f"      {_ts_string(name)}: {{ status: {status}, body: {body} }},")
-        lines += [
-            "    }",
-            "    const example = request.headers.get('x-kroker-example') ?? 'ok'",
-            "    const selected = cases[example]",
-            "    if (!selected) {",
-            "      return HttpResponse.json("
-            "        { case: example, cases: Object.keys(cases) },"
-            "        { status: 501 },"
-            "      )",
-            "    }",
-            "    return HttpResponse.json(selected.body as never, { status: selected.status })",
-            "  }),",
-        ]
-    lines += ["]", ""]
+            lines.append(
+                "    const cases: Record<string, "
+                "{ status: number; headers?: Record<string, string>; body: unknown }> = {"
+            )
+            for name, status, value, headers in rows:
+                body = json.dumps(value, ensure_ascii=False, default=str)
+                if not headers:
+                    lines.append(f"      {_ts_string(name)}: {{ status: {status}, body: {body} }},")
+                    continue
+                carried = ", ".join(f"{_ts_string(k)}: {_ts_string(v)}" for k, v in headers.items())
+                lines.append(
+                    f"      {_ts_string(name)}: {{ status: {status}, headers: {{ {carried} }}, "
+                    f"body: {body} }},"
+                )
+            lines += [
+                "    }",
+                "    const example = request.headers.get('x-kroker-example') ?? 'ok'",
+                "    const selected = cases[example]",
+                "    if (!selected) {",
+                "      return HttpResponse.json("
+                "        { case: example, cases: Object.keys(cases) },"
+                "        { status: 501 },"
+                "      )",
+                "    }",
+                "    if (selected.headers) {",
+                "      return new HttpResponse(null, "
+                "{ status: selected.status, headers: selected.headers })",
+                "    }",
+                "    return HttpResponse.json(selected.body as never, { status: selected.status })",
+                "  }),",
+                ")",
+            ]
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -158,9 +176,13 @@ def _parameters(document: Mapping[str, Any], op: Any) -> list[Mapping[str, Any]]
     return [value for value in values if isinstance(value, Mapping)]
 
 
-def _call(op: Any, document: Mapping[str, Any], headers: str | None = None) -> str:
+def _call(
+    op: Any, document: Mapping[str, Any], headers: str | None = None, *, manual: bool = False
+) -> str:
     method = op.method.upper()
     options: list[str] = []
+    if manual:
+        options.append("redirect: 'manual'")
     body = op.node.get("requestBody")
     if isinstance(body, Mapping) and body.get("required"):
         options.append("body: {} as never")
@@ -183,7 +205,7 @@ def _call(op: Any, document: Mapping[str, Any], headers: str | None = None) -> s
 
 def coverage_source(
     documents: Mapping[str, Mapping[str, Any]],
-    cases: Mapping[str, dict[str, list[tuple[str, int, Any]]]],
+    cases: Mapping[str, dict[str, list[_Row]]],
 ) -> str:
     planes = [plane for plane in MSW_PLANES if any(cases[plane].values())]
     lines = [
@@ -219,6 +241,9 @@ def coverage_source(
     lines += ["", "const operations: Array<[string, () => Promise<Response>]> = ["]
     for plane in planes:
         for op in iter_operations(documents[plane]):
+            ok = next(row for row in cases[plane][op.operation_id] if row[0] == "ok")
+            if 300 <= ok[1] < 400:
+                continue  # a redirect is never a 2xx: its own test below reads it
             client = plane.replace("-", "_")
             call = _call(op, documents[plane])
             label = f"{plane} {op.method.upper()} {op.path}"
@@ -242,7 +267,37 @@ def coverage_source(
         ]
         for plane in planes:
             for op in iter_operations(documents[plane]):
-                for name, status, _ in cases[plane][op.operation_id]:
+                client = plane.replace("-", "_")
+                label = f"{plane} {op.operation_id}"
+                ok = next(row for row in cases[plane][op.operation_id] if row[0] == "ok")
+                _, status, _, headers = ok
+                if 300 <= status < 400:
+                    # A redirect is not followed: MSW answers it, and the test reads its headers.
+                    location = next(
+                        (v for k, v in headers.items() if k.lower() == "location"), None
+                    )
+                    call = _call(op, documents[plane], manual=True)
+                    lines += [
+                        f"  it('{label}', async () => {{",
+                        f"    const response = await {client}.{call}.then((r) => r.response)",
+                        f"    expect(response.status).toBe({status})",
+                    ]
+                    if location is not None:
+                        where = "expect(response.headers.get('location'))"
+                        lines.append(f"    {where}.toBe({_ts_string(location)})")
+                    lines.append("  })")
+                    continue
+                call = _call(op, documents[plane])
+                lines += [
+                    f"  it('{label}', async () => {{",
+                    f"    const response = await {client}.{call}.then((r) => r.response)",
+                    f"    expect(response.status, '{label}').toBeGreaterThanOrEqual(200)",
+                    f"    expect(response.status, '{label}').toBeLessThan(300)",
+                    "  })",
+                ]
+        for plane in planes:
+            for op in iter_operations(documents[plane]):
+                for name, status, _, _ in cases[plane][op.operation_id]:
                     if name == "ok":
                         continue
                     client = plane.replace("-", "_")
