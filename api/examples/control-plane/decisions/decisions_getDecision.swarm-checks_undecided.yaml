@@ -1,0 +1,48 @@
+summary: 'Checks could not decide: a swarm.checks_undecided card'
+value:
+  id: dec_01j8k2m3n4.swarm-checks_undecided
+  version: 1
+  kind: swarm.checks_undecided
+  label: Checks could not decide
+  run_id: run_01j8k2m3n4
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  work_item: null
+  routed_role: tech_lead
+  waiting_on:
+    - id: usr_tess_01
+      kind: person
+      display_name: Tess
+  title: 'Checks could not decide: the contract test'
+  lead: 'The swarm''s verification could not decide a criterion: verify it, or send it back as a task.'
+  facts:
+    - zone: system
+      text: 'Criterion: every response names an example file.'
+    - zone: system
+      text: The checks split 2 to 2; the criterion stays unverified.
+  answers:
+    - id: verify
+      label: Verify the criterion
+      requires_text: false
+    - id: send_back
+      label: Send back as a task
+      requires_text: false
+  chat: cht_swarm-checks_undecided
+  also_sent_to: []
+  technical:
+    type: decision.opened
+    run: run_01j8k2m3n4
+    node: verify
+    schema: EventHintDecisionOpened
+    raw:
+      sequence: 14
+      project_id: prj_billing_01
+      run_id: run_01j8k2m3n4
+      decision_id: dec_01j8k2m3n4.swarm-checks_undecided
+    policy_text: 'Who decides: swarm.checks_undecided maps to tech_lead (the binding default - P7-OQ-4).'
+  state: open
+  opened_at: '2026-11-30T09:12:00Z'
+  no_answer_deadline: null
+  answered: null

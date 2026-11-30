@@ -1,0 +1,55 @@
+summary: 'Tests still failing: agent text and Kroker''s results in their zones'
+description: The facts quote what the agent said in the agent zone and Kroker's check results in the system zone; agent text cannot render as a check mark, status or button.
+x-kroker-scenario: AS-DEC-12
+value:
+  id: dec_01j8k2m3n4.gate-task
+  version: 1
+  kind: gate.task
+  label: Tests still failing
+  run_id: run_01j8k2m3n4
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  work_item: null
+  routed_role: tech_lead
+  waiting_on:
+    - id: usr_tess_01
+      kind: person
+      display_name: Tess
+  title: Tests still failing after 3 fix attempts
+  lead: 'The task gate is open: the agent''s fixes did not turn the suite green.'
+  facts:
+    - zone: agent
+      text: I replaced the cursor parser with the reader's; two tests still fail and I could not tell why.
+    - zone: system
+      text: 'Failing tests: tests/contracts/test_decisions.py::test_h14 and test_decisions_documents.py::test_h15.'
+    - zone: system
+      text: 'Agent: claude-sonnet-4-5; 3 of 3 fix attempts used.'
+  answers:
+    - id: approve
+      label: Approve
+      requires_text: false
+    - id: revise
+      label: Revise with guidance
+      requires_text: true
+    - id: reject
+      label: Reject
+      requires_text: false
+  chat: cht_gate-task
+  also_sent_to: []
+  technical:
+    type: decision.opened
+    run: run_01j8k2m3n4
+    node: gate-task
+    schema: EventHintDecisionOpened
+    raw:
+      sequence: 14
+      project_id: prj_billing_01
+      run_id: run_01j8k2m3n4
+      decision_id: dec_01j8k2m3n4.gate-task
+    policy_text: 'Who decides: gate.task maps to tech_lead (the binding default - P7-OQ-4).'
+  state: open
+  opened_at: '2026-11-30T09:12:00Z'
+  no_answer_deadline: null
+  answered: null

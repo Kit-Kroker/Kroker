@@ -1,0 +1,14 @@
+summary: A reject through Slack, seconds after the approval
+description: 'Tess approved the gate.plan decision in Inbox; a second Tech lead answered reject seconds later through a bound Slack channel: the run continues on Tess''s approval, the second answer is recorded as late.'
+x-kroker-scenario: AS-EXIT1-04
+value:
+  result: late
+  winner:
+    principal:
+      id: usr_tess_01
+      kind: person
+      display_name: Tess
+    channel: browser
+    outcome: approve
+    text: null
+    at: '2026-11-30T09:14:02Z'

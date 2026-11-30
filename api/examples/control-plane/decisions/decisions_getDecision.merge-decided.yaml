@@ -1,0 +1,56 @@
+summary: A merge decision Tess approved
+description: After the answer the card shows who decided and when; it is gone from every For me list and the chat holds the line Tess decided - Approve merge.
+x-kroker-scenario: AS-DEC-09
+value:
+  id: dec_01j8k2m3n4.gate-merge
+  version: 1
+  kind: gate.merge
+  label: Merge
+  run_id: run_01j8k2m3n4
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  work_item: null
+  routed_role: tech_lead
+  waiting_on:
+    - id: usr_tess_01
+      kind: person
+      display_name: Tess
+  title: Merge T047's branch
+  lead: 'The merge gate is open: approve the merge or reject it.'
+  facts:
+    - zone: system
+      text: 'Branch: p7-t047-audit, 14 commits, 48 files.'
+  answers:
+    - id: approve_merge
+      label: Approve merge
+      requires_text: false
+    - id: reject
+      label: Reject
+      requires_text: false
+  chat: cht_gate-merge
+  also_sent_to: []
+  technical:
+    type: decision.opened
+    run: run_01j8k2m3n4
+    node: merge
+    schema: EventHintDecisionOpened
+    raw:
+      sequence: 14
+      project_id: prj_billing_01
+      run_id: run_01j8k2m3n4
+      decision_id: dec_01j8k2m3n4.gate-merge
+    policy_text: 'Who decides: gate.merge maps to tech_lead (the binding default - P7-OQ-4).'
+  state: closed
+  opened_at: '2026-11-30T09:12:00Z'
+  no_answer_deadline: null
+  answered:
+    principal:
+      id: usr_tess_01
+      kind: person
+      display_name: Tess
+    channel: browser
+    outcome: approve_merge
+    text: null
+    at: '2026-11-30T09:14:02Z'

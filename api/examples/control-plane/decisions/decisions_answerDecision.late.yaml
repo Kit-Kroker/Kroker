@@ -1,0 +1,14 @@
+summary: A second Tech lead answers a second later
+description: 'Tess answered in Inbox and Mika in the chat within a second: exactly one takes effect, Mika''s surface reports already decided by Tess - approve, and the late answer is recorded.'
+x-kroker-scenario: AS-DEC-04
+value:
+  result: late
+  winner:
+    principal:
+      id: usr_tess_01
+      kind: person
+      display_name: Tess
+    channel: browser
+    outcome: approve
+    text: null
+    at: '2026-11-30T09:14:02Z'

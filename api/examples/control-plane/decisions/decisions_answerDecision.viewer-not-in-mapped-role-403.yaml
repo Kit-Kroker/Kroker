@@ -1,0 +1,8 @@
+summary: A Viewer's token answers
+x-kroker-scenario: AS-EXIT1-07
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: 'Vic''s token holds the Viewer role, which maps to no decision kind: not in the mapped role; the decision stays open.'
+  code: not_in_mapped_role

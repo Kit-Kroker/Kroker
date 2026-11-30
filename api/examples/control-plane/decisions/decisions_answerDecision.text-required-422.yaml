@@ -1,0 +1,7 @@
+summary: Revise with guidance, and no text
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: The answer 'Revise with guidance' requires text (FR-DEC-010); the body named none.
+  code: validation_failed

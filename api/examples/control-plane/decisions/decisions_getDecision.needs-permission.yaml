@@ -1,0 +1,52 @@
+summary: A tool escalation, the second of three
+description: The facts include 2 of 3 requests this run.
+x-kroker-scenario: AS-DEC-10
+value:
+  id: dec_01j8k2m3n4.tool-escalation
+  version: 1
+  kind: tool.escalation
+  label: Needs permission
+  run_id: run_01j8k2m3n4
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  work_item: null
+  routed_role: tech_lead
+  waiting_on:
+    - id: usr_tess_01
+      kind: person
+      display_name: Tess
+  title: Permission to run the migration
+  lead: The agent asked for a command the containment rule escalates.
+  facts:
+    - zone: system
+      text: 'Command: alembic upgrade head, on the development database.'
+    - zone: agent
+      text: 'Why I asked: the migration adds the column the new list filters by.'
+    - zone: system
+      text: '2 of 3 requests this run.'
+  answers:
+    - id: allow_once
+      label: Allow once
+      requires_text: false
+    - id: deny
+      label: Deny
+      requires_text: false
+  chat: cht_tool-escalation
+  also_sent_to: []
+  technical:
+    type: decision.opened
+    run: run_01j8k2m3n4
+    node: containment
+    schema: EventHintDecisionOpened
+    raw:
+      sequence: 14
+      project_id: prj_billing_01
+      run_id: run_01j8k2m3n4
+      decision_id: dec_01j8k2m3n4.tool-escalation
+    policy_text: 'Who decides: tool.escalation maps to tech_lead (the binding default - P7-OQ-4).'
+  state: open
+  opened_at: '2026-11-30T09:12:00Z'
+  no_answer_deadline: '2026-11-30T09:42:00Z'
+  answered: null

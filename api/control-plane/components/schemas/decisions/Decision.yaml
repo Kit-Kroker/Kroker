@@ -1,0 +1,163 @@
+# A decision's card (FR-DEC-020; CR-02): what every surface shows - the kind's label, who it is for, a lead,
+# facts, one outcome line per answer, the chat, and the collapsed technical block. No table of the DDL holds a
+# decision (FR-DEC-005: read from the run that owns it); the classes are the spec's (FR-DEC-021).
+Decision:
+  type: object
+  description: 'A decision''s card (FR-DEC-020): the same card on every surface - Inbox, the task''s chat, the swarm view.'
+  required:
+    - id
+    - version
+    - kind
+    - label
+    - run_id
+    - project
+    - work_item
+    - routed_role
+    - waiting_on
+    - title
+    - lead
+    - facts
+    - answers
+    - chat
+    - also_sent_to
+    - technical
+    - state
+    - opened_at
+    - no_answer_deadline
+    - answered
+  properties:
+    id:
+      $ref: '../core/core.yaml#/DecisionRef/properties/id'
+      description: The decision's address, as the shared DecisionRef spells it (CR-02).
+    version:
+      $ref: '../core/core.yaml#/DecisionRef/properties/version'
+      description: The version this card shows; an answer names it (FR-DEC-007).
+    kind:
+      $ref: '../core/core.yaml#/DecisionKind'
+      description: The decision's kind, of the open catalogue (CR-25).
+    label:
+      type: string
+      x-kroker-content-class: D
+      description: The kind's UI label - the catalogue's fixed words, or the project's own wording of them.
+    run_id:
+      type: string
+      x-kroker-content-class: D
+      description: The Temporal workflow id of the run that owns the decision; never a second run id is minted, and the id stays valid across continue-as-new.
+    project:
+      $ref: '../core/core.yaml#/ProjectRef'
+      description: The project the run belongs to.
+    work_item:
+      type: [string, 'null']
+      x-kroker-content-class: D
+      description: The work item the decision belongs to, by its id; null when the run alone is the unit.
+    routed_role:
+      type: string
+      enum: [owner, tech_lead, product_owner, developer, designer, qa, viewer]
+      x-open-enum: true
+      description: The role the kind maps to in this project - Who decides, read at read time (FR-ID-012; FR-DEC-001).
+    waiting_on:
+      type: array
+      description: The persons holding the mapped role - 'waiting on <names>'; empty when no one holds it (FR-DEC-013).
+      items:
+        $ref: '../core/core.yaml#/Principal'
+    title:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      description: The plain title (FR-DEC-020); class B, bounded (FR-DEC-021).
+    lead:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      description: The one-sentence lead (FR-DEC-020); class B, bounded (FR-DEC-021).
+    facts:
+      type: array
+      description: The facts of the kind (FR-DEC-022), each framed by its zone (FR-DEC-023).
+      items:
+        type: object
+        required: [zone, text]
+        properties:
+          zone:
+            type: string
+            enum: [agent, system]
+            x-open-enum: false
+            description: 'Who wrote the fact: an agent, or Kroker (FR-DEC-023).'
+          text:
+            type: string
+            x-kroker-content-class: B
+            maxLength: 4000
+            description: The fact's text; class B, bounded (FR-DEC-021).
+    answers:
+      type: array
+      description: One outcome line per answer the kind allows (FR-DEC-020); the ids an answer's `outcome` names.
+      items:
+        type: object
+        required: [id, label, requires_text]
+        properties:
+          id:
+            type: string
+            x-kroker-content-class: D
+            description: The answer's id - what an answer's `outcome` names; the workflow's per kind.
+          label:
+            type: string
+            x-kroker-content-class: D
+            description: The answer's outcome line - the catalogue's words, or the workflow's per criterion.
+          requires_text:
+            type: boolean
+            description: Whether this answer requires guidance text (FR-DEC-010).
+    chat:
+      type: [string, 'null']
+      x-kroker-content-class: D
+      description: The task's chat thread, by its cht_ id - 'Open the chat'; null when the run has no thread.
+    also_sent_to:
+      type: array
+      description: '''Also sent to <names>'' - the persons the card reached besides the mapped role (FR-DEC-009).'
+      items:
+        $ref: '../core/core.yaml#/Principal'
+    technical:
+      type: object
+      description: The collapsed 'Technical details' block (FR-DEC-020).
+      required: [type, run, node, schema, raw, policy_text]
+      properties:
+        type:
+          type: string
+          x-kroker-content-class: D
+          description: The event's type.
+        run:
+          type: string
+          x-kroker-content-class: D
+          description: The run's id.
+        node:
+          type: string
+          x-kroker-content-class: D
+          description: The workflow node that opened the decision.
+        schema:
+          type: string
+          x-kroker-content-class: D
+          description: The event hint's schema name.
+        raw:
+          type: object
+          additionalProperties: true
+          description: The event's raw fields. Customer content (diffs, test output, artifact text) is never embedded - it is linked through the data-plane gateway (FR-DEC-021).
+        policy_text:
+          type: string
+          x-kroker-content-class: C
+          description: The Who-decides rule as the project's policy words it.
+    state:
+      type: string
+      enum: [open, closed, superseded]
+      x-open-enum: false
+      description: The decision's state (FR-DEC-007); both tabs list open decisions only (FR-DEC-002).
+    opened_at:
+      type: string
+      format: date-time
+      description: When the decision opened; the age is the client's subtraction from it.
+    no_answer_deadline:
+      type: [string, 'null']
+      format: date-time
+      description: The gate's auto-reject or the escalation timeout's deny, when the kind has one - shown on the card; null when the decision waits.
+    answered:
+      anyOf:
+        - $ref: 'AnswerRecord.yaml#/AnswerRecord'
+        - type: 'null'
+      description: When the state is not open, who decided and when (FR-DEC-008); null while the decision is open. A decision denied by its timeout closes with the system its winner.

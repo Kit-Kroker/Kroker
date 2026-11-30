@@ -1,0 +1,8 @@
+summary: An automation running as Dana answers
+x-kroker-scenario: AS-DEC-06
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: 'An automation running as Dana attempted the answer: the operation is a person''s decision, not an automation''s (FR-ID-034).'
+  code: automation_context

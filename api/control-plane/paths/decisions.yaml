@@ -1,7 +1,271 @@
-# decisions — path items are written in phase 5.
-/decisions: {}
-/decisions/{decision_id}: {}
-/decisions/{decision_id}/answer: {}
+# decisions - path items (tag `decisions`; T048). The root `$ref`s each path item of this file, so its keys
+# are the root's eight and nothing else. Three hold one operation each - the list, the get and the answer;
+# the five under /proposals are T049's and are left empty. Every response with content is spelled here and
+# names its example files under api/examples/control-plane/decisions/. A problem response `$ref`s the shared
+# `Problem` schema through a schema of this domain whose `code` is an open enum of that response's codes.
+/decisions:
+  get:
+    operationId: decisions_listDecisions
+    summary: List open decisions, by tab
+    tags: [decisions]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    x-kroker-parity: /inbox
+    parameters:
+      - name: tab
+        in: query
+        required: true
+        description: 'The Inbox tab (FR-DEC-030): for_me - the open decisions whose kind maps to a role the caller holds; my_projects - every open one in the caller''s projects. The screen has two tabs, so the enum is closed.'
+        schema:
+          type: string
+          enum: [for_me, my_projects]
+          x-open-enum: false
+      - name: project
+        in: query
+        required: false
+        description: Only this project's decisions, by its id - the project switcher's filter (FR-DEC-032); absent, every project the caller is a member of.
+        schema:
+          type: string
+          pattern: '^prj_'
+      - name: cursor
+        in: query
+        required: false
+        description: The cursor the previous page returned; omit it for the first page (CONVENTIONS, lists).
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: limit
+        in: query
+        required: false
+        description: The page size to ask for; the server's default applies when omitted.
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: A cursor page of the tab's open decisions (FR-DEC-001, FR-DEC-002); both tabs list open decisions only.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/decisions/DecisionList.yaml#/DecisionList'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/decisions/decisions_listDecisions.ok.yaml'
+              my-projects:
+                $ref: '../../examples/control-plane/decisions/decisions_listDecisions.my-projects.yaml'
+              remapped:
+                $ref: '../../examples/control-plane/decisions/decisions_listDecisions.remapped.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/decisions/decisions_listDecisions.unauthenticated-401.yaml'
+      '404':
+        description: Not found - the project asked for is not one of the caller's, or none has that id.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              project-not-found:
+                $ref: '../../examples/control-plane/decisions/decisions_listDecisions.project-not-found-404.yaml'
+      '422':
+        description: Semantically invalid - a tab outside the two, or a malformed cursor (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              bad-tab:
+                $ref: '../../examples/control-plane/decisions/decisions_listDecisions.bad-tab-422.yaml'
+/decisions/{decision_id}:
+  get:
+    operationId: decisions_getDecision
+    summary: Get a decision's card
+    tags: [decisions]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: decision_id
+        in: path
+        required: true
+        description: The decision's address, as a card's id gives it - the shared DecisionRef's id pattern, by reference.
+        schema:
+          $ref: '../components/schemas/core/core.yaml#/DecisionRef/properties/id'
+    responses:
+      '200':
+        description: The card (FR-DEC-020), the same on every surface; shown once per kind of the catalogue.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/decisions/Decision.yaml#/Decision'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.ok.yaml'
+              merge-decided:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.merge-decided.yaml'
+              tests-still-failing:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.tests-still-failing.yaml'
+              needs-permission:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.needs-permission.yaml'
+              risky-action-denied:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.risky-action-denied.yaml'
+              clarify:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.clarify.yaml'
+              triage-hold:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.triage-hold.yaml'
+              gate-architecture:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.gate-architecture.yaml'
+              design-review:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.design-review.yaml'
+              gate-deploy:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.gate-deploy.yaml'
+              budget:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.budget.yaml'
+              factory-measured:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.factory-measured.yaml'
+              lab-finalists:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.lab-finalists.yaml'
+              swarm-checks_undecided:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.swarm-checks_undecided.yaml'
+              brain-revert_protected:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.brain-revert_protected.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.unauthenticated-401.yaml'
+      '404':
+        description: Not found - no decision has that id, or the caller may not see its project.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              unknown-id:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.unknown-id-404.yaml'
+      '422':
+        description: Semantically invalid - an id outside the DecisionRef's pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              malformed-id:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.malformed-id-422.yaml'
+/decisions/{decision_id}/answer:
+  post:
+    operationId: decisions_answerDecision
+    summary: Answer a decision
+    tags: [decisions]
+    x-kroker-permission: decision.answer
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    x-kroker-principal: person
+    x-kroker-parity: ['/runs/{run_id}/answer', '/runs/{run_id}/decide']
+    parameters:
+      - name: decision_id
+        in: path
+        required: true
+        description: The decision's address, as a card's id gives it - the shared DecisionRef's id pattern, by reference.
+        schema:
+          $ref: '../components/schemas/core/core.yaml#/DecisionRef/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this answer; replayed with a different body, 409 (CONVENTIONS, idempotency).
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      description: 'The answer: the version it answers, the outcome, and guidance where the answer requires it.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/decisions/AnswerRequest.yaml#/AnswerRequest'
+    responses:
+      '200':
+        description: Whether the answer won or was late, and the winning record (FR-DEC-006); a late answer is recorded, never a 409.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/decisions/AnswerResult.yaml#/AnswerResult'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/decisions/decisions_answerDecision.ok.yaml'
+              late:
+                $ref: '../../examples/control-plane/decisions/decisions_answerDecision.late.yaml'
+              late-slack:
+                $ref: '../../examples/control-plane/decisions/decisions_answerDecision.late-slack.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/decisions/decisions_answerDecision.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - the operation accepts person principals only (not_a_person), the caller acts in an automation context (automation_context), the caller's role is not a role this decision kind maps to (not_in_mapped_role), or a write under the session cookie carried no valid X-CSRF-Token (csrf_rejected). Every refusal leaves the decision open.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem403Forbidden.yaml#/Problem403Forbidden'
+            examples:
+              not-a-person:
+                $ref: '../../examples/control-plane/decisions/decisions_answerDecision.not-a-person-403.yaml'
+              automation-context:
+                $ref: '../../examples/control-plane/decisions/decisions_answerDecision.automation-context-403.yaml'
+              not-in-mapped-role:
+                $ref: '../../examples/control-plane/decisions/decisions_answerDecision.not-in-mapped-role-403.yaml'
+              viewer-not-in-mapped-role:
+                $ref: '../../examples/control-plane/decisions/decisions_answerDecision.viewer-not-in-mapped-role-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/decisions/decisions_answerDecision.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - no decision has that id, or the caller may not see its project.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              unknown-id:
+                $ref: '../../examples/control-plane/decisions/decisions_answerDecision.unknown-id-404.yaml'
+      '409':
+        description: Conflict - the decision is closed or superseded, or the request names an older version (decision_stale); or the Idempotency-Key was replayed with a different body (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem409Conflict.yaml#/Problem409Conflict'
+            examples:
+              decision-stale:
+                $ref: '../../examples/control-plane/decisions/decisions_answerDecision.decision-stale-409.yaml'
+              idempotency-mismatch:
+                $ref: '../../examples/control-plane/decisions/decisions_answerDecision.idempotency-mismatch-409.yaml'
+      '422':
+        description: Semantically invalid - the text an answer requires missing, an outcome the card does not list, a malformed body (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              text-required:
+                $ref: '../../examples/control-plane/decisions/decisions_answerDecision.text-required-422.yaml'
 /proposals: {}
 /proposals/{proposal_id}: {}
 /proposals/{proposal_id}/measure: {}

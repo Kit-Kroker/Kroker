@@ -1,0 +1,51 @@
+summary: 'Design review: a design.review card'
+value:
+  id: dec_01j8k2m3n4.design-review
+  version: 1
+  kind: design.review
+  label: Design review
+  run_id: run_01j8k2m3n4
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  work_item: null
+  routed_role: designer
+  waiting_on:
+    - id: usr_dez_01
+      kind: person
+      display_name: Dez
+  title: 'Design review: the Inbox''s two tabs'
+  lead: A step whose Who approves is the Designer.
+  facts:
+    - zone: system
+      text: 'Artifact summary: the Inbox''s For me and My projects tabs, frame 14:2.'
+    - zone: system
+      text: 'Revisions left: 2 of 3.'
+  answers:
+    - id: approve
+      label: Approve
+      requires_text: false
+    - id: revise
+      label: Revise with guidance
+      requires_text: true
+    - id: reject
+      label: Reject
+      requires_text: false
+  chat: cht_design-review
+  also_sent_to: []
+  technical:
+    type: decision.opened
+    run: run_01j8k2m3n4
+    node: design-review
+    schema: EventHintDecisionOpened
+    raw:
+      sequence: 14
+      project_id: prj_billing_01
+      run_id: run_01j8k2m3n4
+      decision_id: dec_01j8k2m3n4.design-review
+    policy_text: 'Who decides: design.review maps to designer (the binding default - P7-OQ-4).'
+  state: open
+  opened_at: '2026-11-30T09:12:00Z'
+  no_answer_deadline: null
+  answered: null

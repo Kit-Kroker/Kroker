@@ -1,0 +1,49 @@
+summary: 'Measured - publish?: a factory.measured card'
+value:
+  id: dec_01j8k2m3n4.factory-measured
+  version: 1
+  kind: factory.measured
+  label: Measured - publish?
+  run_id: run_01j8k2m3n4
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  work_item: null
+  routed_role: tech_lead
+  waiting_on:
+    - id: usr_tess_01
+      kind: person
+      display_name: Tess
+  title: Publish the T046 measurement?
+  lead: 'A draft measurement finished: publish it, don''t, or hold.'
+  facts:
+    - zone: system
+      text: 'Draft: the phase-5 measure, 28 rows; finished 2026-11-30T08:40:00Z.'
+  answers:
+    - id: publish
+      label: Publish
+      requires_text: false
+    - id: dont_publish
+      label: Don't publish
+      requires_text: false
+    - id: hold
+      label: Hold
+      requires_text: false
+  chat: cht_factory-measured
+  also_sent_to: []
+  technical:
+    type: decision.opened
+    run: run_01j8k2m3n4
+    node: measure
+    schema: EventHintDecisionOpened
+    raw:
+      sequence: 14
+      project_id: prj_billing_01
+      run_id: run_01j8k2m3n4
+      decision_id: dec_01j8k2m3n4.factory-measured
+    policy_text: 'Who decides: factory.measured maps to tech_lead (the binding default - P7-OQ-4).'
+  state: open
+  opened_at: '2026-11-30T09:12:00Z'
+  no_answer_deadline: null
+  answered: null

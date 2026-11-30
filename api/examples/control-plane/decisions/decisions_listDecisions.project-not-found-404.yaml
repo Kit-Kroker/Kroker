@@ -1,0 +1,7 @@
+summary: A project outside the caller's memberships
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: The caller is not a member of the project, or no project has that id (FR-DEC-032).
+  code: not_found

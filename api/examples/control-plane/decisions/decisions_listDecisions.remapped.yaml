@@ -1,0 +1,60 @@
+summary: Pat's For me after Olga remapped gate.plan
+description: 'Olga remapped gate.plan to Product owner: without a reload beyond the real-time budget, the open decision left Tess''s For me and appears in Pat''s - the role is read at read time.'
+x-kroker-scenario: AS-DEC-03
+value:
+  items:
+    - id: dec_01j8k2m3n4.gate-plan
+      version: 1
+      kind: gate.plan
+      label: Review
+      run_id: run_01j8k2m3n4
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      work_item: null
+      routed_role: product_owner
+      waiting_on:
+        - id: usr_pat_01
+          kind: person
+          display_name: Pat
+      title: 'Plan for T048: the decisions contract'
+      lead: 'The plan gate is open: approve the plan, revise it with guidance, or reject it.'
+      facts:
+        - zone: system
+          text: 'Artifact summary: docs/superpowers/plans/2026-11-30-t048-plan.md - 12 tasks, 3 files touched.'
+        - zone: system
+          text: 'Revisions left: 2 of 3.'
+        - zone: system
+          text: 'Auto-reject deadline: 2026-11-30T21:12:00Z.'
+      answers:
+        - id: approve
+          label: Approve
+          requires_text: false
+        - id: revise
+          label: Revise with guidance
+          requires_text: true
+        - id: reject
+          label: Reject
+          requires_text: false
+      chat: cht_gate-plan
+      also_sent_to:
+        - id: usr_dana_01
+          kind: person
+          display_name: Dana
+      technical:
+        type: decision.opened
+        run: run_01j8k2m3n4
+        node: decide
+        schema: EventHintDecisionOpened
+        raw:
+          sequence: 14
+          project_id: prj_billing_01
+          run_id: run_01j8k2m3n4
+          decision_id: dec_01j8k2m3n4.gate-plan
+        policy_text: 'Who decides: gate.plan maps to product_owner (remapped by Olga at 09:13:40Z).'
+      state: open
+      opened_at: '2026-11-30T09:12:00Z'
+      no_answer_deadline: '2026-11-30T21:12:00Z'
+      answered: null
+  next_cursor: null

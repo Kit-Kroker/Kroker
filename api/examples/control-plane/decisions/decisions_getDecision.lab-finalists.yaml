@@ -1,0 +1,51 @@
+summary: 'Approve finalists: a lab.finalists card'
+value:
+  id: dec_01j8k2m3n4.lab-finalists
+  version: 1
+  kind: lab.finalists
+  label: Approve finalists
+  run_id: run_01j8k2m3n4
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  work_item: null
+  routed_role: owner
+  waiting_on:
+    - id: usr_olga_01
+      kind: person
+      display_name: Olga
+  title: Approve today's finalists
+  lead: 'Lab''s daily list is ready: approve all, one, or hold.'
+  facts:
+    - zone: system
+      text: 'Finalists: ada-02 (island 3, validation 0.91) and bob-07 (island 1, validation 0.88).'
+    - zone: system
+      text: 'Cost of running today: $4.20.'
+  answers:
+    - id: approve_all
+      label: Approve all
+      requires_text: false
+    - id: approve_finalist
+      label: Approve <id> only
+      requires_text: false
+    - id: hold
+      label: Hold
+      requires_text: false
+  chat: cht_lab-finalists
+  also_sent_to: []
+  technical:
+    type: decision.opened
+    run: run_01j8k2m3n4
+    node: lab-daily
+    schema: EventHintDecisionOpened
+    raw:
+      sequence: 14
+      project_id: prj_billing_01
+      run_id: run_01j8k2m3n4
+      decision_id: dec_01j8k2m3n4.lab-finalists
+    policy_text: 'Who decides: lab.finalists maps to owner (the binding default - P7-OQ-4).'
+  state: open
+  opened_at: '2026-11-30T09:12:00Z'
+  no_answer_deadline: '2026-11-30T18:00:00Z'
+  answered: null

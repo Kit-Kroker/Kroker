@@ -1,0 +1,13 @@
+# A 404 of the list and the get: a project or a decision the caller may not see, or none at all.
+Problem404NotFound:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 404
+        code:
+          type: string
+          enum: [not_found]
+          x-open-enum: true

@@ -1,0 +1,16 @@
+# The 403 of POST /decisions/{decision_id}/answer, four codes: the caller is not a person (not_a_person -
+# an agent principal, any role), an automation running as a person who could answer (automation_context), a person
+# whose role is not the one the kind maps to at answer time (not_in_mapped_role - a Viewer's token among them), or a
+# write under the session cookie without a valid CSRF token (csrf_rejected). Every refusal leaves the decision open.
+Problem403Forbidden:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          enum: [not_a_person, automation_context, not_in_mapped_role, csrf_rejected]
+          x-open-enum: true

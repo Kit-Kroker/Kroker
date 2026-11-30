@@ -1,0 +1,14 @@
+# The 409 of the answer: the decision is closed or superseded, or the request names an older version
+# (decision_stale); or the Idempotency-Key was replayed with a different body (idempotency_mismatch).
+Problem409Conflict:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          enum: [decision_stale, idempotency_mismatch]
+          x-open-enum: true

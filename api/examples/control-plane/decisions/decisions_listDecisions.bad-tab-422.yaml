@@ -1,0 +1,7 @@
+summary: A tab the screen does not have
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: tab must be for_me or my_projects; the screen has two tabs (FR-DEC-030).
+  code: validation_failed

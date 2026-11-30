@@ -1,0 +1,26 @@
+# Who decided, through which surface, with what outcome and guidance, and when (FR-DEC-008). The card's
+# `answered` and the result's `winner` are both this record.
+AnswerRecord:
+  type: object
+  description: The record of an answer (FR-DEC-008).
+  required: [principal, channel, outcome, text, at]
+  properties:
+    principal:
+      $ref: '../core/core.yaml#/Principal'
+      description: Who decided - a person, or the kroker system for a timeout's denial.
+    channel:
+      $ref: '../core/core.yaml#/Channel'
+      description: The surface the answer arrived through.
+    outcome:
+      type: string
+      x-kroker-content-class: D
+      description: The answer's id, as the card lists it.
+    text:
+      type: [string, 'null']
+      x-kroker-content-class: B
+      maxLength: 4000
+      description: The guidance, when the answer carried it; null otherwise.
+    at:
+      type: string
+      format: date-time
+      description: When the answer took effect.

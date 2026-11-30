@@ -1,0 +1,48 @@
+summary: 'Revert request: a brain.revert_protected card'
+value:
+  id: dec_01j8k2m3n4.brain-revert_protected
+  version: 1
+  kind: brain.revert_protected
+  label: Revert request
+  run_id: run_01j8k2m3n4
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  work_item: null
+  routed_role: owner
+  waiting_on:
+    - id: usr_olga_01
+      kind: person
+      display_name: Olga
+  title: Revert a protected Brain edit
+  lead: 'Someone edited a protected Brain page: revert it, or keep the edit.'
+  facts:
+    - zone: system
+      text: 'Page: 04_projects/kroker.md - the edit replaced the roadmap section.'
+    - zone: system
+      text: 'Requester: Dana.'
+  answers:
+    - id: revert
+      label: Revert
+      requires_text: false
+    - id: keep_edit
+      label: Keep the edit
+      requires_text: false
+  chat: cht_brain-revert_protected
+  also_sent_to: []
+  technical:
+    type: decision.opened
+    run: run_01j8k2m3n4
+    node: brain
+    schema: EventHintDecisionOpened
+    raw:
+      sequence: 14
+      project_id: prj_billing_01
+      run_id: run_01j8k2m3n4
+      decision_id: dec_01j8k2m3n4.brain-revert_protected
+    policy_text: 'Who decides: brain.revert_protected maps to owner (the binding default - P7-OQ-4).'
+  state: open
+  opened_at: '2026-11-30T09:12:00Z'
+  no_answer_deadline: null
+  answered: null

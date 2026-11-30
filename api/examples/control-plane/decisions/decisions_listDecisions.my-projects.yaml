@@ -1,0 +1,154 @@
+summary: Every member's My projects tab, waiting on names
+description: A gate.plan decision appears in every member's My projects tab - Dana's and Vic's too - each card carrying waiting on Tess; it is in Tess's For me alone.
+x-kroker-scenario: AS-EXIT1-03
+value:
+  items:
+    - id: dec_01j8k2m3n4.gate-plan
+      version: 1
+      kind: gate.plan
+      label: Review
+      run_id: run_01j8k2m3n4
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      work_item: null
+      routed_role: tech_lead
+      waiting_on:
+        - id: usr_tess_01
+          kind: person
+          display_name: Tess
+      title: 'Plan for T048: the decisions contract'
+      lead: 'The plan gate is open: approve the plan, revise it with guidance, or reject it.'
+      facts:
+        - zone: system
+          text: 'Artifact summary: docs/superpowers/plans/2026-11-30-t048-plan.md - 12 tasks, 3 files touched.'
+        - zone: system
+          text: 'Revisions left: 2 of 3.'
+        - zone: system
+          text: 'Auto-reject deadline: 2026-11-30T21:12:00Z.'
+      answers:
+        - id: approve
+          label: Approve
+          requires_text: false
+        - id: revise
+          label: Revise with guidance
+          requires_text: true
+        - id: reject
+          label: Reject
+          requires_text: false
+      chat: cht_gate-plan
+      also_sent_to:
+        - id: usr_dana_01
+          kind: person
+          display_name: Dana
+      technical:
+        type: decision.opened
+        run: run_01j8k2m3n4
+        node: decide
+        schema: EventHintDecisionOpened
+        raw:
+          sequence: 14
+          project_id: prj_billing_01
+          run_id: run_01j8k2m3n4
+          decision_id: dec_01j8k2m3n4.gate-plan
+        policy_text: 'Who decides: gate.plan maps to tech_lead (the binding default - P7-OQ-4).'
+      state: open
+      opened_at: '2026-11-30T09:12:00Z'
+      no_answer_deadline: '2026-11-30T21:12:00Z'
+      answered: null
+    - id: dec_01j8k2m3n4.tool-escalation
+      version: 1
+      kind: tool.escalation
+      label: Needs permission
+      run_id: run_01j8k2m3n4
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      work_item: null
+      routed_role: tech_lead
+      waiting_on:
+        - id: usr_tess_01
+          kind: person
+          display_name: Tess
+      title: Permission to run the migration
+      lead: The agent asked for a command the containment rule escalates.
+      facts:
+        - zone: system
+          text: 'Command: alembic upgrade head, on the development database.'
+        - zone: agent
+          text: 'Why I asked: the migration adds the column the new list filters by.'
+        - zone: system
+          text: '2 of 3 requests this run.'
+      answers:
+        - id: allow_once
+          label: Allow once
+          requires_text: false
+        - id: deny
+          label: Deny
+          requires_text: false
+      chat: cht_tool-escalation
+      also_sent_to: []
+      technical:
+        type: decision.opened
+        run: run_01j8k2m3n4
+        node: containment
+        schema: EventHintDecisionOpened
+        raw:
+          sequence: 14
+          project_id: prj_billing_01
+          run_id: run_01j8k2m3n4
+          decision_id: dec_01j8k2m3n4.tool-escalation
+        policy_text: 'Who decides: tool.escalation maps to tech_lead (the binding default - P7-OQ-4).'
+      state: open
+      opened_at: '2026-11-30T09:12:00Z'
+      no_answer_deadline: '2026-11-30T09:42:00Z'
+      answered: null
+    - id: dec_01j8k2m3n4.budget
+      version: 1
+      kind: budget
+      label: Over budget
+      run_id: run_01j8k2m3n4
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      work_item: null
+      routed_role: owner
+      waiting_on:
+        - id: usr_olga_01
+          kind: person
+          display_name: Olga
+      title: 'Over budget: $52 of $50'
+      lead: 'The run reached its budget and is paused: add an increment or stop the run.'
+      facts:
+        - zone: system
+          text: Spent $52 of the $50 limit; the run paused at the plan gate.
+        - zone: system
+          text: 'Increment: $10 - the project''s budget-increment setting.'
+      answers:
+        - id: add_budget
+          label: Add $10
+          requires_text: false
+        - id: stop_run
+          label: Stop the run
+          requires_text: false
+      chat: cht_budget
+      also_sent_to: []
+      technical:
+        type: decision.opened
+        run: run_01j8k2m3n4
+        node: budget
+        schema: EventHintDecisionOpened
+        raw:
+          sequence: 14
+          project_id: prj_billing_01
+          run_id: run_01j8k2m3n4
+          decision_id: dec_01j8k2m3n4.budget
+        policy_text: 'Who decides: budget maps to owner (the binding default - P7-OQ-4).'
+      state: open
+      opened_at: '2026-11-30T09:12:00Z'
+      no_answer_deadline: null
+      answered: null
+  next_cursor: null

@@ -1,0 +1,14 @@
+# The list of GET /decisions: a cursor page (CONVENTIONS, lists) of open decisions, by tab.
+DecisionList:
+  type: object
+  description: A cursor page of a tab's open decisions (FR-DEC-002).
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      description: The page's decisions, each the card.
+      items:
+        $ref: 'Decision.yaml#/Decision'
+    next_cursor:
+      $ref: '../core/core.yaml#/PageInfo/properties/next_cursor'
+      description: Opaque; null on the last page.

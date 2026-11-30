@@ -1,0 +1,13 @@
+# A 401 of the three operations: no valid session cookie, no valid token, or a revoked token.
+Problem401Unauthenticated:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 401
+        code:
+          type: string
+          enum: [unauthenticated]
+          x-open-enum: true

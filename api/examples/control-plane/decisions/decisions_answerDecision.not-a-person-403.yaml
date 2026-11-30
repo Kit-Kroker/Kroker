@@ -1,0 +1,8 @@
+summary: An agent principal answers
+x-kroker-scenario: AS-DEC-05
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: 'An agent principal called the answer operation: it accepts person principals only, whatever role the agent session holds and on whose behalf (FR-DEC-003).'
+  code: not_a_person

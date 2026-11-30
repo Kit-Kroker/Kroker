@@ -1,0 +1,7 @@
+summary: An answer to a decision Tess closed first
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: 'The decision is closed - Tess approved it at 09:14:02 - or the request names an older version than the card''s (FR-DEC-007).'
+  code: decision_stale

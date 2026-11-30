@@ -1,0 +1,15 @@
+# The 200 of POST /decisions/{decision_id}/answer: whether the answer won or was late, and who won - never
+# an optimistic success (FR-DEC-006). A late answer is this 200, not a 409: it lost a race on an open decision.
+AnswerResult:
+  type: object
+  description: 'The result of an answer (FR-DEC-006): won or late, and the winning record either way.'
+  required: [result, winner]
+  properties:
+    result:
+      type: string
+      enum: [won, late]
+      x-open-enum: false
+      description: won - this answer took effect; late - another answer took it first, and this one is recorded.
+    winner:
+      $ref: 'AnswerRecord.yaml#/AnswerRecord'
+      description: The record of the answer that took effect; the caller's own when result is won.

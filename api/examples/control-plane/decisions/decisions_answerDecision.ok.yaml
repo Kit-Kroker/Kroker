@@ -1,0 +1,14 @@
+summary: Tess approves from Slack
+description: 'A Slack user who maps to Tess answered in the bound channel: it counts as Tess''s answer, and the run continues on her approval.'
+x-kroker-scenario: AS-DEC-07
+value:
+  result: won
+  winner:
+    principal:
+      id: usr_tess_01
+      kind: person
+      display_name: Tess
+    channel: chat_confirm
+    outcome: approve
+    text: null
+    at: '2026-11-30T09:14:02Z'

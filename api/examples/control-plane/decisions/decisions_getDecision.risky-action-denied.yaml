@@ -1,0 +1,60 @@
+summary: A risky action the timeout denied
+description: 'The escalation timeout passed: the call is denied, the card closes with No answer - denied, the system its winner, and the agent receives a refusal.'
+x-kroker-scenario: AS-DEC-11
+value:
+  id: dec_01j8k2m3n4.agent-risky_action
+  version: 1
+  kind: agent.risky_action
+  label: Agent asks for a risky action
+  run_id: run_01j8k2m3n4
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  work_item: null
+  routed_role: tech_lead
+  waiting_on:
+    - id: usr_tess_01
+      kind: person
+      display_name: Tess
+  title: Agent asks for a risky action
+  lead: The agent gateway held a call that a person must allow.
+  facts:
+    - zone: agent
+      text: I want to push the branch to origin.
+    - zone: system
+      text: 'The call: git push origin main - held by the risky-action rule.'
+    - zone: system
+      text: 'No answer within the escalation timeout: denied.'
+  answers:
+    - id: allow_once
+      label: Allow once
+      requires_text: false
+    - id: deny
+      label: Deny
+      requires_text: false
+  chat: cht_agent-risky_action
+  also_sent_to: []
+  technical:
+    type: decision.opened
+    run: run_01j8k2m3n4
+    node: gateway
+    schema: EventHintDecisionOpened
+    raw:
+      sequence: 14
+      project_id: prj_billing_01
+      run_id: run_01j8k2m3n4
+      decision_id: dec_01j8k2m3n4.agent-risky_action
+    policy_text: 'Who decides: agent.risky_action maps to tech_lead (the binding default - P7-OQ-4).'
+  state: closed
+  opened_at: '2026-11-30T09:12:00Z'
+  no_answer_deadline: '2026-11-30T09:27:00Z'
+  answered:
+    principal:
+      id: kroker
+      kind: kroker
+      display_name: Kroker
+    channel: automation
+    outcome: deny
+    text: null
+    at: '2026-11-30T09:27:00Z'

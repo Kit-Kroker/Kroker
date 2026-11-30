@@ -1,0 +1,23 @@
+# The body of POST /decisions/{decision_id}/answer (FR-DEC-003; CR-03): the version answered, the outcome, and
+# the guidance where the answer requires it.
+AnswerRequest:
+  type: object
+  description: 'An answer: the version it answers, the outcome it picks, and its guidance (FR-DEC-003).'
+  required: [decision_version, outcome]
+  properties:
+    decision_version:
+      $ref: '../core/core.yaml#/DecisionRef/properties/version'
+      description: The version of the card this answer was shown; an older version is refused as stale (FR-DEC-007; CR-03).
+    outcome:
+      type: string
+      x-kroker-content-class: D
+      description: 'The id of one of the card''s answers - a string, not an enum: the answers are the workflow''s per kind.'
+    text:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      description: The guidance (FR-DEC-009); required by the server where the answer's requires_text is true (FR-DEC-010), its lack a 422 - never the schema's required.
+    thaw_tests:
+      type: boolean
+      default: false
+      description: Let the agent edit the locked tests - today's decide body carries it (gate.task); false by default.

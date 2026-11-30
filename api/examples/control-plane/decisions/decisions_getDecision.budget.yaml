@@ -1,0 +1,48 @@
+summary: 'Over budget: a budget card'
+value:
+  id: dec_01j8k2m3n4.budget
+  version: 1
+  kind: budget
+  label: Over budget
+  run_id: run_01j8k2m3n4
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  work_item: null
+  routed_role: owner
+  waiting_on:
+    - id: usr_olga_01
+      kind: person
+      display_name: Olga
+  title: 'Over budget: $52 of $50'
+  lead: 'The run reached its budget and is paused: add an increment or stop the run.'
+  facts:
+    - zone: system
+      text: Spent $52 of the $50 limit; the run paused at the plan gate.
+    - zone: system
+      text: 'Increment: $10 - the project''s budget-increment setting.'
+  answers:
+    - id: add_budget
+      label: Add $10
+      requires_text: false
+    - id: stop_run
+      label: Stop the run
+      requires_text: false
+  chat: cht_budget
+  also_sent_to: []
+  technical:
+    type: decision.opened
+    run: run_01j8k2m3n4
+    node: budget
+    schema: EventHintDecisionOpened
+    raw:
+      sequence: 14
+      project_id: prj_billing_01
+      run_id: run_01j8k2m3n4
+      decision_id: dec_01j8k2m3n4.budget
+    policy_text: 'Who decides: budget maps to owner (the binding default - P7-OQ-4).'
+  state: open
+  opened_at: '2026-11-30T09:12:00Z'
+  no_answer_deadline: null
+  answered: null
