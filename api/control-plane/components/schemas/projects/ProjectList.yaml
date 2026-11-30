@@ -1,0 +1,13 @@
+# The list of GET /projects: a cursor page (CONVENTIONS, lists). Every item is one the caller is a member of
+# (FR-X-006, AS-ID-02).
+ProjectList:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      description: The projects the caller is a member of.
+      items:
+        $ref: 'Project.yaml#/Project'
+    next_cursor:
+      $ref: '../core/core.yaml#/PageInfo/properties/next_cursor'

@@ -1,8 +1,845 @@
-# projects — path items are written in phase 5.
-/company: {}
-/people: {}
-/projects: {}
-/projects/{project_id}: {}
-/projects/{project_id}/members: {}
-/projects/{project_id}/members/{member_id}: {}
-/projects/{project_id}/deciders: {}
+# projects - path items (tag `projects`; T046). The root `$ref`s each path item of this file, so
+# its keys are the root's seven and nothing else. Every response with content is spelled here and
+# names its example files under api/examples/control-plane/projects/ - one per response class and
+# one per acceptance scenario the inventory's rows name. A problem response `$ref`s the shared
+# `Problem` schema through a schema of this domain that pins the `code` the response can carry.
+/company:
+  get:
+    operationId: projects_getCompany
+    summary: The one company of the install
+    tags: [projects]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    responses:
+      '200':
+        description: The company of the install (FR-ID-010).
+        headers:
+          ETag:
+            description: The company's ETag. PATCH /company takes it in If-Match.
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/projects/Company.yaml#/Company'
+            examples:
+              company:
+                $ref: '../../examples/control-plane/projects/projects_getCompany.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/projects/projects_getCompany.unauthenticated-401.yaml'
+  patch:
+    operationId: projects_updateCompany
+    summary: Update the company's name or licence reference
+    tags: [projects]
+    x-kroker-permission: company.update
+    x-kroker-editable: true
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: If-Match
+        in: header
+        required: true
+        description: The ETag the resource's GET answered; a stale one is refused with 412.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/projects/CompanyPatch.yaml#/CompanyPatch'
+    responses:
+      '200':
+        description: The company as stored after the write.
+        headers:
+          ETag:
+            description: The company's ETag after the write.
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/projects/Company.yaml#/Company'
+            examples:
+              updated:
+                $ref: '../../examples/control-plane/projects/projects_updateCompany.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/projects/projects_updateCompany.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - the caller lacks company.update (scope_missing), or a cookie write carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem403Forbidden.yaml#/Problem403Forbidden'
+            examples:
+              scope-missing:
+                $ref: '../../examples/control-plane/projects/projects_updateCompany.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/projects/projects_updateCompany.csrf-rejected-403.yaml'
+      '412':
+        description: Stale write - the If-Match ETag is not the current one (stale_if_match).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch'
+            examples:
+              stale-if-match:
+                $ref: '../../examples/control-plane/projects/projects_updateCompany.stale-if-match-412.yaml'
+/people:
+  get:
+    operationId: projects_listPeople
+    summary: List every member with title and projects
+    tags: [projects]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: cursor
+        in: query
+        required: false
+        description: The cursor the previous page returned; omit it for the first page (CONVENTIONS, lists).
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: limit
+        in: query
+        required: false
+        description: The page size to ask for; the server's default applies when omitted.
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: A cursor page of the company's people, each with title and projects (FR-ID-060).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/projects/PersonList.yaml#/PersonList'
+            examples:
+              page:
+                $ref: '../../examples/control-plane/projects/projects_listPeople.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/projects/projects_listPeople.unauthenticated-401.yaml'
+/projects:
+  get:
+    operationId: projects_listProjects
+    summary: List the projects the caller is a member of
+    tags: [projects]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: cursor
+        in: query
+        required: false
+        description: The cursor the previous page returned; omit it for the first page (CONVENTIONS, lists).
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: limit
+        in: query
+        required: false
+        description: The page size to ask for; the server's default applies when omitted.
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: A cursor page of the caller's projects; nothing outside them is returned or counted (FR-X-006).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/projects/ProjectList.yaml#/ProjectList'
+            examples:
+              all-projects:
+                $ref: '../../examples/control-plane/projects/projects_listProjects.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/projects/projects_listProjects.unauthenticated-401.yaml'
+  post:
+    operationId: projects_createProject
+    summary: Create a project - its creator is its Owner
+    tags: [projects]
+    x-kroker-permission: project.create
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with a different body, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/projects/ProjectCreateRequest.yaml#/ProjectCreateRequest'
+    responses:
+      '201':
+        description: The project, with its creator its Owner; the audit row is the audit domain's (AS-ID-07).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/projects/Project.yaml#/Project'
+            examples:
+              created:
+                $ref: '../../examples/control-plane/projects/projects_createProject.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/projects/projects_createProject.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - only the company Owner creates projects (scope_missing), or a cookie write carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem403Forbidden.yaml#/Problem403Forbidden'
+            examples:
+              scope-missing:
+                $ref: '../../examples/control-plane/projects/projects_createProject.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/projects/projects_createProject.csrf-rejected-403.yaml'
+      '409':
+        description: Conflict - the Idempotency-Key was replayed with a different body (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch:
+                $ref: '../../examples/control-plane/projects/projects_createProject.idempotency-mismatch-409.yaml'
+      '422':
+        description: Semantically invalid - no name in the body (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              missing-name:
+                $ref: '../../examples/control-plane/projects/projects_createProject.missing-name-422.yaml'
+/projects/{project_id}:
+  get:
+    operationId: projects_getProject
+    summary: Get a project with its settings
+    tags: [projects]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: project_id
+        in: path
+        required: true
+        description: The project, by its id.
+        schema:
+          type: string
+          pattern: '^prj_'
+    responses:
+      '200':
+        description: The project (FR-ID-010).
+        headers:
+          ETag:
+            description: The project's ETag. PATCH /projects/{project_id} takes it in If-Match.
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/projects/Project.yaml#/Project'
+            examples:
+              project:
+                $ref: '../../examples/control-plane/projects/projects_getProject.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/projects/projects_getProject.unauthenticated-401.yaml'
+      '404':
+        description: Not found - nothing of the caller's has that id (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/projects/projects_getProject.not-found-404.yaml'
+  patch:
+    operationId: projects_updateProject
+    summary: Update a project's fields or settings
+    tags: [projects]
+    x-kroker-permission: project.update
+    x-kroker-editable: true
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: project_id
+        in: path
+        required: true
+        description: The project, by its id.
+        schema:
+          type: string
+          pattern: '^prj_'
+      - name: If-Match
+        in: header
+        required: true
+        description: The ETag the resource's GET answered; a stale one is refused with 412.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/projects/ProjectPatch.yaml#/ProjectPatch'
+    responses:
+      '200':
+        description: The project as stored after the write.
+        headers:
+          ETag:
+            description: The project's ETag after the write.
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/projects/Project.yaml#/Project'
+            examples:
+              updated:
+                $ref: '../../examples/control-plane/projects/projects_updateProject.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/projects/projects_updateProject.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
+            examples:
+              csrf-rejected:
+                $ref: '../../examples/control-plane/projects/projects_updateProject.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - nothing of the caller's has that id (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/projects/projects_updateProject.not-found-404.yaml'
+      '412':
+        description: Stale write - the If-Match ETag is not the current one (stale_if_match).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch'
+            examples:
+              stale-if-match:
+                $ref: '../../examples/control-plane/projects/projects_updateProject.stale-if-match-412.yaml'
+      '422':
+        description: Semantically invalid - a gate deadline under its minimum of 7 days (validation_failed, NFR-P7-01).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              gate-deadline:
+                $ref: '../../examples/control-plane/projects/projects_updateProject.gate-deadline-422.yaml'
+/projects/{project_id}/members:
+  get:
+    operationId: projects_listMembers
+    summary: List a project's members with their roles
+    tags: [projects]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: project_id
+        in: path
+        required: true
+        description: The project, by its id.
+        schema:
+          type: string
+          pattern: '^prj_'
+      - name: cursor
+        in: query
+        required: false
+        description: The cursor the previous page returned; omit it for the first page (CONVENTIONS, lists).
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: limit
+        in: query
+        required: false
+        description: The page size to ask for; the server's default applies when omitted.
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: A cursor page of the project's members, with their roles (FR-ID-014).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/projects/MemberList.yaml#/MemberList'
+            examples:
+              page:
+                $ref: '../../examples/control-plane/projects/projects_listMembers.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/projects/projects_listMembers.unauthenticated-401.yaml'
+      '404':
+        description: Not found - nothing of the caller's has that id (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/projects/projects_listMembers.not-found-404.yaml'
+  post:
+    operationId: projects_inviteMember
+    summary: Invite a person to a project as a role
+    tags: [projects]
+    x-kroker-permission: member.manage
+    x-kroker-principal: person
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: project_id
+        in: path
+        required: true
+        description: The project, by its id.
+        schema:
+          type: string
+          pattern: '^prj_'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with a different body, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/projects/InviteRequest.yaml#/InviteRequest'
+    responses:
+      '201':
+        description: The invite; the person becomes a member at the sign-in that accepts it (F-T46-10, AS-ID-08).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/projects/Invite.yaml#/Invite'
+            examples:
+              invited:
+                $ref: '../../examples/control-plane/projects/projects_inviteMember.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/projects/projects_inviteMember.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - the caller is not a person (not_a_person), a cookie write carried no valid CSRF token (csrf_rejected), or the caller lacks member.manage (scope_missing).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem403PersonOnly.yaml#/Problem403PersonOnly'
+            examples:
+              not-a-person:
+                $ref: '../../examples/control-plane/projects/projects_inviteMember.not-a-person-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/projects/projects_inviteMember.csrf-rejected-403.yaml'
+              scope-missing:
+                $ref: '../../examples/control-plane/projects/projects_inviteMember.scope-missing-403.yaml'
+      '409':
+        description: Conflict - the Idempotency-Key was replayed with a different body (idempotency_mismatch), or the person is already a member of the project (already_member).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem409InviteConflict.yaml#/Problem409InviteConflict'
+            examples:
+              idempotency-mismatch:
+                $ref: '../../examples/control-plane/projects/projects_inviteMember.idempotency-mismatch-409.yaml'
+              already-member:
+                $ref: '../../examples/control-plane/projects/projects_inviteMember.already-member-409.yaml'
+      '422':
+        description: Semantically invalid - a role the server does not know; the enum is open, so the refusal is the server's (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              unknown-role:
+                $ref: '../../examples/control-plane/projects/projects_inviteMember.unknown-role-422.yaml'
+/projects/{project_id}/members/{member_id}:
+  patch:
+    operationId: projects_changeMemberRole
+    summary: Change a member's role - in effect on the next request
+    tags: [projects]
+    x-kroker-permission: member.manage
+    x-kroker-principal: person
+    x-kroker-editable: true
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: project_id
+        in: path
+        required: true
+        description: The project, by its id.
+        schema:
+          type: string
+          pattern: '^prj_'
+      - name: member_id
+        in: path
+        required: true
+        description: The member, by its id.
+        schema:
+          type: string
+          pattern: '^mbr_'
+      - name: If-Match
+        in: header
+        required: true
+        description: The ETag the resource's GET answered; a stale one is refused with 412.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/projects/MemberRolePatch.yaml#/MemberRolePatch'
+    responses:
+      '200':
+        description: The member as stored after the write; the change is in effect on the caller's next request (FR-ID-015).
+        headers:
+          ETag:
+            description: The member's ETag after the write.
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/projects/Member.yaml#/Member'
+            examples:
+              updated:
+                $ref: '../../examples/control-plane/projects/projects_changeMemberRole.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/projects/projects_changeMemberRole.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - the caller is not a person (not_a_person), a cookie write carried no valid CSRF token (csrf_rejected), or only an Owner grants or removes the Owner role (scope_missing; FR-ID-013).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem403PersonOnly.yaml#/Problem403PersonOnly'
+            examples:
+              not-a-person:
+                $ref: '../../examples/control-plane/projects/projects_changeMemberRole.not-a-person-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/projects/projects_changeMemberRole.csrf-rejected-403.yaml'
+              owner-rule:
+                $ref: '../../examples/control-plane/projects/projects_changeMemberRole.owner-rule-403.yaml'
+      '404':
+        description: Not found - nothing of the caller's has that id (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/projects/projects_changeMemberRole.not-found-404.yaml'
+      '412':
+        description: Stale write - the If-Match ETag is not the current one (stale_if_match).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch'
+            examples:
+              stale-if-match:
+                $ref: '../../examples/control-plane/projects/projects_changeMemberRole.stale-if-match-412.yaml'
+  delete:
+    operationId: projects_removeMember
+    summary: Remove a member from a project
+    tags: [projects]
+    x-kroker-permission: member.manage
+    x-kroker-principal: person
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: project_id
+        in: path
+        required: true
+        description: The project, by its id.
+        schema:
+          type: string
+          pattern: '^prj_'
+      - name: member_id
+        in: path
+        required: true
+        description: The member, by its id.
+        schema:
+          type: string
+          pattern: '^mbr_'
+    responses:
+      '204':
+        description: The member is removed; the person loses the project from their next request.
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/projects/projects_removeMember.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - the caller is not a person (not_a_person), or a cookie write carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem403PersonOnly.yaml#/Problem403PersonOnly'
+            examples:
+              not-a-person:
+                $ref: '../../examples/control-plane/projects/projects_removeMember.not-a-person-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/projects/projects_removeMember.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - nothing of the caller's has that id (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/projects/projects_removeMember.not-found-404.yaml'
+      '409':
+        description: Conflict - the member is the last company Owner, who is not removable (FR-ID-013; last_company_owner, the reason in detail).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem409CardAlreadyConfirmed.yaml#/Problem409CardAlreadyConfirmed'
+            examples:
+              last-owner:
+                $ref: '../../examples/control-plane/projects/projects_removeMember.last-owner-409.yaml'
+/projects/{project_id}/deciders:
+  get:
+    operationId: projects_getDeciders
+    summary: Get a project's Who decides table
+    tags: [projects]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: project_id
+        in: path
+        required: true
+        description: The project, by its id.
+        schema:
+          type: string
+          pattern: '^prj_'
+    responses:
+      '200':
+        description: The project's Who decides table - one mapping per decision kind of the catalogue (FR-ID-020, CR-25).
+        headers:
+          ETag:
+            description: The table's ETag. PUT /projects/{project_id}/deciders takes it in If-Match.
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/projects/Deciders.yaml#/Deciders'
+            examples:
+              table:
+                $ref: '../../examples/control-plane/projects/projects_getDeciders.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/projects/projects_getDeciders.unauthenticated-401.yaml'
+      '404':
+        description: Not found - nothing of the caller's has that id (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/projects/projects_getDeciders.not-found-404.yaml'
+  put:
+    operationId: projects_updateDeciders
+    summary: Replace a project's Who decides table
+    tags: [projects]
+    x-kroker-permission: deciders.update
+    x-kroker-principal: person
+    x-kroker-editable: true
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: project_id
+        in: path
+        required: true
+        description: The project, by its id.
+        schema:
+          type: string
+          pattern: '^prj_'
+      - name: If-Match
+        in: header
+        required: true
+        description: The ETag the resource's GET answered; a stale one is refused with 412.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/projects/DecidersPatch.yaml#/DecidersPatch'
+    responses:
+      '200':
+        description: The table as stored after the write; open and future decisions of a changed kind route to the new role at once (FR-ID-024).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/projects/Deciders.yaml#/Deciders'
+            examples:
+              changed:
+                $ref: '../../examples/control-plane/projects/projects_updateDeciders.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/projects/projects_updateDeciders.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - the caller is not a person (not_a_person), or a cookie write carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem403PersonOnly.yaml#/Problem403PersonOnly'
+            examples:
+              not-a-person:
+                $ref: '../../examples/control-plane/projects/projects_updateDeciders.not-a-person-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/projects/projects_updateDeciders.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - nothing of the caller's has that id (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/projects/projects_updateDeciders.not-found-404.yaml'
+      '412':
+        description: Stale write - the If-Match ETag is not the current one (stale_if_match).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch'
+            examples:
+              stale-if-match:
+                $ref: '../../examples/control-plane/projects/projects_updateDeciders.stale-if-match-412.yaml'
+      '422':
+        description: Semantically invalid - a mapping to Viewer, or to a role lacking the permission answering that kind requires (FR-ID-022, AS-ID-11); the reason in detail and in errors.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/projects/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              viewer-mapping:
+                $ref: '../../examples/control-plane/projects/projects_updateDeciders.viewer-mapping-422.yaml'

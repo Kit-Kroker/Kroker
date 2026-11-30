@@ -1,0 +1,15 @@
+# The 403 of the rows a person principal may call with either scheme (updateCompany, createProject): the
+# caller lacks the permission (scope_missing), or a write under the session cookie carried no valid CSRF token
+# (csrf_rejected). A client tells the two apart by the code.
+Problem403Forbidden:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          enum: [scope_missing, csrf_rejected]
+          x-open-enum: true

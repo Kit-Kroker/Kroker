@@ -1,0 +1,15 @@
+summary: A kind mapped to Viewer, and one to a role lacking the answer permission
+x-kroker-scenario: AS-ID-11
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: 'Two mappings are refused: a row must not map to Viewer, and factory.measured answers need pipeline.publish or agent.publish, which designer lacks (FR-ID-022).'
+  code: validation_failed
+  errors:
+    - decision_kind: gate.plan
+      role: viewer
+      reason: A row must not map to Viewer.
+    - decision_kind: factory.measured
+      role: designer
+      reason: designer holds neither pipeline.publish nor agent.publish, which answering factory.measured requires.

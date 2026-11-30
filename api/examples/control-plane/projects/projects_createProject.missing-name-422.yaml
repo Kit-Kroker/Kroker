@@ -1,0 +1,7 @@
+summary: The body names no project
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: A project needs a name; the body carries none.
+  code: validation_failed

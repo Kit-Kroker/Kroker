@@ -1,0 +1,16 @@
+summary: Ann, a member of Billing only, opens Work with All projects
+description: 'Ann is a member of Billing only and Ben of Search only: each sees only their own items under All projects, and every counter counts only those.'
+x-kroker-scenario: AS-ID-02
+value:
+  items:
+    - id: prj_billing_01
+      name: Billing
+      goal: Ship billing without surprises
+      description: Invoices, dunning and the finance exports.
+      colour: '#4C6FFF'
+      settings:
+        escalation_timeout_minutes: 30
+        budget_increment_usd: 10
+        swarm_idle_limit_days: 14
+        gate_deadline_days: 14
+  next_cursor: null

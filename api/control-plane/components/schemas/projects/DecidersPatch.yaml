@@ -1,0 +1,9 @@
+# The body of PUT /projects/{project_id}/deciders: the WHOLE table - every kind of the catalogue, once
+# (the inventory's method is PUT, so the body replaces the table).
+DecidersPatch:
+  type: object
+  additionalProperties: false
+  required: [mappings]
+  properties:
+    mappings:
+      $ref: 'Deciders.yaml#/Deciders/properties/mappings'

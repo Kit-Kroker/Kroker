@@ -1,0 +1,7 @@
+summary: The last company Owner is not removable
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: usr_olga_01 is the last company Owner; an install keeps at least one (FR-ID-013).
+  code: last_company_owner

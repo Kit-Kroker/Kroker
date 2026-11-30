@@ -1,0 +1,7 @@
+summary: The ETag no longer matches member
+value:
+  type: 'about:blank'
+  title: Precondition Failed
+  status: 412
+  detail: The member changed since the caller read it; read it again and retry with its current ETag.
+  code: stale_if_match

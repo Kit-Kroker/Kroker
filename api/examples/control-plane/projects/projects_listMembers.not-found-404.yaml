@@ -1,0 +1,7 @@
+summary: Nothing of the caller's has that id
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: No project of the caller's has that id; the id is unknown, or outside the caller's projects (FR-X-006).
+  code: not_found

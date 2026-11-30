@@ -37,7 +37,7 @@ never rename or add a path file without changing the root too.**
 - `api/control-plane/components/schemas/core/*.yaml` — shared schemas
   (owned by the orchestrator; `$ref` them, do not copy them)
 - `api/control-plane/components/schemas/<domain>/<Name>.yaml` — one schema
-  per file, file name = schema name, `PascalCase`
+  per file, file name = schema name, `PascalCase` <!-- Wrapped: the file holds its schema under that name as its only top-level key, and a cross-file $ref carries #/Name — identity's committed shape, and the projects domain's since T046. -->
 - `api/control-plane/components/responses.yaml` — standard problem+json
   responses (owned by the orchestrator)
 - `api/data-plane/openapi.yaml`, `api/ingest/openapi.yaml` — single root

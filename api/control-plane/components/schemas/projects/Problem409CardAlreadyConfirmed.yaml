@@ -1,0 +1,14 @@
+# The 409 of DELETE /projects/{project_id}/members/{member_id}: the member is the last company Owner, who is
+# not removable (FR-ID-013). The code is last_company_owner, registered in `core.yaml`'s ProblemCode by T046
+# (the ruling of 2313); the schema keeps its name. The reason is in `detail`.
+Problem409CardAlreadyConfirmed:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          const: last_company_owner

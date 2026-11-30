@@ -1,0 +1,12 @@
+# The 403 of PATCH /projects/{project_id}: a write under the session cookie carried no valid CSRF token.
+Problem403CsrfRejected:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          const: csrf_rejected

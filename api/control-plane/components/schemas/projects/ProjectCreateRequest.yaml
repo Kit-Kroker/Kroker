@@ -1,0 +1,16 @@
+# The body of POST /projects: a name, and the optional fields of the project (AS-ID-07).
+ProjectCreateRequest:
+  type: object
+  additionalProperties: false
+  required: [name]
+  properties:
+    name:
+      $ref: 'Project.yaml#/Project/properties/name'
+    goal:
+      $ref: 'Project.yaml#/Project/properties/goal'
+    description:
+      $ref: 'Project.yaml#/Project/properties/description'
+    colour:
+      $ref: 'Project.yaml#/Project/properties/colour'
+    settings:
+      $ref: 'Project.yaml#/Project/properties/settings'

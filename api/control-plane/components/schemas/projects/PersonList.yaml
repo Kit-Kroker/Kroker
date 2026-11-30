@@ -1,0 +1,12 @@
+# The list of GET /people: a cursor page (CONVENTIONS, lists). The item is the Person.
+PersonList:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      description: Every member of the company, with title and projects.
+      items:
+        $ref: 'Person.yaml#/Person'
+    next_cursor:
+      $ref: '../core/core.yaml#/PageInfo/properties/next_cursor'

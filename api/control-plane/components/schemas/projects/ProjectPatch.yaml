@@ -1,0 +1,15 @@
+# The body of PATCH /projects/{project_id}: the fields to change, each optional - settings among them.
+ProjectPatch:
+  type: object
+  additionalProperties: false
+  properties:
+    name:
+      $ref: 'Project.yaml#/Project/properties/name'
+    goal:
+      $ref: 'Project.yaml#/Project/properties/goal'
+    description:
+      $ref: 'Project.yaml#/Project/properties/description'
+    colour:
+      $ref: 'Project.yaml#/Project/properties/colour'
+    settings:
+      $ref: 'Project.yaml#/Project/properties/settings'

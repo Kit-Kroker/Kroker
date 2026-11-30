@@ -1,0 +1,16 @@
+# A project's member (FR-ID-012 to FR-ID-015; CR-22): the person is the shared Principal, by $ref; the role is
+# the oracle's, open. The table has no timestamp column: the schema has none.
+Member:
+  type: object
+  required: [id, person, role]
+  properties:
+    id:
+      type: string
+      pattern: '^mbr_'
+    person:
+      $ref: '../core/core.yaml#/Principal'
+    role:
+      type: string
+      enum: [owner, tech_lead, product_owner, developer, designer, qa, viewer]
+      x-open-enum: true
+      description: The member's role in the project - the roles of api/permissions.yaml; open, so Enterprise custom roles add values (FR-ID-012).

@@ -1,0 +1,24 @@
+# An invite (CR-22; FR-ID-014): it names the project and the role; acceptance at sign-in is the server's.
+Invite:
+  type: object
+  required: [id, project_id, email, role, expires_at, accepted_at]
+  properties:
+    id:
+      type: string
+      pattern: '^inv_'
+    project_id:
+      type: string
+      pattern: '^prj_'
+      description: The project the invite names (FR-ID-014).
+    email:
+      type: string
+      format: email
+    role:
+      $ref: 'Member.yaml#/Member/properties/role'
+    expires_at:
+      type: string
+      format: date-time
+    accepted_at:
+      type: [string, 'null']
+      format: date-time
+      description: Set at the sign-in that accepted the invite; null until then.

@@ -1,0 +1,7 @@
+summary: The caller lacks the permission
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: Only the company Owner creates projects; the caller lacks project.create.
+  code: scope_missing

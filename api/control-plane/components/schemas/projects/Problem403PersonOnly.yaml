@@ -1,0 +1,15 @@
+# The 403 of the person-only rows (inviteMember, changeMemberRole, removeMember, updateDeciders): the caller
+# is not a person (not_a_person), a cookie write carried no valid CSRF token (csrf_rejected), or the caller
+# lacks the permission - under member.manage, only an Owner grants or removes the Owner role (AS-ID-09, FR-ID-013).
+Problem403PersonOnly:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          enum: [not_a_person, csrf_rejected, scope_missing]
+          x-open-enum: true

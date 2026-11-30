@@ -1,0 +1,8 @@
+summary: Tess is now Billing's Product owner
+value:
+  id: mbr_tess_01
+  person:
+    id: usr_tess_01
+    kind: person
+    display_name: Tess
+  role: product_owner

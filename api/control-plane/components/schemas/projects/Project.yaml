@@ -1,0 +1,54 @@
+# A project (FR-ID-010): its people-written fields are class B, its colour class C; the settings are the
+# inventory's four (tasks.md, projects_updateProject). The project carries its own fields (D8); the shared
+# ProjectRef is what other domains name a project by.
+Project:
+  type: object
+  required: [id, name, goal, description, colour, settings]
+  properties:
+    id:
+      type: string
+      pattern: '^prj_'
+    name:
+      type: string
+      x-kroker-content-class: B
+      description: The project's name, as its people wrote it.
+    goal:
+      type: [string, 'null']
+      x-kroker-content-class: B
+      description: What the project is for, as its people wrote it.
+    description:
+      type: [string, 'null']
+      x-kroker-content-class: B
+      description: The project's description, as its people wrote it.
+    colour:
+      type: [string, 'null']
+      x-kroker-content-class: C
+      description: The switcher's colour for the project (AS-ID-07).
+    settings:
+      type: object
+      description: The project's bounds (FR-DEC-009, FR-SWM-013) and its gate deadline (NFR-P7-01).
+      required:
+        - escalation_timeout_minutes
+        - budget_increment_usd
+        - swarm_idle_limit_days
+        - gate_deadline_days
+      properties:
+        escalation_timeout_minutes:
+          type: integer
+          default: 30
+          minimum: 1
+          description: Unanswered tool.escalation and agent.risky_action decisions resolve to Deny after this many minutes (FR-DEC-009, OQ-S9).
+        budget_increment_usd:
+          type: integer
+          default: 10
+          minimum: 1
+          description: The sum an Owner adds when a run reaches its budget (FR-SWM-013).
+        swarm_idle_limit_days:
+          type: integer
+          default: 14
+          minimum: 1
+          description: An idle swarm waiting on a person ends after this many days (OQ-S11).
+        gate_deadline_days:
+          type: integer
+          minimum: 7
+          description: A gate past its deadline auto-rejects; never under 7 days (NFR-P7-01).

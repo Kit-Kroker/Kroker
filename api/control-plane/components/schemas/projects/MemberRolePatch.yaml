@@ -1,0 +1,8 @@
+# The body of PATCH /projects/{project_id}/members/{member_id}: the role to set (FR-ID-015).
+MemberRolePatch:
+  type: object
+  additionalProperties: false
+  required: [role]
+  properties:
+    role:
+      $ref: 'Member.yaml#/Member/properties/role'

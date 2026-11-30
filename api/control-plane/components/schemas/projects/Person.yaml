@@ -1,0 +1,34 @@
+# GET /people (FR-ID-060): every member with a title and the projects they belong to. The person's fields
+# are the DDL's; `oidc_subject` is the server's and is never served. The project is the shared ProjectRef, by $ref.
+Person:
+  type: object
+  required: [id, email, display_name, projects]
+  properties:
+    id:
+      type: string
+      pattern: '^usr_'
+    email:
+      type: string
+      format: email
+    display_name:
+      type: string
+      x-kroker-content-class: D
+      description: The name the person shows as.
+    title:
+      type: [string, 'null']
+      x-kroker-content-class: D
+      description: The person's job title, when they gave one.
+    projects:
+      type: array
+      description: One entry per project the person is a member of, with their role in it.
+      items:
+        type: object
+        required: [project, role]
+        properties:
+          project:
+            $ref: '../core/core.yaml#/ProjectRef'
+          role:
+            type: string
+            enum: [owner, tech_lead, product_owner, developer, designer, qa, viewer]
+            x-open-enum: true
+            description: The member's role in the project - the roles of api/permissions.yaml; open, so Enterprise custom roles add values (FR-ID-012).

@@ -1,0 +1,25 @@
+# The "Who decides" table of a project (CR-25; FR-ID-020 to FR-ID-024): one mapping per decision kind of the
+# catalogue, each kind to one role - never Viewer, and never a role lacking the permission answering it requires
+# (FR-ID-022). The kind is the shared DecisionKind, by $ref.
+Deciders:
+  type: object
+  required: [project_id, mappings]
+  properties:
+    project_id:
+      type: string
+      pattern: '^prj_'
+    mappings:
+      type: array
+      minItems: 1
+      description: One mapping per decision kind of the catalogue, each kind once (FR-ID-020).
+      items:
+        type: object
+        required: [decision_kind, role]
+        properties:
+          decision_kind:
+            $ref: '../core/core.yaml#/DecisionKind'
+          role:
+            type: string
+            enum: [owner, tech_lead, product_owner, developer, designer, qa, viewer]
+            x-open-enum: true
+            description: The member's role in the project - the roles of api/permissions.yaml; open, so Enterprise custom roles add values (FR-ID-012).

@@ -1,0 +1,7 @@
+summary: The caller lacks the permission
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: The caller lacks member.manage for the project.
+  code: scope_missing

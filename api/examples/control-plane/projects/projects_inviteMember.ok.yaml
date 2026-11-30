@@ -1,0 +1,10 @@
+summary: Olga invites Tess to Billing as Tech lead
+description: Tess, after signing in, sees Billing with role Tech lead.
+x-kroker-scenario: AS-ID-08
+value:
+  id: inv_tess_01
+  project_id: prj_billing_01
+  email: tess@example.com
+  role: tech_lead
+  expires_at: '2026-12-06T09:12:00Z'
+  accepted_at: null

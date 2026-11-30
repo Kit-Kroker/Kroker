@@ -1,0 +1,18 @@
+summary: Tess, after signing in, is Billing's Tech lead
+description: Tess accepted the invite at sign-in; Settings, Members shows her as Tech lead, and what she decides from Who decides.
+x-kroker-scenario: AS-ID-08
+value:
+  items:
+    - id: mbr_olga_01
+      person:
+        id: usr_olga_01
+        kind: person
+        display_name: Olga
+      role: owner
+    - id: mbr_tess_01
+      person:
+        id: usr_tess_01
+        kind: person
+        display_name: Tess
+      role: tech_lead
+  next_cursor: null

@@ -1,0 +1,34 @@
+summary: Billing's table, seeded with the catalogue's defaults
+value:
+  project_id: prj_billing_01
+  mappings:
+    - decision_kind: clarify
+      role: product_owner
+    - decision_kind: triage.hold
+      role: tech_lead
+    - decision_kind: gate.architecture
+      role: tech_lead
+    - decision_kind: gate.plan
+      role: tech_lead
+    - decision_kind: gate.task
+      role: tech_lead
+    - decision_kind: tool.escalation
+      role: tech_lead
+    - decision_kind: design.review
+      role: designer
+    - decision_kind: gate.merge
+      role: tech_lead
+    - decision_kind: gate.deploy
+      role: tech_lead
+    - decision_kind: budget
+      role: owner
+    - decision_kind: factory.measured
+      role: tech_lead
+    - decision_kind: lab.finalists
+      role: owner
+    - decision_kind: swarm.checks_undecided
+      role: tech_lead
+    - decision_kind: agent.risky_action
+      role: tech_lead
+    - decision_kind: brain.revert_protected
+      role: owner

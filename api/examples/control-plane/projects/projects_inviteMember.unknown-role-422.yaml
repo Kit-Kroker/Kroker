@@ -1,0 +1,7 @@
+summary: A role the server does not know
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: The role chief_bottle_washer is not one of this install's roles.
+  code: validation_failed

@@ -1,0 +1,8 @@
+summary: Tess, a Tech lead, tries to make someone Owner
+x-kroker-scenario: AS-ID-09
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: Only an Owner grants or removes the Owner role; tech_lead may not (FR-ID-013).
+  code: scope_missing

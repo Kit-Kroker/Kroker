@@ -94,8 +94,9 @@ ProblemCode:
     cookie without a valid CSRF token), bootstrap_link_invalid (the one-time
     install link is spent or unknown), provider_refused (the OIDC provider
     refused the sign-in). 404: capability_off, not_found. 409: decision_stale,
-    card_already_confirmed, idempotency_mismatch. 412: stale_if_match. 422:
-    validation_failed, roster_family_uncovered. 429: quota_wait.
+    card_already_confirmed, idempotency_mismatch, already_member,
+    last_company_owner. 412: stale_if_match. 422: validation_failed,
+    roster_family_uncovered. 429: quota_wait.
   enum:
     - validation_failed
     - not_a_person
@@ -107,6 +108,8 @@ ProblemCode:
     - decision_stale
     - card_already_confirmed
     - idempotency_mismatch
+    - already_member
+    - last_company_owner
     - stale_if_match
     - roster_family_uncovered
     - quota_wait

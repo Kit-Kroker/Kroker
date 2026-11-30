@@ -1,0 +1,9 @@
+# The body of PATCH /company: the fields to change, each optional. An absent field keeps its stored value.
+CompanyPatch:
+  type: object
+  additionalProperties: false
+  properties:
+    name:
+      $ref: 'Company.yaml#/Company/properties/name'
+    licence_ref:
+      $ref: 'Company.yaml#/Company/properties/licence_ref'

@@ -1,0 +1,7 @@
+summary: A gate deadline under its minimum
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: settings.gate_deadline_days is 3; the minimum is 7 (NFR-P7-01).
+  code: validation_failed

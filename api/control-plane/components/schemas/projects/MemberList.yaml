@@ -1,0 +1,12 @@
+# The list of GET /projects/{project_id}/members: a cursor page (CONVENTIONS, lists). The item is the Member.
+MemberList:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      description: The project's members.
+      items:
+        $ref: 'Member.yaml#/Member'
+    next_cursor:
+      $ref: '../core/core.yaml#/PageInfo/properties/next_cursor'

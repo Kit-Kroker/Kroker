@@ -1,0 +1,15 @@
+# The 422 of the operations with a body to validate (createProject: a missing name; updateProject: a gate
+# deadline under its minimum; inviteMember: a role the server does not know; updateDeciders: a mapping to Viewer,
+# or to a role lacking the answer permission - FR-ID-022, AS-ID-11). The reason is in `detail` and, for the
+# deciders, in an `errors` array naming the kind and the role.
+Problem422ValidationFailed:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 422
+        code:
+          type: string
+          const: validation_failed

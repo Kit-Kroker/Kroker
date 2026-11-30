@@ -1,0 +1,7 @@
+summary: The person is already a member
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: tess@example.com is already a member of Billing, as tech_lead; a person holds one role per project (FR-ID-012).
+  code: already_member

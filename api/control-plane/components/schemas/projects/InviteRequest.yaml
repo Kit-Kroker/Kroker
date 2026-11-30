@@ -1,0 +1,10 @@
+# The body of POST /projects/{project_id}/members: who to invite, and as what (FR-ID-014).
+InviteRequest:
+  type: object
+  additionalProperties: false
+  required: [email, role]
+  properties:
+    email:
+      $ref: 'Invite.yaml#/Invite/properties/email'
+    role:
+      $ref: 'Invite.yaml#/Invite/properties/role'

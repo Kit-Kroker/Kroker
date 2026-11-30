@@ -1,0 +1,7 @@
+summary: An agent session may not do this
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: Only a person principal may do this; an agent session may not.
+  code: not_a_person

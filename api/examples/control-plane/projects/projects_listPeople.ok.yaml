@@ -1,0 +1,29 @@
+summary: A page of two people
+value:
+  items:
+    - id: usr_olga_01
+      email: olga@example.com
+      display_name: Olga
+      title: Engineering manager
+      projects:
+        - project:
+            id: prj_billing_01
+            name: Billing
+            colour: '#4C6FFF'
+          role: owner
+        - project:
+            id: prj_search_01
+            name: Search
+            colour: '#F59E0B'
+          role: owner
+    - id: usr_tess_01
+      email: tess@example.com
+      display_name: Tess
+      title: null
+      projects:
+        - project:
+            id: prj_billing_01
+            name: Billing
+            colour: '#4C6FFF'
+          role: tech_lead
+  next_cursor: null

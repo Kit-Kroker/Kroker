@@ -1,0 +1,13 @@
+# The 412 of the editable rows (updateCompany, updateProject, changeMemberRole, updateDeciders): the If-Match
+# ETag is not the resource's current one, so the write is refused rather than overwrite a change made elsewhere.
+Problem412StaleIfMatch:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 412
+        code:
+          type: string
+          const: stale_if_match

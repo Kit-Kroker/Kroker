@@ -1,0 +1,16 @@
+# The 409 of POST /projects/{project_id}/members: the Idempotency-Key was replayed with a different body
+# (idempotency_mismatch), or the person invited is already a member of the project (already_member, registered
+# in `core.yaml`'s ProblemCode by T046 - the ruling of 2313: a code names one situation, and a client branches
+# on the code, never on `detail`). A client tells the two apart by the code.
+Problem409InviteConflict:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          enum: [idempotency_mismatch, already_member]
+          x-open-enum: true

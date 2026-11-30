@@ -1,0 +1,18 @@
+# GET /company and PATCH /company (FR-ID-010): the one company of the install. Its fields are the DDL's
+# (`company`: id, name, licence_ref); the server's `company_id` is never served.
+Company:
+  type: object
+  required: [id, name]
+  properties:
+    id:
+      type: string
+      x-kroker-content-class: D
+      description: The company's id.
+    name:
+      type: string
+      x-kroker-content-class: D
+      description: The company's name, as its Owner wrote it.
+    licence_ref:
+      type: [string, 'null']
+      x-kroker-content-class: D
+      description: The licence reference, when the install has one; null otherwise.
