@@ -1,0 +1,9 @@
+summary: Both planes healthy
+value:
+  control_plane:
+    status: healthy
+    version: '0.0.1'
+  data_plane:
+    status: healthy
+    version: '0.0.1'
+    last_heartbeat_at: '2026-11-30T04:40:00Z'

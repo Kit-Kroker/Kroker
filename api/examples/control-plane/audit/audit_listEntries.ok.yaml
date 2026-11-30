@@ -1,0 +1,54 @@
+summary: The Owner opens the audit log after a day of changes
+description: Each change is one entry with the principal and its channel, the action, the object, the project, the time - and, for the Who decides change, the before and the after.
+x-kroker-scenario: AS-ID-20
+value:
+  items:
+    - id: 1042
+      principal:
+        id: usr_olga_01
+        kind: person
+        display_name: Olga
+      channel: browser
+      action: deciders.update
+      object: prj_billing_01
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      at: '2026-11-30T04:12:00Z'
+      policy_diff:
+        before:
+          gate.plan: tech_lead
+        after:
+          gate.plan: product_owner
+    - id: 1041
+      principal:
+        id: ses_research_01
+        kind: agent_session
+        display_name: Research session
+        agent_session:
+          role: researcher
+          on_behalf_of:
+            type: person
+            id: usr_olga_01
+      channel: token
+      action: member.role.change
+      object: mbr_tess_01
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      at: '2026-11-30T04:05:00Z'
+      policy_diff: null
+    - id: 1040
+      principal:
+        id: usr_olga_01
+        kind: person
+        display_name: Olga
+      channel: browser
+      action: pat.revoke
+      object: pat_7f3a9c
+      project: null
+      at: '2026-11-30T03:58:00Z'
+      policy_diff: null
+  next_cursor: null

@@ -1,0 +1,21 @@
+# PUT /license (FR-ID-042; CR-17): the stored licence without its bytes - the licence table's columns.
+# It is what the upload answers and what the server reads at start and daily.
+Licence:
+  type: object
+  description: 'The stored licence, without its bytes: the upload''s answer (FR-ID-042).'
+  required: [seats, projects, expires_at, grace_until]
+  properties:
+    seats:
+      type: integer
+      description: The seats the key grants.
+    projects:
+      type: [integer, 'null']
+      description: The projects the key grants; null when it sets no such limit.
+    expires_at:
+      type: string
+      format: date-time
+      description: When the key expires.
+    grace_until:
+      type: [string, 'null']
+      format: date-time
+      description: The end of the grace period after the expiry - 30 days, the server's rule; null when the key has none.

@@ -1,0 +1,6 @@
+summary: The log is read; no surface edits or deletes an entry
+description: 'The audit log is append-only (FR-ID-070): this GET is the file''s only operation, so an attempt to edit or delete an entry through any surface finds no such operation.'
+x-kroker-scenario: AS-ID-21
+value:
+  items: []
+  next_cursor: null

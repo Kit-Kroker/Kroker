@@ -1,0 +1,16 @@
+summary: An Enterprise install, the key's features on
+description: 'The Owner entered a valid key and the console reloaded its capabilities: the covered features appear, without a deploy, and the licence''s limits apply.'
+x-kroker-scenario: AS-ID-17
+value:
+  edition: enterprise
+  features:
+    sso: true
+    audit_export: true
+    custom_roles: false
+  limits:
+    seats: 25
+    projects: null
+  licence:
+    expires_at: '2027-06-30T00:00:00Z'
+    grace_until: '2027-07-30T00:00:00Z'
+    read_only: false

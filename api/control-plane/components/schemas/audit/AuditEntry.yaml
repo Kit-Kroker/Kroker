@@ -1,0 +1,43 @@
+# An audit entry (FR-ID-070, FR-ID-072; CR-19 - audit rows carry the channel): the audit_entry table's
+# columns, append-only. The principal, the channel and the project are the shared schemas, by $ref; every
+# free-text field is class D, as the DDL marks its columns.
+AuditEntry:
+  type: object
+  description: 'One audit entry (FR-ID-070): who did what, through which surface, to what, in which project, when - and, for a policy change, the before and the after.'
+  required: [id, principal, channel, action, object, at]
+  properties:
+    id:
+      type: integer
+      description: 'The entry''s id: the table''s bigint identity - an integer, no prefix.'
+    principal:
+      $ref: '../core/core.yaml#/Principal'
+    channel:
+      $ref: '../core/core.yaml#/Channel'
+    action:
+      type: string
+      x-kroker-content-class: D
+      description: What was done - the action's name.
+    object:
+      type: string
+      x-kroker-content-class: D
+      description: What it was done to - the object's id, or its title as the server quotes it.
+    project:
+      description: The project the change belongs to, when it belongs to one; null otherwise (the column is nullable).
+      anyOf:
+        - $ref: '../core/core.yaml#/ProjectRef'
+        - type: 'null'
+    at:
+      type: string
+      format: date-time
+      description: When it was done; the list is ordered by it, newest first.
+    policy_diff:
+      type: [object, 'null']
+      description: For a policy change, the before and the after (FR-ID-070); null for every other change, and never required - an entry that changes no policy has none.
+      required: [before, after]
+      properties:
+        before:
+          type: [object, 'null']
+          description: The policy as it stood; null for a creation.
+        after:
+          type: [object, 'null']
+          description: The policy as it stands; null for a removal.

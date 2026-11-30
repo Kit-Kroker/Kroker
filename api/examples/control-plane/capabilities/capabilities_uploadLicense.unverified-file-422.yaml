@@ -1,0 +1,7 @@
+summary: A file that does not verify
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: The file is not signed by a key this install trusts, or is damaged; nothing is stored.
+  code: validation_failed

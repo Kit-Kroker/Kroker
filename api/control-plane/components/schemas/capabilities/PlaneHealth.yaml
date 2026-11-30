@@ -1,0 +1,11 @@
+# GET /health/planes (FR-ID-061): the control plane's card and the data plane's - the latter the newest
+# heartbeat row, arrived by ingest. This operation posts nothing.
+PlaneHealth:
+  type: object
+  description: 'The two planes'' live health (FR-ID-061): the control plane answers for itself; the data plane''s card is its newest heartbeat, which arrives by ingest.'
+  required: [control_plane, data_plane]
+  properties:
+    control_plane:
+      $ref: 'PlaneCard.yaml#/PlaneCard'
+    data_plane:
+      $ref: 'PlaneCard.yaml#/PlaneCard'

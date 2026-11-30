@@ -1,0 +1,21 @@
+# One plane's health card (FR-ID-061): the three fields of the newest heartbeat row - its status, its
+# version and the time of the heartbeat. The health object has no documented shape in any source, so the card's
+# three fields are this document's default.
+PlaneCard:
+  type: object
+  description: One plane's health.
+  required: [status, version]
+  properties:
+    status:
+      type: string
+      enum: [healthy, degraded, unreachable]
+      x-open-enum: true
+      description: The plane's health; open, so the server may name a state the list does not.
+    version:
+      type: string
+      x-kroker-content-class: D
+      description: The plane's version, as its heartbeat reports it.
+    last_heartbeat_at:
+      type: [string, 'null']
+      format: date-time
+      description: The newest heartbeat's time; the control plane's card omits it - it answers for itself.

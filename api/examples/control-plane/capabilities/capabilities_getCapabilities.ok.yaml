@@ -1,0 +1,10 @@
+summary: A Community install with no key entered
+description: 'No key is entered: the console is complete for Community, shows no padlocks and no disabled Enterprise controls, and Settings lists what Enterprise adds and where to enter a key.'
+x-kroker-scenario: AS-ID-15
+value:
+  edition: community
+  features: {}
+  limits:
+    seats: null
+    projects: null
+  licence: null

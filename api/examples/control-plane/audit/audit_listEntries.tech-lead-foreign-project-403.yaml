@@ -1,0 +1,7 @@
+summary: A Tech lead asks for a project that is not theirs
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: A Tech lead reads the audit log of their own projects only; the project asked for is not one of theirs (FR-ID-072).
+  code: scope_missing

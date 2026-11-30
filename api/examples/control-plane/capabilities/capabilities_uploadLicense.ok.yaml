@@ -1,0 +1,8 @@
+summary: The stored key, its grace period ended
+description: 'The key expired on 2026-10-01 and its thirty days of grace ended on 2026-10-31: Enterprise settings are read-only - the capabilities read shows it - and no running work stops.'
+x-kroker-scenario: AS-ID-18
+value:
+  seats: 25
+  projects: null
+  expires_at: '2026-10-01T00:00:00Z'
+  grace_until: '2026-10-31T00:00:00Z'

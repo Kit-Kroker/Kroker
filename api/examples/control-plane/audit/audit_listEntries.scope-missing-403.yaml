@@ -1,0 +1,7 @@
+summary: A Viewer opens the audit log
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: The caller's role may not read the audit log; Owners read every entry and Tech leads their own projects' (FR-ID-072).
+  code: scope_missing

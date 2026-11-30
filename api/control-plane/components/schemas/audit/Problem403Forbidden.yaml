@@ -1,0 +1,13 @@
+# The 403 of GET /audit: a role whose cell is deny (scope_missing), or a Tech lead asking for a project
+# that is not their own - the cell is own, and the rule is named in detail.
+Problem403Forbidden:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          const: scope_missing

@@ -1,4 +1,121 @@
-# capabilities — path items are written in phase 5.
-/capabilities: {}
-/license: {}
-/health/planes: {}
+# capabilities - path items (tag `capabilities`; T047). The root `$ref`s each path item of this file, so
+# its keys are the root's three and nothing else. Every response with content is spelled here and
+# names its example files under api/examples/control-plane/capabilities/ - one per response class and
+# one per acceptance scenario the inventory's rows name. A problem response `$ref`s the shared
+# `Problem` schema through a schema of this domain that pins the `code` the response can carry.
+/capabilities:
+  get:
+    operationId: capabilities_getCapabilities
+    summary: What the console may show and do on this install
+    tags: [capabilities]
+    x-kroker-permission: self
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    responses:
+      '200':
+        description: The install's capabilities (FR-ID-040); the SPA renders from this document.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/capabilities/Capabilities.yaml#/Capabilities'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/capabilities/capabilities_getCapabilities.ok.yaml'
+              flags-on:
+                $ref: '../../examples/control-plane/capabilities/capabilities_getCapabilities.flags-on.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/capabilities/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/capabilities/capabilities_getCapabilities.unauthenticated-401.yaml'
+/license:
+  put:
+    operationId: capabilities_uploadLicense
+    summary: Upload the signed licence file
+    tags: [capabilities]
+    x-kroker-permission: license.manage
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    requestBody:
+      required: true
+      description: The signed licence file itself, its bytes; the server checks it offline at start and daily (FR-ID-042).
+      content:
+        application/octet-stream:
+          schema:
+            type: string
+            format: binary
+    responses:
+      '200':
+        description: The stored licence, without its bytes.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/capabilities/Licence.yaml#/Licence'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/capabilities/capabilities_uploadLicense.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/capabilities/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/capabilities/capabilities_uploadLicense.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - the caller is not a company Owner (scope_missing), or the write came under the session cookie without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/capabilities/Problem403Forbidden.yaml#/Problem403Forbidden'
+            examples:
+              scope-missing:
+                $ref: '../../examples/control-plane/capabilities/capabilities_uploadLicense.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/capabilities/capabilities_uploadLicense.csrf-rejected-403.yaml'
+      '422':
+        description: Semantically invalid - a file that does not verify (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/capabilities/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              unverified-file:
+                $ref: '../../examples/control-plane/capabilities/capabilities_uploadLicense.unverified-file-422.yaml'
+/health/planes:
+  get:
+    operationId: capabilities_getPlaneHealth
+    summary: The control and data planes' live health
+    tags: [capabilities]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    responses:
+      '200':
+        description: The two planes' health, as their heartbeats tell it (FR-ID-061).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/capabilities/PlaneHealth.yaml#/PlaneHealth'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/capabilities/capabilities_getPlaneHealth.ok.yaml'
+              stale-heartbeat:
+                $ref: '../../examples/control-plane/capabilities/capabilities_getPlaneHealth.stale-heartbeat.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/capabilities/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/capabilities/capabilities_getPlaneHealth.unauthenticated-401.yaml'

@@ -1,2 +1,96 @@
-# audit — path items are written in phase 5.
-/audit: {}
+# audit - path items (tag `audit`; T047). The root `$ref`s the file's one path item, so its key is the
+# root's one and nothing else. The item holds `get` alone: the audit log is append-only and no write
+# operation exists (FR-ID-070; the inventory's Serves cell, AS-ID-21). Every response with content is
+# spelled here and names its example files under api/examples/control-plane/audit/. A problem response
+# `$ref`s the shared `Problem` schema through a schema of this domain that pins the `code`.
+/audit:
+  get:
+    operationId: audit_listEntries
+    summary: List the audit log, filtered and paged
+    tags: [audit]
+    x-kroker-permission: audit.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: project
+        in: query
+        required: false
+        description: Only the entries of this project, by its id (FR-ID-072).
+        schema:
+          type: string
+          pattern: '^prj_'
+      - name: principal
+        in: query
+        required: false
+        description: Only the entries of one principal, by its id (FR-ID-072).
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: action
+        in: query
+        required: false
+        description: Only the entries of one action, by its name (FR-ID-072).
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: from
+        in: query
+        required: false
+        description: Only the entries at or after this time (FR-ID-072).
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        description: Only the entries before this time (FR-ID-072).
+        schema:
+          type: string
+          format: date-time
+      - name: cursor
+        in: query
+        required: false
+        description: The cursor the previous page returned; omit it for the first page (CONVENTIONS, lists).
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: limit
+        in: query
+        required: false
+        description: The page size to ask for; the server's default applies when omitted.
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: A cursor page of the audit log, newest first (FR-ID-072).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/audit/AuditEntryList.yaml#/AuditEntryList'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/audit/audit_listEntries.ok.yaml'
+              read-only:
+                $ref: '../../examples/control-plane/audit/audit_listEntries.read-only.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/audit/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/audit/audit_listEntries.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a role that may not read the audit log (scope_missing), or a Tech lead asking for a project that is not their own (scope_missing; the rule in detail).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/audit/Problem403Forbidden.yaml#/Problem403Forbidden'
+            examples:
+              scope-missing:
+                $ref: '../../examples/control-plane/audit/audit_listEntries.scope-missing-403.yaml'
+              tech-lead-foreign-project:
+                $ref: '../../examples/control-plane/audit/audit_listEntries.tech-lead-foreign-project-403.yaml'

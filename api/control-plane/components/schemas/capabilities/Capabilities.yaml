@@ -1,0 +1,44 @@
+# GET /capabilities (FR-ID-040, FR-ID-041): what the console may show and do on this install - the
+# document the SPA renders from (the root's tag). The edition is an open enum of the two the spec names; a
+# never-paid feature has no flag (FR-X-015).
+Capabilities:
+  type: object
+  description: 'The install''s capabilities: its edition, the enabled feature flags, the licence''s limits and the licence itself (FR-ID-040).'
+  required: [edition, features, limits, licence]
+  properties:
+    edition:
+      type: string
+      enum: [community, enterprise]
+      x-open-enum: true
+      description: The install's edition; open, so a later edition adds a value.
+    features:
+      type: object
+      description: 'The enabled feature flags, by name (FR-ID-041): a flag appears when the key covers it, without a deploy (AS-ID-17); a never-paid feature has no flag (FR-X-015).'
+      additionalProperties:
+        type: boolean
+    limits:
+      type: object
+      description: The limits the licence table names - seats and projects; null where no licence sets them.
+      properties:
+        seats:
+          type: [integer, 'null']
+          description: The seats the key grants.
+        projects:
+          type: [integer, 'null']
+          description: The projects the key grants.
+    licence:
+      type: [object, 'null']
+      description: The stored licence of an Enterprise install; null on a Community install (AS-ID-15).
+      required: [expires_at, grace_until, read_only]
+      properties:
+        expires_at:
+          type: string
+          format: date-time
+          description: When the key expires.
+        grace_until:
+          type: [string, 'null']
+          format: date-time
+          description: The end of the grace period after the expiry, when the key has one; the grace is the server's rule, not a field of any request.
+        read_only:
+          type: boolean
+          description: 'True once the key is past its grace: Enterprise settings are read-only and no running work stops (AS-ID-18).'

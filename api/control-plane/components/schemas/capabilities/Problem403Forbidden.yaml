@@ -1,0 +1,15 @@
+# The 403 of PUT /license: the caller is not a company Owner (scope_missing - the one role whose cell is
+# not deny, CR-17), or the write came under the session cookie without a valid CSRF token (csrf_rejected).
+# A client tells the two apart by the code.
+Problem403Forbidden:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          enum: [scope_missing, csrf_rejected]
+          x-open-enum: true

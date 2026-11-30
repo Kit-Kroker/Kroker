@@ -1,0 +1,10 @@
+summary: The data plane's heartbeat is stale
+description: No heartbeat arrived from the data plane in the window the server holds; its card says unreachable, with the time of the last one.
+value:
+  control_plane:
+    status: healthy
+    version: '0.0.1'
+  data_plane:
+    status: unreachable
+    version: '0.0.1'
+    last_heartbeat_at: '2026-11-30T03:55:12Z'

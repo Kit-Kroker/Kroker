@@ -1,0 +1,13 @@
+# The list of GET /audit: a cursor page (CONVENTIONS, lists), its entries ordered by at, newest first.
+AuditEntryList:
+  type: object
+  description: A cursor page of audit entries (FR-ID-072), newest first.
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      description: The entries of the page.
+      items:
+        $ref: 'AuditEntry.yaml#/AuditEntry'
+    next_cursor:
+      $ref: '../core/core.yaml#/PageInfo/properties/next_cursor'
