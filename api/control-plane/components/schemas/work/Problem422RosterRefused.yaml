@@ -1,0 +1,14 @@
+# The start's second 422, one code: a swarm roster whose builders' model family has no reviewer of another
+# family (FR-SWM-003; AS-SWM-01) - refused naming the family in detail. The code stands registered since T007.
+Problem422RosterRefused:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 422
+        code:
+          type: string
+          enum: [roster_family_uncovered]
+          x-open-enum: true

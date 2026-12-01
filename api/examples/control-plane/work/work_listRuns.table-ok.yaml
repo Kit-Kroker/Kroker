@@ -1,0 +1,106 @@
+summary: 'The Table view''s rows: graph, cost and elapsed per run'
+description: Given the Table view, when it renders, then its columns are Run (with mode), Work item, Graph, Arm, Outcome, Where / reason, revise, Cost, Elapsed, Open - each read off a card of this list.
+x-kroker-scenario: AS-WRK-06
+value:
+  items:
+    - id: feature-billing-linear-sync
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      mode: chain
+      source: linear
+      outcome: completed
+      external_reference: LIN-412
+      title: Sync Linear labels with stages
+      where: []
+      graph_sha: '3f7a1c9e2b8d4a6f0c1e2b3a4d5f6e7a8b9c0d1e'
+      graph_name: standard
+      started_by:
+        id: usr_dana_01
+        kind: person
+        display_name: Dana
+      started_at: '2026-12-01T09:12:00Z'
+      ended_at: '2026-12-01T08:40:00Z'
+      elapsed_s: 5400.0
+      cost_usd: 3.2
+      budget_usd: null
+      needs_me: false
+      waiting_on: null
+      rerun_of: null
+    - id: feature-billing-flags
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      mode: chain
+      source: console
+      outcome: running
+      external_reference: null
+      title: Add a feature-flag helper
+      where: [code]
+      graph_sha: '3f7a1c9e2b8d4a6f0c1e2b3a4d5f6e7a8b9c0d1e'
+      graph_name: standard
+      started_by:
+        id: usr_dana_01
+        kind: person
+        display_name: Dana
+      started_at: '2026-12-01T09:12:00Z'
+      ended_at: null
+      elapsed_s: 300.0
+      cost_usd: 0.4
+      budget_usd: null
+      needs_me: false
+      waiting_on: null
+      rerun_of: null
+    - id: feature-billing-triage
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      mode: chain
+      source: console
+      outcome: queued
+      external_reference: null
+      title: Triage the billing backlog
+      where: []
+      graph_sha: null
+      graph_name: null
+      started_by:
+        id: usr_dana_01
+        kind: person
+        display_name: Dana
+      started_at: '2026-12-01T09:12:00Z'
+      ended_at: null
+      elapsed_s: 12.0
+      cost_usd: 0
+      budget_usd: null
+      needs_me: false
+      waiting_on: null
+      rerun_of: null
+    - id: feature-legacy-export
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      mode: chain
+      source: console
+      outcome: completed
+      external_reference: null
+      title: Export the ledger as CSV
+      where: []
+      graph_sha: null
+      graph_name: null
+      started_by:
+        id: usr_dana_01
+        kind: person
+        display_name: Dana
+      started_at: '2026-12-01T09:12:00Z'
+      ended_at: '2026-11-30T18:00:00Z'
+      elapsed_s: 900.0
+      cost_usd: 0.9
+      budget_usd: null
+      needs_me: false
+      waiting_on: null
+      rerun_of: null
+  next_cursor: null

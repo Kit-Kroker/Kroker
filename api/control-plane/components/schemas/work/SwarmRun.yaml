@@ -1,0 +1,185 @@
+# A swarm run whole (D11; FR-SWM-030 to FR-SWM-033): the card's fields, the detail every run shares and the swarm's own -
+# the criteria and how each stands, the roster, the three bounds with their bars, the rejection banner and the merge tile.
+SwarmRun:
+  description: A swarm run whole.
+  allOf:
+    - $ref: 'RunCard.yaml#/RunCard'
+    - type: object
+      required: [state, progress, criteria, roster, bounds, rejection, merge]
+      properties:
+        state:
+          type: string
+          enum:
+            - running
+            - waiting_on_you
+            - paused_on_brain_edit
+            - at_merge_gate
+            - waiting_on_tech_lead
+            - completed
+            - merged
+            - starting
+          x-open-enum: true
+          description: 'The live state - open: a swarm''s seven of FR-SWM-030, and the engine''s own for a chain (F-T50-13).'
+        progress:
+          type: object
+          required: [done, total]
+          description: The run rail (FR-RUN-001).
+          properties:
+            done:
+              type: integer
+              minimum: 0
+              description: The nodes done.
+            total:
+              type: integer
+              minimum: 0
+              description: The nodes the graph holds.
+        waiting_decision:
+          $ref: '../core/core.yaml#/DecisionRef'
+          nullable: true
+          description: The decision the run waits on (FR-RUN-001; FR-WRK-015); null on the wire when none - omitted where a run holds none.
+        criteria:
+          type: array
+          items:
+            type: object
+            description: One criterion of done and how it stands (FR-SWM-031).
+            required: [text, agent_says, verification]
+            properties:
+              text:
+                type: string
+                x-kroker-content-class: B
+                maxLength: 4000
+                minLength: 1
+                pattern: '\S'
+                description: The criterion.
+              agent_says:
+                type: [string, 'null']
+                enum: [working, done, null]
+                x-open-enum: false
+                description: What the agent on it says; null until it speaks.
+              verification:
+                type: string
+                enum:
+                  [not_verified, verified_by_kroker, check_failed, undecided, verified_by_person]
+                x-open-enum: false
+                description: The system zone's cell (FR-SWM-031).
+              verified_by:
+                $ref: '../core/core.yaml#/Principal'
+                nullable: true
+                description: The person who verified it; omitted until someone does.
+          description: The criteria and how each stands (FR-SWM-031).
+        roster:
+          type: array
+          items:
+            type: object
+            description: One roster slot (FR-SWM-032).
+            required:
+              - session_id
+              - agent
+              - kind
+              - harness
+              - role
+              - locked
+              - family
+              - model
+              - active
+              - claim
+              - spend_usd
+            properties:
+              session_id:
+                type: string
+                pattern: '^[A-Za-z0-9_-]+$'
+                description: The agent session's id.
+              agent:
+                type: string
+                x-kroker-content-class: D
+                description: The agent, by its id.
+              kind:
+                type: string
+                enum: [internal, external]
+                x-open-enum: false
+                description: 'Internal to the install, or a connected agent (FR-SWM-001: who may join).'
+              harness:
+                type: string
+                x-kroker-content-class: D
+                description: The coding harness the agent runs in.
+              role:
+                type: string
+                x-kroker-content-class: D
+                description: The role the slot fills.
+              locked:
+                type: boolean
+                description: Whether the slot is locked.
+              family:
+                type: string
+                x-kroker-content-class: D
+                description: The model family - what the roster's coverage rule is about (FR-SWM-003).
+              model:
+                type: string
+                x-kroker-content-class: D
+                description: The model.
+              active:
+                type: boolean
+                description: Whether the slot is active.
+              claim:
+                type: [string, 'null']
+                x-kroker-content-class: D
+                description: The claim the slot holds; null while idle.
+              spend_usd:
+                type: [number, 'null']
+                description: The slot's spend; null is unpriced, never 0.
+              on_behalf_of:
+                $ref: '../core/core.yaml#/Principal'
+                nullable: true
+                description: The person an automation runs as; omitted for a principal of its own.
+          description: The roster (FR-SWM-032).
+        bounds:
+          type: object
+          description: The swarm's three tiles with bars (FR-SWM-030).
+          required:
+            [budget_usd, budget_used_usd, max_claims, claims_used, wall_clock_h, wall_clock_used_h]
+          properties:
+            budget_usd:
+              type: number
+              description: The spending bound.
+            budget_used_usd:
+              type: number
+              description: The spend so far.
+            max_claims:
+              type: integer
+              minimum: 0
+              description: The claims bound.
+            claims_used:
+              type: integer
+              minimum: 0
+              description: The claims taken so far.
+            wall_clock_h:
+              type: number
+              description: The wall-clock bound, in hours.
+            wall_clock_used_h:
+              type: number
+              description: The wall clock so far, in hours.
+        rejection:
+          type: [string, 'null']
+          x-kroker-content-class: D
+          description: The rejection banner (FR-SWM-033); null when none.
+        merge:
+          description: The merge tile (FR-SWM-033).
+          required: [gate_open, merged]
+          properties:
+            gate_open:
+              type: boolean
+              description: Whether the merge gate is open.
+            approved_by:
+              $ref: '../core/core.yaml#/Principal'
+              nullable: true
+              description: Who approved; omitted until someone does.
+            pr_number:
+              type: [integer, 'null']
+              description: The pull request's number; null until one is opened.
+            merged:
+              type: boolean
+              description: Whether it merged.
+          type: [object, 'null']
+  properties:
+    mode:
+      $ref: 'SwarmMode.yaml#/SwarmMode'

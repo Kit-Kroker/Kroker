@@ -1,0 +1,7 @@
+summary: An agent principal starts a run
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: 'An agent principal called the operation: it accepts person principals only.'
+  code: not_a_person

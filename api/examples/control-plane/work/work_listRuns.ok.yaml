@@ -1,0 +1,141 @@
+summary: Runs from chat, a tracker, Sentry, the CLI and a swarm
+description: Given runs from chat, a tracker, Sentry, the CLI and a swarm in Billing, when Dana opens Work, then every card shows its mode chip, source and external reference, run id, title, outcome, where it is, owner, cost, elapsed; items waiting on a person are outlined and the counts on every filter agree with the list.
+x-kroker-scenario: AS-WRK-03
+value:
+  items:
+    - id: feature-billing-sweeps
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      mode: swarm
+      source: console
+      outcome: running
+      external_reference: null
+      title: Sweep the billing cron jobs
+      where: []
+      graph_sha: null
+      graph_name: null
+      started_by:
+        id: usr_dana_01
+        kind: person
+        display_name: Dana
+      started_at: '2026-12-01T09:12:00Z'
+      ended_at: null
+      elapsed_s: 1840.5
+      cost_usd: null
+      budget_usd: null
+      needs_me: true
+      waiting_on: Dana
+      rerun_of: null
+      criteria_verified: 1
+      criteria_total: 3
+      claims_used: 2
+      claims_max: 20
+      agents_active: 2
+    - id: feature-billing-linear-sync
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      mode: chain
+      source: linear
+      outcome: completed
+      external_reference: LIN-412
+      title: Sync Linear labels with stages
+      where: []
+      graph_sha: null
+      graph_name: null
+      started_by:
+        id: usr_dana_01
+        kind: person
+        display_name: Dana
+      started_at: '2026-12-01T09:12:00Z'
+      ended_at: '2026-12-01T08:40:00Z'
+      elapsed_s: 5400.0
+      cost_usd: 3.2
+      budget_usd: null
+      needs_me: false
+      waiting_on: null
+      rerun_of: null
+    - id: feature-billing-sentry-trace
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      mode: chain
+      source: sentry
+      outcome: failed
+      external_reference: SEN-9931
+      title: Attach the Sentry trace to the failure card
+      where: ['failed: the trace API refused the token']
+      graph_sha: null
+      graph_name: null
+      started_by:
+        id: usr_dana_01
+        kind: person
+        display_name: Dana
+      started_at: '2026-12-01T09:12:00Z'
+      ended_at: '2026-12-01T07:55:00Z'
+      elapsed_s: 1200.0
+      cost_usd: 1.1
+      budget_usd: null
+      needs_me: false
+      waiting_on: null
+      rerun_of: null
+    - id: feature-billing-rate-limit
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      mode: chain
+      source: cli
+      outcome: running
+      external_reference: null
+      title: Rate-limit the public API
+      where: [plan]
+      graph_sha: null
+      graph_name: null
+      started_by:
+        id: usr_tess_01
+        kind: person
+        display_name: Tess
+      started_at: '2026-12-01T09:12:00Z'
+      ended_at: null
+      elapsed_s: 612.0
+      cost_usd: 0.84
+      budget_usd: null
+      needs_me: false
+      waiting_on: null
+      rerun_of: null
+    - id: feature-search-dark-launch
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      mode: swarm
+      source: console
+      outcome: running
+      external_reference: null
+      title: Launch dark mode behind a flag
+      where: []
+      graph_sha: null
+      graph_name: null
+      started_by:
+        id: usr_dana_01
+        kind: person
+        display_name: Dana
+      started_at: '2026-12-01T09:12:00Z'
+      ended_at: null
+      elapsed_s: 2400.0
+      cost_usd: 4.75
+      budget_usd: null
+      needs_me: false
+      waiting_on: null
+      rerun_of: null
+      criteria_verified: 1
+      criteria_total: 3
+      claims_used: 2
+      claims_max: 20
+      agents_active: 2
+  next_cursor: null

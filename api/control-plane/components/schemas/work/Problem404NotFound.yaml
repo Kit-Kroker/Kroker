@@ -1,0 +1,14 @@
+# The 404 every operation of the file documents: one code, not_found - an unknown id, or one in a project the
+# caller may not see (F-T48-10, standing).
+Problem404NotFound:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 404
+        code:
+          type: string
+          enum: [not_found]
+          x-open-enum: true

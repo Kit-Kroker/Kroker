@@ -1,0 +1,37 @@
+summary: A run started from chat - Let Kroker pick
+description: Given a chat thread, when Tess asks for the work from it, then a run starts with source chat on the triage pipeline, and the chat names it.
+x-kroker-scenario: AS-EXIT1-02
+value:
+  id: feature-billing-rate-limit
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  mode: chain
+  source: chat
+  outcome: running
+  external_reference: null
+  title: Rate-limit the public API
+  where: [triage]
+  graph_sha: null
+  graph_name: null
+  started_by:
+    id: usr_dana_01
+    kind: person
+    display_name: Dana
+  started_at: '2026-12-01T09:12:00Z'
+  ended_at: null
+  elapsed_s: 612.0
+  cost_usd: 0.84
+  budget_usd: null
+  needs_me: false
+  waiting_on: null
+  rerun_of: null
+  state: running
+  progress:
+    done: 1
+    total: 4
+  pipeline: triage
+  budget_threshold_usd: null
+  budget_crossings: 0
+  dev_note: null

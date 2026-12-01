@@ -1,0 +1,13 @@
+# The 401 every operation of the file documents: one code, unauthenticated.
+Problem401Unauthenticated:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 401
+        code:
+          type: string
+          enum: [unauthenticated]
+          x-open-enum: true

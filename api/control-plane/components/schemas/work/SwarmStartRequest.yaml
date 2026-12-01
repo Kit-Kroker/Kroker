@@ -1,0 +1,74 @@
+# A swarm's start (FR-WRK-012; FR-SWM-001, FR-SWM-002, FR-SWM-004): the shared fields and the swarm's own. No shadow
+# field: a new template starts in shadow by the server's rule, never the request's (FR-SWM-004).
+SwarmStartRequest:
+  description: The shared start fields and a swarm's own.
+  allOf:
+    - $ref: 'StartRunRequest.yaml#/StartRunRequest'
+    - type: object
+      required: [criteria, bounds]
+      properties:
+        criteria:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            x-kroker-content-class: B
+            maxLength: 4000
+            minLength: 1
+            pattern: '\S'
+            description: One criterion of done.
+          description: At least one criterion (FR-SWM-001).
+        roster:
+          type: object
+          required: [template]
+          properties:
+            template:
+              type: string
+              enum: [standard, lean, research_heavy]
+              x-open-enum: false
+              description: One of the three templates (FR-SWM-001).
+            entries:
+              type: array
+              items:
+                type: object
+                description: A Can do / Agent pair (FR-SWM-002).
+                required: [role, agent]
+                properties:
+                  role:
+                    type: string
+                    x-kroker-content-class: D
+                    description: Can do - the role the entry covers.
+                  agent:
+                    type: string
+                    x-kroker-content-class: D
+                    description: The agent, by its id.
+              description: Can do / Agent pairs (FR-SWM-002).
+          description: The roster.
+        bounds:
+          type: object
+          required: [budget_usd, max_claims, wall_clock_h]
+          properties:
+            budget_usd:
+              type: integer
+              enum: [20, 40, 80]
+              x-open-enum: false
+              description: The spending bound, in dollars (FR-SWM-001).
+            max_claims:
+              type: integer
+              enum: [20, 30, 60]
+              x-open-enum: false
+              description: The claims bound.
+            wall_clock_h:
+              type: integer
+              enum: [2, 4, 8]
+              x-open-enum: false
+              description: The wall-clock bound, in hours.
+          description: The swarm's three bounds (FR-SWM-001).
+        join:
+          type: string
+          enum: [internal_only, also_connected_agents]
+          x-open-enum: false
+          description: Who may join (FR-SWM-001; AS-EXIT4-01).
+  properties:
+    mode:
+      $ref: 'SwarmMode.yaml#/SwarmMode'

@@ -1,0 +1,6 @@
+# The swarm mode's one literal (D8, D10, D11; Part G (H)): a union branch's `mode`, and a swarm member's own, name this
+# schema by $ref - the spelling every branch and member takes from one helper.
+SwarmMode:
+  type: string
+  const: swarm
+  description: The swarm mode - core's RunMode narrowed to its one literal (Part G (H)).

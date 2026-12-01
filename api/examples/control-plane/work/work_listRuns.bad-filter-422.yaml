@@ -1,0 +1,7 @@
+summary: A filter outside its enum
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: The mode, the source or the outcome is not one of the open set, or the cursor is malformed; ask the first page again.
+  code: validation_failed

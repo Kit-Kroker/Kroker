@@ -1,0 +1,56 @@
+summary: Exactly the Billing Linear chain runs
+description: Given runs from chat, Linear and the CLI in Billing and one Linear run in Search, when Dana selects project Billing, Source Linear and Mode Chain, then exactly the Billing Linear chain runs are listed, and the counts on every filter agree with the list (M4 exit).
+x-kroker-scenario: AS-WRK-07
+value:
+  items:
+    - id: feature-billing-linear-sync
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      mode: chain
+      source: linear
+      outcome: completed
+      external_reference: LIN-412
+      title: Sync Linear labels with stages
+      where: []
+      graph_sha: null
+      graph_name: null
+      started_by:
+        id: usr_dana_01
+        kind: person
+        display_name: Dana
+      started_at: '2026-12-01T09:12:00Z'
+      ended_at: '2026-12-01T08:40:00Z'
+      elapsed_s: 5400.0
+      cost_usd: 3.2
+      budget_usd: null
+      needs_me: false
+      waiting_on: null
+      rerun_of: null
+    - id: feature-billing-linear-webhooks
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      mode: chain
+      source: linear
+      outcome: running
+      external_reference: LIN-418
+      title: Retry Linear webhooks on a 5xx
+      where: [code]
+      graph_sha: null
+      graph_name: null
+      started_by:
+        id: usr_dana_01
+        kind: person
+        display_name: Dana
+      started_at: '2026-12-01T09:12:00Z'
+      ended_at: null
+      elapsed_s: 120.0
+      cost_usd: 0.1
+      budget_usd: null
+      needs_me: false
+      waiting_on: null
+      rerun_of: null
+  next_cursor: null

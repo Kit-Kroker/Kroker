@@ -1,0 +1,53 @@
+# What every start carries, whichever mode (D10): a UNION by the same mark as the card - a oneOf of two branches
+# each declaring mode alone, the members ChainStartRequest or SwarmStartRequest fixing it in their own part (Part G (G), (H)).
+# source is optional - absent means console (F-T50-5); rerun_of names a run by the card's id row (CR-01, CR-08).
+StartRunRequest:
+  type: object
+  description: 'The fields every start shares, chain or swarm (D10) - a union by mode: the shared seven and the mode''s branch.'
+  required: [project, mode, goal]
+  x-kroker-mode-fields: true
+  oneOf:
+    - type: object
+      required: [mode]
+      properties:
+        mode:
+          $ref: 'ChainMode.yaml#/ChainMode'
+    - type: object
+      required: [mode]
+      properties:
+        mode:
+          $ref: 'SwarmMode.yaml#/SwarmMode'
+  properties:
+    project:
+      $ref: '../core/core.yaml#/ProjectRef/properties/id'
+      description: The run's project, by its prj_ id - the shared ProjectRef's id row by $ref, never retyped.
+    mode:
+      $ref: '../core/core.yaml#/RunMode'
+      description: chain or swarm - the union's discriminator.
+    goal:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      minLength: 1
+      pattern: '\S'
+      description: What should the factory build? (FR-WRK-010) - free text or an issue link; required and never blank (AS-WRK-02).
+    title:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      minLength: 1
+      pattern: '\S'
+      description: The work item's title; optional - absent, the server derives it from the goal's first line.
+    source:
+      type: string
+      enum: [console, chat, cli, linear, github, slack, sentry, agent, benchmark, automation]
+      x-open-enum: true
+      description: The caller's own surface (FR-WRK-002); absent means console (F-T50-5).
+    external_reference:
+      type: string
+      x-kroker-content-class: D
+      description: The integration's own reference, when the start came from one.
+    rerun_of:
+      $ref: 'RunCard.yaml#/RunCard/properties/id'
+      nullable: true
+      description: The run this start re-runs, by its id (FR-WRK-001; CR-08); optional, null on the wire for a first run.

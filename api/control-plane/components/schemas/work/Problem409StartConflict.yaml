@@ -1,0 +1,14 @@
+# The 409 of the start, one code: the Idempotency-Key was replayed with a different body (idempotency_mismatch;
+# FR-WRK-013). The same key with the same body answers 200 with the same run.
+Problem409StartConflict:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          enum: [idempotency_mismatch]
+          x-open-enum: true

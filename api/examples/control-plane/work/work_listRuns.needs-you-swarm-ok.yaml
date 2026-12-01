@@ -1,0 +1,66 @@
+summary: Only the swarms with a decision for Dana
+description: Given Work, when Dana picks Mode Swarm and filter Needs you, then only swarms with a decision for Dana are shown, and each filter shows its count - the counters resource carries the counts.
+x-kroker-scenario: AS-WRK-04
+value:
+  items:
+    - id: feature-billing-sweeps
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      mode: swarm
+      source: console
+      outcome: running
+      external_reference: null
+      title: Sweep the billing cron jobs
+      where: []
+      graph_sha: null
+      graph_name: null
+      started_by:
+        id: usr_dana_01
+        kind: person
+        display_name: Dana
+      started_at: '2026-12-01T09:12:00Z'
+      ended_at: null
+      elapsed_s: 1840.5
+      cost_usd: null
+      budget_usd: null
+      needs_me: true
+      waiting_on: Dana
+      rerun_of: null
+      criteria_verified: 1
+      criteria_total: 3
+      claims_used: 2
+      claims_max: 20
+      agents_active: 2
+    - id: feature-billing-invites
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      mode: swarm
+      source: chat
+      outcome: running
+      external_reference: null
+      title: Invite the beta testers by e-mail
+      where: []
+      graph_sha: null
+      graph_name: null
+      started_by:
+        id: usr_dana_01
+        kind: person
+        display_name: Dana
+      started_at: '2026-12-01T09:12:00Z'
+      ended_at: null
+      elapsed_s: 1840.5
+      cost_usd: null
+      budget_usd: null
+      needs_me: true
+      waiting_on: Dana
+      rerun_of: null
+      criteria_verified: 0
+      criteria_total: 2
+      claims_used: 2
+      claims_max: 20
+      agents_active: 2
+  next_cursor: null

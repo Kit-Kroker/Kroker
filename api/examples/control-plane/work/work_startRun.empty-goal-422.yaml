@@ -1,0 +1,9 @@
+summary: An empty What should the factory build?
+description: Given New work item with an empty What should the factory build?, when Dana presses Queue run, then nothing starts and the field reads Describe the work to queue it.
+x-kroker-scenario: AS-WRK-02
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: 'Describe the work to queue it: the goal is required and never blank.'
+  code: validation_failed

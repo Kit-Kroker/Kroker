@@ -1,0 +1,44 @@
+# A chain's start (FR-WRK-010, FR-WRK-011): the shared fields and the chain's own - the pipeline, the spending limit
+# and the gate policies carried for this run alone (FR-WRK-014, conditional: F-T50-6).
+ChainStartRequest:
+  description: The shared start fields and a chain's own.
+  allOf:
+    - $ref: 'StartRunRequest.yaml#/StartRunRequest'
+    - type: object
+      properties:
+        pipeline:
+          type: string
+          enum: [triage, default, default-research, seeded]
+          x-open-enum: true
+          description: triage (Let Kroker pick - the default), default (Standard), default-research (Research first), seeded (Code only).
+        budget_usd:
+          type: [number, 'null']
+          description: The spending limit - null for no limit, else $10 or $20 (FR-WRK-011); the budget gate's pauses are its own (T011).
+        gate_overrides:
+          type: array
+          items:
+            type: object
+            description: 'One gate''s policy for this run only - FR-WRK-014 is conditional on Q1: carried, no behaviour promised beyond this run (F-T50-6).'
+            required: [gate, policy, deciding_role]
+            properties:
+              gate:
+                type: string
+                x-kroker-content-class: D
+                description: The gate's name.
+              policy:
+                type: string
+                enum: [always_asks, asks_if_unsure, does_not_stop]
+                x-open-enum: false
+                description: The policy applied to this run only (FR-WRK-014).
+              threshold_pct:
+                type: number
+                description: The threshold a policy asks at.
+              deciding_role:
+                type: string
+                enum: [owner, tech_lead, product_owner, developer, designer, qa, viewer]
+                x-open-enum: true
+                description: The role that decides at the gate.
+          description: 'Gate policies for this run only (FR-WRK-014, conditional: F-T50-6).'
+  properties:
+    mode:
+      $ref: 'ChainMode.yaml#/ChainMode'

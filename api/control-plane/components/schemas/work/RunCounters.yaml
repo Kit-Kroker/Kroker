@@ -1,0 +1,134 @@
+# The counters of GET /runs/counters (D9): FR-WRK-003's four filters each with its count, the outcomes, the modes,
+# the sources present, and the Board's six columns in FR-WRK-004's order - computed over the scope, never paged (FR-WRK-008).
+RunCounters:
+  type: object
+  description: The Work filters' counts, computed over the scope and never paged (FR-WRK-003, FR-WRK-004, FR-WRK-008).
+  required: [all, needs_me, in_progress, closed, by_outcome, by_mode, by_source, board]
+  properties:
+    all:
+      type: integer
+      minimum: 0
+      description: Every run in the scope.
+    needs_me:
+      type: integer
+      minimum: 0
+      description: The runs waiting on the caller - the sidebar's badge (FR-SH-001).
+    in_progress:
+      type: integer
+      minimum: 0
+      description: The running and the queued.
+    closed:
+      type: integer
+      minimum: 0
+      description: The completed, the failed, the rejected and the escalated.
+    by_outcome:
+      type: object
+      additionalProperties: false
+      properties:
+        running:
+          type: integer
+          minimum: 0
+          description: Runs in outcome running; absent when there are none - never 0.
+        queued:
+          type: integer
+          minimum: 0
+          description: Runs in outcome queued; absent when there are none - never 0.
+        completed:
+          type: integer
+          minimum: 0
+          description: Runs in outcome completed; absent when there are none - never 0.
+        failed:
+          type: integer
+          minimum: 0
+          description: Runs in outcome failed; absent when there are none - never 0.
+        rejected:
+          type: integer
+          minimum: 0
+          description: Runs in outcome rejected; absent when there are none - never 0.
+        escalated:
+          type: integer
+          minimum: 0
+          description: Runs in outcome escalated; absent when there are none - never 0.
+      description: A count per outcome present; a token absent is absent, never 0.
+    by_mode:
+      type: object
+      required: [chain, swarm]
+      additionalProperties: false
+      properties:
+        chain:
+          type: integer
+          minimum: 0
+          description: Chain runs.
+        swarm:
+          type: integer
+          minimum: 0
+          description: Swarm runs.
+      description: A count per mode.
+    by_source:
+      type: object
+      additionalProperties: false
+      properties:
+        console:
+          type: integer
+          minimum: 0
+          description: Runs started from console; absent when there are none.
+        chat:
+          type: integer
+          minimum: 0
+          description: Runs started from chat; absent when there are none.
+        cli:
+          type: integer
+          minimum: 0
+          description: Runs started from cli; absent when there are none.
+        linear:
+          type: integer
+          minimum: 0
+          description: Runs started from linear; absent when there are none.
+        github:
+          type: integer
+          minimum: 0
+          description: Runs started from github; absent when there are none.
+        slack:
+          type: integer
+          minimum: 0
+          description: Runs started from slack; absent when there are none.
+        sentry:
+          type: integer
+          minimum: 0
+          description: Runs started from sentry; absent when there are none.
+        agent:
+          type: integer
+          minimum: 0
+          description: Runs started from agent; absent when there are none.
+        benchmark:
+          type: integer
+          minimum: 0
+          description: Runs started from benchmark; absent when there are none.
+        automation:
+          type: integer
+          minimum: 0
+          description: Runs started from automation; absent when there are none.
+      description: A count per source present in the scope (FR-WRK-003).
+    board:
+      type: array
+      minItems: 6
+      maxItems: 6
+      items:
+        type: object
+        description: One board column's count (FR-WRK-004).
+        required: [column, count, need_you]
+        properties:
+          column:
+            type: string
+            enum: [swarms, triage, planning, building, reviewing, closed]
+            x-open-enum: false
+            description: The column; the array holds the six in FR-WRK-004's order.
+          count:
+            type: integer
+            minimum: 0
+            description: The column's runs.
+          need_you:
+            type: integer
+            minimum: 0
+            description: How many of them wait on the caller (AS-WRK-05).
+      description: The Board's six columns in FR-WRK-004's order (AS-WRK-05).

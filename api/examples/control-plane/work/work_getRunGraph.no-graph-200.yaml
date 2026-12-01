@@ -1,0 +1,11 @@
+summary: 'A legacy run with no graph: null and empty arrays'
+value:
+  run_id: feature-legacy-export
+  graph_sha: null
+  graph_name: null
+  nodes: []
+  edges: []
+  outcome_sinks: []
+  active_path: []
+  execution_closed: true
+  close_status: completed

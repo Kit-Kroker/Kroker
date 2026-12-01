@@ -1,0 +1,9 @@
+summary: A roster whose builders and reviewer share a model family
+description: Given a roster whose builders run on one family and whose reviewer runs on the same family, when Tess presses Start swarm, then it is refused naming the family.
+x-kroker-scenario: AS-SWM-01
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: 'The roster''s builders run on the anthropic model family and its reviewer on the same family; no reviewer of another family is paired. Refused naming the family: anthropic.'
+  code: roster_family_uncovered

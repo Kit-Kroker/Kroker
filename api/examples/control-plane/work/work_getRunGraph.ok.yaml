@@ -1,0 +1,83 @@
+summary: A chain run's graph, two nodes on the active path
+value:
+  run_id: feature-billing-rate-limit
+  graph_sha: '3f7a1c9e2b8d4a6f0c1e2b3a4d5f6e7a8b9c0d1e'
+  graph_name: standard
+  nodes:
+    - id: triage
+      type: stage
+      kind: stage
+      purpose: null
+      status: done
+      activations:
+        attempts: 1
+        durations_s: [412.0]
+      model:
+        configured: claude-sonnet
+        answered: claude-sonnet
+        defect_note: null
+      artifacts: [triage/brief.md]
+      ports: [brief]
+    - id: plan
+      type: stage
+      kind: stage
+      purpose: null
+      status: active
+      activations:
+        attempts: 1
+        durations_s: []
+      model:
+        configured: claude-sonnet
+        answered: gpt-5
+        defect_note: the plan answered on another model than configured
+      artifacts: []
+      ports: [plan]
+    - id: code
+      type: stage
+      kind: stage
+      purpose: null
+      status: pending
+      activations:
+        attempts: 0
+        durations_s: []
+      model:
+        configured: claude-sonnet
+        answered: claude-sonnet
+        defect_note: null
+      artifacts: []
+      ports: [diff]
+    - id: review
+      type: stage
+      kind: stage
+      purpose: null
+      status: pending
+      activations:
+        attempts: 0
+        durations_s: []
+      model:
+        configured: claude-sonnet
+        answered: claude-sonnet
+        defect_note: null
+      artifacts: []
+      ports: [verdict]
+  edges:
+    - from: triage
+      to: plan
+      kind: stage
+      traversed: true
+    - from: plan
+      to: code
+      kind: stage
+      traversed: false
+    - from: code
+      to: review
+      kind: stage
+      traversed: false
+    - from: review
+      to: code
+      kind: revise
+      traversed: false
+  outcome_sinks: [review]
+  active_path: [triage, plan]
+  execution_closed: false
+  close_status: null

@@ -1,0 +1,50 @@
+summary: The merge decision, approved - the run completed
+x-kroker-scenario: AS-EXIT1-06
+value:
+  items:
+    - id: dec_01j8k2m3n4.clarify
+      version: 1
+      kind: clarify
+      label: Question
+      run_id: run_01j8k2m3n4
+      project:
+        id: prj_billing_01
+        name: Billing
+        colour: '#4C6FFF'
+      work_item: null
+      routed_role: product_owner
+      waiting_on:
+        - id: usr_pat_01
+          kind: person
+          display_name: Pat
+      title: Which identity provider does Billing use?
+      lead: The clarify step has a question only a person can answer.
+      facts:
+        - zone: system
+          text: 'Question: which OIDC issuer should the development environment use?'
+        - zone: system
+          text: 'Why it matters: the session cookie''s issuer check fails without it.'
+        - zone: system
+          text: 'What Kroker found: no issuer in the project''s settings or the repository''s .env.example.'
+      answers:
+        - id: send_answer
+          label: Send answer
+          requires_text: true
+      chat: cht_clarify
+      also_sent_to: []
+      technical:
+        type: decision.opened
+        run: run_01j8k2m3n4
+        node: clarify
+        schema: EventHintDecisionOpened
+        raw:
+          sequence: 14
+          project_id: prj_billing_01
+          run_id: run_01j8k2m3n4
+          decision_id: dec_01j8k2m3n4.clarify
+        policy_text: 'Who decides: clarify maps to product_owner (the binding default - P7-OQ-4).'
+      state: open
+      opened_at: '2026-11-30T09:12:00Z'
+      no_answer_deadline: null
+      answered: null
+  next_cursor: null

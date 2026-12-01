@@ -1,0 +1,6 @@
+# The chain mode's one literal (D8, D10, D11; Part G (H)): a union branch's `mode`, and a chain member's own, name this
+# schema by $ref - H14 refuses the literal restated inline, the lint's mode-union a const beside core's RunMode; named here, it passes both.
+ChainMode:
+  type: string
+  const: chain
+  description: The chain mode - core's RunMode narrowed to its one literal (Part G (H)).

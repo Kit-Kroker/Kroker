@@ -1,9 +1,447 @@
-# work — path items are written in phase 5.
-/runs: {}
-/runs/counters: {}
-/runs/{run_id}: {}
-/runs/{run_id}/graph: {}
-/runs/{run_id}/decisions: {}
+# work - path items (tag `work`; T050, T051). The root `$ref`s each path item of this file, so its keys are the
+# root's ten and nothing else. T050's five hold six operations - `/runs` two; the five after them are T051's, left the
+# empty mappings the stub committed. Every response with content is spelled here and names its example files under
+# api/examples/control-plane/work/. A problem response `$ref`s the shared `Problem` schema through a schema of this
+# domain whose `code` is an open enum of that response's codes; the start's 422 is one status whose body is two alternatives.
+/runs:
+  get:
+    operationId: work_listRuns
+    summary: List runs - the Work board, table and filters (FR-WRK-003, FR-WRK-008)
+    tags: [work]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    x-kroker-parity: [GET /runs, GET /fleet/summary]
+    parameters:
+      - name: project
+        in: query
+        required: false
+        description: Only this project's runs, by its id - the project switcher's filter (D8); absent, every project the caller is a member of.
+        schema:
+          type: string
+          pattern: '^prj_'
+      - name: mode
+        in: query
+        required: false
+        description: Only this mode - All modes, Chain or Swarm (FR-WRK-003).
+        schema:
+          $ref: '../components/schemas/core/core.yaml#/RunMode'
+      - name: source
+        in: query
+        required: false
+        description: Only runs started from this source (FR-WRK-002).
+        schema:
+          type: string
+          enum: [console, chat, cli, linear, github, slack, sentry, agent, benchmark, automation]
+          x-open-enum: true
+          description: A source of FR-WRK-002's open set.
+      - name: outcome
+        in: query
+        required: false
+        description: Only runs in this outcome (FR-WRK-005).
+        schema:
+          type: string
+          enum: [running, queued, completed, failed, rejected, escalated]
+          x-open-enum: true
+          description: An outcome of FR-WRK-005's open set.
+      - name: needs_me
+        in: query
+        required: false
+        description: Only the runs a decision waits for the caller on - Needs you (FR-WRK-003; AS-WRK-04).
+        schema:
+          type: boolean
+      - name: cursor
+        in: query
+        required: false
+        description: The cursor the previous page returned; omit it for the first page (CONVENTIONS, lists).
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: limit
+        in: query
+        required: false
+        description: The page size to ask for; the server's default applies when omitted.
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: A cursor page of run cards, each with its mode chip, source, external reference, run id, title, outcome and where (FR-WRK-003); the Board and the Table are the client's renderings of this one list.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/work/RunList.yaml#/RunList'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/work/work_listRuns.ok.yaml'
+              needs-you-swarm-ok:
+                $ref: '../../examples/control-plane/work/work_listRuns.needs-you-swarm-ok.yaml'
+              table-ok:
+                $ref: '../../examples/control-plane/work/work_listRuns.table-ok.yaml'
+              billing-linear-chain-ok:
+                $ref: '../../examples/control-plane/work/work_listRuns.billing-linear-chain-ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/work/work_listRuns.unauthenticated-401.yaml'
+      '404':
+        description: Not found - the project asked for is not one of the caller's, or none has that id (F-T48-10).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              unknown-id:
+                $ref: '../../examples/control-plane/work/work_listRuns.project-not-found-404.yaml'
+      '422':
+        description: Semantically invalid - a malformed cursor, or a mode, a source or an outcome outside its enum (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              bad-filter:
+                $ref: '../../examples/control-plane/work/work_listRuns.bad-filter-422.yaml'
+  post:
+    operationId: work_startRun
+    summary: Start a run - a chain or a swarm (FR-WRK-010, FR-WRK-012)
+    tags: [work]
+    x-kroker-permission: work.start
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    x-kroker-principal: person
+    x-kroker-starts-work: true
+    x-kroker-parity: POST /runs
+    parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with a different body, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: '../components/schemas/work/ChainStartRequest.yaml#/ChainStartRequest'
+              - $ref: '../components/schemas/work/SwarmStartRequest.yaml#/SwarmStartRequest'
+            discriminator:
+              propertyName: mode
+              mapping:
+                chain: '../components/schemas/work/ChainStartRequest.yaml#/ChainStartRequest'
+                swarm: '../components/schemas/work/SwarmStartRequest.yaml#/SwarmStartRequest'
+    responses:
+      '200':
+        description: The run whole, in its mode's shape (D11) - queued or running, and in Work right away (FR-WRK-011; F-T50-8). A replayed key with the same body answers the same run.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/work/Run.yaml#/Run'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/work/work_startRun.ok.yaml'
+              chat-ok:
+                $ref: '../../examples/control-plane/work/work_startRun.chat-ok.yaml'
+              swarm-ok:
+                $ref: '../../examples/control-plane/work/work_startRun.swarm-ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/work/work_startRun.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - an agent principal (not_a_person), an automation running as a person who holds the permission (automation_context), a role the oracle denies (scope_missing), or a cookie write without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem403StartForbidden.yaml#/Problem403StartForbidden'
+            examples:
+              not-a-person:
+                $ref: '../../examples/control-plane/work/work_startRun.not-a-person-403.yaml'
+              automation-context:
+                $ref: '../../examples/control-plane/work/work_startRun.automation-context-403.yaml'
+              scope-missing:
+                $ref: '../../examples/control-plane/work/work_startRun.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/work/work_startRun.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - a project the caller may not see, or a re-run naming a run nobody started.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              unknown-id:
+                $ref: '../../examples/control-plane/work/work_startRun.project-not-found-404.yaml'
+      '409':
+        description: Conflict - the Idempotency-Key was replayed with a different body (idempotency_mismatch; FR-WRK-013).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem409StartConflict.yaml#/Problem409StartConflict'
+            examples:
+              idempotency-mismatch:
+                $ref: '../../examples/control-plane/work/work_startRun.idempotency-mismatch-409.yaml'
+      '422':
+        description: 'Unprocessable - twice over, as two alternatives of the body: its malformed shape (validation_failed - a blank goal, AS-WRK-02) or its refused roster (roster_family_uncovered, naming the family - FR-SWM-003, AS-SWM-01).'
+        content:
+          application/problem+json:
+            schema:
+              oneOf:
+                - $ref: '../components/schemas/work/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+                - $ref: '../components/schemas/work/Problem422RosterRefused.yaml#/Problem422RosterRefused'
+            examples:
+              empty-goal:
+                $ref: '../../examples/control-plane/work/work_startRun.empty-goal-422.yaml'
+              roster-family-uncovered:
+                $ref: '../../examples/control-plane/work/work_startRun.roster-family-uncovered-422.yaml'
+/runs/counters:
+  get:
+    operationId: work_getRunCounters
+    summary: The Work filters' counts and the Board's column counts (FR-WRK-003, FR-WRK-004)
+    tags: [work]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: project
+        in: query
+        required: false
+        description: Only this project's runs, by its id - the project switcher's filter (D8); absent, every project the caller is a member of.
+        schema:
+          type: string
+          pattern: '^prj_'
+    responses:
+      '200':
+        description: The counters over the scope - FR-WRK-003's four filters, the outcomes, the modes, the sources present and the Board's six columns (FR-WRK-004); computed, never paged (FR-WRK-008).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/work/RunCounters.yaml#/RunCounters'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/work/work_getRunCounters.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/work/work_getRunCounters.unauthenticated-401.yaml'
+      '404':
+        description: Not found - the project asked for is not one of the caller's, or none has that id.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              unknown-id:
+                $ref: '../../examples/control-plane/work/work_getRunCounters.project-not-found-404.yaml'
+      '422':
+        description: Semantically invalid - a project id outside its pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              malformed-project:
+                $ref: '../../examples/control-plane/work/work_getRunCounters.malformed-project-422.yaml'
+/runs/{run_id}:
+  get:
+    operationId: work_getRun
+    summary: Get a run - a chain or a swarm, in its mode's shape (FR-WRK-005, FR-RUN-001)
+    tags: [work]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    x-kroker-parity: GET /runs/{run_id}
+    parameters:
+      - name: run_id
+        in: path
+        required: true
+        description: The run's id - the card's own row by $ref, never retyped (D11; F-T50-1).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+    responses:
+      '200':
+        description: 'The run whole in its mode''s shape (D11): a chain''s own fields or a swarm''s; shown once per mode - the second names the response by its token.'
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/work/Run.yaml#/Run'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/work/work_getRun.ok.yaml'
+              swarm:
+                $ref: '../../examples/control-plane/work/work_getRun.swarm-200.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/work/work_getRun.unauthenticated-401.yaml'
+      '404':
+        description: Not found - an unknown run, or one in a project the caller may not see (F-T48-10).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              unknown-id:
+                $ref: '../../examples/control-plane/work/work_getRun.unknown-id-404.yaml'
+      '422':
+        description: Semantically invalid - a run id outside the card's pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              malformed-id:
+                $ref: '../../examples/control-plane/work/work_getRun.malformed-id-422.yaml'
+/runs/{run_id}/graph:
+  get:
+    operationId: work_getRunGraph
+    summary: A run's graph and its state (FR-RUN-001, FR-RUN-002)
+    tags: [work]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    x-kroker-parity: ['GET /runs/{run_id}/graph', 'GET /runs/{run_id}/graph_state']
+    parameters:
+      - name: run_id
+        in: path
+        required: true
+        description: The run's id - the card's own row by $ref, never retyped (D11; F-T50-1).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+    responses:
+      '200':
+        description: The graph and its state in one resource (D12); a run with no graph is a 200 whose graph_sha is null and whose arrays are empty (F-T50-10).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/work/RunGraph.yaml#/RunGraph'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/work/work_getRunGraph.ok.yaml'
+              no-graph:
+                $ref: '../../examples/control-plane/work/work_getRunGraph.no-graph-200.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/work/work_getRunGraph.unauthenticated-401.yaml'
+      '404':
+        description: Not found - an unknown run, or one in a project the caller may not see.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              unknown-id:
+                $ref: '../../examples/control-plane/work/work_getRunGraph.unknown-id-404.yaml'
+      '422':
+        description: Semantically invalid - a run id outside the card's pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              malformed-id:
+                $ref: '../../examples/control-plane/work/work_getRunGraph.malformed-id-422.yaml'
+/runs/{run_id}/decisions:
+  get:
+    operationId: work_listRunDecisions
+    summary: A run's decisions - the decisions domain's own records (FR-DEC-008)
+    tags: [work]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: run_id
+        in: path
+        required: true
+        description: The run's id - the card's own row by $ref, never retyped (D11; F-T50-1).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+      - name: cursor
+        in: query
+        required: false
+        description: The cursor the previous page returned; omit it for the first page (CONVENTIONS, lists).
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: limit
+        in: query
+        required: false
+        description: The page size to ask for; the server's default applies when omitted.
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: A cursor page of the run's decisions, each the decisions domain's Decision (F-T50-11); the order is the server's, no ordering promised.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/work/RunDecisionList.yaml#/RunDecisionList'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/work/work_listRunDecisions.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/work/work_listRunDecisions.unauthenticated-401.yaml'
+      '404':
+        description: Not found - an unknown run, or one in a project the caller may not see.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              unknown-id:
+                $ref: '../../examples/control-plane/work/work_listRunDecisions.unknown-id-404.yaml'
+      '422':
+        description: Semantically invalid - a run id outside the card's pattern, or a malformed cursor (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              bad-cursor:
+                $ref: '../../examples/control-plane/work/work_listRunDecisions.bad-cursor-422.yaml'
 /runs/{run_id}/steer: {}
 /runs/{run_id}/cancel: {}
 /runs/{run_id}/tasks/{task_id}/pull: {}

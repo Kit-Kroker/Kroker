@@ -1,0 +1,40 @@
+summary: 'Twenty-three runs: the four filters, and the Board''s six columns with their need-you counts'
+description: Given the Board view, when it renders, then the first column is Swarms, then Triage, Planning, Building, Reviewing, Closed; each header shows its count and how many need you.
+x-kroker-scenario: AS-WRK-05
+value:
+  all: 23
+  needs_me: 2
+  in_progress: 9
+  closed: 14
+  by_outcome:
+    running: 6
+    queued: 3
+    completed: 12
+    failed: 2
+  by_mode:
+    chain: 18
+    swarm: 5
+  by_source:
+    console: 9
+    chat: 5
+    linear: 6
+    cli: 3
+  board:
+    - column: swarms
+      count: 5
+      need_you: 2
+    - column: triage
+      count: 1
+      need_you: 0
+    - column: planning
+      count: 2
+      need_you: 0
+    - column: building
+      count: 5
+      need_you: 0
+    - column: reviewing
+      count: 1
+      need_you: 0
+    - column: closed
+      count: 14
+      need_you: 0

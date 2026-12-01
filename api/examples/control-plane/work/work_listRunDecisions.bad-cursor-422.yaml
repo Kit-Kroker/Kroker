@@ -1,0 +1,7 @@
+summary: A cursor the server did not issue
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: The cursor is malformed; ask the first page again.
+  code: validation_failed

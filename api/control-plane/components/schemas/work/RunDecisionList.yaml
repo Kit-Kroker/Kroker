@@ -1,0 +1,14 @@
+# The list of GET /runs/{run_id}/decisions (D13): a cursor page of the decisions domain's own Decision (F-T50-11).
+RunDecisionList:
+  type: object
+  description: A cursor page of a run's decisions (FR-DEC-008).
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '../decisions/Decision.yaml#/Decision'
+      description: The run's decisions, oldest first - the server's order; no ordering is promised.
+    next_cursor:
+      $ref: '../core/core.yaml#/PageInfo/properties/next_cursor'
+      description: Opaque; null on the last page.

@@ -1,0 +1,11 @@
+# A run whole, in its mode's shape (D11): a chain or a swarm, discriminated by mode - the start's 200 and the get's.
+Run:
+  description: 'A run whole: a chain or a swarm, discriminated by mode (D11).'
+  oneOf:
+    - $ref: 'ChainRun.yaml#/ChainRun'
+    - $ref: 'SwarmRun.yaml#/SwarmRun'
+  discriminator:
+    propertyName: mode
+    mapping:
+      chain: 'ChainRun.yaml#/ChainRun'
+      swarm: 'SwarmRun.yaml#/SwarmRun'

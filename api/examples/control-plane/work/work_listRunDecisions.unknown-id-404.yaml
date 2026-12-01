@@ -1,0 +1,7 @@
+summary: A project or a run nobody may see
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: No run has this id, or the caller may not see the project it belongs to.
+  code: not_found

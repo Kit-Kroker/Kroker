@@ -1,0 +1,138 @@
+# The list's projection of a run (D8; FR-WRK-003, FR-WRK-008): what a card shows - never the run whole, which
+# the get answers (D11). The run's id is today's workflow id, never a second id (CR-01; F-T50-1); every path
+# parameter and a re-run name this row by $ref. cost_usd null is unpriced, never 0 (FR-WRK-006). A UNION by mode (Part G
+# (G), (H)): the nineteen shared properties here, the five swarm counters in the swarm's branch alone - a chain card holds none.
+RunCard:
+  type: object
+  description: 'A run as the Work list shows it (FR-WRK-003): the projection, not the run whole - a union by mode, the shared nineteen and the mode''s branch.'
+  required:
+    - id
+    - project
+    - mode
+    - source
+    - outcome
+    - external_reference
+    - title
+    - where
+    - graph_sha
+    - graph_name
+    - started_by
+    - started_at
+    - ended_at
+    - elapsed_s
+    - cost_usd
+    - budget_usd
+    - needs_me
+    - waiting_on
+    - rerun_of
+  x-kroker-mode-fields: true
+  oneOf:
+    - type: object
+      required: [mode]
+      properties:
+        mode:
+          $ref: 'ChainMode.yaml#/ChainMode'
+    - type: object
+      required: [mode, criteria_verified, criteria_total, claims_used, claims_max, agents_active]
+      properties:
+        mode:
+          $ref: 'SwarmMode.yaml#/SwarmMode'
+        criteria_verified:
+          type: integer
+          minimum: 0
+          description: A swarm's verified criteria (FR-SWM-037).
+        criteria_total:
+          type: integer
+          minimum: 0
+          description: A swarm's criteria count (FR-SWM-037).
+        claims_used:
+          type: integer
+          minimum: 0
+          description: A swarm's claims taken (FR-SWM-037).
+        claims_max:
+          type: integer
+          minimum: 0
+          description: A swarm's claims bound (FR-SWM-037).
+        agents_active:
+          type: integer
+          minimum: 0
+          description: A swarm's active agents (FR-SWM-037).
+  properties:
+    id:
+      type: string
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: The run's id - today's workflow id, never a second id (CR-01; F-T50-1); typed once, named by $ref everywhere else.
+    project:
+      $ref: '../core/core.yaml#/ProjectRef'
+      description: The run's project.
+    mode:
+      $ref: '../core/core.yaml#/RunMode'
+      description: 'How the run executes: a chain or a swarm.'
+    source:
+      type: string
+      enum: [console, chat, cli, linear, github, slack, sentry, agent, benchmark, automation]
+      x-open-enum: true
+      description: Where the run was started - FR-WRK-002's open set, snake_cased.
+    outcome:
+      type: string
+      enum: [running, queued, completed, failed, rejected, escalated]
+      x-open-enum: true
+      description: FR-WRK-005's open set; always set - running and queued are outcomes.
+    external_reference:
+      type: [string, 'null']
+      x-kroker-content-class: D
+      description: The integration's own reference - a tracker issue, an error event, a chat thread; null where there is none (FR-WRK-002).
+    title:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      minLength: 1
+      pattern: '\S'
+      description: The work item's title; absent at the start, the server derives it from the goal's first line.
+    where:
+      type: array
+      items:
+        type: string
+        x-kroker-content-class: D
+        description: A current node id, or the result string.
+      description: 'The current node ids, or the result string (FR-WRK-005: Where / reason); empty when final.'
+    graph_sha:
+      pattern: '^[0-9a-f]{40}$'
+      description: The pinned graph's digest (E-77); null for a run with no graph - a legacy run.
+      type: [string, 'null']
+    graph_name:
+      type: [string, 'null']
+      x-kroker-content-class: D
+      description: A shipped graph name when the digest matches one; null otherwise.
+    started_by:
+      $ref: '../core/core.yaml#/Principal'
+      description: The starting principal (FR-WRK-002).
+    started_at:
+      type: string
+      format: date-time
+      description: When the run started.
+    ended_at:
+      type: [string, 'null']
+      format: date-time
+      description: When it ended; null while it runs.
+    elapsed_s:
+      type: number
+      description: Seconds since the start, or the run's length when final.
+    cost_usd:
+      type: [number, 'null']
+      description: The run's cost so far; null is unpriced - never 0 (FR-WRK-006).
+    budget_usd:
+      type: [number, 'null']
+      description: The spending limit; null for no limit (FR-WRK-011).
+    needs_me:
+      type: boolean
+      description: 'A decision waits for the caller (FR-WRK-003: Needs you).'
+    waiting_on:
+      type: [string, 'null']
+      x-kroker-content-class: D
+      description: The waiting decision's or holder's name (FR-RUN-001, FR-SWM-037); null when nothing waits.
+    rerun_of:
+      anyOf:
+        - $ref: '#/RunCard/properties/id'
+        - type: 'null'
+      description: The run this one re-runs, by its id (FR-WRK-001; CR-01); null for a first run.

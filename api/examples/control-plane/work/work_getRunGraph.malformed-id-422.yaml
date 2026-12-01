@@ -1,0 +1,7 @@
+summary: A run id that is not an id
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: 'The id must match the card''s pattern: letters, digits, underscores or dashes.'
+  code: validation_failed

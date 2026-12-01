@@ -1,0 +1,80 @@
+summary: 'Tess starts a swarm: a goal, three criteria, the standard roster and its bounds'
+description: Given New work item, when Tess picks Swarm, writes a goal and three criteria, keeps the standard roster and its bounds, and allows also people's connected agents to join, then the swarm starts and shows in Work.
+x-kroker-scenario: AS-EXIT4-01
+value:
+  id: feature-search-dark-launch
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  mode: swarm
+  source: console
+  outcome: running
+  external_reference: null
+  title: Launch dark mode behind a flag
+  where: []
+  graph_sha: null
+  graph_name: null
+  started_by:
+    id: usr_dana_01
+    kind: person
+    display_name: Dana
+  started_at: '2026-12-01T09:12:00Z'
+  ended_at: null
+  elapsed_s: 2400.0
+  cost_usd: 4.75
+  budget_usd: null
+  needs_me: false
+  waiting_on: null
+  rerun_of: null
+  criteria_verified: 1
+  criteria_total: 3
+  claims_used: 2
+  claims_max: 20
+  agents_active: 2
+  state: running
+  progress:
+    done: 1
+    total: 6
+  criteria:
+    - text: Every public endpoint answers within 200 ms at the p95
+      agent_says: working
+      verification: not_verified
+    - text: The rate limit is documented in the OpenAPI file
+      agent_says: done
+      verification: verified_by_kroker
+    - text: The load test holds 500 requests a second
+      agent_says: null
+      verification: not_verified
+  roster:
+    - session_id: sess_01j8k3a001
+      agent: agt_builder_01
+      kind: internal
+      harness: opencode
+      role: builder
+      locked: false
+      family: anthropic
+      model: claude-sonnet
+      active: true
+      claim: the load test
+      spend_usd: 1.25
+    - session_id: sess_01j8k3a002
+      agent: agt_reviewer_01
+      kind: internal
+      harness: claude
+      role: reviewer
+      locked: false
+      family: openai
+      model: gpt-5
+      active: true
+      claim: null
+      spend_usd: null
+  bounds:
+    budget_usd: 20
+    budget_used_usd: 3.5
+    max_claims: 20
+    claims_used: 2
+    wall_clock_h: 2
+    wall_clock_used_h: 0.4
+  rejection: null
+  merge: null

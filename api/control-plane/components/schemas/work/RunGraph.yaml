@@ -1,0 +1,144 @@
+# A run's graph and its state in one resource (D12; FR-RUN-001, FR-RUN-002): two routes of today carried by one
+# operation (F-T50-10). A run with no graph is a 200 whose graph_sha is null and whose arrays are empty.
+RunGraph:
+  type: object
+  description: A run's graph and its state in one resource.
+  required:
+    - run_id
+    - graph_sha
+    - graph_name
+    - nodes
+    - edges
+    - outcome_sinks
+    - active_path
+    - execution_closed
+    - close_status
+  properties:
+    run_id:
+      $ref: 'RunCard.yaml#/RunCard/properties/id'
+      description: The run, by its id - the card's row.
+    graph_sha:
+      pattern: '^[0-9a-f]{40}$'
+      description: The pinned graph's digest (E-77); null for a run with no graph - a legacy run.
+      type: [string, 'null']
+    graph_name:
+      type: [string, 'null']
+      x-kroker-content-class: D
+      description: A shipped graph name when the digest matches one; null otherwise.
+    nodes:
+      type: array
+      items:
+        type: object
+        required: [id, type, kind, status, activations, model, artifacts, ports]
+        description: One node of the graph and its state.
+        properties:
+          id:
+            type: string
+            pattern: '^[A-Za-z0-9_.-]+$'
+            description: The node's id.
+          type:
+            type: string
+            x-kroker-content-class: D
+            description: The node's type.
+          kind:
+            type: string
+            x-kroker-content-class: D
+            description: The node's kind.
+          purpose:
+            type: [string, 'null']
+            x-kroker-content-class: D
+            description: What the node is for; null when it declares none.
+          status:
+            type: string
+            enum: [pending, active, done, blocked, failed, skipped]
+            x-open-enum: false
+            description: The frozen DotState's six (F-T50-16); a client labels them in FR-RUN-001's words.
+          activations:
+            type: object
+            required: [attempts, durations_s]
+            description: The node's activations.
+            properties:
+              attempts:
+                type: integer
+                minimum: 0
+                description: How many times the node ran.
+              durations_s:
+                type: array
+                items:
+                  type: number
+                description: Each activation's seconds.
+          model:
+            type: object
+            required: [configured, answered, defect_note]
+            description: 'Model on this node: configured / answered (FR-RUN-002).'
+            properties:
+              configured:
+                type: string
+                x-kroker-content-class: D
+                description: The model configured on the node.
+              answered:
+                type: string
+                x-kroker-content-class: D
+                description: The model that answered.
+              defect_note:
+                type: [string, 'null']
+                x-kroker-content-class: D
+                description: A defect note when the answer differed from the configured model; null otherwise.
+          artifacts:
+            type: array
+            items:
+              type: string
+              x-kroker-content-class: D
+              description: An artifact, linked by reference - never embedded.
+            description: The node's artifacts, by reference.
+          ports:
+            type: array
+            items:
+              type: string
+              x-kroker-content-class: D
+              description: A port's name.
+            description: The node's ports.
+      description: The graph's nodes, each with its state.
+    edges:
+      type: array
+      items:
+        type: object
+        required: [from, to, kind, traversed]
+        description: One edge of the graph.
+        properties:
+          from:
+            type: string
+            pattern: '^[A-Za-z0-9_.-]+$'
+            description: The edge's source node.
+          to:
+            type: string
+            pattern: '^[A-Za-z0-9_.-]+$'
+            description: The edge's target node.
+          kind:
+            type: string
+            enum: [stage, revise]
+            x-open-enum: false
+            description: A stage edge, or a labelled revise edge (FR-RUN-001).
+          traversed:
+            type: boolean
+            description: Whether the run took the edge.
+      description: The graph's edges - stage edges and labelled revise edges.
+    outcome_sinks:
+      type: array
+      items:
+        type: string
+        pattern: '^[A-Za-z0-9_.-]+$'
+      description: The nodes an outcome sinks into.
+    active_path:
+      type: array
+      items:
+        type: string
+        pattern: '^[A-Za-z0-9_.-]+$'
+      description: The nodes on the active path.
+    execution_closed:
+      type: boolean
+      description: Whether the run's execution is closed.
+    close_status:
+      type: [string, 'null']
+      x-kroker-content-class: D
+      description: How the run closed; null while it runs.

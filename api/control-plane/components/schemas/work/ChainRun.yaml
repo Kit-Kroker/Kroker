@@ -1,0 +1,61 @@
+# A chain run whole (D11): the card's fields, the detail every run shares and the chain's own (FR-WRK-011).
+ChainRun:
+  description: A chain run whole.
+  allOf:
+    - $ref: 'RunCard.yaml#/RunCard'
+    - type: object
+      required:
+        [state, progress, pipeline, budget_usd, budget_threshold_usd, budget_crossings, dev_note]
+      properties:
+        state:
+          type: string
+          enum:
+            - running
+            - waiting_on_you
+            - paused_on_brain_edit
+            - at_merge_gate
+            - waiting_on_tech_lead
+            - completed
+            - merged
+            - starting
+          x-open-enum: true
+          description: 'The live state - open: a swarm''s seven of FR-SWM-030, and the engine''s own for a chain (F-T50-13).'
+        progress:
+          type: object
+          required: [done, total]
+          description: The run rail (FR-RUN-001).
+          properties:
+            done:
+              type: integer
+              minimum: 0
+              description: The nodes done.
+            total:
+              type: integer
+              minimum: 0
+              description: The nodes the graph holds.
+        waiting_decision:
+          $ref: '../core/core.yaml#/DecisionRef'
+          nullable: true
+          description: The decision the run waits on (FR-RUN-001; FR-WRK-015); null on the wire when none - omitted where a run holds none.
+        pipeline:
+          type: string
+          enum: [triage, default, default-research, seeded]
+          x-open-enum: true
+          description: The pipeline the chain runs.
+        budget_usd:
+          type: [number, 'null']
+          description: The spending limit; null for no limit.
+        budget_threshold_usd:
+          type: [number, 'null']
+          description: The threshold last crossed (FR-WRK-011); null while none is.
+        budget_crossings:
+          type: integer
+          minimum: 0
+          description: How many budget thresholds the run crossed.
+        dev_note:
+          type: [string, 'null']
+          x-kroker-content-class: D
+          description: Built from max_fix_attempts and max_tool_escalations (FR-WRK-011); null when there is none.
+  properties:
+    mode:
+      $ref: 'ChainMode.yaml#/ChainMode'

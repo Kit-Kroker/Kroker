@@ -1,0 +1,37 @@
+summary: Dana queues Research first with a $10 limit
+description: Given New work item, when Dana picks Research first, a spending limit of $10 and leaves gate tiles as read from the pipeline, and presses Queue run, then a run starts on default-research with a $10 run budget, it appears in Work at once.
+x-kroker-scenario: AS-WRK-01
+value:
+  id: feature-billing-oidc-issuer
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  mode: chain
+  source: console
+  outcome: queued
+  external_reference: null
+  title: Pin the OIDC issuer so staging sign-in works
+  where: []
+  graph_sha: null
+  graph_name: null
+  started_by:
+    id: usr_dana_01
+    kind: person
+    display_name: Dana
+  started_at: '2026-12-01T09:12:00Z'
+  ended_at: null
+  elapsed_s: 0.2
+  cost_usd: 0
+  budget_usd: 10
+  needs_me: false
+  waiting_on: null
+  rerun_of: null
+  state: starting
+  progress:
+    done: 0
+    total: 7
+  pipeline: default-research
+  budget_threshold_usd: 8
+  budget_crossings: 0
+  dev_note: null
