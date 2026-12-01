@@ -1,0 +1,7 @@
+summary: An automation running as Dana dismisses
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: An automation running as a person who holds the permission attempted it; the operation is a person's.
+  code: automation_context

@@ -1,0 +1,14 @@
+# The 409 of measure, two codes: the proposal is already applied or dismissed (proposal_closed), or the
+# Idempotency-Key was replayed with a different intent (idempotency_mismatch).
+Problem409MeasureConflict:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          enum: [proposal_closed, idempotency_mismatch]
+          x-open-enum: true

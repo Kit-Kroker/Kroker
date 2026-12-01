@@ -1,0 +1,15 @@
+# The 403 of POST /proposals/{proposal_id}/measure, two codes: the caller's role is denied the permission
+# (scope_missing - the rule named in detail), or the write came under the session cookie without a valid CSRF token
+# (csrf_rejected). Measure is not person-only: an automation with a holding role may measure.
+Problem403RoleDenied:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          enum: [scope_missing, csrf_rejected]
+          x-open-enum: true

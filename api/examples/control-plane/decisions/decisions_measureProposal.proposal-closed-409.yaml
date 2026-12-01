@@ -1,0 +1,7 @@
+summary: A proposal Tess already applied
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: The proposal is already applied or dismissed; it is closed to measurement.
+  code: proposal_closed

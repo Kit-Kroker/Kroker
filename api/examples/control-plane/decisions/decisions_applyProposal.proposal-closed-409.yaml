@@ -1,0 +1,7 @@
+summary: A proposal already dismissed
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: The proposal is already applied or dismissed; it is closed.
+  code: proposal_closed

@@ -1,18 +1,22 @@
-"""The control plane's decisions documents against the inventory and the contract's rules (T048).
+"""The control plane's decisions operations against the inventory and the contract's rules (T048,
+reconciled by T049).
 
-This file holds the reader (D11) and the rows H01 to H09 of the contract
+This file holds the reader (D11, reconciled by D13 of
+`.workspace/tmp/2026-11-30-p7-T049-contract.md`) and the rows H01 to H09 of
 `.workspace/tmp/2026-11-30-p7-T048-contract.md`, Parts B and D. It pins the path file
-`api/control-plane/paths/decisions.yaml` (three operations, on three of its eight path items)
-against the rows of section `paths/decisions.yaml` of
-`.specify/specs/027-p7-console/contracts/control-plane.md`, of which three are T048's: H01 the
-path file's keys against the root's references and the inventory's paths, and the five under
-`/proposals` holding no operation; H02 and H03 the operations against the inventory and D3; H04
-and H05 the marks and the idempotency key; H06 to H09 the 401s, the permissions and the two
-refusals of the answer. The reader loads YAML with `yaml.safe_load`, follows local `$ref`s, and
-runs no Node and no bundler. The card, the list, the request, the result and the cross-cutting
-rows, H10 to H16, are in `test_decisions_documents.py`, which takes this file's reader. H01 passes
-on today's tree and H02 to H16 fail: the path file is a stub, and its operations, schemas and
-examples are GREEN's. The refusals are qa-chaos's, in `test_decisions_chaos.py`.
+`api/control-plane/paths/decisions.yaml` (eight operations: T048's three, and T049's five under
+`/proposals`) against the rows of section `paths/decisions.yaml` of
+`.specify/specs/027-p7-console/contracts/control-plane.md`: H01 the path file's keys against the
+root's references and the inventory's paths, and the five under `/proposals` holding one operation
+each; H02 and H03 T048's operations against the inventory and D3; H04 and H05 the marks and the
+idempotency key; H06 to H09 the 401s, the permissions and the two refusals of the answer. H05, H07
+and H08 read T048's three operations, the paths not under `/proposals`. T049's rows H17 to H28 are
+in `test_decisions_proposals.py`, which takes this file's reader. The reader loads YAML with
+`yaml.safe_load`, follows local `$ref`s, and runs no Node and no bundler. The card, the list, the
+request, the result and the cross-cutting rows are in `test_decisions_documents.py`, which takes
+this file's reader. At RED the rows that open on the operations' premise (eight) fail on today's
+tree, as does H01: the path file's five proposal items are empty mappings. The refusals are
+qa-chaos's, in `test_decisions_chaos.py`.
 """
 
 import re
@@ -33,12 +37,18 @@ CORE = SCHEMAS / "core" / "core.yaml"
 SPEC = ROOT / ".specify" / "specs" / "027-p7-console"
 TASKS = SPEC / "tasks.md"
 DOMAIN = "decisions"
-COUNT = 3
+COUNT = 8
+OWN_COUNT = 3
+PROPOSAL_COUNT = 5
 SECTION_ROWS = 8
 LIST_PATH = "/decisions"
 GET_PATH = "/decisions/{decision_id}"
 ANSWER_PATH = "/decisions/{decision_id}/answer"
 PROPOSALS = "/proposals"
+PROPOSAL_PATH = "/proposals/{proposal_id}"
+MEASURE_PATH = "/proposals/{proposal_id}/measure"
+APPLY_PATH = "/proposals/{proposal_id}/apply"
+DISMISS_PATH = "/proposals/{proposal_id}/dismiss"
 PARITY = "x-kroker-parity"
 OLD_ROUTES = ("/inbox", "/runs/{run_id}/answer", "/runs/{run_id}/decide")
 MARKER = "x-kroker-content-class"
@@ -615,16 +625,16 @@ def _marks(operation: dict[str, Any], base: Path) -> set[str]:
     return marks
 
 
-# H01 — D2: the path file's keys equal the root's eight $ref targets into it (openapi.yaml:107-121)
-# and the inventory section's eight paths; none of the five under /proposals holds an operation,
-# those being T049's. The stub holds no operation today, so this row passes on it: that the three
-# T048 path items hold one is H02's premise, not this row's.
+# H01 — D2, D13: the path file's keys equal the root's eight $ref targets into it
+# (openapi.yaml:107-121) and the inventory section's eight paths; each of the five under
+# /proposals holds ONE operation, T049's (D13). Today the five are empty mappings, so this row
+# fails on them and passes at GREEN; that the three T048 path items hold one is H02's premise.
 def test_h01_the_path_file_holds_the_roots_references_and_the_inventorys_paths() -> None:
     targets = _targets(ROOT, DOMAIN)
     keys = set(load(_base(ROOT, DOMAIN)))
     rows = inventory_rows(ROOT, DOMAIN)
     inventory = {row["path"] for row in rows}
-    holding = {path for _, path, _ in operations(ROOT, DOMAIN)}
+    holding = [path for _, path, _ in operations(ROOT, DOMAIN)]
     failures: list[str] = []
     if not targets:
         failures.append("the root holds no $ref into paths/decisions.yaml")
@@ -640,22 +650,29 @@ def test_h01_the_path_file_holds_the_roots_references_and_the_inventorys_paths()
             f"the path file's keys are {sorted(keys)}, "
             f"the inventory's paths are {sorted(inventory)}"
         )
-    for path in sorted(holding):
+    for path in sorted(keys):
         if path.startswith(PROPOSALS):
-            failures.append(f"{path} holds an operation, and it is T049's, not T048's")
+            count = holding.count(path)
+            if count != 1:
+                failures.append(f"{path} holds {count} operations, and T049 holds one there")
     assert failures == []
 
 
-# H02 — D2: operations() holds three, and its (operationId, METHOD, path) set equals the inventory's
-# three rows, T048's (the paths not under /proposals), no row pinned in the file.
+# H02 — D2, D13: the operations under the paths not under /proposals are the inventory's rows of
+# T048: their count is OWN_COUNT (three), their (operationId, METHOD, path) set equals the rows'.
+# The premise is the eight of the path file; the five under /proposals are H17's, not this row's.
 def test_h02_the_operations_are_the_inventory_rows() -> None:
     found = _counted(ROOT, DOMAIN)
-    declared = {(op.get("operationId"), method, path) for method, path, op in found}
+    declared = {
+        (op.get("operationId"), method, path)
+        for method, path, op in found
+        if not path.startswith(PROPOSALS)
+    }
     rows = own_rows(ROOT, DOMAIN)
     named = {(row["operation_id"], row["method"], row["path"]) for row in rows}
     failures: list[str] = []
-    if len(rows) != COUNT:
-        failures.append(f"the inventory holds {len(rows)} rows of T048, expected {COUNT}")
+    if len(rows) != OWN_COUNT:
+        failures.append(f"the inventory holds {len(rows)} rows of T048, expected {OWN_COUNT}")
     for item in sorted(declared - named, key=str):
         failures.append(f"{item} is declared, and no inventory row names it")
     for item in sorted(named - declared, key=str):
@@ -779,6 +796,8 @@ def test_h05_the_answer_takes_the_key_and_documents_a_conflict_and_no_other_does
     if not _admits(answer, "409", "idempotency_mismatch", ROOT, DOMAIN):
         failures.append("the answer's 409 admits no idempotency_mismatch")
     for method, path, op in found:
+        if path.startswith(PROPOSALS):
+            continue
         if (method, path) == ("POST", ANSWER_PATH):
             continue
         label = f"{method} {path}"
@@ -810,6 +829,8 @@ def test_h07_each_permission_is_its_inventory_rows_and_an_oracle_key() -> None:
     oracle = oracle_names(ROOT)
     failures: list[str] = []
     for method, path, op in found:
+        if path.startswith(PROPOSALS):
+            continue
         label = f"{method} {path}"
         row = rows.get((method, path))
         if row is None:
@@ -844,6 +865,8 @@ def test_h08_the_answer_refuses_four_ways_and_no_other_operation_refuses() -> No
         if not _open_enum(code):
             failures.append("the answer's 403 code is not an open enum (an enum, x-open-enum true)")
     for method, path, op in found:
+        if path.startswith(PROPOSALS):
+            continue
         if (method, path) == ("POST", ANSWER_PATH):
             continue
         if response(op, "403", ROOT, DOMAIN) is not None:

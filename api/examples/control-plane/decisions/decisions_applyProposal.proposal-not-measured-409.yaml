@@ -1,0 +1,9 @@
+summary: An apply on an unmeasured proposal
+description: Given an unmeasured proposal, when anyone tries to apply it, Apply is not offered and the operation is refused.
+x-kroker-scenario: AS-DEC-15
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: 'The proposal is not measured yet: apply is offered only for a measured proposal.'
+  code: proposal_not_measured

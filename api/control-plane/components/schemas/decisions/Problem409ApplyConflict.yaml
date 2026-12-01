@@ -1,0 +1,15 @@
+# The 409 of apply, three codes: the proposal is not measured yet - not_measured or measuring
+# (proposal_not_measured; AS-DEC-15), it is already applied or dismissed (proposal_closed), or the Idempotency-Key was
+# replayed with a different intent (idempotency_mismatch).
+Problem409ApplyConflict:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          enum: [proposal_not_measured, proposal_closed, idempotency_mismatch]
+          x-open-enum: true

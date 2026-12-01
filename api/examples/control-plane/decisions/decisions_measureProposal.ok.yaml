@@ -1,0 +1,19 @@
+summary: Dana presses Measure on benchmark
+description: Given a proposal from the retro pass, when Dana presses Measure on benchmark, its state becomes Measuring, then Measured with a verdict and before and after per metric - and nothing changed in any definition.
+x-kroker-scenario: AS-DEC-13
+value:
+  id: prp_01j8k2m3p1
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  definition_change: def_billing_oidc_issuer
+  state: measuring
+  now: The development environment names no OIDC issuer, so the session cookie's issuer check fails at sign-in.
+  proposed: Set the issuer to the company's identity provider and pin its JWKS path in the project's settings.
+  why: Sign-in failed for every developer on the staging refresh; the fix is one setting, measured before it is applied.
+  verdict: null
+  metrics: []
+  measurement_run_id: run_01j8k2m4a1
+  applied_version: null
+  dismissed_by: null

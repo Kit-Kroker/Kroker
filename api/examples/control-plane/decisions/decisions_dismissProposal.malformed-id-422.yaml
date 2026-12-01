@@ -1,0 +1,7 @@
+summary: An id that is not a proposal's address
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: 'The id must match the proposal''s pattern: prp_ followed by letters, digits, underscores or dashes.'
+  code: validation_failed

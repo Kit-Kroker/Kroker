@@ -1,0 +1,14 @@
+# The list of GET /proposals: a cursor page (CONVENTIONS, lists) of one retro pass's proposals, each whole.
+ProposalList:
+  type: object
+  description: A cursor page of a retro pass's proposals (FR-DEC-040).
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      description: The page's proposals, each the proposal whole (D9); the order is the server's.
+      items:
+        $ref: 'Proposal.yaml#/Proposal'
+    next_cursor:
+      $ref: '../core/core.yaml#/PageInfo/properties/next_cursor'
+      description: Opaque; null on the last page.

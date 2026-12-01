@@ -95,7 +95,9 @@ ProblemCode:
     install link is spent or unknown), provider_refused (the OIDC provider
     refused the sign-in). 404: capability_off, not_found. 409: decision_stale,
     card_already_confirmed, idempotency_mismatch, already_member,
-    last_company_owner. 412: stale_if_match. 422: validation_failed,
+    last_company_owner, proposal_not_measured (an apply on a proposal not yet measured),
+    proposal_closed (a measure, an apply or a dismiss on a proposal already applied or dismissed).
+    412: stale_if_match. 422: validation_failed,
     roster_family_uncovered. 429: quota_wait.
   enum:
     - validation_failed
@@ -110,6 +112,8 @@ ProblemCode:
     - idempotency_mismatch
     - already_member
     - last_company_owner
+    - proposal_not_measured
+    - proposal_closed
     - stale_if_match
     - roster_family_uncovered
     - quota_wait

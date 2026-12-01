@@ -1,8 +1,8 @@
-# decisions - path items (tag `decisions`; T048). The root `$ref`s each path item of this file, so its keys
-# are the root's eight and nothing else. Three hold one operation each - the list, the get and the answer;
-# the five under /proposals are T049's and are left empty. Every response with content is spelled here and
-# names its example files under api/examples/control-plane/decisions/. A problem response `$ref`s the shared
-# `Problem` schema through a schema of this domain whose `code` is an open enum of that response's codes.
+# decisions - path items (tag `decisions`; T048, T049). The root `$ref`s each path item of this file, so its keys
+# are the root's eight and nothing else. T048's three - the list, the get and the answer - are as T048 committed them,
+# byte for byte; T049's five under /proposals hold one operation each. Every response with content is spelled here and
+# names its example files under api/examples/control-plane/decisions/. A problem response `$ref`s the shared `Problem`
+# schema through a schema of this domain whose `code` is an open enum of that response's codes.
 /decisions:
   get:
     operationId: decisions_listDecisions
@@ -266,8 +266,383 @@
             examples:
               text-required:
                 $ref: '../../examples/control-plane/decisions/decisions_answerDecision.text-required-422.yaml'
-/proposals: {}
-/proposals/{proposal_id}: {}
-/proposals/{proposal_id}/measure: {}
-/proposals/{proposal_id}/apply: {}
-/proposals/{proposal_id}/dismiss: {}
+/proposals:
+  get:
+    operationId: decisions_listProposals
+    summary: List a retro pass's proposals
+    tags: [decisions]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: project
+        in: query
+        required: false
+        description: Only this project's proposals, by its id - the project switcher's filter (D8); absent, every project the caller is a member of.
+        schema:
+          type: string
+          pattern: '^prj_'
+      - name: cursor
+        in: query
+        required: false
+        description: The cursor the previous page returned; omit it for the first page (CONVENTIONS, lists).
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: limit
+        in: query
+        required: false
+        description: The page size to ask for; the server's default applies when omitted.
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: A cursor page of the retro pass's proposals, each whole (FR-DEC-040); the title is the client's - proposed's first line.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/decisions/ProposalList.yaml#/ProposalList'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/decisions/decisions_listProposals.ok.yaml'
+              second-page:
+                $ref: '../../examples/control-plane/decisions/decisions_listProposals.second-page.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/decisions/decisions_listProposals.unauthenticated-401.yaml'
+      '404':
+        description: Not found - the project asked for is not one of the caller's, or none has that id.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              project-not-found:
+                $ref: '../../examples/control-plane/decisions/decisions_listProposals.project-not-found-404.yaml'
+      '422':
+        description: Semantically invalid - a malformed cursor (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              bad-cursor:
+                $ref: '../../examples/control-plane/decisions/decisions_listProposals.bad-cursor-422.yaml'
+/proposals/{proposal_id}:
+  get:
+    operationId: decisions_getProposal
+    summary: Get a proposal
+    tags: [decisions]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: proposal_id
+        in: path
+        required: true
+        description: The proposal's address, by reference to the Proposal's id pattern (CR-11) - never retyped.
+        schema:
+          $ref: '../components/schemas/decisions/Proposal.yaml#/Proposal/properties/id'
+    responses:
+      '200':
+        description: The proposal (FR-DEC-041), shown once per state of the five - a client renders each state the data model draws.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/decisions/Proposal.yaml#/Proposal'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/decisions/decisions_getProposal.ok.yaml'
+              measuring:
+                $ref: '../../examples/control-plane/decisions/decisions_getProposal.measuring.yaml'
+              measured:
+                $ref: '../../examples/control-plane/decisions/decisions_getProposal.measured.yaml'
+              applied:
+                $ref: '../../examples/control-plane/decisions/decisions_getProposal.applied.yaml'
+              dismissed:
+                $ref: '../../examples/control-plane/decisions/decisions_getProposal.dismissed.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/decisions/decisions_getProposal.unauthenticated-401.yaml'
+      '404':
+        description: Not found - no proposal (or project) has that id, or the caller may not see its project.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              unknown-id:
+                $ref: '../../examples/control-plane/decisions/decisions_getProposal.unknown-id-404.yaml'
+      '422':
+        description: Semantically invalid - an id outside the proposal's pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              malformed-id:
+                $ref: '../../examples/control-plane/decisions/decisions_getProposal.malformed-id-422.yaml'
+/proposals/{proposal_id}/measure:
+  post:
+    operationId: decisions_measureProposal
+    summary: Measure a proposal on the benchmark
+    tags: [decisions]
+    x-kroker-permission: proposal.measure
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: proposal_id
+        in: path
+        required: true
+        description: The proposal's address, by reference to the Proposal's id pattern (CR-11) - never retyped.
+        schema:
+          $ref: '../components/schemas/decisions/Proposal.yaml#/Proposal/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with a different intent, 409 (CONVENTIONS, idempotency).
+        schema:
+          type: string
+          x-kroker-content-class: D
+    responses:
+      '200':
+        description: The proposal in state measuring, its measurement run set (D10); the client reads the detail until the state is measured. A proposal already measuring or measured answers 200 as it stands.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/decisions/Proposal.yaml#/Proposal'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/decisions/decisions_measureProposal.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/decisions/decisions_measureProposal.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - the caller's role is denied proposal.measure (scope_missing), or the write came under the session cookie without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem403RoleDenied.yaml#/Problem403RoleDenied'
+            examples:
+              scope-missing:
+                $ref: '../../examples/control-plane/decisions/decisions_measureProposal.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/decisions/decisions_measureProposal.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - no proposal (or project) has that id, or the caller may not see its project.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              unknown-id:
+                $ref: '../../examples/control-plane/decisions/decisions_measureProposal.unknown-id-404.yaml'
+      '409':
+        description: Conflict - the proposal is already applied or dismissed (proposal_closed), or the Idempotency-Key was replayed with a different intent (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem409MeasureConflict.yaml#/Problem409MeasureConflict'
+            examples:
+              proposal-closed:
+                $ref: '../../examples/control-plane/decisions/decisions_measureProposal.proposal-closed-409.yaml'
+              idempotency-mismatch:
+                $ref: '../../examples/control-plane/decisions/decisions_measureProposal.idempotency-mismatch-409.yaml'
+      '422':
+        description: Semantically invalid - an id outside the proposal's pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              malformed-id:
+                $ref: '../../examples/control-plane/decisions/decisions_measureProposal.malformed-id-422.yaml'
+/proposals/{proposal_id}/apply:
+  post:
+    operationId: decisions_applyProposal
+    summary: Apply a measured proposal as a new version
+    tags: [decisions]
+    x-kroker-permission: proposal.apply
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    x-kroker-principal: person
+    parameters:
+      - name: proposal_id
+        in: path
+        required: true
+        description: The proposal's address, by reference to the Proposal's id pattern (CR-11) - never retyped.
+        schema:
+          $ref: '../components/schemas/decisions/Proposal.yaml#/Proposal/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with a different intent, 409 (CONVENTIONS, idempotency).
+        schema:
+          type: string
+          x-kroker-content-class: D
+    responses:
+      '200':
+        description: The proposal in state applied, applied_version the new version's id (D11); running ones keep theirs.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/decisions/Proposal.yaml#/Proposal'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/decisions/decisions_applyProposal.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/decisions/decisions_applyProposal.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - an agent principal (not_a_person), an automation running as a person who holds the permission (automation_context), a role the oracle denies (scope_missing), or a cookie write without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem403PersonOnly.yaml#/Problem403PersonOnly'
+            examples:
+              not-a-person:
+                $ref: '../../examples/control-plane/decisions/decisions_applyProposal.not-a-person-403.yaml'
+              automation-context:
+                $ref: '../../examples/control-plane/decisions/decisions_applyProposal.automation-context-403.yaml'
+              scope-missing:
+                $ref: '../../examples/control-plane/decisions/decisions_applyProposal.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/decisions/decisions_applyProposal.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - no proposal (or project) has that id, or the caller may not see its project.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              unknown-id:
+                $ref: '../../examples/control-plane/decisions/decisions_applyProposal.unknown-id-404.yaml'
+      '409':
+        description: Conflict - the proposal is not measured yet (proposal_not_measured), it is already applied or dismissed (proposal_closed), or the Idempotency-Key was replayed with a different intent (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem409ApplyConflict.yaml#/Problem409ApplyConflict'
+            examples:
+              proposal-not-measured:
+                $ref: '../../examples/control-plane/decisions/decisions_applyProposal.proposal-not-measured-409.yaml'
+              proposal-closed:
+                $ref: '../../examples/control-plane/decisions/decisions_applyProposal.proposal-closed-409.yaml'
+              idempotency-mismatch:
+                $ref: '../../examples/control-plane/decisions/decisions_applyProposal.idempotency-mismatch-409.yaml'
+      '422':
+        description: Semantically invalid - an id outside the proposal's pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              malformed-id:
+                $ref: '../../examples/control-plane/decisions/decisions_applyProposal.malformed-id-422.yaml'
+/proposals/{proposal_id}/dismiss:
+  post:
+    operationId: decisions_dismissProposal
+    summary: Dismiss a proposal
+    tags: [decisions]
+    x-kroker-permission: proposal.apply
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    x-kroker-principal: person
+    parameters:
+      - name: proposal_id
+        in: path
+        required: true
+        description: The proposal's address, by reference to the Proposal's id pattern (CR-11) - never retyped.
+        schema:
+          $ref: '../components/schemas/decisions/Proposal.yaml#/Proposal/properties/id'
+    responses:
+      '200':
+        description: The proposal in state dismissed, dismissed_by the caller (D12). An already dismissed proposal answers 200 as it stands.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/decisions/Proposal.yaml#/Proposal'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/decisions/decisions_dismissProposal.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/decisions/decisions_dismissProposal.unauthenticated-401.yaml'
+      '403':
+        description: 'Forbidden - the four codes of apply: not_a_person, automation_context, scope_missing, csrf_rejected.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem403PersonOnly.yaml#/Problem403PersonOnly'
+            examples:
+              not-a-person:
+                $ref: '../../examples/control-plane/decisions/decisions_dismissProposal.not-a-person-403.yaml'
+              automation-context:
+                $ref: '../../examples/control-plane/decisions/decisions_dismissProposal.automation-context-403.yaml'
+              scope-missing:
+                $ref: '../../examples/control-plane/decisions/decisions_dismissProposal.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/decisions/decisions_dismissProposal.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - no proposal (or project) has that id, or the caller may not see its project.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              unknown-id:
+                $ref: '../../examples/control-plane/decisions/decisions_dismissProposal.unknown-id-404.yaml'
+      '409':
+        description: Conflict - the proposal is already applied (proposal_closed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem409DismissConflict.yaml#/Problem409DismissConflict'
+            examples:
+              proposal-closed:
+                $ref: '../../examples/control-plane/decisions/decisions_dismissProposal.proposal-closed-409.yaml'
+      '422':
+        description: Semantically invalid - an id outside the proposal's pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              malformed-id:
+                $ref: '../../examples/control-plane/decisions/decisions_dismissProposal.malformed-id-422.yaml'

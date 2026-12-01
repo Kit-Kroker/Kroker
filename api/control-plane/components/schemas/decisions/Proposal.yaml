@@ -1,0 +1,95 @@
+# A retro pass's proposal (FR-DEC-042; FR-DEC-045): the change by reference, now, proposed and why, its state,
+# verdict and metrics. The texts are class B at T036's frozen bounds (F-T49-2); the state is the data model's five; no field
+# is A - no customer content is embedded (FR-DEC-045).
+Proposal:
+  type: object
+  description: 'A proposal of one retro pass (FR-DEC-042): the change by reference, the texts, the state and what measurement and apply made of it.'
+  required:
+    - id
+    - project
+    - definition_change
+    - now
+    - proposed
+    - why
+    - state
+    - verdict
+    - metrics
+    - measurement_run_id
+    - applied_version
+    - dismissed_by
+  properties:
+    id:
+      type: string
+      pattern: '^prp_[A-Za-z0-9_-]+$'
+      description: 'The proposal''s address (CR-11): the convention''s prp_ prefix over the shared DecisionRef''s character class (F-T49-3).'
+    project:
+      $ref: '../core/core.yaml#/ProjectRef'
+      description: The project the retro pass ran for.
+    definition_change:
+      type: string
+      pattern: '^\S+$'
+      description: 'The change by reference: one id under the identifier rule, pointing at the definition change applied through the draft path (FR-DEC-045) - never free text, never a list.'
+    now:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      minLength: 1
+      pattern: '(?s).*\S.*'
+      description: The current behaviour, as the retro pass wrote it; class B at the frozen bound (F-T49-2).
+    proposed:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      minLength: 1
+      pattern: '(?s).*\S.*'
+      description: The proposed change; class B at the frozen bound (F-T49-2). The list's title is its first line (F-T49-7).
+    why:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      minLength: 1
+      pattern: '(?s).*\S.*'
+      description: Why the change is proposed; class B at the frozen bound (F-T49-2).
+    state:
+      type: string
+      enum: [not_measured, measuring, measured, applied, dismissed]
+      x-open-enum: false
+      description: 'The data model''s five states: not_measured, measuring, measured, applied, dismissed. Closed - a state machine the data model draws.'
+    verdict:
+      anyOf:
+        - type: string
+          enum: [helped, hurt, no_observed_effect, confounded]
+          x-open-enum: false
+        - type: 'null'
+      description: The measurement's verdict - FR-DEC-040's four words, snake_cased; required on the wire, null until the state is measured.
+    metrics:
+      type: array
+      description: Before and after per metric (FR-DEC-041); required on the wire, empty until the state is measured.
+      items:
+        type: object
+        description: One metric's before and after (FR-DEC-041).
+        required: [metric, before, after]
+        properties:
+          metric:
+            type: string
+            x-kroker-content-class: D
+            description: The metric's name, as the benchmark spells it.
+          before:
+            type: [number, 'null']
+            description: The metric before the change; null when the benchmark could not measure it.
+          after:
+            type: [number, 'null']
+            description: The metric after the change; null when the benchmark could not measure it.
+    measurement_run_id:
+      type: [string, 'null']
+      x-kroker-content-class: D
+      description: The run that measures the proposal, set by measure (D10); null until then.
+    applied_version:
+      pattern: '^ver_[A-Za-z0-9_-]+$'
+      description: The version apply created, by its ver_ id (D11; F-T49-10); null until applied.
+      type: [string, 'null']
+    dismissed_by:
+      anyOf:
+        - $ref: '../core/core.yaml#/Principal'
+        - type: 'null'
+      description: Who dismissed it (FR-DEC-043); null until dismissed.

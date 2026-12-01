@@ -1,0 +1,14 @@
+# The 409 of dismiss, one code: the proposal is already applied (proposal_closed). An already dismissed proposal
+# answers 200 as it stands (D12).
+Problem409DismissConflict:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          enum: [proposal_closed]
+          x-open-enum: true

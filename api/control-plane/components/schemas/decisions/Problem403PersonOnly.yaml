@@ -1,0 +1,15 @@
+# The 403 of apply and of dismiss, four codes: an agent principal (not_a_person), an automation running as a
+# person who holds the permission (automation_context), a role the oracle denies (scope_missing), or a cookie write
+# without a valid CSRF token (csrf_rejected).
+Problem403PersonOnly:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          enum: [not_a_person, automation_context, scope_missing, csrf_rejected]
+          x-open-enum: true

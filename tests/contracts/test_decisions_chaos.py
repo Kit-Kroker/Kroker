@@ -1,11 +1,13 @@
-"""The decisions documents, the refusals: what the rows H01 to H16 must not let pass (T048).
+"""The decisions documents, the refusals: what the rows H01 to H28 must not let pass (T048, T049).
 
-Complements `test_decisions.py` and `test_decisions_documents.py`, the happy rows and, in the
-first, the reader. This file pins C01 to C36 of Part D of the contract
-`.workspace/tmp/2026-11-30-p7-T048-contract.md`, written by qa-chaos. Each row copies what the
-reader reads under `tmp_path`, redirects the first file's path constants and `_at` (on both happy
-modules) to that copy, first shows that the happy row it names passes there unedited, then puts one
-claim on the copy and requires that row to fail. The tree's files are only read.
+Complements `test_decisions.py`, `test_decisions_documents.py` and `test_decisions_proposals.py`,
+the happy rows and, in the first, the reader. This file pins C01 to C36 of Part D of
+`.workspace/tmp/2026-11-30-p7-T048-contract.md` and C37 to C58 of Part D of
+`.workspace/tmp/2026-11-30-p7-T049-contract.md`, written by qa-chaos. Each row copies what the
+reader reads under `tmp_path`, redirects the first file's path constants, `_at` (on the three happy
+modules) and the fourth's `OPENAPI` and `ROOT` to that copy, fills each empty path item under
+`/proposals` there with a bare stand-in operation, first shows that the happy row it names passes,
+then puts one claim on the copy and requires that row to fail. The tree's files are only read.
 """
 
 import copy
@@ -21,6 +23,7 @@ import yaml
 
 from tests.contracts import test_decisions as reader
 from tests.contracts import test_decisions_documents as documents
+from tests.contracts import test_decisions_proposals as proposals
 from tests.contracts.test_decisions import (
     _child,
     _example_files,
@@ -79,6 +82,39 @@ from tests.contracts.test_decisions_documents import (
 from tests.contracts.test_decisions_documents import (
     test_h16_the_content_classes_hold_and_the_shared_schemas_are_referenced as h16,
 )
+from tests.contracts.test_decisions_proposals import (
+    test_h17_the_operations_are_the_inventory_rows_under_the_proposals as h17,
+)
+from tests.contracts.test_decisions_proposals import (
+    test_h18_each_proposal_operation_declares_what_the_conventions_require as h18,
+)
+from tests.contracts.test_decisions_proposals import (
+    test_h19_the_proposal_marks_are_the_inventorys_and_the_list_and_get_carry_none as h19,
+)
+from tests.contracts.test_decisions_proposals import (
+    test_h20_each_proposal_permission_is_its_rows_and_an_oracle_key as h20,
+)
+from tests.contracts.test_decisions_proposals import (
+    test_h21_the_proposal_holds_its_fields_bounds_states_and_refs as h21,
+)
+from tests.contracts.test_decisions_proposals import (
+    test_h22_the_frozen_model_bounds_are_the_schemas_bounds as h22,
+)
+from tests.contracts.test_decisions_proposals import (
+    test_h23_the_proposal_list_takes_three_parameters_and_pages_by_the_envelope as h23,
+)
+from tests.contracts.test_decisions_proposals import (
+    test_h24_measure_takes_the_key_and_answers_its_200_403_409_and_no_body as h24,
+)
+from tests.contracts.test_decisions_proposals import (
+    test_h25_apply_takes_the_key_and_answers_its_200_403_409_and_no_body as h25,
+)
+from tests.contracts.test_decisions_proposals import (
+    test_h26_dismiss_takes_no_key_and_answers_its_200_403_409_and_no_body as h26,
+)
+from tests.contracts.test_decisions_proposals import (
+    test_h28_the_proposal_content_classes_and_the_registry_hold as h28,
+)
 
 Row = Callable[[], object]
 LIST = (reader.LIST_PATH, "get")
@@ -86,6 +122,10 @@ GET = (reader.GET_PATH, "get")
 ANSWER = (reader.ANSWER_PATH, "post")
 MOVED = "/proposals/{proposal_id}/answer"
 REQUEST = (*ANSWER, "requestBody", "content", "application/json", "schema")
+PLIST = (reader.PROPOSALS, "get")
+MEASURE = (reader.MEASURE_PATH, "post")
+APPLY = (reader.APPLY_PATH, "post")
+DISMISS = (reader.DISMISS_PATH, "post")
 
 
 def _copied(root: Path, path: Path) -> Path:
@@ -119,6 +159,22 @@ def _room(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(reader, "ROOT", room)
     monkeypatch.setattr(reader, "_at", _copied)
     monkeypatch.setattr(documents, "_at", _copied)
+    monkeypatch.setattr(proposals, "_at", _copied)
+    monkeypatch.setattr(proposals, "OPENAPI", reader.OPENAPI)
+    monkeypatch.setattr(proposals, "ROOT", room)
+    _stand_ins()
+
+
+def _stand_ins() -> None:
+    """In the copy alone, each path item under /proposals found EMPTY gets one operation that is a
+    bare mapping: the reader counts eight, and T049's rows find nothing. A filled item is left."""
+    document = load(reader.PATHS)
+    empty = [key for key in document if key.startswith(reader.PROPOSALS) and not document[key]]
+    for key in empty:
+        method = "get" if key in (reader.PROPOSALS, reader.PROPOSAL_PATH) else "post"
+        document[key] = {method: {}}
+    if empty:
+        _save(reader.PATHS, document)
 
 
 def _refused(name: str, row: Row, claim: str) -> None:
@@ -255,6 +311,54 @@ def _held(example: dict[str, Any], key: str) -> object:
     """What the example's value holds under `key`; None when the value is no mapping."""
     value = example.get("value")
     return value.get(key) if isinstance(value, dict) else None
+
+
+@contextmanager
+def _claimed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, claim: str, **rows: Row
+) -> Iterator[None]:
+    """The shape of a row: the copy; each named row passes on it; the body puts the one claim;
+    each named row must then fail."""
+    _room(tmp_path, monkeypatch)
+    for row in rows.values():
+        row()
+    yield
+    for name, row in rows.items():
+        _refused(name, row, claim)
+
+
+def _mark(operation: tuple[str, str], key: str, value: object) -> None:
+    with _spot(*operation) as declared:
+        declared[key] = value
+
+
+def _take(operation: tuple[str, str], **parameter: object) -> None:
+    with _spot(*operation) as declared:
+        declared["parameters"] = [*declared.get("parameters", []), parameter]
+
+
+def _recode(operation: tuple[str, str], status: str, code: str, add: bool) -> None:
+    """`code` added to, or dropped from, the code enum of the response at `status`."""
+    with _spot(*_body(operation, status)) as schema:
+        held = _codes(schema)
+        values = held["enum"]
+        assert (code in values) is not add, f"premise of the claim: {code}, returned {values}"
+        held["enum"] = [*values, code] if add else [item for item in values if item != code]
+
+
+@contextmanager
+def _fields() -> Iterator[dict[str, Any]]:
+    """The properties of the copy's Proposal schema, as its file spells them."""
+    with _editing(reader.named_schema(reader.ROOT, name="Proposal")) as document:
+        yield document["Proposal"]["properties"]
+
+
+def _enumerated(node: dict[str, Any]) -> dict[str, Any]:
+    """The node, or its oneOf or anyOf member, that holds the enum."""
+    members = [node, *node.get("oneOf", []), *node.get("anyOf", [])]
+    held = [member for member in members if "enum" in member]
+    assert held, f"premise of the claim: an enum, returned {node}"
+    return held[0]
 
 
 # C01 — an operation removed from decisions (the get): H02 fails.
@@ -695,3 +799,148 @@ def test_c36_principal_restated_beside_its_reference_is_refused(
     with _spot(*_body(ANSWER, "200"), "properties", "winner", "properties") as record:
         record["principal"] = {**record["principal"], "type": "object", "properties": restated}
     _refused("H16", h16, "the record restates Principal's fields beside the $ref")
+
+
+# C37 — measure removed from the five: H17 fails.
+def test_c37_measure_gone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "measure is removed", H17=h17):
+        with _spot(reader.MEASURE_PATH) as item:
+            del item["post"]
+
+
+# C38 — apply renamed: H17 and H18 fail.
+def test_c38_apply_renamed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "apply is named inbox_applyProposal", H17=h17, H18=h18):
+        _mark(APPLY, "operationId", "inbox_applyProposal")
+
+
+# C39 — a `tab` parameter added to the list: H23 fails.
+def test_c39_list_tab(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the proposal list takes tab", H23=h23):
+        _take(PLIST, name="tab", **{"in": "query"}, schema={"type": "string"})
+
+
+# C40 — x-kroker-principal removed from dismiss: H19 fails.
+def test_c40_dismiss_anyone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "dismiss loses x-kroker-principal", H19=h19):
+        with _spot(*DISMISS) as dismiss:
+            del dismiss["x-kroker-principal"]
+
+
+# C41 — Idempotency-Key optional on measure: H19, H24 fail.
+def test_c41_key_optional(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "measure's key is optional", H19=h19, H24=h24):
+        _optional(MEASURE, "Idempotency-Key")
+
+
+# C42 — Idempotency-Key added to dismiss: H19, H26 fail.
+def test_c42_dismiss_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "dismiss takes Idempotency-Key", H19=h19, H26=h26):
+        key = {"type": "string", reader.MARKER: "D"}
+        _take(DISMISS, name="Idempotency-Key", required=True, schema=key, **{"in": "header"})
+
+
+# C43 — x-kroker-parity /proposals on the list: H19 fails.
+def test_c43_list_parity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the proposal list carries a parity", H19=h19):
+        _mark(PLIST, reader.PARITY, reader.PROPOSALS)
+
+
+# C44 — x-kroker-starts-work set on apply: H19 fails.
+def test_c44_starts_work(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "apply declares x-kroker-starts-work", H19=h19):
+        _mark(APPLY, "x-kroker-starts-work", True)
+
+
+# C45 — `proposal.measure` swapped onto apply: H20 fails.
+def test_c45_wrong_permission(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "apply asks proposal.measure", H20=h20):
+        _mark(APPLY, "x-kroker-permission", "proposal.measure")
+
+
+# C46 — not_a_person dropped from apply's 403: H25 fails.
+def test_c46_apply_403_short(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "apply's 403 drops not_a_person", H25=h25):
+        _recode(APPLY, "403", "not_a_person", add=False)
+
+
+# C47 — scope_missing dropped from measure's 403: H24 fails.
+def test_c47_measure_403_short(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "measure's 403 drops scope_missing", H24=h24):
+        _recode(MEASURE, "403", "scope_missing", add=False)
+
+
+# C48 — decision_stale added to apply's 409: H25 fails.
+def test_c48_apply_409_extra(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "apply's 409 admits decision_stale", H25=h25):
+        _recode(APPLY, "409", "decision_stale", add=True)
+
+
+# C49 — proposal_not_measured dropped from apply's 409: H25 fails.
+def test_c49_apply_409_short(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "apply's 409 drops proposal_not_measured", H25=h25):
+        _recode(APPLY, "409", "proposal_not_measured", add=False)
+
+
+# C50 — a requestBody added to apply: H25 fails.
+def test_c50_apply_body(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "apply takes a body", H25=h25):
+        media = {"application/json": {"schema": {"type": "object"}}}
+        _mark(APPLY, "requestBody", {"content": media})
+
+
+# C51 — `now` marked D: H21 fails.
+def test_c51_now_class_d(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "now is of class D", H21=h21):
+        with _fields() as fields:
+            fields["now"][reader.MARKER] = "D"
+
+
+# C52 — `now`'s maxLength made 4001: H21 and H22 fail.
+def test_c52_now_4001(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "now takes 4001 characters", H21=h21, H22=h22):
+        with _fields() as fields:
+            fields["now"]["maxLength"] = 4001
+
+
+# C53 — `definition_change`'s pattern removed, class B: H21, H22 fail.
+def test_c53_change_free(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "definition_change is class B", H21=h21, H22=h22):
+        with _fields() as fields:
+            del fields["definition_change"]["pattern"]
+            fields["definition_change"][reader.MARKER] = "B"
+
+
+# C54 — `state` made open: H21 fails.
+def test_c54_state_open(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "state is an open enum", H21=h21):
+        with _fields() as fields:
+            _enumerated(fields["state"])["x-open-enum"] = True
+
+
+# C55 — a sixth state `pending_approval`: H21 fails.
+def test_c55_sixth_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "state takes pending_approval", H21=h21):
+        with _fields() as fields:
+            _enumerated(fields["state"])["enum"].append("pending_approval")
+
+
+# C56 — a fifth verdict `unknown`: H21 fails.
+def test_c56_fifth_verdict(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "verdict takes unknown", H21=h21):
+        with _fields() as fields:
+            _enumerated(fields["verdict"])["enum"].append("unknown")
+
+
+# C57 — `metrics` made nullable: H21 fails.
+def test_c57_metrics_null(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "metrics may be null", H21=h21):
+        with _fields() as fields:
+            fields["metrics"]["type"] = ["array", "null"]
+
+
+# C58 — proposal_not_measured removed from ProblemCode: H28 fails.
+def test_c58_code_unregistered(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "core drops proposal_not_measured", H28=h28):
+        with _editing(reader.CORE) as core:
+            core["ProblemCode"]["enum"].remove("proposal_not_measured")

@@ -1,0 +1,20 @@
+summary: Tess dismisses the proposal
+value:
+  id: prp_01j8k2m3p1
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  definition_change: def_billing_oidc_issuer
+  state: dismissed
+  now: The development environment names no OIDC issuer, so the session cookie's issuer check fails at sign-in.
+  proposed: Set the issuer to the company's identity provider and pin its JWKS path in the project's settings.
+  why: Sign-in failed for every developer on the staging refresh; the fix is one setting, measured before it is applied.
+  verdict: null
+  metrics: []
+  measurement_run_id: null
+  applied_version: null
+  dismissed_by:
+    id: usr_tess_01
+    kind: person
+    display_name: Tess
