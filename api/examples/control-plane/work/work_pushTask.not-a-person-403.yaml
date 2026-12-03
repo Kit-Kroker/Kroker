@@ -1,0 +1,7 @@
+summary: 'An agent principal tries to push'
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: 'Only a person may push a task back: an agent principal is refused, whatever its role.'
+  code: not_a_person

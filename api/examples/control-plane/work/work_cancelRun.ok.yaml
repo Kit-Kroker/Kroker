@@ -1,0 +1,37 @@
+summary: 'Dana cancels her run from the CLI with her token'
+description: 'Given Dana''s token, when she runs the CLI''s cancel command for her run in flight, then the run ends and is answered whole - its outcome and state the engine''s own words (the engine holds no cancelled token; F-T50-13) - and the audit entry names Dana with the token channel.'
+x-kroker-scenario: AS-CLI-01
+value:
+  id: feature-billing-rate-limit
+  project:
+    id: prj_billing_01
+    name: Billing
+    colour: '#4C6FFF'
+  mode: chain
+  source: chat
+  outcome: failed
+  external_reference: null
+  title: Rate-limit the public API
+  where: [plan]
+  graph_sha: '3f7a1c9e2b8d4a6f0c1e2b3a4d5f6e7a8b9c0d1e'
+  graph_name: standard
+  started_by:
+    id: usr_dana_01
+    kind: person
+    display_name: Dana
+  started_at: '2026-12-01T09:12:00Z'
+  ended_at: '2026-12-01T11:43:00Z'
+  elapsed_s: 9060.0
+  cost_usd: 4.12
+  budget_usd: 20
+  needs_me: false
+  waiting_on: null
+  rerun_of: null
+  state: completed
+  progress:
+    done: 2
+    total: 7
+  pipeline: default
+  budget_threshold_usd: 16
+  budget_crossings: 1
+  dev_note: max_fix_attempts=2, max_tool_escalations=1

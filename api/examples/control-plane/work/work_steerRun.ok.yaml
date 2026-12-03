@@ -1,0 +1,11 @@
+summary: 'Dana steers a live session; delivered at the next tool boundary'
+description: 'Given the code node selected, when a live session runs and Dana steers the whole run, then the text is delivered as a user turn at the next tool boundary and the steer box says "Delivered as a user turn at the next tool boundary."'
+x-kroker-scenario: AS-RUN-02
+value:
+  run_id: feature-billing-rate-limit
+  agent: null
+  delivery: delivered
+  recorded_by:
+    id: usr_dana_01
+    kind: person
+    display_name: Dana

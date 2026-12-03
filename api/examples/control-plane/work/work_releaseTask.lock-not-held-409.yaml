@@ -1,0 +1,7 @@
+summary: 'The release''s state refuses it'
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: 'No lock of the caller''s holds on this task - it expired, was released, or is another''s; the release names a fencing value that is not the pull''s.'
+  code: lock_not_held

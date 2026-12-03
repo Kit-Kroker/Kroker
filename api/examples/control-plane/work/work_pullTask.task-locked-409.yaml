@@ -1,0 +1,7 @@
+summary: 'The pull''s state refuses it'
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: 'The task is pulled already - by the caller or by another; nobody else can pull it.'
+  code: task_locked

@@ -1,0 +1,21 @@
+# What a steer carries (D8; FR-RUN-011, FR-SWM-018): the person's text, and an optional target. The
+# target is a roster entry's session_id of ONE swarm agent (T050's SwarmRun.roster) - absent means the
+# WHOLE run: a chain's session, a swarm's every agent (F-T51-9). FR-SWM-018's "never change a verified
+# status" and "logged in Activity with its principal" are the server's promises - no field carries them;
+# the answer names the principal.
+SteerRequest:
+  type: object
+  description: 'A steer: the person''s text, to the whole run or to one swarm agent (FR-RUN-011, FR-SWM-018).'
+  required: [text]
+  properties:
+    text:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      minLength: 1
+      pattern: '\S'
+      description: The steer text - a person's words (FR-RUN-011's "Steer text"); required and never blank, delivered as a user turn at the next tool boundary.
+    agent:
+      type: string
+      x-kroker-content-class: D
+      description: 'The target - the roster entry''s session_id of one swarm agent (FR-SWM-018: "the whole swarm or one agent"); absent, the whole run.'

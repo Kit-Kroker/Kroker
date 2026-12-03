@@ -1,0 +1,7 @@
+summary: 'The key replayed with a different body'
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: 'The Idempotency-Key was replayed with a different body; the first pull stands.'
+  code: idempotency_mismatch

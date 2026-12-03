@@ -1,0 +1,15 @@
+# The pull's state 409, one code: the task is pulled already, by the caller or by another
+# (task_locked; AS-RUN-05: "nobody else can pull it"). The Idempotency-Key's 409 is a separate
+# alternative of the same status (Problem409IdempotencyMismatch; F-T51-10).
+Problem409PullConflict:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          enum: [task_locked]
+          x-open-enum: true

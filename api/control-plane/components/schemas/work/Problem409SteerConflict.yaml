@@ -1,0 +1,15 @@
+# The steer's state 409, one code: the run has no live session - finished, failed or cancelled
+# (run_not_active). The Idempotency-Key's 409 is a separate alternative of the same status
+# (Problem409IdempotencyMismatch; F-T51-10): a client tells a replay from a state.
+Problem409SteerConflict:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          enum: [run_not_active]
+          x-open-enum: true

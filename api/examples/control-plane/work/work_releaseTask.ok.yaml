@@ -1,0 +1,11 @@
+summary: 'Dana releases T-04; the lock is gone and the task returns to the agent'
+description: 'Given T-04 pulled, when Dana releases it naming the pull''s fencing value, then the task returns to the agent.'
+x-kroker-scenario: AS-RUN-07
+value:
+  run_id: feature-billing-rate-limit
+  task_id: T-04
+  locked: false
+  holder: null
+  fencing: null
+  expires_at: null
+  branch: null

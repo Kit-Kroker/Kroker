@@ -1,0 +1,7 @@
+summary: 'A developer cancels another''s run'
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: 'work.cancel allows the caller''s own object only: the caller did not start this run, and the token lacks the scope this operation needs.'
+  code: scope_missing

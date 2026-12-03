@@ -1,0 +1,14 @@
+# The cancel's state 409, one code: the run is already finished (run_not_active). The Idempotency-Key's
+# 409 is a separate alternative of the same status (Problem409IdempotencyMismatch; F-T51-10).
+Problem409CancelConflict:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          enum: [run_not_active]
+          x-open-enum: true

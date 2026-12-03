@@ -1,12 +1,14 @@
-"""The work documents, the refusals: what the rows H01 to H15 must not let pass (T050).
+"""The work documents, the refusals: what the rows H01 to H26 must not let pass (T050, T051).
 
-Complements `test_work.py` (the reader, H01 to H04) and `test_work_documents.py` (H05 to H15).
-This file pins C01 to C30 of Part D of `.workspace/tmp/2026-12-01-p7-T050-contract.md`, written
-by qa-chaos. Each row copies what the happy rows read under `tmp_path` (the control plane's
-documents and examples, the oracle, the spec's directory, and the source files today's routes are
-read from), redirects the reader's path constants and `_at` to that copy, on both happy modules,
-first shows that the happy row it names passes, then puts one claim on the copy and requires that
-row to fail. The tree's files are only read.
+Complements `test_work.py` (the reader, H01 to H04), `test_work_documents.py` (H05 to H15) and
+`test_work_actions.py` (H16 to H26). This file pins C01 to C30 of Part D of
+`.workspace/tmp/2026-12-01-p7-T050-contract.md`, less C03, retired, and C31 to C56 of Part D of
+`.workspace/tmp/2026-12-01-p7-T051-contract.md`, written by qa-chaos. Each row copies what the
+happy rows read under `tmp_path` (the control plane's documents and examples, the oracle, the
+spec's directory, and the source files today's routes are read from), redirects the reader's path
+constants and `_at` to that copy, on the three happy modules, first shows that the happy row it
+names passes, then puts one claim on the copy and requires that row to fail. The tree's files are
+only read.
 """
 
 import shutil
@@ -20,6 +22,7 @@ import yaml
 
 from scripts.contracts import parity
 from tests.contracts import test_work as reader
+from tests.contracts import test_work_actions as actions
 from tests.contracts import test_work_documents as documents
 from tests.contracts.test_work import (
     test_h01_the_path_file_holds_the_roots_refs_the_inventorys_six_and_five_empty_items as h1,
@@ -32,6 +35,27 @@ from tests.contracts.test_work import (
 )
 from tests.contracts.test_work import (
     test_h04_each_permission_is_its_rows_and_an_oracle_key_and_work_start_is_the_starts_alone as h4,
+)
+from tests.contracts.test_work_actions import (
+    test_h16_each_action_declares_the_conventions_and_its_inventory_permission as h16,
+)
+from tests.contracts.test_work_actions import (
+    test_h17_the_marks_are_the_contracts_and_no_parity_or_start_mark_is_on_an_action as h17,
+)
+from tests.contracts.test_work_actions import (
+    test_h18_the_steer_takes_its_text_and_tells_its_delivery_and_its_refusals as h18,
+)
+from tests.contracts.test_work_actions import (
+    test_h19_the_cancel_takes_no_body_and_answers_the_run_whole as h19,
+)
+from tests.contracts.test_work_actions import (
+    test_h20_the_pull_takes_no_body_and_answers_the_task_lock as h20,
+)
+from tests.contracts.test_work_actions import (
+    test_h21_the_push_and_the_release_take_the_fencing_value_and_answer_the_lock as h21,
+)
+from tests.contracts.test_work_actions import (
+    test_h23_the_content_classes_the_shared_schemas_and_the_registry_hold as h23,
 )
 from tests.contracts.test_work_documents import (
     test_h05_the_card_carries_its_ids_refs_fields_bounds_and_classes as h5,
@@ -71,6 +95,11 @@ GET = (reader.GET_PATH, "get")
 GRAPH = (reader.GRAPH_PATH, "get")
 DECIDED = (reader.DECISIONS_PATH, "get")
 STEER = "/runs/{run_id}/steer"
+STEER_OP = (STEER, "post")
+CANCEL_OP = (actions.CANCEL, "post")
+PULL_OP = (actions.PULL, "post")
+PUSH_OP = (actions.PUSH, "post")
+RELEASE_OP = (actions.RELEASE, "post")
 PARITY = "x-kroker-parity"
 OPEN = "x-open-enum"
 
@@ -112,6 +141,14 @@ def _room(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(reader, "DECISION", decision)
     monkeypatch.setattr(reader, "RUN_PATHS", reader._leading_keys(paths, 5))
     monkeypatch.setattr(reader, "_at", _copied)
+    action_paths = reader._leading_keys(paths, 10)[5:]
+    monkeypatch.setattr(reader, "ACTION_PATHS", action_paths)
+    monkeypatch.setattr(actions, "ROOT", root)
+    monkeypatch.setattr(actions, "CORE", core)
+    monkeypatch.setattr(actions, "EXAMPLES", examples)
+    monkeypatch.setattr(actions, "OPENAPI", reader.OPENAPI)
+    monkeypatch.setattr(actions, "ACTION_PATHS", action_paths)
+    monkeypatch.setattr(actions, "_at", _copied)
     monkeypatch.setattr(documents, "ROOT", root)
     monkeypatch.setattr(documents, "CORE", core)
     monkeypatch.setattr(documents, "EXAMPLES", examples)
@@ -238,16 +275,73 @@ def _parameter(where: tuple[str, str], name: str) -> int:
     return [reader.deref(item, base).get("name") for item in parameters].index(name)
 
 
-def _drop_code(status: str, code: str) -> None:
-    """Take `code` out of every enum the start's response at `status` narrows its code by."""
-    spots = _under(reader.PATHS, (*START, "responses", status), "code")
+def _drop_code(status: str, code: str, where: tuple[str, str] = START) -> None:
+    """Take `code` out of every enum the operation's response at `status` narrows its code by."""
+    spots = _under(reader.PATHS, (*where, "responses", status), "code")
     dropped = 0
     for file, trail in spots:
         with _edit(file, *trail) as node:
             if code in node.get("enum", []):
                 node["enum"].remove(code)
                 dropped += 1
-    assert dropped, f"claim: the start's {status} admits no {code} to drop"
+    assert dropped, f"claim: the operation's {status} admits no {code} to drop"
+
+
+def _declarer(node: Any, name: str) -> dict[str, Any] | None:
+    """The mapping at or below `node` whose `properties` declare `name`; no `$ref` is followed."""
+    if isinstance(node, dict):
+        props = node.get("properties")
+        if isinstance(props, dict) and name in props:
+            return node
+        children = list(node.values())
+    elif isinstance(node, list):
+        children = node
+    else:
+        return None
+    return next((found for child in children if (found := _declarer(child, name))), None)
+
+
+def _lacking(schema: str, name: str) -> None:
+    """Take the property `name` out of the work schema `schema`."""
+    with _edit(reader._named(reader.ROOT, schema), schema) as node:
+        owner = _declarer(node, name)
+        assert owner is not None, f"claim: {schema} declares no {name} to drop"
+        del owner["properties"][name]
+
+
+def _required(schema: str, name: str, needed: bool) -> None:
+    """Make the property `name` of the work schema `schema` required, or optional."""
+    with _edit(reader._named(reader.ROOT, schema), schema) as node:
+        owner = _declarer(node, name)
+        assert owner is not None, f"claim: {schema} declares no {name} to change"
+        names = owner.setdefault("required", [])
+        if needed and name not in names:
+            names.append(name)
+        if not needed and name in names:
+            names.remove(name)
+
+
+def _extend(spots: set[Spot], token: str) -> None:
+    """Add `token` to the enum of every property found."""
+    assert spots, "claim: no property found to widen"
+    for file, trail in spots:
+        with _edit(file, *trail) as node:
+            node["enum"].append(token)
+
+
+def _add_header(where: tuple[str, str], name: str) -> None:
+    """Add the required header parameter `name` to the operation."""
+    header = {"name": name, "in": "header", "required": True}
+    header["schema"] = {"type": "string", reader.MARKER: "D"}
+    with _operation(where) as operation:
+        operation.setdefault("parameters", []).append(header)
+
+
+def _problem(status: int, *codes: str) -> dict[str, Any]:
+    """A problem schema of `status` admitting exactly `codes`, open, over core's Problem."""
+    code = {"type": "string", "enum": list(codes), OPEN: True}
+    shape = {"type": "object", "properties": {"status": {"const": status}, "code": code}}
+    return {"allOf": [{"$ref": "../components/schemas/core/core.yaml#/Problem"}, shape]}
 
 
 # C01 — the counters removed: H01 fails.
@@ -261,13 +355,6 @@ def test_c01_counters_removed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
 def test_c02_start_renamed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     with _claimed(tmp_path, monkeypatch, "the start is named work_start", H01=h1, H02=h2):
         _mark(START, "operationId", "work_start")
-
-
-# C03 — T051's steer item filled with an operation: H01 fails.
-def test_c03_steer_filled(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    with _claimed(tmp_path, monkeypatch, "the steer item holds an operation", H01=h1):
-        with _edit(reader.PATHS, STEER) as item:
-            item["post"] = {"operationId": "work_steerRun", "tags": ["work"]}
 
 
 # C04 — a path item added to the file without its `$ref` in the root: H01 fails.
@@ -472,3 +559,173 @@ def test_c30_code_unregistered(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     with _claimed(tmp_path, monkeypatch, "core drops roster_family_uncovered", H14=h14):
         with _edit(reader.CORE, "ProblemCode") as codes:
             codes["enum"].remove("roster_family_uncovered")
+
+
+# C31 — the steer's item emptied, its post removed: H01 fails.
+def test_c31_action_emptied(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the steer's item holds no operation", H01=h1):
+        with _edit(reader.PATHS, STEER) as item:
+            del item["post"]
+
+
+# C32 — the cancel renamed, off the inventory: H01, H16 fail.
+def test_c32_cancel_renamed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the cancel is named work_abortRun", H01=h1, H16=h16):
+        _mark(CANCEL_OP, "operationId", "work_abortRun")
+
+
+# C33 — `work.pull` swapped onto the steer: H16 fails.
+def test_c33_steer_asks_pull(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the steer asks work.pull", H16=h16):
+        _mark(STEER_OP, "x-kroker-permission", "work.pull")
+
+
+# C34 — `work.cancel` declared by the pull: H16 fails.
+def test_c34_pull_asks_cancel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the pull asks work.cancel", H16=h16):
+        _mark(PULL_OP, "x-kroker-permission", "work.cancel")
+
+
+# C35 — `x-kroker-principal: person` removed from the release: H17 fails.
+def test_c35_release_anyone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the release names no principal", H17=h17):
+        _unmark(RELEASE_OP, "x-kroker-principal")
+
+
+# C36 — the pull's Idempotency-Key made optional: H17, H20 fail.
+def test_c36_pull_key_optional(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the pull's key is optional", H17=h17, H20=h20):
+        index = _parameter(PULL_OP, "Idempotency-Key")
+        with _edit(reader.PATHS, *PULL_OP, "parameters", str(index)) as header:
+            header["required"] = False
+
+
+# C37 — an Idempotency-Key added to the release: H17, H21 fail.
+def test_c37_release_takes_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the release takes a key", H17=h17, H21=h21):
+        _add_header(RELEASE_OP, "Idempotency-Key")
+
+
+# C38 — `x-kroker-starts-work: true` set on the cancel: H17 fails.
+def test_c38_cancel_starts_work(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the cancel starts work", H17=h17):
+        _mark(CANCEL_OP, "x-kroker-starts-work", True)
+
+
+# C39 — `x-kroker-parity: POST /runs/{run_id}/cancel` added to the cancel: H17 fails.
+def test_c39_cancel_parity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the cancel carries a parity", H17=h17):
+        _mark(CANCEL_OP, PARITY, "POST /runs/{run_id}/cancel")
+
+
+# C40 — an If-Match added to the push: H17 fails.
+def test_c40_push_if_match(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the push takes an If-Match", H17=h17):
+        _add_header(PUSH_OP, "If-Match")
+
+
+# C41 — `text` dropped from `SteerRequest`: H18 fails.
+def test_c41_steer_without_text(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the steer's request holds no text", H18=h18):
+        _lacking("SteerRequest", "text")
+
+
+# C42 — `agent` made required in `SteerRequest`: H18 fails.
+def test_c42_agent_required(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the steer's request requires agent", H18=h18):
+        _required("SteerRequest", "agent", True)
+
+
+# C43 — a third token added to `delivery`'s enum: H18 fails.
+def test_c43_delivery_third_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "delivery admits a third token", H18=h18):
+        _extend(_schema_of("SteerResult", "delivery"), "dropped")
+
+
+# C44 — `recorded_by` dropped from `SteerResult`: H18 fails.
+def test_c44_result_without_recorder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the steer's result holds no recorder", H18=h18):
+        _lacking("SteerResult", "recorded_by")
+
+
+# C45 — `run_not_active` dropped from the steer's second 409: H18 fails.
+def test_c45_409_without_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the steer's 409 drops run_not_active", H18=h18):
+        _drop_code("409", "run_not_active", STEER_OP)
+
+
+# C46 — the steer's two 409s merged into one schema of both codes: H18 fails.
+def test_c46_409_merged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "one 409 schema admits both codes", H18=h18):
+        merged = _problem(409, "idempotency_mismatch", "run_not_active")
+        with _edit(reader.PATHS, *STEER_OP, "responses", "409", "content") as content:
+            for media in content.values():
+                media["schema"] = merged
+
+
+# C47 — a requestBody added to the cancel: H19 fails.
+def test_c47_cancel_with_body(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the cancel takes a body", H19=h19):
+        body = {"required": True, "content": {"application/json": {"schema": {"type": "object"}}}}
+        _mark(CANCEL_OP, "requestBody", body)
+
+
+# C48 — the cancel's 200 made a copy of `Run`'s fields, not a `$ref`: H19 fails.
+def test_c48_cancel_answers_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the cancel's 200 copies Run", H19=h19):
+        with _edit(reader.PATHS, *CANCEL_OP, "responses", "200", "content") as content:
+            for media in content.values():
+                media["schema"] = reader._inline(media["schema"], reader.PATHS)
+
+
+# C49 — `task_locked` dropped from the pull's second 409: H20 fails.
+def test_c49_pull_409_without_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the pull's 409 drops task_locked", H20=h20):
+        _drop_code("409", "task_locked", PULL_OP)
+
+
+# C50 — `expires_at` dropped from `TaskLock`: H20 fails.
+def test_c50_lock_without_expiry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the lock holds no expires_at", H20=h20):
+        _lacking("TaskLock", "expires_at")
+
+
+# C51 — `fencing` made optional in `TaskFencing`: H21 fails.
+def test_c51_fencing_optional(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the fencing value is optional", H21=h21):
+        _required("TaskFencing", "fencing", False)
+
+
+# C52 — the release given a second 409, `idempotency_mismatch`: H21 fails.
+def test_c52_release_second_409(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the release has a second 409", H21=h21):
+        with _edit(reader.PATHS, *RELEASE_OP, "responses", "409", "content") as content:
+            for media in content.values():
+                second = _problem(409, "idempotency_mismatch")
+                media["schema"] = {"oneOf": [media["schema"], second]}
+
+
+# C53 — `branch` marked B: H20 fails.
+def test_c53_branch_class_b(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "branch is of class B", H20=h20):
+        _each(_schema_of("TaskLock", "branch"), **{reader.MARKER: "B"})
+
+
+# C54 — the steer's `text` marked D: H18 fails.
+def test_c54_text_class_d(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "the steer's text is of class D", H18=h18):
+        _each(_schema_of("SteerRequest", "text"), **{reader.MARKER: "D"})
+
+
+# C55 — `task_locked` removed from core's ProblemCode: H23 fails.
+def test_c55_registry_loses_code(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "core drops task_locked", H23=h23):
+        with _edit(reader.CORE, "ProblemCode") as codes:
+            codes["enum"].remove("task_locked")
+
+
+# C56 — a fourth code, `run_paused`, added to core's ProblemCode: H23 fails.
+def test_c56_registry_gains_code(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "core gains run_paused", H23=h23):
+        with _edit(reader.CORE, "ProblemCode") as codes:
+            codes["enum"].append("run_paused")

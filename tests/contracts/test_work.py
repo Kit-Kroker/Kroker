@@ -1,16 +1,17 @@
-"""The control plane's work domain: the reader (D14 of
-`.workspace/tmp/2026-12-01-p7-T050-contract.md`, on T048's form) and the rows H01 to H04 of its
-Part D, on the path file `api/control-plane/paths/work.yaml` (ten path items: T050's five, holding
-six operations, and T051's five, which stay empty). H01 the path file's items against the root's
-references and the inventory's six and five empty items; H02 each operation's conventions (D3); H03
-the marks and the parity routes (D4); H04 the permissions (D5). The rows H05 to H15, the card, the
-list, the counters, the start, the get, the graph, the run decisions, the examples, the content
-classes and the frozen vocabularies, are in `test_work_documents.py`, which takes this file's
-reader by name. The rows that need the operations open on the premise `len(operations(root,
-"work")) == 6`; at RED, on today's tree (ten empty items) they fail on it. The reader loads YAML
-with `yaml.safe_load`, follows local `$ref`s, and runs no Node and no bundler; `todays_routes` is
-the parity script's own, imported. The chaos rows are in `test_work_chaos.py`, which takes this
-file's reader by name.
+"""The control plane's work domain: the reader (D13 of
+`.workspace/tmp/2026-12-01-p7-T051-contract.md`, on T050's form) and the rows H01 to H04 of
+T050's Part D, on the path file `api/control-plane/paths/work.yaml` (ten path items: T050's five,
+holding six operations, and T051's five, each holding its one action operation). H01 the path
+file's items against the root's references and the inventory's ten rows, T051's five full; H02
+each operation's conventions (D3); H03 the marks and the parity routes (D4); H04 the permissions
+(D5). The rows H05 to H15, the card, the list, the counters, the start, the get, the graph, the run
+decisions, the examples, the content classes and the frozen vocabularies, are in
+`test_work_documents.py`, and T051's rows H16 to H26 are in `test_work_actions.py`; both take this
+file's reader by name. The rows that need the operations open on the premise `len(operations(root,
+"work")) == 11`; on today's tree (six operations) they fail on it. The reader loads YAML with
+`yaml.safe_load`, follows local `$ref`s, and runs no Node and no bundler; `todays_routes` is the
+parity script's own, imported. The chaos rows are in `test_work_chaos.py`, which takes this file's
+reader by name.
 """
 
 import re
@@ -35,7 +36,7 @@ TASKS = SPEC / "tasks.md"
 DECISION = (SCHEMAS / "decisions" / "Decision.yaml").resolve()
 DOMAIN = "work"
 TASK = "050"
-COUNT = 6
+COUNT = 11
 RUNS_PATH = "/runs"
 COUNTERS_PATH = "/runs/counters"
 GET_PATH = "/runs/{run_id}"
@@ -134,6 +135,7 @@ def _leading_keys(path: Path, count: int) -> tuple[str, ...]:
 
 
 RUN_PATHS: tuple[str, ...] = _leading_keys(PATHS, 5)
+ACTION_PATHS: tuple[str, ...] = _leading_keys(PATHS, 10)[5:]
 
 
 def _at(root: Path, path: Path) -> Path:
@@ -747,9 +749,11 @@ def task_scenarios(root: Path = ROOT, number: str = TASK) -> set[str]:
     return named
 
 
-# H01 — D2, D14: the path file's ten keys EQUAL the root's $ref targets into it and the inventory's
-# ten paths; the six operations are T050's six rows among RUN_PATHS; the five keys after RUN_PATHS
-# are EMPTY mappings, T051's, asserted empty (the full-surface tooth, G4).
+# H01 — D2, D13, D14: the path file's ten keys EQUAL the root's $ref targets into it and the
+# inventory's ten paths; T050's six operations are the inventory's six rows among RUN_PATHS; T051's
+# five are the inventory's five rows among ACTION_PATHS, each path item holding exactly one POST and
+# none EMPTY (the full-surface tooth, reconciled from T050's EMPTY assertion, G4 (b)). The name
+# stays: the chaos file imports it.
 def test_h01_the_path_file_holds_the_roots_refs_the_inventorys_six_and_five_empty_items() -> None:
     found = _counted(ROOT, DOMAIN)
     failures: list[str] = []
@@ -767,16 +771,38 @@ def test_h01_the_path_file_holds_the_roots_refs_the_inventorys_six_and_five_empt
         failures.append("the path file's keys are not the inventory's ten paths")
     if RUN_PATHS != tuple(keys[:5]):
         failures.append("RUN_PATHS is not the first five keys of the path file")
+    if ACTION_PATHS != tuple(keys[5:]):
+        failures.append("ACTION_PATHS is not the path file's keys after RUN_PATHS")
     expected = {(row["operation_id"], row["method"], row["path"]) for row in run_rows(ROOT)}
-    actual = {(op.get("operationId"), method, path) for method, path, op in found}
+    actual = {
+        (op.get("operationId"), method, path) for method, path, op in found if path in RUN_PATHS
+    }
     for item in sorted(expected - actual, key=str):
         failures.append(f"{item} is an inventory row, and no operation declares it")
     for item in sorted(actual - expected, key=str):
         failures.append(f"{item} is declared, and no inventory row among RUN_PATHS names it")
-    for key in keys[5:]:
-        spelled = load(_base(ROOT)).get(key)
-        if spelled != {}:
-            failures.append(f"{key} holds an operation: T051's item, left an empty mapping")
+    action_paths = {row["path"] for row in inventory_rows(ROOT, DOMAIN)} - set(RUN_PATHS)
+    if action_paths != set(ACTION_PATHS):
+        failures.append("the inventory's five action rows are not the ACTION_PATHS")
+    rows = {
+        (row["operation_id"], row["method"], row["path"])
+        for row in inventory_rows(ROOT, DOMAIN)
+        if row["path"] in ACTION_PATHS
+    }
+    declared = {
+        (op.get("operationId"), method, path) for method, path, op in found if path in ACTION_PATHS
+    }
+    for item in sorted(rows - declared, key=str):
+        failures.append(f"{item} is an inventory row, and no operation declares it")
+    for item in sorted(declared - rows, key=str):
+        failures.append(f"{item} is declared, and no inventory row among ACTION_PATHS names it")
+    document = load(_base(ROOT))
+    for key in ACTION_PATHS:
+        spelled = document.get(key)
+        if not isinstance(spelled, dict) or not spelled:
+            failures.append(f"{key} is EMPTY: T051's item holds no operation")
+        elif list(spelled) != ["post"]:
+            failures.append(f"{key} does not hold exactly one POST operation")
     assert failures == []
 
 
@@ -862,13 +888,13 @@ def test_h03_the_marks_are_the_contract_s_and_the_parity_routes_are_today_s() ->
     assert failures == []
 
 
-# H04 — D5: each of the six's x-kroker-permission EQUALS its inventory row's and is a key of the
-# oracle's `permissions:` or of its `pseudo_permissions:`; work.start is declared by the start
-# alone.
+# H04 — D5: each of the six (the operations among `RUN_PATHS`; T051's five are left out) has an
+# x-kroker-permission EQUAL to its inventory row's and is a key of the oracle's `permissions:` or
+# of its `pseudo_permissions:`; work.start is declared by the start alone.
 def test_h04_each_permission_is_its_rows_and_an_oracle_key_and_work_start_is_the_starts_alone() -> (
     None
 ):
-    found = _counted(ROOT, DOMAIN)
+    found = [item for item in _counted(ROOT, DOMAIN) if item[1] in RUN_PATHS]
     rows = {row["operation_id"]: row for row in run_rows(ROOT)}
     oracle = oracle_names(ROOT)
     failures: list[str] = []

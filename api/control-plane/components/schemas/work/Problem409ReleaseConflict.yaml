@@ -1,0 +1,15 @@
+# The release's 409, one code: no lock of the caller's holds - expired, released, or another's
+# (lock_not_held; FR-RUN-020). The release takes no Idempotency-Key, so it documents one 409 alone
+# (D12: its cell is P alone).
+Problem409ReleaseConflict:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          enum: [lock_not_held]
+          x-open-enum: true

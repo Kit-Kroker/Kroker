@@ -442,8 +442,475 @@
             examples:
               bad-cursor:
                 $ref: '../../examples/control-plane/work/work_listRunDecisions.bad-cursor-422.yaml'
-/runs/{run_id}/steer: {}
-/runs/{run_id}/cancel: {}
-/runs/{run_id}/tasks/{task_id}/pull: {}
-/runs/{run_id}/tasks/{task_id}/push: {}
-/runs/{run_id}/tasks/{task_id}/release: {}
+/runs/{run_id}/steer:
+  post:
+    operationId: work_steerRun
+    summary: Steer a run - the whole run or one swarm agent (FR-RUN-011, FR-SWM-018)
+    tags: [work]
+    x-kroker-permission: work.steer
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    x-kroker-principal: person
+    parameters:
+      - name: run_id
+        in: path
+        required: true
+        description: The run to steer - the card's own row by $ref, never retyped (D8; F-T50-1).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with a different body, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/work/SteerRequest.yaml#/SteerRequest'
+    responses:
+      '200':
+        description: 'The steer''s answer - the delivery TOLD, never assumed: delivered as a user turn at the next tool boundary (AS-RUN-02), or queued while a tool escalation pauses the session (AS-RUN-03). A replayed key with the same body answers the same result.'
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/work/SteerResult.yaml#/SteerResult'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/work/work_steerRun.ok.yaml'
+              queued:
+                $ref: '../../examples/control-plane/work/work_steerRun.queued-200.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/work/work_steerRun.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - an agent principal (not_a_person), an automation running as a person who holds the permission (automation_context), a role the oracle denies (scope_missing), or a cookie write without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem403ActionForbidden.yaml#/Problem403ActionForbidden'
+            examples:
+              not-a-person:
+                $ref: '../../examples/control-plane/work/work_steerRun.not-a-person-403.yaml'
+              automation-context:
+                $ref: '../../examples/control-plane/work/work_steerRun.automation-context-403.yaml'
+              scope-missing:
+                $ref: '../../examples/control-plane/work/work_steerRun.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/work/work_steerRun.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - an unknown run, or one the caller may not see.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/work/work_steerRun.not-found-404.yaml'
+      '409':
+        description: 'Conflict - twice over, as two alternatives of the body: the Idempotency-Key replayed with a different body (idempotency_mismatch), or a run with no live session - finished, failed or cancelled (run_not_active; F-T51-10).'
+        content:
+          application/problem+json:
+            schema:
+              oneOf:
+                - $ref: '../components/schemas/work/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+                - $ref: '../components/schemas/work/Problem409SteerConflict.yaml#/Problem409SteerConflict'
+            examples:
+              idempotency-mismatch:
+                $ref: '../../examples/control-plane/work/work_steerRun.idempotency-mismatch-409.yaml'
+              run-not-active:
+                $ref: '../../examples/control-plane/work/work_steerRun.run-not-active-409.yaml'
+      '422':
+        description: Unprocessable - a blank steer text, or a run id outside the card's pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/work/work_steerRun.validation-422.yaml'
+/runs/{run_id}/cancel:
+  post:
+    operationId: work_cancelRun
+    summary: Cancel a run (AS-CLI-01; CR-08)
+    tags: [work]
+    x-kroker-permission: work.cancel
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    x-kroker-principal: person
+    parameters:
+      - name: run_id
+        in: path
+        required: true
+        description: The run to cancel - the card's own row by $ref, never retyped (D9; F-T50-1).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with a different body, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    responses:
+      '200':
+        description: 'The run after the cancel, whole, in its mode''s shape - its state and outcome the engine''s own words (D9; F-T50-13: no token is minted here). A replayed key answers the same run.'
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/work/Run.yaml#/Run'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/work/work_cancelRun.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/work/work_cancelRun.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - an agent principal (not_a_person), an automation running as a person who holds the permission (automation_context), a role the oracle denies or a run the caller did not start under work.cancel's own cells (scope_missing; F-T51-4), or a cookie write without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem403ActionForbidden.yaml#/Problem403ActionForbidden'
+            examples:
+              not-a-person:
+                $ref: '../../examples/control-plane/work/work_cancelRun.not-a-person-403.yaml'
+              automation-context:
+                $ref: '../../examples/control-plane/work/work_cancelRun.automation-context-403.yaml'
+              scope-missing:
+                $ref: '../../examples/control-plane/work/work_cancelRun.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/work/work_cancelRun.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - an unknown run, or one the caller may not see.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/work/work_cancelRun.not-found-404.yaml'
+      '409':
+        description: 'Conflict - twice over, as two alternatives of the body: the Idempotency-Key replayed with a different body (idempotency_mismatch), or a run already finished (run_not_active; F-T51-10).'
+        content:
+          application/problem+json:
+            schema:
+              oneOf:
+                - $ref: '../components/schemas/work/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+                - $ref: '../components/schemas/work/Problem409CancelConflict.yaml#/Problem409CancelConflict'
+            examples:
+              idempotency-mismatch:
+                $ref: '../../examples/control-plane/work/work_cancelRun.idempotency-mismatch-409.yaml'
+              run-not-active:
+                $ref: '../../examples/control-plane/work/work_cancelRun.run-not-active-409.yaml'
+      '422':
+        description: Unprocessable - a run id outside the card's pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/work/work_cancelRun.validation-422.yaml'
+/runs/{run_id}/tasks/{task_id}/pull:
+  post:
+    operationId: work_pullTask
+    summary: Pull a task to local - the run locks it with an expiry and waits (FR-RUN-020; AS-RUN-05)
+    tags: [work]
+    x-kroker-permission: work.pull
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    x-kroker-principal: person
+    parameters:
+      - name: run_id
+        in: path
+        required: true
+        description: The run holding the task - the card's own row by $ref, never retyped (D10; F-T50-1).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+      - name: task_id
+        in: path
+        required: true
+        description: The task to pull - the card's id row by $ref, never retyped (D10).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with a different body, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    responses:
+      '200':
+        description: The lock, told - locked, the person who pulled, the fencing value a push or a release names, the expiry eight hours on (the server's default; F-T51-5), and the task branch handed to the person's machine (D10). The run waits - the server's promise. A replayed key answers the same lock.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/work/TaskLock.yaml#/TaskLock'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/work/work_pullTask.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/work/work_pullTask.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - an agent principal (not_a_person), an automation running as a person who holds the permission (automation_context), a role the oracle denies (scope_missing), or a cookie write without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem403ActionForbidden.yaml#/Problem403ActionForbidden'
+            examples:
+              not-a-person:
+                $ref: '../../examples/control-plane/work/work_pullTask.not-a-person-403.yaml'
+              automation-context:
+                $ref: '../../examples/control-plane/work/work_pullTask.automation-context-403.yaml'
+              scope-missing:
+                $ref: '../../examples/control-plane/work/work_pullTask.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/work/work_pullTask.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - an unknown run, or a task the run does not hold.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/work/work_pullTask.not-found-404.yaml'
+      '409':
+        description: 'Conflict - twice over, as two alternatives of the body: the Idempotency-Key replayed with a different body (idempotency_mismatch), or a task pulled already - by the caller or by another (task_locked; AS-RUN-05: "nobody else can pull it").'
+        content:
+          application/problem+json:
+            schema:
+              oneOf:
+                - $ref: '../components/schemas/work/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+                - $ref: '../components/schemas/work/Problem409PullConflict.yaml#/Problem409PullConflict'
+            examples:
+              idempotency-mismatch:
+                $ref: '../../examples/control-plane/work/work_pullTask.idempotency-mismatch-409.yaml'
+              task-locked:
+                $ref: '../../examples/control-plane/work/work_pullTask.task-locked-409.yaml'
+      '422':
+        description: Unprocessable - a run id or a task id outside the card's pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/work/work_pullTask.validation-422.yaml'
+/runs/{run_id}/tasks/{task_id}/push:
+  post:
+    operationId: work_pushTask
+    summary: Push a pulled task back - its frozen tests, then review and QA; the run continues (FR-RUN-021; AS-RUN-06)
+    tags: [work]
+    x-kroker-permission: work.pull
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    x-kroker-principal: person
+    parameters:
+      - name: run_id
+        in: path
+        required: true
+        description: The run holding the task - the card's own row by $ref, never retyped (D11; F-T50-1).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+      - name: task_id
+        in: path
+        required: true
+        description: The task pushed back - the card's id row by $ref, never retyped (D11).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with a different body, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/work/TaskFencing.yaml#/TaskFencing'
+    responses:
+      '200':
+        description: 'The lock, gone - locked false, no holder, no fencing value, no expiry, no branch: the push ends the pull, the task''s frozen tests run, then review and QA, and the run continues (D11; FR-RUN-021; AS-RUN-06). A replayed key with the same body answers the same.'
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/work/TaskLock.yaml#/TaskLock'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/work/work_pushTask.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/work/work_pushTask.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - an agent principal (not_a_person), an automation running as a person who holds the permission (automation_context), a role the oracle denies (scope_missing), or a cookie write without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem403ActionForbidden.yaml#/Problem403ActionForbidden'
+            examples:
+              not-a-person:
+                $ref: '../../examples/control-plane/work/work_pushTask.not-a-person-403.yaml'
+              automation-context:
+                $ref: '../../examples/control-plane/work/work_pushTask.automation-context-403.yaml'
+              scope-missing:
+                $ref: '../../examples/control-plane/work/work_pushTask.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/work/work_pushTask.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - an unknown run, or a task the run does not hold.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/work/work_pushTask.not-found-404.yaml'
+      '409':
+        description: 'Conflict - twice over, as two alternatives of the body: the Idempotency-Key replayed with a different body (idempotency_mismatch), or no lock of the caller''s holding - expired, released, or another''s (lock_not_held; FR-RUN-020; F-T51-3).'
+        content:
+          application/problem+json:
+            schema:
+              oneOf:
+                - $ref: '../components/schemas/work/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+                - $ref: '../components/schemas/work/Problem409PushConflict.yaml#/Problem409PushConflict'
+            examples:
+              idempotency-mismatch:
+                $ref: '../../examples/control-plane/work/work_pushTask.idempotency-mismatch-409.yaml'
+              lock-not-held:
+                $ref: '../../examples/control-plane/work/work_pushTask.lock-not-held-409.yaml'
+      '422':
+        description: Unprocessable - a run id or a task id outside the card's pattern, or a body without its fencing value (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/work/work_pushTask.validation-422.yaml'
+/runs/{run_id}/tasks/{task_id}/release:
+  post:
+    operationId: work_releaseTask
+    summary: Release a pulled task - it returns to the agent (FR-RUN-021; AS-RUN-07)
+    tags: [work]
+    x-kroker-permission: work.pull
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    x-kroker-principal: person
+    parameters:
+      - name: run_id
+        in: path
+        required: true
+        description: The run holding the task - the card's own row by $ref, never retyped (D12; F-T50-1).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+      - name: task_id
+        in: path
+        required: true
+        description: The task released - the card's id row by $ref, never retyped (D12).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/work/TaskFencing.yaml#/TaskFencing'
+    responses:
+      '200':
+        description: 'The lock, gone - locked false: the task returns to the agent (D12; FR-RUN-021; AS-RUN-07). The release takes no Idempotency-Key - its cell is P alone.'
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/work/TaskLock.yaml#/TaskLock'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/work/work_releaseTask.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/work/work_releaseTask.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - an agent principal (not_a_person), an automation running as a person who holds the permission (automation_context), a role the oracle denies (scope_missing), or a cookie write without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem403ActionForbidden.yaml#/Problem403ActionForbidden'
+            examples:
+              not-a-person:
+                $ref: '../../examples/control-plane/work/work_releaseTask.not-a-person-403.yaml'
+              automation-context:
+                $ref: '../../examples/control-plane/work/work_releaseTask.automation-context-403.yaml'
+              scope-missing:
+                $ref: '../../examples/control-plane/work/work_releaseTask.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/work/work_releaseTask.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - an unknown run, or a task the run does not hold.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/work/work_releaseTask.not-found-404.yaml'
+      '409':
+        description: 'Conflict - no lock of the caller''s holding: expired, released, or another''s (lock_not_held; FR-RUN-020; F-T51-3). One 409 - the release takes no Idempotency-Key.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem409ReleaseConflict.yaml#/Problem409ReleaseConflict'
+            examples:
+              lock-not-held:
+                $ref: '../../examples/control-plane/work/work_releaseTask.lock-not-held-409.yaml'
+      '422':
+        description: Unprocessable - a run id or a task id outside the card's pattern, or a body without its fencing value (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/work/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/work/work_releaseTask.validation-422.yaml'

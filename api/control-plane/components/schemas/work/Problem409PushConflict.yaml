@@ -1,0 +1,16 @@
+# The push's state 409, one code: no lock of the caller's holds - expired, released, or another's
+# (lock_not_held; FR-RUN-020: "only the person who pulled may push back or release while the lock
+# holds"). The Idempotency-Key's 409 is a separate alternative of the same status
+# (Problem409IdempotencyMismatch; F-T51-10).
+Problem409PushConflict:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          enum: [lock_not_held]
+          x-open-enum: true

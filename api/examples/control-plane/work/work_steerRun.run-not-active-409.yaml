@@ -1,0 +1,7 @@
+summary: 'The steer''s state refuses it'
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: 'The run has no live session - it finished, failed or was cancelled; the steer was not delivered.'
+  code: run_not_active

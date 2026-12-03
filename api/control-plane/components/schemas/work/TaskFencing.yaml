@@ -1,0 +1,12 @@
+# What a push and a release carry (D11, D12): the pull's fencing value, as the pull's answer named it
+# (F-T51-3: the value travels in the body - no If-Match, no ETag, no 412). One schema, $ref'd by both;
+# a wrong or stale value is 409 lock_not_held.
+TaskFencing:
+  type: object
+  description: 'The fencing value of the lock a push or a release names (FR-RUN-020, FR-RUN-021).'
+  required: [fencing]
+  properties:
+    fencing:
+      type: string
+      x-kroker-content-class: D
+      description: The pull's fencing value, as the pull's answer named it; required.

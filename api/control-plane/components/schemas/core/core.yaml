@@ -96,7 +96,9 @@ ProblemCode:
     refused the sign-in). 404: capability_off, not_found. 409: decision_stale,
     card_already_confirmed, idempotency_mismatch, already_member,
     last_company_owner, proposal_not_measured (an apply on a proposal not yet measured),
-    proposal_closed (a measure, an apply or a dismiss on a proposal already applied or dismissed).
+    proposal_closed (a measure, an apply or a dismiss on a proposal already applied or dismissed),
+    run_not_active (a steer or a cancel on a run with no live session), task_locked (a pull on a
+    task already pulled), lock_not_held (a push or a release while no lock of the caller's holds).
     412: stale_if_match. 422: validation_failed,
     roster_family_uncovered. 429: quota_wait.
   enum:
@@ -121,6 +123,9 @@ ProblemCode:
     - not_found
     - bootstrap_link_invalid
     - provider_refused
+    - run_not_active
+    - task_locked
+    - lock_not_held
   x-open-enum: true
 DecisionRef:
   type: object

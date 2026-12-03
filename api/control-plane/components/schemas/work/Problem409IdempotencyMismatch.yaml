@@ -1,0 +1,16 @@
+# The Idempotency-Key's 409, one code: the key was replayed with a different body
+# (idempotency_mismatch; CONVENTIONS.md:82-83). Shared by the four I operations - the steer, the
+# cancel, the pull and the push - each as the second alternative of its 409 (F-T51-10); the release
+# takes no key and documents none. The same key with the same body answers the same.
+Problem409IdempotencyMismatch:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          enum: [idempotency_mismatch]
+          x-open-enum: true

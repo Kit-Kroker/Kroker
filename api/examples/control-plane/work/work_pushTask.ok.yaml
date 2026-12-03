@@ -1,0 +1,11 @@
+summary: 'Dana pushes T-04 back; the lock is gone and the run continues'
+description: 'Given T-04 pulled, when Dana pushes back naming the pull''s fencing value, then the task''s frozen tests run, then review and QA, and the run continues.'
+x-kroker-scenario: AS-RUN-06
+value:
+  run_id: feature-billing-rate-limit
+  task_id: T-04
+  locked: false
+  holder: null
+  fencing: null
+  expires_at: null
+  branch: null

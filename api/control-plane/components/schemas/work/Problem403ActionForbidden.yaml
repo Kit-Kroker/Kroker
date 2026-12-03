@@ -1,0 +1,16 @@
+# The 403 of the five actions, four codes (F-T51-16: one schema for five): an agent principal (not_a_person),
+# an automation running as a person who holds the permission (automation_context), a role the oracle denies -
+# or, on the cancel, another's run under the oracle's own cell (scope_missing) - or a cookie write without a
+# valid CSRF token (csrf_rejected). T050's Problem403StartForbidden is not reused: its name is the start's.
+Problem403ActionForbidden:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          enum: [not_a_person, automation_context, scope_missing, csrf_rejected]
+          x-open-enum: true

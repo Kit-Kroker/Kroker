@@ -1,0 +1,7 @@
+summary: 'The cancel''s state refuses it'
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: 'The run is already finished; there is nothing to cancel.'
+  code: run_not_active

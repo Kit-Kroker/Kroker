@@ -1,0 +1,23 @@
+# What a steer answers (D8): the delivery is TOLD, never assumed - AS-RUN-02 and AS-RUN-03 draw two
+# answers to one request. The run is named by the card's id row ($ref, never retyped), the principal
+# is core's Principal by $ref ($ref'd, never copied - FR-RUN-011: "recorded with its principal").
+SteerResult:
+  type: object
+  description: 'A steer''s answer: how the text was delivered, to which target, recorded by whom (FR-RUN-011).'
+  required: [run_id, agent, delivery, recorded_by]
+  properties:
+    run_id:
+      $ref: 'RunCard.yaml#/RunCard/properties/id'
+      description: The steered run, by its id - the card's own row by $ref, never retyped.
+    agent:
+      type: [string, 'null']
+      x-kroker-content-class: D
+      description: The target the steer named - a roster entry's session_id; null for the whole run.
+    delivery:
+      type: string
+      enum: [delivered, queued]
+      x-open-enum: false
+      description: 'delivered - a user turn at the next tool boundary (AS-RUN-02: "Delivered as a user turn at the next tool boundary."); queued - a tool escalation pauses the session (AS-RUN-03: "Guidance is queued and delivered when it resumes."). Closed: the two FR-RUN-011 names.'
+    recorded_by:
+      $ref: '../core/core.yaml#/Principal'
+      description: The principal the steer is recorded with (FR-RUN-011).

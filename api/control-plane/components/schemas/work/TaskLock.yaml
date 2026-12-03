@@ -1,0 +1,36 @@
+# The lock, told (D10 to D12): the pull's answer, and the push's and the release's - the same schema.
+# After the pull the lock holds: locked true, the person who pulled, the fencing value a later push or
+# release names (F-T51-3: it travels in the body), the expiry eight hours on, the task branch. After
+# the push or the release the lock is gone: locked false and the four null. The run is named by the
+# card's id row, the holder is core's Principal - both by $ref, never retyped (D6).
+TaskLock:
+  type: object
+  description: 'A task lock, told: after a pull it holds (FR-RUN-020); after a push or a release it is gone (FR-RUN-021).'
+  required: [run_id, task_id, locked, holder, fencing, expires_at, branch]
+  properties:
+    run_id:
+      $ref: 'RunCard.yaml#/RunCard/properties/id'
+      description: The run holding the task, by its id - the card's own row by $ref, never retyped.
+    task_id:
+      $ref: 'RunCard.yaml#/RunCard/properties/id'
+      description: The task, by its id - the card's id row by $ref, never retyped (D10).
+    locked:
+      type: boolean
+      description: true while the lock holds - after the pull; false after the push or the release.
+    holder:
+      anyOf:
+        - $ref: '../core/core.yaml#/Principal'
+        - type: 'null'
+      description: 'The person who pulled (FR-RUN-020: "only the person who pulled"); null once the push or the release ended the pull.'
+    fencing:
+      type: [string, 'null']
+      x-kroker-content-class: D
+      description: 'The lock''s fencing value, named by a later push or release (today''s ReleaseTask: "naming the pull''s fencing value"); null when no lock holds.'
+    expires_at:
+      type: [string, 'null']
+      format: date-time
+      description: 'The lock''s expiry - the server''s default, eight hours after the pull (FR-RUN-020; AS-RUN-05: "lock expires in 8h"); null when no lock holds. The wire''s name of the task row''s lease_expires_at.'
+    branch:
+      type: [string, 'null']
+      x-kroker-content-class: D
+      description: The task branch handed to the person's machine (FR-RUN-020); null when no lock holds.

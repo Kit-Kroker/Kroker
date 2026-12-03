@@ -1,0 +1,7 @@
+summary: 'An automation running as Dana tries to release'
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: 'An automation running as a person who holds work.pull is refused: to release is a person''s own act.'
+  code: automation_context

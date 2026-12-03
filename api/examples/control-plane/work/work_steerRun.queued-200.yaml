@@ -1,0 +1,11 @@
+summary: 'A tool escalation pauses the session; Dana''s guidance is queued'
+description: 'Given a tool escalation pauses the session, when Dana sends guidance, then it is queued with "Guidance is queued and delivered when it resumes." and delivered after the decision.'
+x-kroker-scenario: AS-RUN-03
+value:
+  run_id: feature-billing-rate-limit
+  agent: null
+  delivery: queued
+  recorded_by:
+    id: usr_dana_01
+    kind: person
+    display_name: Dana

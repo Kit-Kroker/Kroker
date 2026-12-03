@@ -1,0 +1,7 @@
+summary: 'An agent principal tries to steer'
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: 'Only a person may steer a run: an agent principal is refused, whatever its role.'
+  code: not_a_person

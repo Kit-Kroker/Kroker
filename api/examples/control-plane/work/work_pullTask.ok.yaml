@@ -1,0 +1,14 @@
+summary: 'Dana pulls the code task T-04 to local; the lock expires in 8h'
+description: 'Given a code task T-04 in a running chain, when Dana pulls it to local, then the run waits under a lock with an expiry shown ("lock expires in 8h"), the task branch is handed to Dana''s machine, and nobody else can pull it.'
+x-kroker-scenario: AS-RUN-05
+value:
+  run_id: feature-billing-rate-limit
+  task_id: T-04
+  locked: true
+  holder:
+    id: usr_dana_01
+    kind: person
+    display_name: Dana
+  fencing: '7f3c9a1e-2d84-4b6a-9c0e-5f1a2b3c4d5e'
+  expires_at: '2026-12-01T19:12:00Z'
+  branch: task/T-04
