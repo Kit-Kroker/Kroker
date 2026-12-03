@@ -1,0 +1,7 @@
+summary: 'An ETag the thread no longer holds'
+value:
+  type: 'about:blank'
+  title: Precondition Failed
+  status: 412
+  detail: 'The If-Match names a version the thread no longer holds; read the thread again and retry with its current ETag.'
+  code: stale_if_match

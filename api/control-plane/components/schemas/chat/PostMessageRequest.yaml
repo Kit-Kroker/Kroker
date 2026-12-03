@@ -1,0 +1,11 @@
+# The post's body - the text alone; the caller is the principal and the kind the server's (FR-CHT-012; the contract's D13).
+PostMessageRequest:
+  type: object
+  required: [text]
+  properties:
+    text:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      minLength: 1
+      pattern: '\S'

@@ -1,0 +1,23 @@
+summary: 'Pat presses Cancel; the card is dismissed and nothing changes'
+description: 'Given a card, when Pat presses Cancel, then the card is dismissed and nothing changes.'
+x-kroker-scenario: AS-CHT-02
+value:
+  id: crd_queue_export
+  thread_id: thr_billing_export
+  kind: queue_work
+  title: 'Queue work: Add CSV export to billing'
+  rows:
+    - 'Work: Add CSV export to billing'
+    - 'Graph: standard'
+    - 'Mode: chain'
+    - 'Budget: $20'
+  action:
+    kind: queue_work
+    arguments:
+      work: Add CSV export to billing
+      graph: standard
+      mode: chain
+      budget_usd: '20'
+  state: cancelled
+  confirmed_by: null
+  confirmed_at: null

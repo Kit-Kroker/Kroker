@@ -1,0 +1,25 @@
+summary: 'The assistant cannot reach a model; the thread says so and no card is invented'
+description: 'Given the assistant cannot reach a model, when Pat sends a message, then the thread shows that Kroker could not answer and why, and no card is invented.'
+x-kroker-scenario: AS-CHT-05
+value:
+  items:
+    - id: msg_csv_export
+      thread_id: thr_billing_export
+      kind: person
+      principal:
+        id: usr_pat_01
+        kind: person
+        display_name: Pat
+      text: Add CSV export to billing
+      created_at: '2026-12-03T09:00:00Z'
+    - id: msg_unreachable
+      thread_id: thr_billing_export
+      kind: kroker
+      principal:
+        id: kroker
+        kind: kroker
+      text: 'Kroker could not answer: the model was unreachable (503). Nothing was queued - send the message
+        again in a minute.'
+      created_at: '2026-12-03T09:01:00Z'
+  page_info:
+    next_cursor: null

@@ -1,0 +1,7 @@
+summary: 'A malformed shape'
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: 'The query is malformed: a filter names a value outside its set, and the cursor is opaque as the last page returned it.'
+  code: validation_failed

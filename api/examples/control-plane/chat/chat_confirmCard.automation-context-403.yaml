@@ -1,0 +1,7 @@
+summary: 'An automation running as Pat tries to confirm a card'
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: 'An automation running as a person who holds chat.post is refused: to confirm a card is a person''s own act.'
+  code: automation_context

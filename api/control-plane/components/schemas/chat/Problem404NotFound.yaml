@@ -1,0 +1,13 @@
+# The 404 of the chat operations, one code - an unknown thread, card or person, or one hidden from the caller (FR-CHT-009).
+Problem404NotFound:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 404
+        code:
+          type: string
+          enum: [not_found]
+          x-open-enum: true

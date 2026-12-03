@@ -1,0 +1,11 @@
+# The page of GET /chat/threads - the committed envelope over the thread (the contract's D8).
+ThreadPage:
+  type: object
+  required: [items, page_info]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: 'Thread.yaml#/Thread'
+    page_info:
+      $ref: '../core/core.yaml#/PageInfo'

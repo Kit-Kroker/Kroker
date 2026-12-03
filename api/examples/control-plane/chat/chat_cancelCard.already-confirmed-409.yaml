@@ -1,0 +1,11 @@
+summary: 'The card was confirmed already'
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: 'Pat confirmed the card already; there is nothing to cancel.'
+  code: card_already_confirmed
+  confirmed_by:
+    id: usr_pat_01
+    kind: person
+    display_name: Pat

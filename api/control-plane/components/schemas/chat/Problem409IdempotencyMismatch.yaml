@@ -1,0 +1,13 @@
+# The 409 of a replayed key with another body or, on the confirm, another card - one code.
+Problem409IdempotencyMismatch:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          enum: [idempotency_mismatch]
+          x-open-enum: true

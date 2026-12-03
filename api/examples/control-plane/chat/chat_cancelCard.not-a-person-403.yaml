@@ -1,0 +1,7 @@
+summary: 'An agent principal tries to cancel a card'
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: 'Only a person may cancel a card: an agent principal is refused, whatever its role.'
+  code: not_a_person

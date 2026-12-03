@@ -1,0 +1,12 @@
+summary: 'Dana presses Confirm a moment after Pat'
+x-kroker-scenario: AS-CHT-01
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: 'Pat confirmed the card a moment before; exactly one run starts, recorded as the person who confirmed first, and Dana sees "Already confirmed by Pat".'
+  code: card_already_confirmed
+  confirmed_by:
+    id: usr_pat_01
+    kind: person
+    display_name: Pat

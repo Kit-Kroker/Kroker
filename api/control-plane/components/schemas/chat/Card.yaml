@@ -1,0 +1,39 @@
+# A Kroker card of a thread - its kind, its rows and its action, in one of three states (FR-CHT-002; the contract's D14, D15).
+Card:
+  type: object
+  required: [id, thread_id, kind, rows, action, state, confirmed_by, confirmed_at]
+  properties:
+    id:
+      $ref: '../work/RunCard.yaml#/RunCard/properties/id'
+    thread_id:
+      $ref: '../work/RunCard.yaml#/RunCard/properties/id'
+    kind:
+      type: string
+      enum: [queue_work, create_graph, save_version, approve_deny_tool, apply_proposal, navigate]
+      x-open-enum: false
+    title:
+      type: [string, 'null']
+      x-kroker-content-class: B
+      maxLength: 4000
+      minLength: 1
+      pattern: '\S'
+      description: Optional - a person's words; null where the card has none.
+    rows:
+      type: array
+      items:
+        type: string
+        x-kroker-content-class: B
+        maxLength: 4000
+    action:
+      $ref: 'CardAction.yaml#/CardAction'
+    state:
+      type: string
+      enum: [cancelled, confirmed, proposed]
+      x-open-enum: false
+    confirmed_by:
+      oneOf:
+        - type: 'null'
+        - $ref: '../core/core.yaml#/Principal'
+    confirmed_at:
+      type: [string, 'null']
+      format: date-time

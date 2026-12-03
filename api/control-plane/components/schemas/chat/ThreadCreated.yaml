@@ -1,0 +1,11 @@
+# What the create answers - the thread, its first message and the proposed Queue work card (AS-HOME-01; the contract's D9).
+ThreadCreated:
+  type: object
+  required: [thread, message, card]
+  properties:
+    thread:
+      $ref: 'Thread.yaml#/Thread'
+    message:
+      $ref: 'Message.yaml#/Message'
+    card:
+      $ref: 'Card.yaml#/Card'

@@ -1,0 +1,7 @@
+summary: 'A malformed shape'
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: 'The title must not be blank and at most 4000 characters, and the visibility one of participants_only or project.'
+  code: validation_failed

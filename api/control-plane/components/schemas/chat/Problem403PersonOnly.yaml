@@ -1,0 +1,13 @@
+# The 403 of the card's confirm and cancel - a person's own act (FR-CHT-003, FR-CHT-004): four codes.
+Problem403PersonOnly:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          enum: [not_a_person, automation_context, scope_missing, csrf_rejected]
+          x-open-enum: true

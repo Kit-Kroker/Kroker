@@ -1,0 +1,9 @@
+# A thread's participant - the DDL's two columns, a thread and a person, and no role (the contract's D16).
+Participant:
+  type: object
+  required: [thread_id, person]
+  properties:
+    thread_id:
+      $ref: '../work/RunCard.yaml#/RunCard/properties/id'
+    person:
+      $ref: '../core/core.yaml#/Principal'

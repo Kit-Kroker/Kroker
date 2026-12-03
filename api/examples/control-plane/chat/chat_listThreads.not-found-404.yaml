@@ -1,0 +1,7 @@
+summary: 'An unknown id'
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: 'The project the list is filtered by answers no project the caller may see.'
+  code: not_found

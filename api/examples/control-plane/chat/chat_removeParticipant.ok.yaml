@@ -1,0 +1,17 @@
+summary: 'Pat removes Dana from the thread'
+description: 'Given Dana is a participant, when Pat removes her, then the thread is answered without her.'
+value:
+  id: thr_billing_export
+  project_id: prj_billing_01
+  title: Billing export
+  visibility: participants_only
+  pinned: false
+  participants:
+    - thread_id: thr_billing_export
+      person:
+        id: usr_pat_01
+        kind: person
+        display_name: Pat
+  run_id: null
+  created_at: '2026-12-03T09:00:00Z'
+  last_message_at: '2026-12-03T09:00:00Z'

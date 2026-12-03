@@ -1,0 +1,7 @@
+summary: 'An unknown id'
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: 'No project answers this id, or the caller may not see it.'
+  code: not_found

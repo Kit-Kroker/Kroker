@@ -1,0 +1,19 @@
+# The create's body - the project, an optional title and the text (FR-HOME-004; the contract's D9).
+CreateThreadRequest:
+  type: object
+  required: [project_id, text]
+  properties:
+    project_id:
+      $ref: '../projects/Project.yaml#/Project/properties/id'
+    title:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      minLength: 1
+      pattern: '\S'
+    text:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      minLength: 1
+      pattern: '\S'

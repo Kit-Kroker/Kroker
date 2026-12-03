@@ -1,0 +1,46 @@
+summary: 'Pat types a request at Home; a chat opens with a Queue work card and nothing has started'
+description: 'Given Home in Chain mode, when Pat types a request and presses Enter, then a new chat opens with the text and a "Queue work" card, and nothing has started.'
+x-kroker-scenario: AS-HOME-01
+value:
+  thread:
+    id: thr_billing_export
+    project_id: prj_billing_01
+    title: Billing export
+    visibility: participants_only
+    pinned: false
+    participants:
+      - thread_id: thr_billing_export
+        person: &id001
+          id: usr_pat_01
+          kind: person
+          display_name: Pat
+    run_id: null
+    created_at: '2026-12-03T09:00:00Z'
+    last_message_at: '2026-12-03T09:00:00Z'
+  message:
+    id: msg_csv_export
+    thread_id: thr_billing_export
+    kind: person
+    principal: *id001
+    text: Add CSV export to billing
+    created_at: '2026-12-03T09:00:00Z'
+  card:
+    id: crd_queue_export
+    thread_id: thr_billing_export
+    kind: queue_work
+    title: 'Queue work: Add CSV export to billing'
+    rows:
+      - 'Work: Add CSV export to billing'
+      - 'Graph: standard'
+      - 'Mode: chain'
+      - 'Budget: $20'
+    action:
+      kind: queue_work
+      arguments:
+        work: Add CSV export to billing
+        graph: standard
+        mode: chain
+        budget_usd: '20'
+    state: proposed
+    confirmed_by: null
+    confirmed_at: null

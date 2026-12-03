@@ -1,0 +1,13 @@
+# The 401 of the chat operations, one code - no valid session cookie or token.
+Problem401Unauthenticated:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 401
+        code:
+          type: string
+          enum: [unauthenticated]
+          x-open-enum: true

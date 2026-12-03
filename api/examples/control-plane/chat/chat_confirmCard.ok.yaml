@@ -1,0 +1,59 @@
+summary: 'Pat confirms the card; a run starts with source chat'
+description: 'Given the card from AS-EXIT1-01, when Pat confirms it, then a run starts in the fixture project with source chat, it appears in Work and the sidebar counter, the thread shows the system line "Pat queued work", and the audit log records Pat as the principal of the start.'
+x-kroker-scenario: AS-EXIT1-02
+value:
+  card:
+    id: crd_queue_export
+    thread_id: thr_billing_export
+    kind: queue_work
+    title: 'Queue work: Add CSV export to billing'
+    rows:
+      - 'Work: Add CSV export to billing'
+      - 'Graph: standard'
+      - 'Mode: chain'
+      - 'Budget: $20'
+    action:
+      kind: queue_work
+      arguments:
+        work: Add CSV export to billing
+        graph: standard
+        mode: chain
+        budget_usd: '20'
+    state: confirmed
+    confirmed_by: &id001
+      id: usr_pat_01
+      kind: person
+      display_name: Pat
+    confirmed_at: '2026-12-03T09:01:00Z'
+  run:
+    id: feature-csv-export
+    project:
+      id: prj_billing_01
+      name: Billing
+      colour: '#4C6FFF'
+    mode: chain
+    source: chat
+    outcome: running
+    external_reference: thr_billing_export
+    title: Add CSV export to billing
+    where:
+      - triage
+    graph_sha: 3f7a1c9e2b8d4a6f0c1e2b3a4d5f6e7a8b9c0d1e
+    graph_name: standard
+    started_by: *id001
+    started_at: '2026-12-03T09:01:00Z'
+    ended_at: null
+    elapsed_s: 0.0
+    cost_usd: null
+    budget_usd: 20
+    needs_me: false
+    waiting_on: null
+    rerun_of: null
+    state: starting
+    progress:
+      done: 0
+      total: 7
+    pipeline: default
+    budget_threshold_usd: null
+    budget_crossings: 0
+    dev_note: max_fix_attempts=2, max_tool_escalations=1

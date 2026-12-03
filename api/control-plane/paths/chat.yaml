@@ -1,7 +1,746 @@
-# chat — path items are written in phase 5.
-/chat/threads: {}
-/chat/threads/{thread_id}: {}
-/chat/threads/{thread_id}/messages: {}
-/chat/threads/{thread_id}/cards/{card_id}/confirm: {}
-/chat/threads/{thread_id}/cards/{card_id}/cancel: {}
-/chat/threads/{thread_id}/participants/{user_id}: {}
+# chat - path items (tag `chat`; T052). The root `$ref`s each path item of this file, so its keys are the root's six and
+# nothing else - the stub's six, each filled: four with two operations, two with one. Every response with content is spelled
+# here and names its example files under api/examples/control-plane/chat/. A problem response `$ref`s the shared `Problem`
+# schema through a schema of this domain whose `code` is an open enum of that response's codes; the confirm's 409 is one
+# status whose body is two alternatives. No code is registered by this task; no line of core.yaml is this task's.
+/chat/threads:
+  get:
+    operationId: chat_listThreads
+    summary: List a project's chat threads - the sidebar's Pinned, Today and Earlier (FR-SH-003; FR-CHT-001)
+    tags: [chat]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: project_id
+        in: query
+        required: true
+        description: The project whose threads are listed (FR-CHT-001) - the only query; the page's order is the server's.
+        schema:
+          $ref: '../components/schemas/projects/Project.yaml#/Project/properties/id'
+    responses:
+      '200':
+        description: A page of the threads the caller may see - a thread under "Only people here" is absent from a non-participant's page (FR-CHT-009; AS-CHT-04). The groups, the search and the "you" badge are the client's reading of each thread.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/chat/ThreadPage.yaml#/ThreadPage'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/chat/chat_listThreads.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/chat/chat_listThreads.unauthenticated-401.yaml'
+      '404':
+        description: Not found - the project asked for is not one of the caller's, or none has that id.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/chat/chat_listThreads.not-found-404.yaml'
+      '422':
+        description: Unprocessable - an id outside its pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/chat/chat_listThreads.validation-422.yaml'
+  post:
+    operationId: chat_createThread
+    summary: Open a new chat with the text and a proposed "Queue work" card - nothing starts until a person confirms (FR-HOME-004; FR-CHT-012)
+    tags: [chat]
+    x-kroker-permission: chat.post
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with a different body, 409 (idempotency_mismatch); with the same body, the same 200.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/chat/CreateThreadRequest.yaml#/CreateThreadRequest'
+    responses:
+      '200':
+        description: The new thread with its first message and the proposed card; the thread's run_id is null - nothing has started (AS-HOME-01). 200, not 202. A replayed key with the same body answers the same result.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/chat/ThreadCreated.yaml#/ThreadCreated'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/chat/chat_createThread.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/chat/chat_createThread.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a role the oracle denies (scope_missing; the Viewer holds no chat.post), or a write under the session cookie without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem403Forbidden.yaml#/Problem403Forbidden'
+            examples:
+              scope-missing:
+                $ref: '../../examples/control-plane/chat/chat_createThread.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/chat/chat_createThread.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - the project asked for is not one of the caller's, or none has that id.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/chat/chat_createThread.not-found-404.yaml'
+      '409':
+        description: Conflict - the Idempotency-Key was replayed with a different body (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch:
+                $ref: '../../examples/control-plane/chat/chat_createThread.idempotency-mismatch-409.yaml'
+      '422':
+        description: Unprocessable - a blank text, a text over 4,000 characters, or an id outside its pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/chat/chat_createThread.validation-422.yaml'
+/chat/threads/{thread_id}:
+  get:
+    operationId: chat_getThread
+    summary: One chat thread - its header, visibility and participants (FR-CHT-001; FR-CHT-008)
+    tags: [chat]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: thread_id
+        in: path
+        required: true
+        description: The thread's id - the card's own row by $ref, never retyped (F-T50-1 standing).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+    responses:
+      '200':
+        description: The thread whole, with its ETag; a thread under "Only people here" is not_found to a member who is no participant (FR-CHT-009).
+        headers:
+          ETag:
+            description: The thread's ETag. PATCH /chat/threads/{thread_id} takes it in If-Match.
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/chat/Thread.yaml#/Thread'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/chat/chat_getThread.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/chat/chat_getThread.unauthenticated-401.yaml'
+      '404':
+        description: Not found - an unknown thread, or one hidden from the caller.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/chat/chat_getThread.not-found-404.yaml'
+      '422':
+        description: Unprocessable - an id outside its pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/chat/chat_getThread.validation-422.yaml'
+  patch:
+    operationId: chat_updateThread
+    summary: Edit a chat's title or visibility (FR-CHT-009)
+    tags: [chat]
+    x-kroker-permission: chat.manage
+    x-kroker-editable: true
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: thread_id
+        in: path
+        required: true
+        description: The thread's id - the card's own row by $ref, never retyped (F-T50-1 standing).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+      - name: If-Match
+        in: header
+        required: true
+        description: The ETag the thread's GET answered; a stale one is refused with 412.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/chat/UpdateThreadRequest.yaml#/UpdateThreadRequest'
+    responses:
+      '200':
+        description: The thread after the write, with its new ETag - the title or the visibility written.
+        headers:
+          ETag:
+            description: The thread's new ETag.
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/chat/Thread.yaml#/Thread'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/chat/chat_updateThread.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/chat/chat_updateThread.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a role the oracle denies, or a caller who is no participant of the thread (scope_missing - "a chat the caller is in"), or a write under the session cookie without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem403Forbidden.yaml#/Problem403Forbidden'
+            examples:
+              scope-missing:
+                $ref: '../../examples/control-plane/chat/chat_updateThread.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/chat/chat_updateThread.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - an unknown thread, or one hidden from the caller.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/chat/chat_updateThread.not-found-404.yaml'
+      '412':
+        description: Precondition failed - the If-Match names an ETag the thread no longer holds (stale_if_match).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch'
+            examples:
+              stale:
+                $ref: '../../examples/control-plane/chat/chat_updateThread.stale-412.yaml'
+      '422':
+        description: Unprocessable - a body naming neither title nor visibility, or an id outside its pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/chat/chat_updateThread.validation-422.yaml'
+/chat/threads/{thread_id}/messages:
+  get:
+    operationId: chat_listMessages
+    summary: A thread's messages, paged - persons, Kroker, agents, system lines and cards (FR-CHT-001; AS-CHT-05)
+    tags: [chat]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: thread_id
+        in: path
+        required: true
+        description: The thread's id - the card's own row by $ref, never retyped (F-T50-1 standing).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+    responses:
+      '200':
+        description: A page of the thread's messages; when Kroker could not answer, a kroker message says so and why, and no card is invented (AS-CHT-05).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/chat/MessagePage.yaml#/MessagePage'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/chat/chat_listMessages.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/chat/chat_listMessages.unauthenticated-401.yaml'
+      '404':
+        description: Not found - an unknown thread, or one hidden from the caller.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/chat/chat_listMessages.not-found-404.yaml'
+      '422':
+        description: Unprocessable - an id outside its pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/chat/chat_listMessages.validation-422.yaml'
+  post:
+    operationId: chat_postMessage
+    summary: Post a person's message to a thread - today's POST /chat, carried by this operation alone (FR-CHT-012; AS-EXIT1-01)
+    tags: [chat]
+    x-kroker-permission: chat.post
+    x-kroker-parity: /chat
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: thread_id
+        in: path
+        required: true
+        description: The thread's id - the card's own row by $ref, never retyped (F-T50-1 standing).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with a different body, 409 (idempotency_mismatch); with the same body, the same message.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/chat/PostMessageRequest.yaml#/PostMessageRequest'
+    responses:
+      '200':
+        description: The message posted - a person's, its principal the caller. The assistant's answer and the card it proposes are told by the events plane, never assumed here (AS-EXIT1-01). A replayed key with the same body answers the same message.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/chat/Message.yaml#/Message'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/chat/chat_postMessage.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/chat/chat_postMessage.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a role the oracle denies (scope_missing; the Viewer holds no chat.post), or a write under the session cookie without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem403Forbidden.yaml#/Problem403Forbidden'
+            examples:
+              scope-missing:
+                $ref: '../../examples/control-plane/chat/chat_postMessage.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/chat/chat_postMessage.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - an unknown thread, or one hidden from the caller.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/chat/chat_postMessage.not-found-404.yaml'
+      '409':
+        description: Conflict - the Idempotency-Key was replayed with a different body (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch:
+                $ref: '../../examples/control-plane/chat/chat_postMessage.idempotency-mismatch-409.yaml'
+      '422':
+        description: Unprocessable - a blank text, or a text over 4,000 characters - the posting path refuses a longer message (FR-CHT-012) - or an id outside its pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/chat/chat_postMessage.validation-422.yaml'
+/chat/threads/{thread_id}/cards/{card_id}/confirm:
+  post:
+    operationId: chat_confirmCard
+    summary: Confirm a card as the confirming person - its action runs, once (FR-CHT-003; FR-CHT-004)
+    description: Executes the card's action as the confirming person, checked against that person's permission for the action - Queue work takes `work.start`, Approve / deny tool its own; the assistant holds no standing write permission (FR-CHT-003). A card is confirmable once - the first confirm binds the exact proposed content; any later confirm is refused 409 card_already_confirmed, naming the person who confirmed first, whatever the Idempotency-Key (FR-CHT-004). A key replayed on another card is 409 idempotency_mismatch.
+    tags: [chat]
+    x-kroker-permission: chat.post
+    x-kroker-principal: person
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: thread_id
+        in: path
+        required: true
+        description: The thread's id - the card's own row by $ref, never retyped (F-T50-1 standing).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+      - name: card_id
+        in: path
+        required: true
+        description: The card's id - the card's own row by $ref, never retyped (F-T50-1 standing).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed on another card, 409 (idempotency_mismatch). The card's state is judged before the key - a confirmed card answers 409 card_already_confirmed whatever the key.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    responses:
+      '200':
+        description: The card in state confirmed - its confirmed_by the caller - and the run its action started, with source chat (AS-EXIT1-02). 200, not 202.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/chat/CardConfirmed.yaml#/CardConfirmed'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/chat/chat_confirmCard.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/chat/chat_confirmCard.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a person's own act (not_a_person); a role the oracle denies (scope_missing - the Viewer; AS-CHT-03) or one that lacks the action's permission; a write under the session cookie without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem403PersonOnly.yaml#/Problem403PersonOnly'
+            examples:
+              not-a-person:
+                $ref: '../../examples/control-plane/chat/chat_confirmCard.not-a-person-403.yaml'
+              automation-context:
+                $ref: '../../examples/control-plane/chat/chat_confirmCard.automation-context-403.yaml'
+              scope-missing:
+                $ref: '../../examples/control-plane/chat/chat_confirmCard.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/chat/chat_confirmCard.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - an unknown thread or card, or one hidden from the caller.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/chat/chat_confirmCard.not-found-404.yaml'
+      '409':
+        description: Conflict - twice over, as two alternatives of the body - the card was already confirmed by another person, whoever asks and whatever the key (card_already_confirmed; AS-CHT-01), or the Idempotency-Key was replayed on another card (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              oneOf:
+                - $ref: '../components/schemas/chat/Problem409CardAlreadyConfirmed.yaml#/Problem409CardAlreadyConfirmed'
+                - $ref: '../components/schemas/chat/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              already-confirmed:
+                $ref: '../../examples/control-plane/chat/chat_confirmCard.already-confirmed-409.yaml'
+              idempotency-mismatch:
+                $ref: '../../examples/control-plane/chat/chat_confirmCard.idempotency-mismatch-409.yaml'
+      '422':
+        description: Unprocessable - an id outside its pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/chat/chat_confirmCard.validation-422.yaml'
+/chat/threads/{thread_id}/cards/{card_id}/cancel:
+  post:
+    operationId: chat_cancelCard
+    summary: Dismiss a card - the card is dismissed and nothing changes (FR-CHT-005; AS-CHT-02)
+    tags: [chat]
+    x-kroker-permission: chat.post
+    x-kroker-principal: person
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: thread_id
+        in: path
+        required: true
+        description: The thread's id - the card's own row by $ref, never retyped (F-T50-1 standing).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+      - name: card_id
+        in: path
+        required: true
+        description: The card's id - the card's own row by $ref, never retyped (F-T50-1 standing).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+    responses:
+      '200':
+        description: The card in state cancelled - the dismiss is safe to repeat; a card already cancelled answers 200 again.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/chat/Card.yaml#/Card'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/chat/chat_cancelCard.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/chat/chat_cancelCard.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a person's own act (not_a_person); a role the oracle denies (scope_missing), or a write under the session cookie without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem403PersonOnly.yaml#/Problem403PersonOnly'
+            examples:
+              not-a-person:
+                $ref: '../../examples/control-plane/chat/chat_cancelCard.not-a-person-403.yaml'
+              automation-context:
+                $ref: '../../examples/control-plane/chat/chat_cancelCard.automation-context-403.yaml'
+              scope-missing:
+                $ref: '../../examples/control-plane/chat/chat_cancelCard.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/chat/chat_cancelCard.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - an unknown thread or card, or one hidden from the caller.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/chat/chat_cancelCard.not-found-404.yaml'
+      '409':
+        description: Conflict - the card was already confirmed; a confirmed card is not dismissed (card_already_confirmed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem409CardAlreadyConfirmed.yaml#/Problem409CardAlreadyConfirmed'
+            examples:
+              already-confirmed:
+                $ref: '../../examples/control-plane/chat/chat_cancelCard.already-confirmed-409.yaml'
+      '422':
+        description: Unprocessable - an id outside its pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/chat/chat_cancelCard.validation-422.yaml'
+/chat/threads/{thread_id}/participants/{user_id}:
+  put:
+    operationId: chat_addParticipant
+    summary: Add a person to a chat's participants (FR-CHT-008)
+    tags: [chat]
+    x-kroker-permission: chat.manage
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: thread_id
+        in: path
+        required: true
+        description: The thread's id - the card's own row by $ref, never retyped (F-T50-1 standing).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+      - name: user_id
+        in: path
+        required: true
+        description: The person's id - the card's own row by $ref, never retyped (F-T50-1 standing).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+    responses:
+      '200':
+        description: The thread after the add, whole - its participants holding the person.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/chat/Thread.yaml#/Thread'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/chat/chat_addParticipant.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/chat/chat_addParticipant.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a role the oracle denies, or a caller who is no participant of the thread (scope_missing), or a write under the session cookie without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem403Forbidden.yaml#/Problem403Forbidden'
+            examples:
+              scope-missing:
+                $ref: '../../examples/control-plane/chat/chat_addParticipant.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/chat/chat_addParticipant.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - an unknown thread or person, or one hidden from the caller.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/chat/chat_addParticipant.not-found-404.yaml'
+      '422':
+        description: Unprocessable - an id outside its pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/chat/chat_addParticipant.validation-422.yaml'
+  delete:
+    operationId: chat_removeParticipant
+    summary: Remove a person from a chat's participants (FR-CHT-008)
+    tags: [chat]
+    x-kroker-permission: chat.manage
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: thread_id
+        in: path
+        required: true
+        description: The thread's id - the card's own row by $ref, never retyped (F-T50-1 standing).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+      - name: user_id
+        in: path
+        required: true
+        description: The person's id - the card's own row by $ref, never retyped (F-T50-1 standing).
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+    responses:
+      '200':
+        description: The thread after the removal, whole.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/chat/Thread.yaml#/Thread'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/chat/chat_removeParticipant.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/chat/chat_removeParticipant.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a role the oracle denies, or a caller who is no participant of the thread (scope_missing), or a write under the session cookie without a valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem403Forbidden.yaml#/Problem403Forbidden'
+            examples:
+              scope-missing:
+                $ref: '../../examples/control-plane/chat/chat_removeParticipant.scope-missing-403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/chat/chat_removeParticipant.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - an unknown thread or person, or on the removal a person who is no participant.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found:
+                $ref: '../../examples/control-plane/chat/chat_removeParticipant.not-found-404.yaml'
+      '422':
+        description: Unprocessable - an id outside its pattern (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/chat/chat_removeParticipant.validation-422.yaml'

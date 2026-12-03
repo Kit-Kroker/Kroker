@@ -1,0 +1,17 @@
+summary: 'Pat pins the thread and renames it'
+description: 'Given the ETag the GET answered, when Pat pins the thread and renames it, then the thread is answered whole with the new title and the pin.'
+value:
+  id: thr_billing_export
+  project_id: prj_billing_01
+  title: Billing export and CSV
+  visibility: participants_only
+  pinned: true
+  participants:
+    - thread_id: thr_billing_export
+      person:
+        id: usr_pat_01
+        kind: person
+        display_name: Pat
+  run_id: feature-csv-export
+  created_at: '2026-12-03T09:00:00Z'
+  last_message_at: '2026-12-03T09:01:00Z'

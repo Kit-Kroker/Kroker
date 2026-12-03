@@ -1,0 +1,11 @@
+# The page of a thread's messages - the committed envelope over the message (the contract's D12).
+MessagePage:
+  type: object
+  required: [items, page_info]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: 'Message.yaml#/Message'
+    page_info:
+      $ref: '../core/core.yaml#/PageInfo'

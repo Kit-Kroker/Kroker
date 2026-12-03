@@ -1,0 +1,7 @@
+summary: 'A cookie write without a valid CSRF token'
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: 'A write under the session cookie needs a valid CSRF token; this request to post a message carried none.'
+  code: csrf_rejected

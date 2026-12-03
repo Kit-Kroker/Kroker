@@ -1,0 +1,33 @@
+summary: 'Pat sends "Add CSV export to billing"; a Queue work card appears and no run exists yet'
+description: 'Given Pat is signed in and has a chat open in the fixture project, when Pat sends "Add CSV export to billing", then a Kroker "Queue work" card appears in the thread within the real-time budget (SC-004) with rows work, graph, mode and budget, and no run exists yet.'
+x-kroker-scenario: AS-EXIT1-01
+value:
+  id: msg_csv_export
+  thread_id: thr_billing_export
+  kind: person
+  principal:
+    id: usr_pat_01
+    kind: person
+    display_name: Pat
+  text: Add CSV export to billing
+  created_at: '2026-12-03T09:00:00Z'
+  card:
+    id: crd_queue_export
+    thread_id: thr_billing_export
+    kind: queue_work
+    title: 'Queue work: Add CSV export to billing'
+    rows:
+      - 'Work: Add CSV export to billing'
+      - 'Graph: standard'
+      - 'Mode: chain'
+      - 'Budget: $20'
+    action:
+      kind: queue_work
+      arguments:
+        work: Add CSV export to billing
+        graph: standard
+        mode: chain
+        budget_usd: '20'
+    state: proposed
+    confirmed_by: null
+    confirmed_at: null

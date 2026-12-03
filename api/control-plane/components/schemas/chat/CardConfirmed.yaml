@@ -1,0 +1,9 @@
+# What the confirm answers - the card in state confirmed and the run its action started, by $ref to work's Run (AS-EXIT1-02; the contract's D14).
+CardConfirmed:
+  type: object
+  required: [card, run]
+  properties:
+    card:
+      $ref: 'Card.yaml#/Card'
+    run:
+      $ref: '../work/Run.yaml#/Run'

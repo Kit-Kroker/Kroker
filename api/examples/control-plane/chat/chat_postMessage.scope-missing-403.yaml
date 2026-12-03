@@ -1,0 +1,7 @@
+summary: 'A role the oracle denies tries to post a message'
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: 'The caller''s role is denied chat.post: the token lacks the scope this operation needs.'
+  code: scope_missing

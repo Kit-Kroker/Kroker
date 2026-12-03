@@ -1,0 +1,22 @@
+summary: 'Pat adds Dana to the thread'
+description: 'Given Pat holds chat.manage on the thread, when he adds Dana, then the thread is answered with Dana among its participants.'
+value:
+  id: thr_billing_export
+  project_id: prj_billing_01
+  title: Billing export
+  visibility: participants_only
+  pinned: false
+  participants:
+    - thread_id: thr_billing_export
+      person:
+        id: usr_pat_01
+        kind: person
+        display_name: Pat
+    - thread_id: thr_billing_export
+      person:
+        id: usr_dana_01
+        kind: person
+        display_name: Dana
+  run_id: null
+  created_at: '2026-12-03T09:00:00Z'
+  last_message_at: '2026-12-03T09:00:00Z'

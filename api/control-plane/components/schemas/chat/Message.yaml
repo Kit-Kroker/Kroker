@@ -1,0 +1,42 @@
+# A message of a thread - a person's, Kroker's, an agent's, a system line or a card's (FR-CHT-001; the contract's D12).
+Message:
+  type: object
+  required: [id, thread_id, kind, principal, text, created_at]
+  properties:
+    id:
+      $ref: '../work/RunCard.yaml#/RunCard/properties/id'
+    thread_id:
+      $ref: '../work/RunCard.yaml#/RunCard/properties/id'
+    kind:
+      type: string
+      enum: [person, kroker, agent, system, card]
+      x-open-enum: false
+    principal:
+      oneOf:
+        - type: 'null'
+        - $ref: '../core/core.yaml#/Principal'
+      description: Who wrote it; null for a system line.
+    text:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      minLength: 1
+      pattern: '\S'
+      description: The message's text (FR-CHT-012).
+    created_at:
+      type: string
+      format: date-time
+    card:
+      $ref: 'Card.yaml#/Card'
+    agent:
+      type: object
+      properties:
+        agent:
+          type: string
+          x-kroker-content-class: D
+        harness:
+          type: string
+          x-kroker-content-class: D
+        task:
+          type: string
+          x-kroker-content-class: D

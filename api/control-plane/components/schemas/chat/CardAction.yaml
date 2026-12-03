@@ -1,0 +1,14 @@
+# What a card's confirm executes - its kind and its arguments, machine-written (FR-CHT-003; the contract's D6).
+CardAction:
+  type: object
+  required: [kind, arguments]
+  properties:
+    kind:
+      type: string
+      enum: [queue_work, create_graph, save_version, approve_deny_tool, apply_proposal, navigate]
+      x-open-enum: true
+    arguments:
+      type: object
+      additionalProperties:
+        type: string
+        x-kroker-content-class: C

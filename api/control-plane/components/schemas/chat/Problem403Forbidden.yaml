@@ -1,0 +1,13 @@
+# The 403 of the thread's create, update and post and of the participants' add and removal - two codes (chat.manage, chat.post).
+Problem403Forbidden:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          enum: [scope_missing, csrf_rejected]
+          x-open-enum: true

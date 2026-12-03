@@ -1,0 +1,7 @@
+summary: 'An unknown id'
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: 'No participant answers this user id under the thread, or the thread is not visible.'
+  code: not_found

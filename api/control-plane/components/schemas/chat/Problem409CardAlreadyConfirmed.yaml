@@ -1,0 +1,16 @@
+# The confirm's SECOND 409 and the cancel's - any later confirm, whatever the key (FR-CHT-004); the problem names the person who confirmed first (CR-16).
+Problem409CardAlreadyConfirmed:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          enum: [card_already_confirmed]
+          x-open-enum: true
+        confirmed_by:
+          $ref: '../core/core.yaml#/Principal'
+          description: The person who confirmed the card first.

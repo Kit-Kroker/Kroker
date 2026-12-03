@@ -1,0 +1,21 @@
+summary: 'A project member who is not a participant lists chats; the private chat is absent'
+description: 'Given a chat with visibility "Only people here", when a project member who is not a participant lists chats, then the chat is absent from their list, counters and search.'
+x-kroker-scenario: AS-CHT-04
+value:
+  items:
+    - id: thr_rate_limit
+      project_id: prj_billing_01
+      title: Rate-limit the public API
+      visibility: project
+      pinned: false
+      participants:
+        - thread_id: thr_rate_limit
+          person:
+            id: usr_dana_01
+            kind: person
+            display_name: Dana
+      run_id: feature-billing-rate-limit
+      created_at: '2026-12-03T09:00:00Z'
+      last_message_at: '2026-12-02T18:40:00Z'
+  page_info:
+    next_cursor: null

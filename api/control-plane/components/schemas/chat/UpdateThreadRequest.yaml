@@ -1,0 +1,14 @@
+# The update's body - a title, a visibility, or both; a body naming neither is 422 (FR-CHT-009; the contract's D11).
+UpdateThreadRequest:
+  type: object
+  properties:
+    title:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      minLength: 1
+      pattern: '\S'
+    visibility:
+      type: string
+      enum: [participants_only, project]
+      x-open-enum: false
