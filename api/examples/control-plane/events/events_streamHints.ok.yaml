@@ -1,0 +1,11 @@
+summary: 'Pat starts a run while Tess looks on; she sees it without reloading'
+description: 'Given Tess and Pat both look at Billing''s Work, when Pat starts a run, then Tess sees it within SC-004''s budget without reloading.'
+x-kroker-scenario: AS-RT-01
+value: |
+  id: 7
+  event: run.started
+  data: {"type": "run.started", "sequence": 7, "project_id": "prj_billing", "run_id": "run-7"}
+
+  id: 8
+  event: run.outcome_changed
+  data: {"type": "run.outcome_changed", "sequence": 8, "project_id": "prj_billing", "run_id": "run-7"}

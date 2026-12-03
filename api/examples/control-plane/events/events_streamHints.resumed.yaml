@@ -1,0 +1,7 @@
+summary: 'Tess reconnects after a minute away; the stream resumes from the id she last saw'
+description: 'Given Tess''s connection drops for a minute while a decision closes, when it reconnects, then her Inbox no longer shows the decision and no update is lost or duplicated.'
+x-kroker-scenario: AS-RT-02
+value: |
+  id: 42
+  event: decision.closed
+  data: {"type": "decision.closed", "sequence": 42, "project_id": "prj_billing", "run_id": "run-7", "decision_id": "dec_ship_it"}

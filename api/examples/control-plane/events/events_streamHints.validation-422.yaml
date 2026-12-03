@@ -1,0 +1,7 @@
+summary: 'A Last-Event-ID outside its schema'
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: 'Last-Event-ID must be a non-negative integer.'
+  code: validation_failed

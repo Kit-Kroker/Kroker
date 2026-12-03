@@ -1,2 +1,58 @@
-# events — path items are written in phase 5.
-/events: {}
+/events:
+  get:
+    operationId: events_streamHints
+    summary: The event stream of hints - one per browser tab, resumed by Last-Event-ID (FR-RT-001…004; AS-RT-01/02)
+    tags: [events]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: Last-Event-ID
+        in: header
+        required: false
+        description: The last id the client saw. The stream opens at the next retained hint, or at the oldest retained one when the value is older than the 24 hours kept (FR-RT-003).
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+        example: 41
+    x-kroker-parity: /events
+    responses:
+      '200':
+        description: The hints as SSE frames - id the hint's sequence, event its type, data the hint as JSON; a client ignores a type it does not know (FR-RT-001).
+        headers:
+          Cache-Control:
+            description: The stream is never cached.
+            schema:
+              type: string
+              const: no-cache
+        content:
+          text/event-stream:
+            schema:
+              type: string
+              x-kroker-content-class: D
+            x-kroker-events: EventHint
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/events/events_streamHints.ok.yaml'
+              resumed:
+                $ref: '../../examples/control-plane/events/events_streamHints.resumed.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/events/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/events/events_streamHints.unauthenticated-401.yaml'
+      '422':
+        description: Unprocessable - a Last-Event-ID outside its schema (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/events/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation:
+                $ref: '../../examples/control-plane/events/events_streamHints.validation-422.yaml'
