@@ -1,0 +1,44 @@
+summary: "Tess adds release-guard as a copy of Standard; it opens as a draft"
+description: "A copy starts as a draft of a new definition: nothing is live until Tess publishes (FR-FAC-010)."
+value:
+  id: def_release_guard
+  name: release-guard
+  scope: project
+  live: null
+  stages:
+    - stage: understand
+      steps:
+        - key: intake
+          who: coordinator
+          fixed: true
+    - stage: design
+      steps:
+        - key: architecture
+          who: builder
+          gate:
+            policy: always_asks
+            deciding_role: person
+    - stage: build
+      steps:
+        - key: plan
+          who: builder
+          gate:
+            policy: asks_if_unsure
+            deciding_role: person
+        - key: plan-check
+          who: reviewer
+          shadow: true
+    - stage: ship
+      steps:
+        - key: deploy
+          who: coordinator
+          fixed: true
+  draft:
+    etag: "rg-3b1e9c72d5a04f86"
+    base_version: ver_1c4b9e0a2d7f53a6
+    change_count: 0
+    changes:
+      added_steps: []
+      steps_made_live: []
+      removed_steps: []
+      gate_policy_changes: []

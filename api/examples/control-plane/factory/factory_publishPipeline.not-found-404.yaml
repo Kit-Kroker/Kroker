@@ -1,0 +1,7 @@
+summary: "Nothing of the caller's has that id"
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: "No draft is open for this pipeline: none was, or it was closed on the decision side (FR-DEC-014)."
+  code: not_found

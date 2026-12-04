@@ -1,0 +1,16 @@
+# The 403 of the person-only rows (publishPipeline, setPipelineLive): the caller is not a person
+# (not_a_person), its role is not mapped to pipeline.publish (not_in_mapped_role - only an Owner and a
+# Tech lead hold it, so a Developer's publish is refused and the refusal is told apart, AS-EXIT2-04), a
+# cookie write carried no valid CSRF token (csrf_rejected), or the token lacks the scope (scope_missing).
+Problem403PersonOnly:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          enum: [not_a_person, not_in_mapped_role, csrf_rejected, scope_missing]
+          x-open-enum: true

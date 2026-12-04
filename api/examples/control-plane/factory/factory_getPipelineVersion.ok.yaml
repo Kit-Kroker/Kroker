@@ -1,0 +1,43 @@
+summary: "The version before the live one, saved by Tess on 14 November"
+description: "An older version keeps its own content digest and the pipeline as it was saved."
+value:
+  id: ver_0b8d2f64c1a795e3
+  content_sha: 0b8d2f64c1a795e3f0e1d2c3b4a5968778695a4b3c2d1e0fa9b8c7d6e5f4a3b2
+  created_at: '2026-11-14T10:02:41Z'
+  saved_by: usr_tess
+  pipeline:
+    id: def_standard
+    name: standard
+    scope: instance
+    live:
+      version: ver_0b8d2f64c1a795e3
+      moved_at: '2026-11-14T10:02:41Z'
+    stages:
+      - stage: understand
+        steps:
+          - key: intake
+            who: coordinator
+            fixed: true
+      - stage: design
+        steps:
+          - key: architecture
+            who: builder
+            gate:
+              policy: always_asks
+              deciding_role: person
+      - stage: build
+        steps:
+          - key: plan
+            who: builder
+            gate:
+              policy: asks_if_unsure
+              deciding_role: person
+      - stage: ship
+        steps:
+          - key: deploy
+            who: coordinator
+            fixed: true
+  live: false
+  usage:
+    runs: 214
+    completed_percent: 90.1

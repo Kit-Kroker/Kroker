@@ -1,0 +1,46 @@
+summary: "Tess opens Standard in the simple view"
+description: "Given the simple view of Standard, when Tess opens it, then steps sit in Understand, Design, Build and Ship by their canonical stage, gates appear as a badge on the step they follow with the deciding role, and no wiring is shown."
+x-kroker-scenario: AS-FAC-01
+value:
+  id: def_standard
+  name: standard
+  scope: instance
+  live:
+    version: ver_1c4b9e0a2d7f53a6
+    moved_at: '2026-11-28T09:14:03Z'
+  stages:
+    - stage: understand
+      steps:
+        - key: intake
+          who: coordinator
+          fixed: true
+    - stage: design
+      steps:
+        - key: architecture
+          who: builder
+          gate:
+            policy: always_asks
+            deciding_role: person
+    - stage: build
+      steps:
+        - key: plan
+          who: builder
+          gate:
+            policy: asks_if_unsure
+            deciding_role: person
+        - key: plan-check
+          who: reviewer
+          shadow: true
+    - stage: ship
+      steps:
+        - key: deploy
+          who: coordinator
+          fixed: true
+  last_change:
+    version: ver_1c4b9e0a2d7f53a6
+    saved_at: '2026-11-28T09:12:40Z'
+    measurement_state: finished
+    measurement: run-402
+  usage:
+    runs: 128
+    completed_percent: 92.5

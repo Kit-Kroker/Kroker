@@ -1,0 +1,67 @@
+summary: "The picker's definitions: Standard and Code only"
+value:
+  items:
+    - id: def_standard
+      name: standard
+      scope: instance
+      live:
+        version: ver_1c4b9e0a2d7f53a6
+        moved_at: '2026-11-28T09:14:03Z'
+      stages:
+        - stage: understand
+          steps:
+            - key: intake
+              who: coordinator
+              fixed: true
+        - stage: design
+          steps:
+            - key: architecture
+              who: builder
+              gate:
+                policy: always_asks
+                deciding_role: person
+        - stage: build
+          steps:
+            - key: plan
+              who: builder
+              gate:
+                policy: asks_if_unsure
+                deciding_role: person
+            - key: plan-check
+              who: reviewer
+              shadow: true
+        - stage: ship
+          steps:
+            - key: deploy
+              who: coordinator
+              fixed: true
+      last_change:
+        version: ver_1c4b9e0a2d7f53a6
+        saved_at: '2026-11-28T09:12:40Z'
+        measurement_state: finished
+        measurement: run-402
+      usage:
+        runs: 128
+        completed_percent: 92.5
+    - id: def_code_only
+      name: code-only
+      scope: instance
+      live:
+        version: ver_2a7f5c31e9b04dd8
+        moved_at: '2026-11-30T08:45:12Z'
+      stages:
+        - stage: understand
+          steps:
+            - key: intake
+              who: coordinator
+              fixed: true
+        - stage: build
+          steps:
+            - key: code
+              who: builder
+        - stage: ship
+          steps:
+            - key: deploy
+              who: coordinator
+              fixed: true
+  next_cursor: null

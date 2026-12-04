@@ -1,0 +1,7 @@
+summary: "The ETag no longer matches"
+value:
+  type: 'about:blank'
+  title: Precondition Failed
+  status: 412
+  detail: "The pipeline's live pointer changed since the caller read it; read the pipeline again and retry with its current ETag (FR-FAC-006)."
+  code: stale_if_match

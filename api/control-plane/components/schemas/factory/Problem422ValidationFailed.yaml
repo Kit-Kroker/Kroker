@@ -1,0 +1,14 @@
+# The 422 of the operations with a body to validate (createPipeline: a name against its rule;
+# updatePipelineDraft: a removal FR-FAC-014 refuses, the reason in `detail`; publishPipeline: a body with
+# neither or both of its two members; setPipelineLive: a version not of the definition).
+Problem422ValidationFailed:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 422
+        code:
+          type: string
+          const: validation_failed

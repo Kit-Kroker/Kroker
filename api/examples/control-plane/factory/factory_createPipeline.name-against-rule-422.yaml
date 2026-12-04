@@ -1,0 +1,7 @@
+summary: "A name against its rule"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "name is \"Release Guard\"; a pipeline's name is lowercase letters, digits and hyphens (FR-FAC-010)."
+  code: validation_failed

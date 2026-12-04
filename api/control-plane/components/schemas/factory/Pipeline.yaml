@@ -1,0 +1,129 @@
+# A pipeline definition (FR-FAC-001, FR-FAC-010, FR-FAC-011): its simple view - the steps by their canonical
+# stage, each with its who and marks and a gate as a badge with the deciding role, and no wiring; its live
+# pointer, its last change, the draft when one is open, and its usage. No field is class B or A (D6).
+Pipeline:
+  type: object
+  required: [id, name, scope, live, stages]
+  properties:
+    id:
+      type: string
+      pattern: '^def_'
+      description: The definition's id (CONVENTIONS, ids).
+    name:
+      type: string
+      pattern: '^[a-z0-9][a-z0-9-]*$'
+      description: >-
+        Lowercase letters, digits and hyphens - the picker's name (FR-FAC-010). Unique is the
+        server's; a breach is 422.
+    scope:
+      type: string
+      enum: [instance, project]
+      x-open-enum: false
+      description: One live pointer per definition and scope (FR-FAC-001).
+    live:
+      type: [object, 'null']
+      description: The live pointer - the version new runs pin; null until the definition's first publish.
+      required: [version, moved_at]
+      properties:
+        version:
+          type: string
+          pattern: '^ver_'
+        moved_at:
+          type: string
+          format: date-time
+    stages:
+      type: array
+      description: >-
+        The simple view's mapping (FR-FAC-011): Understand, Design, Build and Ship, each with its
+        steps. No wiring is shown.
+      items:
+        type: object
+        required: [stage, steps]
+        properties:
+          stage:
+            type: string
+            enum: [understand, design, build, ship]
+            x-open-enum: false
+          steps:
+            type: array
+            items:
+              type: object
+              required: [key, who]
+              properties:
+                key:
+                  type: string
+                  pattern: '^[a-z][a-z0-9-]*$'
+                who:
+                  type: string
+                  enum: [coordinator, researcher, builder, reviewer, auditor]
+                  x-open-enum: true
+                  description: The role that runs the step - core's Principal agent roles.
+                fixed:
+                  type: boolean
+                  description: >-
+                    A fixed step is never removed (FR-FAC-014 - Intake, Deploy, the seeded inputs);
+                    absent means false.
+                shadow:
+                  type: boolean
+                  description: A shadow step runs beside the live one and is drawn dashed (FR-FAC-011).
+                gate:
+                  type: object
+                  description: >-
+                    The gate as a badge on the step it follows, with its policy and its deciding
+                    role (FR-FAC-011, FR-FAC-012).
+                  required: [policy, deciding_role]
+                  properties:
+                    policy:
+                      type: string
+                      enum: [always_asks, asks_if_unsure, never_asks]
+                      x-open-enum: true
+                    deciding_role:
+                      type: string
+                      enum: [person, coordinator, builder, reviewer]
+                      x-open-enum: true
+    last_change:
+      type: [object, 'null']
+      description: The last change with its measured result (FR-FAC-007); null for a definition never changed.
+      required: [version, saved_at]
+      properties:
+        version:
+          type: string
+          pattern: '^ver_'
+        saved_at:
+          type: string
+          format: date-time
+        measurement_state:
+          $ref: 'Measurement.yaml#/Measurement/properties/state'
+        measurement:
+          $ref: '../work/RunCard.yaml#/RunCard/properties/id'
+    draft:
+      type: object
+      description: >-
+        Present when a draft is open - at most one per definition and scope (FR-FAC-001); the same
+        draft the draft GET answers, without the proposed definition.
+      required: [etag, base_version, change_count, changes]
+      properties:
+        etag:
+          type: string
+          x-kroker-content-class: D
+          description: The draft row's own ETag (definition_draft.etag) - the guard of the draft's writes.
+        base_version:
+          type: string
+          pattern: '^ver_'
+        change_count:
+          type: integer
+          minimum: 0
+          description: The entries over the four lists of `changes` - the change strip's count (AS-FAC-02).
+        changes:
+          $ref: 'PipelineDraft.yaml#/PipelineDraft/properties/changes'
+    usage:
+      type: object
+      description: Real counts, or absent when none are known (FR-FAC-010).
+      properties:
+        runs:
+          type: integer
+          minimum: 0
+        completed_percent:
+          type: number
+          minimum: 0
+          maximum: 100

@@ -1,0 +1,7 @@
+summary: "Nothing of the caller's has that id"
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: "No pipeline of the caller's has that id."
+  code: not_found

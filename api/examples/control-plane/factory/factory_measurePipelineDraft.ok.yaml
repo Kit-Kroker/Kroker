@@ -1,0 +1,9 @@
+summary: "Tess presses Measure; a benchmark run starts"
+description: "Given the draft, when Tess presses Measure, then a measurement starts comparing the draft against the live version on benchmark cases, and when it finishes a decision with before and after per metric reaches the role mapped for the measurement kind."
+x-kroker-scenario: AS-EXIT2-02
+value:
+  id: run-417
+  pipeline: def_standard
+  baseline: ver_1c4b9e0a2d7f53a6
+  etag: '"std-5c0e8a13b9f2d471"'
+  state: running

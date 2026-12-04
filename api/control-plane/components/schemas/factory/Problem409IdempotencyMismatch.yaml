@@ -1,0 +1,13 @@
+# The 409 of the three idempotent rows (createPipeline, measurePipelineDraft, publishPipeline): the
+# Idempotency-Key was replayed with another intent.
+Problem409IdempotencyMismatch:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          const: idempotency_mismatch

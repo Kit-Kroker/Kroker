@@ -1,0 +1,46 @@
+summary: "The draft of Standard: one unpublished change"
+description: "A draft holds its changes over the version it is proposed against, and the ETag its writes are guarded by."
+value:
+  etag: "std-7d21d4d0a3c95b8e"
+  base_version: ver_1c4b9e0a2d7f53a6
+  change_count: 1
+  changes:
+    added_steps: []
+    steps_made_live:
+      - plan-check
+    removed_steps: []
+    gate_policy_changes: []
+  definition:
+    id: def_standard
+    name: standard
+    scope: instance
+    live:
+      version: ver_1c4b9e0a2d7f53a6
+      moved_at: '2026-11-28T09:14:03Z'
+    stages:
+      - stage: understand
+        steps:
+          - key: intake
+            who: coordinator
+            fixed: true
+      - stage: design
+        steps:
+          - key: architecture
+            who: builder
+            gate:
+              policy: always_asks
+              deciding_role: person
+      - stage: build
+        steps:
+          - key: plan
+            who: builder
+            gate:
+              policy: asks_if_unsure
+              deciding_role: person
+          - key: plan-check
+            who: reviewer
+      - stage: ship
+        steps:
+          - key: deploy
+            who: coordinator
+            fixed: true

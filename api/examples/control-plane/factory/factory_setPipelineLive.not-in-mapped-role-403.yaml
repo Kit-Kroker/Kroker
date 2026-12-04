@@ -1,0 +1,7 @@
+summary: "Dana, a Developer, is refused"
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "Dana's role, Developer, is not mapped to pipeline.publish; only an Owner or a Tech lead holds it (AS-EXIT2-04)."
+  code: not_in_mapped_role

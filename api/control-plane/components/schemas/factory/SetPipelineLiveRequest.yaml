@@ -1,0 +1,9 @@
+# The body of PUT /pipelines/{pipeline_id}/live: the version to make live (FR-FAC-006 - the same rules as a
+# publish: the pointer moves, the audit entry is written, running ones keep theirs).
+SetPipelineLiveRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    version:
+      $ref: 'PipelineVersion.yaml#/PipelineVersion/properties/id'

@@ -1,0 +1,10 @@
+# The body of POST /pipelines: a name, and the definition to copy - blank or a copy (FR-FAC-010).
+PipelineCreateRequest:
+  type: object
+  additionalProperties: false
+  required: [name]
+  properties:
+    name:
+      $ref: 'Pipeline.yaml#/Pipeline/properties/name'
+    copy_of:
+      $ref: 'Pipeline.yaml#/Pipeline/properties/id'

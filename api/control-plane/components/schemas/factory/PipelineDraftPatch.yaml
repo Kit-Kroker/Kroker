@@ -1,0 +1,15 @@
+# The body of PATCH /pipelines/{pipeline_id}/draft: the draft's change lists, edited - a step added, a
+# shadow step made live, a step removed, a gate policy set (FR-FAC-008). The live version is never touched.
+PipelineDraftPatch:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    added_steps:
+      $ref: 'PipelineDraft.yaml#/PipelineDraft/properties/changes/properties/added_steps'
+    steps_made_live:
+      $ref: 'PipelineDraft.yaml#/PipelineDraft/properties/changes/properties/steps_made_live'
+    removed_steps:
+      $ref: 'PipelineDraft.yaml#/PipelineDraft/properties/changes/properties/removed_steps'
+    gate_policy_changes:
+      $ref: 'PipelineDraft.yaml#/PipelineDraft/properties/changes/properties/gate_policy_changes'

@@ -1,0 +1,49 @@
+summary: "The draft after Tess changed the gate policy of Plan: 1 unpublished change"
+description: "Given Tess opens Factory, Pipeline with no draft, when she changes the gate policy of Plan, then a draft exists with 1 unpublished change, the live version is unchanged and running work is unaffected."
+x-kroker-scenario: AS-EXIT2-01
+value:
+  etag: "std-5c0e8a13b9f2d471"
+  base_version: ver_1c4b9e0a2d7f53a6
+  change_count: 1
+  changes:
+    added_steps: []
+    steps_made_live: []
+    removed_steps: []
+    gate_policy_changes:
+      - step: plan
+        policy: always_asks
+  definition:
+    id: def_standard
+    name: standard
+    scope: instance
+    live:
+      version: ver_1c4b9e0a2d7f53a6
+      moved_at: '2026-11-28T09:14:03Z'
+    stages:
+      - stage: understand
+        steps:
+          - key: intake
+            who: coordinator
+            fixed: true
+      - stage: design
+        steps:
+          - key: architecture
+            who: builder
+            gate:
+              policy: always_asks
+              deciding_role: person
+      - stage: build
+        steps:
+          - key: plan
+            who: builder
+            gate:
+              policy: always_asks
+              deciding_role: person
+          - key: plan-check
+            who: reviewer
+            shadow: true
+      - stage: ship
+        steps:
+          - key: deploy
+            who: coordinator
+            fixed: true

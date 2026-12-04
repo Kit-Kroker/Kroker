@@ -1,0 +1,54 @@
+summary: "Draft - 3 unpublished changes: map-the-code added, plan-check made live, Architecture set to never ask"
+description: "Given a draft with three changes, when Tess opens the change strip, then it reads the draft's count with its list and offers Discard, Measure and Publish; Discard returns to the last published version."
+x-kroker-scenario: AS-FAC-02
+value:
+  etag: "std-9b4e6f10c7d25a38"
+  base_version: ver_1c4b9e0a2d7f53a6
+  change_count: 3
+  changes:
+    added_steps:
+      - key: map-the-code
+        stage: understand
+        who: researcher
+    steps_made_live:
+      - plan-check
+    removed_steps: []
+    gate_policy_changes:
+      - step: architecture
+        policy: never_asks
+  definition:
+    id: def_standard
+    name: standard
+    scope: instance
+    live:
+      version: ver_1c4b9e0a2d7f53a6
+      moved_at: '2026-11-28T09:14:03Z'
+    stages:
+      - stage: understand
+        steps:
+          - key: intake
+            who: coordinator
+            fixed: true
+          - key: map-the-code
+            who: researcher
+      - stage: design
+        steps:
+          - key: architecture
+            who: builder
+            gate:
+              policy: never_asks
+              deciding_role: person
+      - stage: build
+        steps:
+          - key: plan
+            who: builder
+            gate:
+              policy: asks_if_unsure
+              deciding_role: person
+          - key: plan-check
+            who: reviewer
+      - stage: ship
+        steps:
+          - key: deploy
+            who: coordinator
+            fixed: true

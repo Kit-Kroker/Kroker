@@ -1,0 +1,7 @@
+summary: "The token lacks the scope this operation needs"
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "The personal access token presented lacks the scope this operation needs; present a token that holds it."
+  code: scope_missing

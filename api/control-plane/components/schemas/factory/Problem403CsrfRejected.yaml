@@ -1,0 +1,14 @@
+# The 403 of the four unsafe operations that are not person-only (createPipeline, updatePipelineDraft,
+# discardPipelineDraft, measurePipelineDraft): a write under the session cookie carried no valid CSRF
+# token (CR-20, FR-ID-001).
+Problem403CsrfRejected:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          const: csrf_rejected

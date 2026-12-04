@@ -1,0 +1,34 @@
+# A content-addressed version of a definition (FR-FAC-001, FR-FAC-005): what was saved, by whom, and
+# whether it is the live pointer now. `measurement_id` is the publish's unit (CR-12) - present when the
+# version was published by a measurement, absent for an unmeasured publish (F-T54-15).
+PipelineVersion:
+  type: object
+  required: [id, content_sha, created_at, saved_by, pipeline, live]
+  properties:
+    id:
+      type: string
+      pattern: '^ver_'
+    content_sha:
+      type: string
+      pattern: '^[0-9a-f]{64}$'
+      description: The digest of the saved definition - the version is content-addressed.
+    created_at:
+      type: string
+      format: date-time
+    saved_by:
+      type: string
+      pattern: '^usr_'
+      description: The person who saved it; the audit entry records the same.
+    measurement_id:
+      $ref: '../work/RunCard.yaml#/RunCard/properties/id'
+      description: >-
+        The measurement this version was published by; absent when it was published unmeasured or
+        saved another way.
+    pipeline:
+      $ref: 'Pipeline.yaml#/Pipeline'
+      description: The pipeline as saved.
+    live:
+      type: boolean
+      description: Whether this version is the definition's live pointer now.
+    usage:
+      $ref: 'Pipeline.yaml#/Pipeline/properties/usage'

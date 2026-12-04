@@ -1,0 +1,14 @@
+# The 412 of the three editable rows (updatePipelineDraft, discardPipelineDraft, setPipelineLive): the
+# If-Match ETag is not the current one, so the write is refused rather than overwrite a change made
+# elsewhere (FR-FAC-003). The Problem has six members and none carries a draft: the client refetches.
+Problem412StaleIfMatch:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 412
+        code:
+          type: string
+          const: stale_if_match

@@ -1,0 +1,9 @@
+summary: "Removing Architecture is refused: Plan needs its output"
+description: "Given the step Architecture, when Tess presses Remove step, then it is refused with the reason and the advice to use another pipeline instead; for Plan check the removal is a draft change."
+x-kroker-scenario: AS-FAC-03
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "Architecture needs its output: Architecture to Plan to Code. Use another pipeline instead (FR-FAC-014)."
+  code: validation_failed

@@ -1,0 +1,21 @@
+summary: "The measurement of run-417, finished: before and after per metric on the benchmark cases"
+description: "The same id the measure answered - the benchmark run's own (CR-12); the publish names it."
+value:
+  id: run-417
+  pipeline: def_standard
+  baseline: ver_1c4b9e0a2d7f53a6
+  etag: '"std-5c0e8a13b9f2d471"'
+  state: finished
+  metrics:
+    - case: billing-dunning-export
+      metric: quality
+      before: 0.71
+      after: 0.78
+    - case: billing-dunning-export
+      metric: cost
+      before: 1.9
+      after: 2.1
+    - case: billing-dunning-export
+      metric: speed
+      before: 340
+      after: 355

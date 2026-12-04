@@ -1,0 +1,13 @@
+# A 404 of the nine rows that name a pipeline, a draft, a measurement or a version by id: nothing of the
+# caller's has that id. A publish that arrives after the decision side closed the draft finds none (FR-DEC-014).
+Problem404NotFound:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 404
+        code:
+          type: string
+          const: not_found

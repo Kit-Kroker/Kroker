@@ -1,0 +1,12 @@
+# The list of GET /pipelines/{pipeline_id}/versions - the definition's history (FR-FAC-021): a cursor page.
+PipelineVersionList:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      description: The versions, newest first.
+      items:
+        $ref: 'PipelineVersion.yaml#/PipelineVersion'
+    next_cursor:
+      $ref: '../core/core.yaml#/PageInfo/properties/next_cursor'

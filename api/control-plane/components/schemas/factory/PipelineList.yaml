@@ -1,0 +1,12 @@
+# The list of GET /pipelines: a cursor page (CONVENTIONS, lists) of the definitions the caller may read.
+PipelineList:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      description: The pipeline definitions.
+      items:
+        $ref: 'Pipeline.yaml#/Pipeline'
+    next_cursor:
+      $ref: '../core/core.yaml#/PageInfo/properties/next_cursor'

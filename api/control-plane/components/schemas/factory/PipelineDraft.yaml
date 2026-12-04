@@ -1,0 +1,63 @@
+# The draft of a pipeline (FR-FAC-001, FR-FAC-003, FR-FAC-008): at most one per definition and scope, holding
+# unpublished changes over the version it is proposed against; guarded by its own ETag. `changes` is the
+# draft diff's four lists; `definition` is the proposed pipeline.
+PipelineDraft:
+  type: object
+  required: [etag, base_version, change_count, changes, definition]
+  properties:
+    etag:
+      type: string
+      x-kroker-content-class: D
+      description: The draft row's own ETag (definition_draft.etag); an If-Match that is not this is 412.
+    base_version:
+      type: string
+      pattern: '^ver_'
+      description: The version the draft is proposed against - the live one when the draft opened.
+    change_count:
+      type: integer
+      minimum: 0
+      description: The entries over the four lists of `changes`.
+    changes:
+      type: object
+      description: The draft diff (FR-FAC-008) - four lists, keyed from its four phrases.
+      required: [added_steps, steps_made_live, removed_steps, gate_policy_changes]
+      properties:
+        added_steps:
+          type: array
+          description: Steps the draft adds to the definition.
+          items:
+            type: object
+            required: [key, stage, who]
+            properties:
+              key:
+                $ref: 'Pipeline.yaml#/Pipeline/properties/stages/items/properties/steps/items/properties/key'
+              stage:
+                $ref: 'Pipeline.yaml#/Pipeline/properties/stages/items/properties/stage'
+              who:
+                $ref: 'Pipeline.yaml#/Pipeline/properties/stages/items/properties/steps/items/properties/who'
+        steps_made_live:
+          type: array
+          description: The shadow steps the draft makes live.
+          items:
+            $ref: 'Pipeline.yaml#/Pipeline/properties/stages/items/properties/steps/items/properties/key'
+        removed_steps:
+          type: array
+          description: >-
+            The steps the draft removes - a fixed step, or one another step needs, is refused with
+            the reason (FR-FAC-014).
+          items:
+            $ref: 'Pipeline.yaml#/Pipeline/properties/stages/items/properties/steps/items/properties/key'
+        gate_policy_changes:
+          type: array
+          description: The gate policies the draft sets (FR-FAC-012).
+          items:
+            type: object
+            required: [step, policy]
+            properties:
+              step:
+                $ref: 'Pipeline.yaml#/Pipeline/properties/stages/items/properties/steps/items/properties/key'
+              policy:
+                $ref: 'Pipeline.yaml#/Pipeline/properties/stages/items/properties/steps/items/properties/gate/properties/policy'
+    definition:
+      $ref: 'Pipeline.yaml#/Pipeline'
+      description: The proposed pipeline - the draft applied to the base version.

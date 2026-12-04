@@ -1,0 +1,7 @@
+summary: "The key was replayed with another intent"
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: "This Idempotency-Key was used with a different intent; a replay must repeat the first body. A measurement already published answers 200 with its version again (CR-12)."
+  code: idempotency_mismatch

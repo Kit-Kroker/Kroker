@@ -1,0 +1,7 @@
+summary: "A publish body with neither member"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "The body holds neither measurement_id nor unmeasured; a publish names its measurement or confirms it is unmeasured (FR-FAC-005)."
+  code: validation_failed

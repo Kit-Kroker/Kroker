@@ -1,13 +1,791 @@
 # factory — path items are written in phase 5.
-/pipelines: {}
-/pipelines/{pipeline_id}: {}
-/pipelines/{pipeline_id}/draft: {}
-/pipelines/{pipeline_id}/draft/measure: {}
-/measurements/{run_id}: {}
-/pipelines/{pipeline_id}/publish: {}
-/pipelines/{pipeline_id}/versions: {}
-/pipelines/{pipeline_id}/versions/{version_id}: {}
-/pipelines/{pipeline_id}/live: {}
+/pipelines:
+  get:
+    operationId: factory_listPipelines
+    summary: List the pipeline definitions
+    tags: [factory]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: scope
+        in: query
+        required: false
+        description: "The scope to list; omitted, the instance's definitions and the project's together."
+        schema:
+          $ref: '../components/schemas/factory/Pipeline.yaml#/Pipeline/properties/scope'
+      - name: cursor
+        in: query
+        required: false
+        description: The cursor the previous page returned; omit it for the first page (CONVENTIONS, lists).
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: limit
+        in: query
+        required: false
+        description: "The page size to ask for; the server's default applies when omitted."
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: A cursor page of the definitions the caller may read.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/PipelineList.yaml#/PipelineList'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_listPipelines.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_listPipelines.unauthenticated-401.yaml'
+  post:
+    operationId: factory_createPipeline
+    summary: Create a pipeline definition; it opens as a draft
+    tags: [factory]
+    x-kroker-permission: pipeline.edit
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with another intent, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/factory/PipelineCreateRequest.yaml#/PipelineCreateRequest'
+    responses:
+      '201':
+        description: The definition with its draft opened (FR-FAC-010).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/Pipeline.yaml#/Pipeline'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_createPipeline.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_createPipeline.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
+            examples:
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/factory/factory_createPipeline.csrf-rejected-403.yaml'
+      '409':
+        description: Conflict - the Idempotency-Key was replayed with another intent (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch-409:
+                $ref: '../../examples/control-plane/factory/factory_createPipeline.idempotency-mismatch-409.yaml'
+      '422':
+        description: Semantically invalid - a name against its rule (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              name-against-rule-422:
+                $ref: '../../examples/control-plane/factory/factory_createPipeline.name-against-rule-422.yaml'
+/pipelines/{pipeline_id}:
+  get:
+    operationId: factory_getPipeline
+    summary: Get a pipeline definition in its simple view
+    tags: [factory]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: pipeline_id
+        in: path
+        required: true
+        description: "The pipeline, by reference to the Pipeline's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/factory/Pipeline.yaml#/Pipeline/properties/id'
+    responses:
+      '200':
+        description: The definition - its stages, its live pointer and its draft when one is open.
+        headers:
+          ETag:
+            description: "The definition's ETag."
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/Pipeline.yaml#/Pipeline'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_getPipeline.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_getPipeline.unauthenticated-401.yaml'
+      '404':
+        description: "Not found - no pipeline of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/factory/factory_getPipeline.not-found-404.yaml'
+/pipelines/{pipeline_id}/draft:
+  get:
+    operationId: factory_getPipelineDraft
+    summary: "Get a pipeline's draft"
+    tags: [factory]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: pipeline_id
+        in: path
+        required: true
+        description: "The pipeline, by reference to the Pipeline's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/factory/Pipeline.yaml#/Pipeline/properties/id'
+    responses:
+      '200':
+        description: The draft over the version it is proposed against.
+        headers:
+          ETag:
+            description: "The draft's ETag."
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/PipelineDraft.yaml#/PipelineDraft'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_getPipelineDraft.ok.yaml'
+              three-changes:
+                $ref: '../../examples/control-plane/factory/factory_getPipelineDraft.three-changes.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_getPipelineDraft.unauthenticated-401.yaml'
+      '404':
+        description: "Not found - no draft of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/factory/factory_getPipelineDraft.not-found-404.yaml'
+  patch:
+    operationId: factory_updatePipelineDraft
+    summary: "Update a pipeline's draft"
+    tags: [factory]
+    x-kroker-permission: pipeline.edit
+    x-kroker-editable: true
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: pipeline_id
+        in: path
+        required: true
+        description: "The pipeline, by reference to the Pipeline's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/factory/Pipeline.yaml#/Pipeline/properties/id'
+      - name: If-Match
+        in: header
+        required: true
+        description: The ETag the draft GET answered; a stale one is refused with 412 (FR-FAC-003).
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/factory/PipelineDraftPatch.yaml#/PipelineDraftPatch'
+    responses:
+      '200':
+        description: The draft as stored after the write.
+        headers:
+          ETag:
+            description: "The draft's ETag after the write."
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/PipelineDraft.yaml#/PipelineDraft'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_updatePipelineDraft.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_updatePipelineDraft.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
+            examples:
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/factory/factory_updatePipelineDraft.csrf-rejected-403.yaml'
+      '404':
+        description: "Not found - no draft of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/factory/factory_updatePipelineDraft.not-found-404.yaml'
+      '412':
+        description: Stale write - the If-Match ETag is not the current one (stale_if_match); the client refetches the draft (FR-FAC-003).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch'
+            examples:
+              stale-if-match-412:
+                $ref: '../../examples/control-plane/factory/factory_updatePipelineDraft.stale-if-match-412.yaml'
+      '422':
+        description: Semantically invalid - a removal FR-FAC-014 refuses, the reason in detail (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              removed-step-needed-422:
+                $ref: '../../examples/control-plane/factory/factory_updatePipelineDraft.removed-step-needed-422.yaml'
+  delete:
+    operationId: factory_discardPipelineDraft
+    summary: "Discard a pipeline's draft"
+    tags: [factory]
+    x-kroker-permission: pipeline.edit
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: pipeline_id
+        in: path
+        required: true
+        description: "The pipeline, by reference to the Pipeline's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/factory/Pipeline.yaml#/Pipeline/properties/id'
+      - name: If-Match
+        in: header
+        required: true
+        description: The ETag the draft GET answered; a stale one is refused with 412 (FR-FAC-003).
+        schema:
+          type: string
+          x-kroker-content-class: D
+    responses:
+      '200':
+        description: The definition as it stands after the discard - its last published version, no draft.
+        headers:
+          ETag:
+            description: "The definition's ETag after the discard."
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/Pipeline.yaml#/Pipeline'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_discardPipelineDraft.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_discardPipelineDraft.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
+            examples:
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/factory/factory_discardPipelineDraft.csrf-rejected-403.yaml'
+      '404':
+        description: "Not found - no draft of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/factory/factory_discardPipelineDraft.not-found-404.yaml'
+      '412':
+        description: Stale write - the If-Match ETag is not the current one (stale_if_match); the client refetches the draft (FR-FAC-003).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch'
+            examples:
+              stale-if-match-412:
+                $ref: '../../examples/control-plane/factory/factory_discardPipelineDraft.stale-if-match-412.yaml'
+/pipelines/{pipeline_id}/draft/measure:
+  post:
+    operationId: factory_measurePipelineDraft
+    summary: "Measure a pipeline's draft against the live version"
+    tags: [factory]
+    x-kroker-permission: pipeline.measure
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: pipeline_id
+        in: path
+        required: true
+        description: "The pipeline, by reference to the Pipeline's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/factory/Pipeline.yaml#/Pipeline/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with another intent, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    responses:
+      '200':
+        description: The measurement - a benchmark run comparing the draft against the live version (FR-FAC-004).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/Measurement.yaml#/Measurement'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_measurePipelineDraft.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_measurePipelineDraft.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
+            examples:
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/factory/factory_measurePipelineDraft.csrf-rejected-403.yaml'
+      '404':
+        description: "Not found - no draft of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/factory/factory_measurePipelineDraft.not-found-404.yaml'
+      '409':
+        description: Conflict - the Idempotency-Key was replayed with another intent (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch-409:
+                $ref: '../../examples/control-plane/factory/factory_measurePipelineDraft.idempotency-mismatch-409.yaml'
+/measurements/{run_id}:
+  get:
+    operationId: factory_getMeasurement
+    summary: Get a measurement by its run id
+    tags: [factory]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: run_id
+        in: path
+        required: true
+        description: "The measurement's id - the benchmark run's own id, never a second one (CR-12)."
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+    responses:
+      '200':
+        description: The measurement; its metrics are present once it is finished.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/Measurement.yaml#/Measurement'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_getMeasurement.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_getMeasurement.unauthenticated-401.yaml'
+      '404':
+        description: "Not found - no measurement of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/factory/factory_getMeasurement.not-found-404.yaml'
+/pipelines/{pipeline_id}/publish:
+  post:
+    operationId: factory_publishPipeline
+    summary: "Publish a pipeline's draft as a new live version"
+    tags: [factory]
+    x-kroker-permission: pipeline.publish
+    x-kroker-principal: person
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: pipeline_id
+        in: path
+        required: true
+        description: "The pipeline, by reference to the Pipeline's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/factory/Pipeline.yaml#/Pipeline/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with another intent, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/factory/PipelinePublishRequest.yaml#/PipelinePublishRequest'
+    responses:
+      '200':
+        description: The new version - content-addressed, and live (FR-FAC-005).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/PipelineVersion.yaml#/PipelineVersion'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_publishPipeline.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_publishPipeline.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - the caller is not a person (not_a_person), its role is not mapped to pipeline.publish (not_in_mapped_role), a cookie write carried no valid CSRF token (csrf_rejected), or the token lacks the scope (scope_missing).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem403PersonOnly.yaml#/Problem403PersonOnly'
+            examples:
+              not-a-person-403:
+                $ref: '../../examples/control-plane/factory/factory_publishPipeline.not-a-person-403.yaml'
+              not-in-mapped-role-403:
+                $ref: '../../examples/control-plane/factory/factory_publishPipeline.not-in-mapped-role-403.yaml'
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/factory/factory_publishPipeline.csrf-rejected-403.yaml'
+              scope-missing-403:
+                $ref: '../../examples/control-plane/factory/factory_publishPipeline.scope-missing-403.yaml'
+      '404':
+        description: "Not found - no draft of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/factory/factory_publishPipeline.not-found-404.yaml'
+      '409':
+        description: Conflict - the Idempotency-Key was replayed with another intent (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch-409:
+                $ref: '../../examples/control-plane/factory/factory_publishPipeline.idempotency-mismatch-409.yaml'
+      '422':
+        description: Semantically invalid - a body with neither or both of its two members (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              neither-member-422:
+                $ref: '../../examples/control-plane/factory/factory_publishPipeline.neither-member-422.yaml'
+/pipelines/{pipeline_id}/versions:
+  get:
+    operationId: factory_listPipelineVersions
+    summary: "List a pipeline's versions"
+    tags: [factory]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: pipeline_id
+        in: path
+        required: true
+        description: "The pipeline, by reference to the Pipeline's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/factory/Pipeline.yaml#/Pipeline/properties/id'
+      - name: cursor
+        in: query
+        required: false
+        description: The cursor the previous page returned; omit it for the first page (CONVENTIONS, lists).
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: limit
+        in: query
+        required: false
+        description: "The page size to ask for; the server's default applies when omitted."
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: "A cursor page of the definition's versions, newest first (FR-FAC-021)."
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/PipelineVersionList.yaml#/PipelineVersionList'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_listPipelineVersions.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_listPipelineVersions.unauthenticated-401.yaml'
+      '404':
+        description: "Not found - no pipeline of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/factory/factory_listPipelineVersions.not-found-404.yaml'
+/pipelines/{pipeline_id}/versions/{version_id}:
+  get:
+    operationId: factory_getPipelineVersion
+    summary: Get a pipeline version
+    tags: [factory]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: pipeline_id
+        in: path
+        required: true
+        description: "The pipeline, by reference to the Pipeline's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/factory/Pipeline.yaml#/Pipeline/properties/id'
+      - name: version_id
+        in: path
+        required: true
+        description: "The version, by reference to the PipelineVersion's id pattern."
+        schema:
+          $ref: '../components/schemas/factory/PipelineVersion.yaml#/PipelineVersion/properties/id'
+    responses:
+      '200':
+        description: The version - the pipeline as it was saved.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/PipelineVersion.yaml#/PipelineVersion'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_getPipelineVersion.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_getPipelineVersion.unauthenticated-401.yaml'
+      '404':
+        description: "Not found - no version of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/factory/factory_getPipelineVersion.not-found-404.yaml'
+/pipelines/{pipeline_id}/live:
+  put:
+    operationId: factory_setPipelineLive
+    summary: Make a pipeline version live
+    tags: [factory]
+    x-kroker-permission: pipeline.publish
+    x-kroker-editable: true
+    x-kroker-principal: person
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: pipeline_id
+        in: path
+        required: true
+        description: "The pipeline, by reference to the Pipeline's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/factory/Pipeline.yaml#/Pipeline/properties/id'
+      - name: If-Match
+        in: header
+        required: true
+        description: The ETag the pipeline GET answered; a stale one is refused with 412 (FR-FAC-006, the same rules).
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/factory/SetPipelineLiveRequest.yaml#/SetPipelineLiveRequest'
+    responses:
+      '200':
+        description: "The version, now the definition's live pointer (FR-FAC-006)."
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/PipelineVersion.yaml#/PipelineVersion'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_setPipelineLive.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_setPipelineLive.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - the caller is not a person (not_a_person), its role is not mapped to pipeline.publish (not_in_mapped_role), a cookie write carried no valid CSRF token (csrf_rejected), or the token lacks the scope (scope_missing).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem403PersonOnly.yaml#/Problem403PersonOnly'
+            examples:
+              not-a-person-403:
+                $ref: '../../examples/control-plane/factory/factory_setPipelineLive.not-a-person-403.yaml'
+              not-in-mapped-role-403:
+                $ref: '../../examples/control-plane/factory/factory_setPipelineLive.not-in-mapped-role-403.yaml'
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/factory/factory_setPipelineLive.csrf-rejected-403.yaml'
+              scope-missing-403:
+                $ref: '../../examples/control-plane/factory/factory_setPipelineLive.scope-missing-403.yaml'
+      '404':
+        description: "Not found - no pipeline of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/factory/factory_setPipelineLive.not-found-404.yaml'
+      '412':
+        description: "Stale write - the If-Match ETag is not the definition's current one (stale_if_match); the client refetches the pipeline (FR-FAC-006)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch'
+            examples:
+              stale-if-match-412:
+                $ref: '../../examples/control-plane/factory/factory_setPipelineLive.stale-if-match-412.yaml'
+      '422':
+        description: Semantically invalid - a version not of the definition (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              version-not-of-definition-422:
+                $ref: '../../examples/control-plane/factory/factory_setPipelineLive.version-not-of-definition-422.yaml'
 /graphs/catalog: {}
 /graphs/shipped: {}
 /graphs/parse: {}

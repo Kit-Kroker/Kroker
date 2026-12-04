@@ -1,0 +1,19 @@
+# The body of POST /pipelines/{pipeline_id}/publish: EXACTLY ONE of a measurement's id and the explicit
+# "publish unmeasured" confirmation; neither or both is 422 (FR-FAC-005). The confirmation is what the
+# audit records - the audit entry is the audit plane's, a disclosure.
+PipelinePublishRequest:
+  type: object
+  additionalProperties: false
+  oneOf:
+    - required: [measurement_id]
+    - required: [unmeasured]
+  properties:
+    measurement_id:
+      $ref: '../work/RunCard.yaml#/RunCard/properties/id'
+      description: >-
+        The measurement the draft publishes by. A measurement already published answers 200 with
+        that version again - no second version is made (CR-12).
+    unmeasured:
+      type: boolean
+      const: true
+      description: Publish without a measurement, confirmed; the audit records it.
