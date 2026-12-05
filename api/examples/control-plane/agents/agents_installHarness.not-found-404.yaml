@@ -1,0 +1,7 @@
+summary: "No harness of that id"
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: "No harness of that id is in the catalog; the registry holds the known coding agents."
+  code: not_found

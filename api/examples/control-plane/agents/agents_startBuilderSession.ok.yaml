@@ -1,0 +1,22 @@
+summary: "Tess adds a shadow step - the agent saved, the dashed step after the last Build step"
+description: "Given Pipeline, Build and '+ Add a step', when Tess describes 'security review' in the builder and presses 'Add as shadow step', then an agent is saved, a dashed 'shadow' step appears after the last Build step in the draft, and the step's output is one of the three typed outputs - a check report (AS-FAC-06)."
+x-kroker-scenario: AS-FAC-06
+value:
+  id: bld_2f9a
+  mode: step
+  agent_id: def_tess_security
+  draft:
+    base_version: ver_1c4b9e0a2d7f53a6
+    scope: project
+    changes:
+      - field: steps
+        value:
+          - id: x-security-review
+            name: security-review
+            type: check
+            shadow: true
+            after: build-compile
+            output: check report
+    etag: '"securityreview-9f2a7c4d1e8b6042"'
+  created_by: usr_tess
+  created_at: '2026-12-05T09:00:00Z'

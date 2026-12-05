@@ -14,9 +14,12 @@ def test_the_four_src_entries_left_the_baseline():
     # The one survivor is out of A's scope by the spec's "Does not cover".
     # factory.yaml: baselined at its landed count by the ceiling ruling (flag-ceiling-1, 4 Dec
     # 2026, shape (a)); this row amended by its owner under flag-tier-baseline-1 (5 Dec, (a)).
+    # agents.yaml: baselined at its landed count on the same standing form (flag-ceiling-1, 4 Dec
+    # 2026); this set amended by its owner under flag-tier-baseline-2 (5 Dec 2026, shape (a)).
     assert set(baseline) <= {
         "tests/test_assessment_workflow_e2e.py",
         "api/control-plane/paths/factory.yaml",
+        "api/control-plane/paths/agents.yaml",
     }
 
 

@@ -1,0 +1,7 @@
+summary: "The registry entry is not selectable yet"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "The entry's adapter is absent or its benchmark case has not passed; install = the adapter present and one verified benchmark case (FR-HRN-003)."
+  code: validation_failed

@@ -1,0 +1,31 @@
+# The person's message posted to a builder session (CR-18): the poster's principal and the text;
+# the model's writes on the draft are told by the events plane, never this response.
+BuilderMessage:
+  type: object
+  required: [id, session_id, kind, principal, text, created_at]
+  properties:
+    id:
+      type: string
+      pattern: '^msg_'
+      description: The message's own id.
+    session_id:
+      type: string
+      pattern: '^bld_'
+      description: The session the message belongs to.
+    kind:
+      type: string
+      enum: [person]
+      x-open-enum: false
+      description: The poster - a person; the model's answers are the events plane's, never this response's.
+    principal:
+      $ref: '../core/core.yaml#/Principal'
+    text:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      minLength: 1
+      pattern: '\S'
+      description: The person's words.
+    created_at:
+      type: string
+      format: date-time

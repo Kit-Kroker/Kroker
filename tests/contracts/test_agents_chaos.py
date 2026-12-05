@@ -1,16 +1,17 @@
-"""The agents definitions plane's documents, the refusals: what H01 to H16 must not let pass (T056).
+"""The agents domain's documents, the refusals: what the happy rows must not let pass (T056, T057).
 
-Complements `test_agents.py` (the reader, H01 to H09) and `test_agents_documents.py` (H10 to H16).
-This file pins C01 to C16 of Part D of `.workspace/tmp/2026-12-05-p7-T056-contract.md`, written by
-qa-chaos. Each row copies what the named happy rows read under `tmp_path` (the control plane's
-documents and examples, the oracle, the spec's directory), redirects the reader's path constants
-and `_at` to that copy, first shows that the happy rows it names pass, then puts one claim on the
-copy and requires those rows to fail. A row of two breaks puts them one at a time, the copy
-restored between them. C04 and C14 pair each break with the rows that can read it, and C08 and C09
-put their one break once for each of their two rows. A change to the path file rewrites the changed
-item's block alone, and only a block of the nine: T057's five items keep their bytes. C10 to C16
-break the copy's agents schemas and examples as the tree holds them. The tree's files are only
-read.
+Complements `test_agents.py` (the reader, H01 to H09 and H17 to H24) and
+`test_agents_documents.py` (H10 to H16 and H25 to H28). This file pins C01 to C16 of Part D of
+`.workspace/tmp/2026-12-05-p7-T056-contract.md` and C17 to C28 of Part D of
+`.workspace/tmp/2026-12-05-p7-T057-contract.md`, written by qa-chaos. Each row copies what the
+named happy rows read under `tmp_path` (the control plane's documents and examples, the oracle,
+the spec's directory), redirects the reader's path constants and `_at` to that copy, first shows
+that the happy rows it names pass, then puts one claim on the copy and requires those rows to
+fail. A row of two breaks puts them one at a time, the copy restored between them. C04, C14, C20
+and C28 pair each break with the rows that can read it, and C08, C09, C24 and C25 put their one
+break once for each of their two rows. A change to the path file rewrites the changed item's block
+alone, and only a block of the domain's fourteen items. C10 to C16 and C26 to C28 break the copy's
+agents schemas and examples as the tree holds them. The tree's files are only read.
 """
 
 import shutil
@@ -52,6 +53,30 @@ from tests.contracts.test_agents import (
 from tests.contracts.test_agents import (
     test_h09_each_permission_is_its_inventory_rows_and_an_oracle_key as h9,
 )
+from tests.contracts.test_agents import (
+    test_h17_the_five_items_are_full_and_the_seventeen_equal_the_inventory as h17,
+)
+from tests.contracts.test_agents import (
+    test_h18_each_of_the_five_declares_what_the_conventions_require as h18,
+)
+from tests.contracts.test_agents import (
+    test_h19_the_marks_of_the_five_are_the_inventory_rows_and_carry_no_guard as h19,
+)
+from tests.contracts.test_agents import (
+    test_h20_the_idempotent_rows_of_the_five_take_the_key_and_document_a_conflict as h20,
+)
+from tests.contracts.test_agents import (
+    test_h21_the_person_only_row_of_the_five_admits_no_other_principal as h21,
+)
+from tests.contracts.test_agents import (
+    test_h22_every_unsafe_operation_of_the_five_admits_csrf_rejected as h22,
+)
+from tests.contracts.test_agents import (
+    test_h23_every_operation_of_the_five_documents_a_401_and_none_is_public as h23,
+)
+from tests.contracts.test_agents import (
+    test_h24_each_permission_of_the_five_is_its_inventory_rows_and_an_oracle_key as h24,
+)
 from tests.contracts.test_agents_documents import (
     test_h10_the_response_sets_are_the_d8_table as h10,
 )
@@ -69,6 +94,15 @@ from tests.contracts.test_agents_documents import (
 )
 from tests.contracts.test_agents_documents import (
     test_h16_the_as_fac_12_resolution_reads_whole as h16,
+)
+from tests.contracts.test_agents_documents import (
+    test_h25_the_response_sets_of_the_five_are_the_d8_table as h25,
+)
+from tests.contracts.test_agents_documents import (
+    test_h27_the_entities_carry_their_fields_and_the_classes_are_d_and_one_b as h27,
+)
+from tests.contracts.test_agents_documents import (
+    test_h28_the_convergence_holds_the_agent_draft_and_the_persons_message_alone as h28,
 )
 
 Row = Callable[[], object]
@@ -231,7 +265,7 @@ def _write_paths(document: dict[str, Any]) -> None:
     assert list(blocks) == list(held), "claim: the path file's blocks are not its keys"
     for path, item in document.items():
         if item != held[path]:
-            assert path in reader.NINE, f"claim: {path} is not one of T056's items"
+            assert path in reader.ALL_ITEMS, f"claim: {path} is not one of the agents items"
             blocks[path] = _dumped({path: item})
     reader.PATHS.write_text(head + "".join(blocks.values()), "utf-8")
 
@@ -257,7 +291,7 @@ def _edit(file: Path, *keys: str) -> Iterator[Any]:
 
 @contextmanager
 def _operation(operation: Operation) -> Iterator[dict[str, Any]]:
-    """One of the agents' twelve operations, to change."""
+    """One of the agents' operations, to change."""
     with _edit(reader.PATHS, *operation) as node:
         yield node
 
@@ -597,3 +631,237 @@ def test_c15_dry_run_written(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
 def test_c16_agent_string_class_b(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     with _claimed(tmp_path, monkeypatch, "Agent's name is class B", H12=h12):
         _class_b_name()
+
+
+# T057: the harnesses' and the builder sessions' five operations.
+HARNESSES = ("/harnesses", "get")
+INSTALL = ("/harnesses/{harness_id}/install", "post")
+SESSIONS_PATH = "/builder/sessions"
+START = (SESSIONS_PATH, "post")
+MESSAGES_PATH = "/builder/sessions/{session_id}/messages"
+POST = (MESSAGES_PATH, "post")
+SESSION_PATH = "/builder/sessions/{session_id}"
+SESSION = (SESSION_PATH, "get")
+
+
+def _empty_sessions() -> None:
+    document = load(reader.PATHS)
+    document[SESSIONS_PATH] = {}
+    _write_paths(document)
+
+
+def _move_session_get() -> None:
+    """Set the session's GET on the messages' item, whose `get` is free: all five stay."""
+    document = load(reader.PATHS)
+    assert "get" not in document[MESSAGES_PATH], "claim: the messages' item already holds a get"
+    document[MESSAGES_PATH]["get"] = document[SESSION_PATH].pop("get")
+    _write_paths(document)
+
+
+def _guarded_post() -> None:
+    """Give the post a required `If-Match` and a 412 `stale_if_match`: an E row invented whole."""
+    with _operation(POST) as node:
+        parameters = node["parameters"]
+        held = [deref(p, reader.PATHS).get("name") for p in parameters]
+        assert MATCH not in held, "claim: the post already takes If-Match"
+        assert "412" not in node["responses"], "claim: the post already documents a 412"
+        schema = {"type": "string", reader.MARKER: "D"}
+        parameters.append({"name": MATCH, "in": "header", "required": True, "schema": schema})
+        carrier = "../components/schemas/agents/Problem412StaleIfMatch.yaml"
+        value = {
+            "type": "about:blank",
+            "title": "Precondition Failed",
+            "status": 412,
+            "code": "stale_if_match",
+        }
+        node["responses"]["412"] = {
+            "description": "Stale write - the If-Match ETag is not current (stale_if_match).",
+            "content": {
+                PROBLEM: {
+                    "schema": {"$ref": f"{carrier}#/Problem412StaleIfMatch"},
+                    "examples": {"stale-if-match-412": {"value": value}},
+                }
+            },
+        }
+
+
+def _swap_five_permissions() -> None:
+    _mark(START, PERMISSION, "harness.install")
+    _mark(INSTALL, PERMISSION, "agent.edit")
+
+
+@contextmanager
+def _property(schema: str, name: str) -> Iterator[dict[str, Any]]:
+    """The `properties` mapping of the schema file `schema` that spells `name`, to change."""
+    file = reader.SCHEMAS / f"{schema}.yaml"
+    document = load(file)
+    found = [
+        mapping["properties"]
+        for mapping in _mappings(document)
+        if isinstance(mapping.get("properties"), dict) and name in mapping["properties"]
+    ]
+    assert found, f"claim: {schema}.yaml spells no property {name}"
+    yield found[0]
+    _write(file, document)
+
+
+def _retyped_draft() -> None:
+    """Spell the session's `draft` as a shape of its own, in place of the `AgentDraft` `$ref`."""
+    with _property("BuilderSession", "draft") as properties:
+        assert "$ref" in properties["draft"], "claim: the session's draft is no $ref to retype"
+        properties["draft"] = {
+            "type": "object",
+            "required": ["base_version", "changes", "etag"],
+            "properties": {
+                "base_version": {"type": "string", "pattern": "^ver_"},
+                "changes": {"type": "array", "items": {"type": "object"}},
+                "etag": {"type": "string", reader.MARKER: "D"},
+            },
+        }
+
+
+def _class_d_text() -> None:
+    """Mark the message's `text` class D where `BuilderMessage.yaml` spells the property."""
+    with _property("BuilderMessage", "text") as properties:
+        properties["text"][reader.MARKER] = "D"
+
+
+# C17 — an item of the five emptied, `/builder/sessions: {}`: H17, H18, H22, H23, H25 fail.
+def test_c17_item_of_the_five_emptied(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    rows: dict[str, Row] = {"H17": h17, "H18": h18, "H22": h22, "H23": h23, "H25": h25}
+    with _claimed(tmp_path, monkeypatch, "the builder sessions' item is empty", **rows):
+        _empty_sessions()
+
+
+# C18 — `agents_getBuilderSession` set under `/builder/sessions/{session_id}/messages`: H17 fails.
+def test_c18_session_get_moved(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    claim = "the session's get stands on the messages' item"
+    with _claimed(tmp_path, monkeypatch, claim, H17=h17):
+        _move_session_get()
+
+
+# C19 — `Idempotency-Key` made optional on install; dropped from the post: H19, H20 fail.
+def test_c19_key_of_the_five_optional_or_dropped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    breaks: tuple[Break, ...] = (
+        ("install takes the key as optional", lambda: _optional(INSTALL, KEY)),
+        ("the post takes no key", lambda: _headerless(POST, KEY)),
+    )
+    _claimed_each(tmp_path, monkeypatch, breaks, H19=h19, H20=h20)
+
+
+# C20 — `x-kroker-principal` dropped from install; set on the session get: H19, H21 fail. Paired:
+# the drop is H19's and H21's; the mark on the session get is H19's alone, H21 reading the P rows
+# only.
+def test_c20_install_principal_dropped_or_added(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def dropped() -> None:
+        _unmark(INSTALL, PRINCIPAL)
+
+    _claimed_paired(
+        tmp_path,
+        monkeypatch,
+        ("install carries no principal", dropped, "H19", h19),
+        ("install is open to any principal", dropped, "H21", h21),
+        (
+            "the session get is marked person-only",
+            lambda: _mark(SESSION, PRINCIPAL, "person"),
+            "H19",
+            h19,
+        ),
+    )
+
+
+# C21 — `If-Match` REQUIRED and a 412 `stale_if_match` set on the post, an E row invented whole
+# (the B2 ruling of turn 390, D4's own definition): H19, H25 fail.
+def test_c21_if_match_invented(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    claim = "the post is a guarded write: If-Match and a 412"
+    with _claimed(tmp_path, monkeypatch, claim, H19=h19, H25=h25):
+        _guarded_post()
+
+
+# C22 — `x-kroker-parity: /harnesses` set on the install, a mark no row of this task carries: H19
+# fails.
+def test_c22_parity_set_on_install(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _claimed(tmp_path, monkeypatch, "install carries a parity", H19=h19):
+        _mark(INSTALL, PARITY, "/harnesses")
+
+
+# C23 — `harness.install` set on the session start and `agent.edit` on the install: H18, H24 fail.
+def test_c23_permissions_of_the_five_swapped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    claim = "the session start and the install hold each other's permission"
+    with _claimed(tmp_path, monkeypatch, claim, H18=h18, H24=h24):
+        _swap_five_permissions()
+
+
+# C24 — the post's CSRF 403 removed: H22, H25 fail. One break, put alone for each row: the missing
+# code is H22's, the removed response H25's.
+def test_c24_post_csrf_refusal_removed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def removed() -> None:
+        _unanswered(POST, "403")
+
+    _claimed_paired(
+        tmp_path,
+        monkeypatch,
+        ("the post admits no csrf_rejected", removed, "H22", h22),
+        ("the post's response set holds no 403", removed, "H25", h25),
+    )
+
+
+# C25 — the harness list's 401 removed: H23, H25 fail. One break, put alone for each row.
+def test_c25_harness_list_401_removed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def removed() -> None:
+        _unanswered(HARNESSES, "401")
+
+    _claimed_paired(
+        tmp_path,
+        monkeypatch,
+        ("the harness list is authenticated with no 401", removed, "H23", h23),
+        ("the harness list's response set holds no 401", removed, "H25", h25),
+    )
+
+
+# C26 — an example with the unregistered code `not_a_role`; a 409 example whose code is
+# `validation_failed`: H13 fails.
+def test_c26_session_example_code_astray(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    breaks: tuple[Break, ...] = (
+        ("an example's code is not_a_role", lambda: _shown_code(START, "422", "not_a_role")),
+        (
+            "a 409 example's code is validation_failed",
+            lambda: _shown_code(START, "409", "validation_failed"),
+        ),
+    )
+    _claimed_each(tmp_path, monkeypatch, breaks, H13=h13)
+
+
+# C27 — T056's own AS-FAC-09 set on a file of this task's; AS-FAC-06 set on a second file: H14
+# fails.
+def test_c27_scenario_of_another_or_doubled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    breaks: tuple[Break, ...] = (
+        (
+            "a file of T057's names AS-FAC-09",
+            lambda: _scenario("agents_getBuilderSession.ok.yaml", "AS-FAC-09"),
+        ),
+        (
+            "a second file names AS-FAC-06",
+            lambda: _scenario("agents_postBuilderMessage.ok.yaml", "AS-FAC-06"),
+        ),
+    )
+    _claimed_each(tmp_path, monkeypatch, breaks, H14=h14)
+
+
+# C28 — the session's draft retyped, not the `AgentDraft` `$ref`; the message's `text` marked class
+# D: H27, H28 fail. Paired: the retyped draft is H28's, the class-D text H27's.
+def test_c28_draft_retyped_or_text_class_d(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _claimed_paired(
+        tmp_path,
+        monkeypatch,
+        ("the session's draft is a shape of its own", _retyped_draft, "H28", h28),
+        ("the message's text is class D", _class_d_text, "H27", h27),
+    )

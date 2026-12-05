@@ -1,0 +1,27 @@
+# The builder session (FR-BLD-001, CR-18): the conversation on the left and the live draft on the
+# right; the tools write only the same draft fields as the forms - the SAME AgentDraft T056 holds
+# by $ref, never retyped (F-T50-1 standing).
+BuilderSession:
+  type: object
+  required: [id, mode, agent_id, draft, created_by, created_at]
+  properties:
+    id:
+      type: string
+      pattern: '^bld_'
+      description: The session's own id.
+    mode:
+      type: string
+      enum: [step, agent, automation]
+      x-open-enum: false
+      description: The builder's mode (FR-BLD-001) - step, agent or automation; a mode not of the three is 422.
+    agent_id:
+      $ref: 'Agent.yaml#/Agent/properties/id'
+    draft:
+      $ref: 'AgentDraft.yaml#/AgentDraft'
+    created_by:
+      type: string
+      pattern: '^usr_'
+      description: The person who opened the session.
+    created_at:
+      type: string
+      format: date-time

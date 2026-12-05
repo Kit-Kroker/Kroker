@@ -1,0 +1,30 @@
+summary: "Agent mode infers the whole agent - type Check, name, instructions, model, access and skills with reasons"
+description: "Given the builder in agent mode, when Tess writes 'review migrations for safety', then Kroker infers type Check, drafts name, instructions, model, access and skills with reasons, and every field stays editable on the right (AS-FAC-15)."
+x-kroker-scenario: AS-FAC-15
+value:
+  id: bld_7c31
+  mode: agent
+  agent_id: def_migrations_review
+  draft:
+    base_version: ver_2a8d4e1f9b3c6072
+    scope: project
+    changes:
+      - field: type
+        value: check
+      - field: name
+        value: migrations-review
+      - field: instructions
+        value: Review the migrations for safety - every change reversible, every rename checked against its dependents.
+      - field: model
+        value: glm-4.6
+      - field: access
+        value: read-only
+      - field: skills
+        value:
+          - skill: sql
+            reason: The migrations are SQL; the review reads them.
+          - skill: risk
+            reason: A rename that drops an index is a risk to find.
+    etag: '"migrationsreview-3d8c6f1a2b9e5740"'
+  created_by: usr_tess
+  created_at: '2026-12-05T09:30:00Z'

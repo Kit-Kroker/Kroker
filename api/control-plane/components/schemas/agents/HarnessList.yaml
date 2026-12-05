@@ -1,0 +1,13 @@
+# The catalog of GET /harnesses (FR-HRN-003): the installed harnesses first, then a registry of
+# known coding agents; a cursor page of the shared envelope.
+HarnessList:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      description: The catalog (FR-HRN-003) - the installed harnesses first, each showing what Kroker controls (FR-HRN-001), then the registry of known coding agents.
+      items:
+        $ref: 'Harness.yaml#/Harness'
+    next_cursor:
+      $ref: '../core/core.yaml#/PageInfo/properties/next_cursor'

@@ -813,8 +813,339 @@
             examples:
               idempotency-mismatch-409:
                 $ref: '../../examples/control-plane/agents/agents_dryRunAgent.idempotency-mismatch-409.yaml'
-/harnesses: {}
-/harnesses/{harness_id}/install: {}
-/builder/sessions: {}
-/builder/sessions/{session_id}/messages: {}
-/builder/sessions/{session_id}: {}
+/harnesses:
+  get:
+    operationId: agents_listHarnesses
+    summary: List the harness catalog - the installed first with what Kroker controls, then the registry (FR-HRN-001; FR-HRN-003)
+    tags: [agents]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: cursor
+        in: query
+        required: false
+        description: The cursor the previous page returned; omit it for the first page (CONVENTIONS, lists).
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: limit
+        in: query
+        required: false
+        description: The page size to ask for; the server's default applies when omitted.
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: The catalog (FR-HRN-003) - the installed harnesses first, each showing what Kroker controls - limits access, asks a person, session visible, counts cost - its pinned version, status and users (FR-HRN-001, AS-FAC-13); then the registry of known coding agents.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/HarnessList.yaml#/HarnessList'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_listHarnesses.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_listHarnesses.unauthenticated-401.yaml'
+/harnesses/{harness_id}/install:
+  post:
+    operationId: agents_installHarness
+    summary: Install a registry entry - the adapter present and one benchmark case passed (FR-HRN-003; AS-FAC-14)
+    tags: [agents]
+    x-kroker-permission: harness.install
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    x-kroker-principal: person
+    parameters:
+      - name: harness_id
+        in: path
+        required: true
+        description: The harness's own id - the Harness row by $ref, never retyped (F-T50-1 standing).
+        schema:
+          $ref: '../components/schemas/agents/Harness.yaml#/Harness/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with another intent, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    responses:
+      '200':
+        description: The entry, now installed (FR-HRN-003, AS-FAC-14) - selectable, its adapter present and one verified benchmark case passed with it.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/Harness.yaml#/Harness'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_installHarness.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_installHarness.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - the caller is not a person (not_a_person, the person-only rule), its role is not mapped to harness.install (not_in_mapped_role), a cookie write carried no valid CSRF token (csrf_rejected), or the token lacks the scope (scope_missing).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem403PersonOnly.yaml#/Problem403PersonOnly'
+            examples:
+              not-a-person-403:
+                $ref: '../../examples/control-plane/agents/agents_installHarness.not-a-person-403.yaml'
+              not-in-mapped-role-403:
+                $ref: '../../examples/control-plane/agents/agents_installHarness.not-in-mapped-role-403.yaml'
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/agents/agents_installHarness.csrf-rejected-403.yaml'
+              scope-missing-403:
+                $ref: '../../examples/control-plane/agents/agents_installHarness.scope-missing-403.yaml'
+      '404':
+        description: Not found - no harness of that id.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/agents/agents_installHarness.not-found-404.yaml'
+      '409':
+        description: Conflict - the Idempotency-Key was replayed with another intent (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch-409:
+                $ref: '../../examples/control-plane/agents/agents_installHarness.idempotency-mismatch-409.yaml'
+      '422':
+        description: Unprocessable - a registry entry whose adapter is absent or whose benchmark case has not passed (validation_failed; FR-HRN-003's own word - install = the adapter present and one verified benchmark case).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation-failed-422:
+                $ref: '../../examples/control-plane/agents/agents_installHarness.validation-failed-422.yaml'
+/builder/sessions:
+  post:
+    operationId: agents_startBuilderSession
+    summary: Open a builder session on an agent's draft - the conversation and the live draft (FR-BLD-001; CR-18)
+    tags: [agents]
+    x-kroker-permission: agent.edit
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with another intent, 409 (idempotency_mismatch); with the same body, the same session.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/agents/BuilderSessionStartRequest.yaml#/BuilderSessionStartRequest'
+    responses:
+      '200':
+        description: The session with its draft fields (CR-18) - the mode, the agent whose draft it edits, the live draft the tools write (the same AgentDraft the forms edit), who opened it and when; the model's writes are told by the events plane, never assumed here. A replayed key with the same body answers the same session.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/BuilderSession.yaml#/BuilderSession'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_startBuilderSession.ok.yaml'
+              agent-mode-200:
+                $ref: '../../examples/control-plane/agents/agents_startBuilderSession.agent-mode-200.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_startBuilderSession.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
+            examples:
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/agents/agents_startBuilderSession.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - no agent of the body's id.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/agents/agents_startBuilderSession.not-found-404.yaml'
+      '409':
+        description: Conflict - the Idempotency-Key was replayed with another intent (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch-409:
+                $ref: '../../examples/control-plane/agents/agents_startBuilderSession.idempotency-mismatch-409.yaml'
+      '422':
+        description: Unprocessable - a mode not of the three (validation_failed; FR-BLD-001's modes are step, agent and automation).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation-failed-422:
+                $ref: '../../examples/control-plane/agents/agents_startBuilderSession.validation-failed-422.yaml'
+/builder/sessions/{session_id}/messages:
+  post:
+    operationId: agents_postBuilderMessage
+    summary: Post a person's message to a builder session - the chat's own form, the draft never assumed (CR-18)
+    tags: [agents]
+    x-kroker-permission: agent.edit
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: session_id
+        in: path
+        required: true
+        description: The session's own id - the BuilderSession row by $ref, never retyped (F-T50-1 standing).
+        schema:
+          $ref: '../components/schemas/agents/BuilderSession.yaml#/BuilderSession/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with another intent, 409 (idempotency_mismatch); with the same body, the same message.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/agents/BuilderMessageRequest.yaml#/BuilderMessageRequest'
+    responses:
+      '200':
+        description: The person's message posted - the poster's principal and the text; the model's writes on the draft are told by the events plane, never assumed here (CR-18). A replayed key with the same body answers the same message.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/BuilderMessage.yaml#/BuilderMessage'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_postBuilderMessage.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_postBuilderMessage.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
+            examples:
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/agents/agents_postBuilderMessage.csrf-rejected-403.yaml'
+      '404':
+        description: Not found - no session of that id.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/agents/agents_postBuilderMessage.not-found-404.yaml'
+      '409':
+        description: Conflict - the Idempotency-Key was replayed with another intent (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch-409:
+                $ref: '../../examples/control-plane/agents/agents_postBuilderMessage.idempotency-mismatch-409.yaml'
+      '422':
+        description: Unprocessable - a blank text or one over the limit (validation_failed; the person's words are the body's whole, CR-18).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation-failed-422:
+                $ref: '../../examples/control-plane/agents/agents_postBuilderMessage.validation-failed-422.yaml'
+/builder/sessions/{session_id}:
+  get:
+    operationId: agents_getBuilderSession
+    summary: Read a builder session - the mode, the agent and the live draft (FR-BLD-001)
+    tags: [agents]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: session_id
+        in: path
+        required: true
+        description: The session's own id - the BuilderSession row by $ref, never retyped (F-T50-1 standing).
+        schema:
+          $ref: '../components/schemas/agents/BuilderSession.yaml#/BuilderSession/properties/id'
+    responses:
+      '200':
+        description: The session with its draft fields (CR-18) - the mode, the agent, the live draft on the right, who opened it and when.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/BuilderSession.yaml#/BuilderSession'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_getBuilderSession.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_getBuilderSession.unauthenticated-401.yaml'
+      '404':
+        description: Not found - no session of that id.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/agents/agents_getBuilderSession.not-found-404.yaml'

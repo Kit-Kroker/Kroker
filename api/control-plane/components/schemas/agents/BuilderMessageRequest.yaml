@@ -1,0 +1,15 @@
+# The body of POST /builder/sessions/{session_id}/messages (CR-18): the text alone, the chat's
+# own form (class B - the person's free words); the caller is the principal. Blank or over the
+# limit is 422.
+BuilderMessageRequest:
+  type: object
+  additionalProperties: false
+  required: [text]
+  properties:
+    text:
+      type: string
+      x-kroker-content-class: B
+      maxLength: 4000
+      minLength: 1
+      pattern: '\S'
+      description: The person's words to the builder - the message's text the one class-B field of this task's (the chat's own form).

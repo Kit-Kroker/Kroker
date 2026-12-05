@@ -1,0 +1,12 @@
+summary: "Tess posts her words to the session - the person's message alone"
+description: "Given a builder session, when Tess posts her words, then the message answers with her principal and her text alone - the model's writes on the draft are told by the events plane, never assumed here (CR-18)."
+value:
+  id: msg_8e44
+  session_id: bld_2f9a
+  kind: person
+  principal:
+    id: usr_tess
+    kind: person
+    display_name: Tess
+  text: Review the migrations for safety - the rename drops an index.
+  created_at: '2026-12-05T09:05:00Z'

@@ -1,0 +1,7 @@
+summary: "No agent of the body's id"
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: "No agent of the caller's has that id; the session cannot open on it."
+  code: not_found

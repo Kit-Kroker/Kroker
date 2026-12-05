@@ -1,0 +1,7 @@
+summary: "A mode not of the three"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "The mode asked for is not one of step, agent or automation; a mode not of the three is refused (FR-BLD-001)."
+  code: validation_failed

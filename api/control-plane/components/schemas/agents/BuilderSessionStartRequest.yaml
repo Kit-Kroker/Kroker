@@ -1,0 +1,14 @@
+# The body of POST /builder/sessions (FR-BLD-001, CR-18): the mode and the agent whose draft the
+# session edits; a mode not of the three is 422, no agent of the body's id is 404.
+BuilderSessionStartRequest:
+  type: object
+  additionalProperties: false
+  required: [mode, agent_id]
+  properties:
+    mode:
+      type: string
+      enum: [step, agent, automation]
+      x-open-enum: false
+      description: The mode to open the session in; a mode not of the three is 422.
+    agent_id:
+      $ref: 'Agent.yaml#/Agent/properties/id'

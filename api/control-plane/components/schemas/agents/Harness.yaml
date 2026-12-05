@@ -1,0 +1,67 @@
+# The catalog's entry (FR-HRN-001): what Kroker controls of a harness - the Detail (version,
+# pinned or not, rule layers), the four controls, the status, the users - and the install's own
+# ground (FR-HRN-003): the adapter present and one verified benchmark case. Real values from each
+# adapter.
+Harness:
+  type: object
+  required: [id, name, detail, limits_access, asks_a_person, session_visible, counts_cost, status, used_by, benchmark]
+  properties:
+    id:
+      type: string
+      pattern: '^har_'
+      description: The harness's own id - never a second id family minted where a standing one serves (F-T50-1 standing).
+    name:
+      type: string
+      x-kroker-content-class: D
+      description: The harness's display name, as the catalog shows it.
+    detail:
+      type: object
+      description: The Detail (FR-HRN-001) - version, pinned or not, rule layers.
+      required: [version, pinned, rule_layers]
+      properties:
+        version:
+          type: string
+          x-kroker-content-class: D
+          description: The version as the adapter reports it.
+        pinned:
+          type: boolean
+          description: The version pinned by runs like definitions, or free-floating.
+        rule_layers:
+          type: array
+          description: The rule layers in effect for this harness - native rules, hook rules, the company's.
+          items:
+            type: string
+            x-kroker-content-class: D
+    limits_access:
+      type: boolean
+      description: Limits access - one of the four controls Kroker keeps (FR-HRN-001).
+    asks_a_person:
+      type: boolean
+      description: Asks a person - one of the four controls Kroker keeps (FR-HRN-001).
+    session_visible:
+      type: boolean
+      description: Session visible - one of the four controls Kroker keeps (FR-HRN-001).
+    counts_cost:
+      type: boolean
+      description: Counts cost - one of the four controls Kroker keeps (FR-HRN-001).
+    status:
+      type: string
+      x-kroker-content-class: D
+      description: The entry's status - installed, or registry (a registry entry is not selectable until installed, FR-HRN-003); a harness the company's strict containment refuses shows the refusal itself (FR-HRN-002).
+    used_by:
+      type: array
+      description: The users (FR-HRN-001) - who runs on this harness.
+      items:
+        type: string
+        pattern: '^usr_'
+    benchmark:
+      type: object
+      description: The install's own ground (FR-HRN-003) - install = the adapter present and one verified benchmark case; a registry entry is not selectable until both hold.
+      required: [adapter, verified_case]
+      properties:
+        adapter:
+          type: boolean
+          description: The harness's adapter is present.
+        verified_case:
+          type: boolean
+          description: One benchmark case has passed with it.

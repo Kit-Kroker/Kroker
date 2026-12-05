@@ -1,0 +1,55 @@
+summary: "The harness catalog renders - each installed harness with what Kroker controls; Cursor refused under strict containment"
+description: "Given the Harnesses screen, when it renders, then each installed harness shows what Kroker controls - limits access, asks a person, session visible, counts cost - its pinned version, status and users; Cursor shows 'Refused under strict containment'; the registry follows the installed (FR-HRN-001, FR-HRN-003)."
+x-kroker-scenario: AS-FAC-13
+value:
+  items:
+    - id: har_claude
+      name: Claude Code
+      detail:
+        version: 2.1.218
+        pinned: true
+        rule_layers:
+          - native rules
+          - hook rules
+      limits_access: true
+      asks_a_person: true
+      session_visible: true
+      counts_cost: true
+      status: installed
+      used_by:
+        - usr_tess
+      benchmark:
+        adapter: true
+        verified_case: true
+    - id: har_cursor
+      name: Cursor
+      detail:
+        version: 0.48.5
+        pinned: false
+        rule_layers:
+          - no access rules
+      limits_access: false
+      asks_a_person: false
+      session_visible: true
+      counts_cost: false
+      status: Refused under strict containment
+      used_by: []
+      benchmark:
+        adapter: true
+        verified_case: true
+    - id: har_codex
+      name: Codex CLI
+      detail:
+        version: 0.42.0
+        pinned: false
+        rule_layers: []
+      limits_access: false
+      asks_a_person: false
+      session_visible: false
+      counts_cost: false
+      status: registry
+      used_by: []
+      benchmark:
+        adapter: false
+        verified_case: false
+  next_cursor: null

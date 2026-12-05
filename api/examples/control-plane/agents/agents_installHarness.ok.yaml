@@ -1,0 +1,20 @@
+summary: "The Owner installs a registry entry - the adapter present and one benchmark case passed"
+description: "Given a registry entry, when the Owner installs it, then it is not selectable until its adapter is present and one benchmark case has passed with it - the entry now installed (FR-HRN-003)."
+x-kroker-scenario: AS-FAC-14
+value:
+  id: har_codex
+  name: Codex CLI
+  detail:
+    version: 0.42.0
+    pinned: false
+    rule_layers:
+      - native rules
+  limits_access: true
+  asks_a_person: true
+  session_visible: true
+  counts_cost: true
+  status: installed
+  used_by: []
+  benchmark:
+    adapter: true
+    verified_case: true

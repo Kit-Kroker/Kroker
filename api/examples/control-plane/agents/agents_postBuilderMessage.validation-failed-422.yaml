@@ -1,0 +1,7 @@
+summary: "A blank text or one over the limit"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "The text is blank or over the limit of 4000; the person's words are the body's whole (CR-18)."
+  code: validation_failed

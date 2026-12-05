@@ -1,0 +1,21 @@
+summary: "The session read back - the mode, the agent and the live draft"
+description: "Given a builder session, when it is read, then the session answers with its mode, its agent, the live draft on the right - the same AgentDraft the forms edit - who opened it and when (CR-18)."
+value:
+  id: bld_2f9a
+  mode: step
+  agent_id: def_tess_security
+  draft:
+    base_version: ver_1c4b9e0a2d7f53a6
+    scope: project
+    changes:
+      - field: steps
+        value:
+          - id: x-security-review
+            name: security-review
+            type: check
+            shadow: true
+            after: build-compile
+            output: check report
+    etag: '"securityreview-9f2a7c4d1e8b6042"'
+  created_by: usr_tess
+  created_at: '2026-12-05T09:00:00Z'
