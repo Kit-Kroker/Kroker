@@ -1,0 +1,43 @@
+# A content-addressed version of an agent definition (FR-AGD-005, FR-AGD-008): what changed, by
+# whom, the runs it served, its completed percent, and whether it is the live pointer - a non-live
+# row offers Make live (FR-FAC-021's own columns, the same family). measurement_id is the publish's
+# unit (CR-12) - present when the version was published by a measurement, absent for an unmeasured
+# publish.
+AgentVersion:
+  type: object
+  required: [id, saved_by, saved_at, live]
+  properties:
+    id:
+      type: string
+      pattern: '^ver_'
+    content_sha:
+      type: string
+      pattern: '^[0-9a-f]{64}$'
+      description: The digest of the saved definition - the version is content-addressed.
+    saved_by:
+      type: string
+      pattern: '^usr_'
+      description: The person who saved it; the audit entry records the same.
+    saved_at:
+      type: string
+      format: date-time
+    changed:
+      type: string
+      x-kroker-content-class: D
+      description: What changed - the history's own column.
+    runs:
+      type: integer
+      description: The runs this version served.
+    completed_percent:
+      type: integer
+      minimum: 0
+      maximum: 100
+      description: The runs' completed percent - the history's own column.
+    live:
+      type: boolean
+      description: Whether this version is the definition's live pointer; a non-live row offers Make live.
+    measurement_id:
+      $ref: '../work/RunCard.yaml#/RunCard/properties/id'
+      description: >-
+        The measurement this version was published by; absent when it was published unmeasured or
+        saved another way.

@@ -1,0 +1,20 @@
+# The body of PATCH /agents/{agent_id}/draft (FR-AGD-005): the changes to apply. A change against
+# the rules is 422 - the ADR-6 word in detail.
+AgentDraftPatch:
+  type: object
+  additionalProperties: false
+  required: [changes]
+  properties:
+    changes:
+      type: array
+      description: The structured changes to apply.
+      items:
+        type: object
+        required: [field, value]
+        properties:
+          field:
+            type: string
+            pattern: '^[a-z][a-z0-9_]*$'
+            description: The field the change writes (v14 8.3).
+          value:
+            description: The value the change writes; the field's own type is the field's.

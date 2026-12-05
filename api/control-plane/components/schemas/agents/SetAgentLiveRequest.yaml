@@ -1,0 +1,10 @@
+# The body of PUT /agents/{agent_id}/live (FR-AGD-008 - the same rules as a publish: the pointer
+# moves, running ones keep theirs). A version not of the definition is 422.
+SetAgentLiveRequest:
+  type: object
+  additionalProperties: false
+  required: [version]
+  properties:
+    version:
+      $ref: 'AgentVersion.yaml#/AgentVersion/properties/id'
+      description: The version to make live.

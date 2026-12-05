@@ -1,0 +1,63 @@
+# The config view of GET /agents/{agent_id}/config (FR-AGD-003, FR-AGD-004, AS-FAC-09): every field
+# with its effective value and where it comes from - company or instance, project, role file, agent,
+# edited; edited fields offer reset. The rule set (FR-AGD-006, AS-FAC-12) renders escalate as deny on
+# a harness that cannot ask a person; what_will_run (FR-AGD-007) shows the checks before publishing.
+# No field is class B or A.
+AgentConfig:
+  type: object
+  required: [agent, fields, rules, what_will_run]
+  properties:
+    agent:
+      $ref: 'Agent.yaml#/Agent/properties/id'
+    fields:
+      type: array
+      description: Every field of v14 8.3 not marked planned, each with its effective value and its source (AS-FAC-09).
+      items:
+        type: object
+        required: [name, value, source]
+        properties:
+          name:
+            type: string
+            pattern: '^[a-z][a-z0-9_]*$'
+            description: The field's own name (v14 8.3).
+          value:
+            description: The field's effective value; the field's own type is the field's.
+          source:
+            type: string
+            enum: [company, instance, project, role_file, agent, edited]
+            x-open-enum: false
+            description: Where the effective value comes from (FR-AGD-004) - company or instance, project, role file, agent, or an edit.
+          reset:
+            type: string
+            x-kroker-content-class: D
+            description: Offered on an edited field - what it resets to (AS-FAC-09).
+    rules:
+      type: array
+      description: >-
+        The rule set (FR-AGD-006), one mapping per rule: Change code cannot be run by Kroker; Check
+        and Write cannot be a harness; Files write only for Change code; the system prompt is not
+        editable for dev, test, devops; escalate renders as deny on a harness that cannot ask a
+        person (AS-FAC-12).
+      items:
+        type: object
+        required: [rule, verdicts]
+        properties:
+          rule:
+            type: string
+            enum: [change_code_by_kroker, check_write_harness, files_write_change_code, system_prompt_editable, escalate]
+            x-open-enum: true
+            description: The rule (FR-AGD-006) - one mapping per rule.
+          verdicts:
+            type: object
+            description: The rule's verdict per principal or harness; escalate shows deny on OpenCode (AS-FAC-12).
+            additionalProperties:
+              type: string
+              enum: [allow, deny]
+              x-open-enum: false
+    what_will_run:
+      type: array
+      description: The checks before publishing (FR-AGD-007) - what a run of the effective configuration will run.
+      items:
+        type: string
+        enum: [same_family_as_dev, thin_prompt, no_eval_cases, cursor_enforces_no_access_rules, opencode_cannot_ask_a_person, no_budget]
+        x-open-enum: true

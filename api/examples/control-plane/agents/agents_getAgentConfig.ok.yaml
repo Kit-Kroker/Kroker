@@ -1,0 +1,34 @@
+summary: "Every field shows its source; edited fields offer reset"
+description: "Given the reviewer agent, when Tess opens its page, then every field shows its source - company or instance, project, role file, agent, edited - and edited fields offer reset."
+x-kroker-scenario: AS-FAC-09
+value:
+  agent: def_reviewer
+  fields:
+    - name: model
+      value: glm-4.6
+      source: company
+    - name: model_routing
+      value: cheapest-first
+      source: project
+    - name: budget
+      value: 40
+      source: role_file
+    - name: prompt
+      value: "Review the diff against the plan; escalate what you cannot decide."
+      source: agent
+    - name: max_turns
+      value: 12
+      source: edited
+      reset: "Reset to the role file's 8"
+  rules:
+    - rule: change_code_by_kroker
+      verdicts:
+        kroker: deny
+    - rule: files_write_change_code
+      verdicts:
+        opencode: deny
+  what_will_run:
+    - same_family_as_dev
+    - thin_prompt
+    - no_eval_cases
+    - no_budget

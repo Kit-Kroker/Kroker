@@ -1,0 +1,31 @@
+summary: "Escalate becomes deny on OpenCode; What will run names it"
+description: "Given OpenCode as the harness for dev, when the page renders Safety - Access rules, then it shows that escalate becomes deny on OpenCode, and What will run lists OpenCode cannot ask a person."
+x-kroker-scenario: AS-FAC-12
+value:
+  agent: def_reviewer
+  fields:
+    - name: harness
+      value: opencode
+      source: project
+    - name: model
+      value: glm-4.6
+      source: company
+  rules:
+    - rule: escalate
+      verdicts:
+        opencode: deny
+    - rule: change_code_by_kroker
+      verdicts:
+        kroker: deny
+    - rule: check_write_harness
+      verdicts:
+        opencode: deny
+    - rule: files_write_change_code
+      verdicts:
+        opencode: deny
+  what_will_run:
+    - same_family_as_dev
+    - thin_prompt
+    - no_eval_cases
+    - opencode_cannot_ask_a_person
+    - no_budget

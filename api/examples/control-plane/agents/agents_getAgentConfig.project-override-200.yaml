@@ -1,0 +1,24 @@
+summary: "The project override is published and pinned by version"
+description: "Given a project override of the reviewer's model is published, when a run starts, then it pins that override by version, and changing the override later does not affect it."
+x-kroker-scenario: AS-FAC-11
+value:
+  agent: def_reviewer
+  fields:
+    - name: model
+      value: glm-4.6
+      source: project
+    - name: model_routing
+      value: cheapest-first
+      source: company
+    - name: max_turns
+      value: 8
+      source: role_file
+  rules:
+    - rule: change_code_by_kroker
+      verdicts:
+        kroker: deny
+  what_will_run:
+    - same_family_as_dev
+    - thin_prompt
+    - no_eval_cases
+    - no_budget

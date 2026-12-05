@@ -1,0 +1,41 @@
+# A measurement (FR-AGD-008; CR-12): a benchmark run of the draft against the live version, before
+# and after per metric on the named benchmark cases. Its id IS the benchmark run's id - no second run
+# id is minted (CR-12, F-T56-3); the SAME run the pipelines plane measures, one id, three readers.
+Measurement:
+  type: object
+  required: [id, agent, baseline, etag, state]
+  properties:
+    id:
+      $ref: '../work/RunCard.yaml#/RunCard/properties/id'
+    agent:
+      $ref: 'Agent.yaml#/Agent/properties/id'
+    baseline:
+      type: string
+      pattern: '^ver_'
+      description: The live version the draft was measured against.
+    etag:
+      type: string
+      x-kroker-content-class: D
+      description: The ETag of the draft measured.
+    state:
+      type: string
+      enum: [queued, running, finished, failed]
+      x-open-enum: true
+    metrics:
+      type: array
+      description: Before and after per metric on the named benchmark cases; present when state is finished.
+      items:
+        type: object
+        required: [case, metric, before, after]
+        properties:
+          case:
+            type: string
+            pattern: '^[a-z0-9][a-z0-9-]*$'
+          metric:
+            type: string
+            enum: [quality, cost, speed]
+            x-open-enum: true
+          before:
+            type: number
+          after:
+            type: number

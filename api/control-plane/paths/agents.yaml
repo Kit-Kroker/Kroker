@@ -1,13 +1,818 @@
-# agents — path items are written in phase 5.
-/agents: {}
-/agents/{agent_id}: {}
-/agents/{agent_id}/config: {}
-/agents/{agent_id}/draft: {}
-/agents/{agent_id}/draft/measure: {}
-/agents/{agent_id}/versions: {}
-/agents/{agent_id}/live: {}
-/agents/{agent_id}/publish: {}
-/agents/{agent_id}/dry-run: {}
+# agents — the definitions plane (T056): the nine items below hold the twelve operations of the
+# agent definitions; the harnesses and the builder sessions (T057) stand empty at the foot, byte
+# for byte as the skeleton wrote them, until T057's own GREEN.
+/agents:
+  get:
+    operationId: agents_listAgents
+    summary: List the agent definitions, grouped Check, then Write, then Change code
+    tags: [agents]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: cursor
+        in: query
+        required: false
+        description: The cursor the previous page returned; omit it for the first page (CONVENTIONS, lists).
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: limit
+        in: query
+        required: false
+        description: "The page size to ask for; the server's default applies when omitted."
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: A cursor page of the agent definitions, grouped Check, then Write, then Change code (FR-AGD-001); custom agents tagged new.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/AgentList.yaml#/AgentList'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_listAgents.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_listAgents.unauthenticated-401.yaml'
+  post:
+    operationId: agents_createAgent
+    summary: Create an agent definition; it opens as a draft
+    tags: [agents]
+    x-kroker-permission: agent.edit
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with another intent, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/agents/AgentCreateRequest.yaml#/AgentCreateRequest'
+    responses:
+      '201':
+        description: The definition with its draft opened (FR-AGD-008) - the draft bar's Discard, Measure and Publish.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/Agent.yaml#/Agent'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_createAgent.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_createAgent.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
+            examples:
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/agents/agents_createAgent.csrf-rejected-403.yaml'
+      '409':
+        description: Conflict - the Idempotency-Key was replayed with another intent (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch-409:
+                $ref: '../../examples/control-plane/agents/agents_createAgent.idempotency-mismatch-409.yaml'
+      '422':
+        description: Semantically invalid - a name against its rule, the reason in detail (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              name-against-its-rule-422:
+                $ref: '../../examples/control-plane/agents/agents_createAgent.name-against-its-rule-422.yaml'
+/agents/{agent_id}:
+  get:
+    operationId: agents_getAgent
+    summary: Get an agent definition in its simple view
+    tags: [agents]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: agent_id
+        in: path
+        required: true
+        description: "The agent, by reference to the Agent's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/agents/Agent.yaml#/Agent/properties/id'
+    responses:
+      '200':
+        description: "The definition's card - its chips, its live pointer, its last save, the draft when one is open."
+        headers:
+          ETag:
+            description: "The definition's ETag."
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/Agent.yaml#/Agent'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_getAgent.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_getAgent.unauthenticated-401.yaml'
+      '404':
+        description: "Not found - no agent of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/agents/agents_getAgent.not-found-404.yaml'
+/agents/{agent_id}/config:
+  get:
+    operationId: agents_getAgentConfig
+    summary: "Get an agent's effective configuration, every field with its source"
+    tags: [agents]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: agent_id
+        in: path
+        required: true
+        description: "The agent, by reference to the Agent's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/agents/Agent.yaml#/Agent/properties/id'
+      - name: project
+        in: query
+        required: false
+        description: The project whose override view is asked for; omitted, the instance's own view (FR-AGD-004).
+        schema:
+          $ref: '../components/schemas/projects/Project.yaml#/Project/properties/id'
+    responses:
+      '200':
+        description: The effective value and its source per field (FR-AGD-003/004, AS-FAC-09), the rule set (FR-AGD-006, AS-FAC-12) and what will run (FR-AGD-007).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/AgentConfig.yaml#/AgentConfig'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_getAgentConfig.ok.yaml'
+              project-override-200:
+                $ref: '../../examples/control-plane/agents/agents_getAgentConfig.project-override-200.yaml'
+              access-rules-200:
+                $ref: '../../examples/control-plane/agents/agents_getAgentConfig.access-rules-200.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_getAgentConfig.unauthenticated-401.yaml'
+      '404':
+        description: "Not found - no agent of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/agents/agents_getAgentConfig.not-found-404.yaml'
+/agents/{agent_id}/draft:
+  get:
+    operationId: agents_getAgentDraft
+    summary: "Get an agent's draft, by scope"
+    tags: [agents]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: agent_id
+        in: path
+        required: true
+        description: "The agent, by reference to the Agent's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/agents/Agent.yaml#/Agent/properties/id'
+      - name: scope
+        in: query
+        required: false
+        description: "The draft's scope - the instance's own or the project's override; omitted, the instance's (FR-AGD-005)."
+        schema:
+          $ref: '../components/schemas/agents/Agent.yaml#/Agent/properties/scope'
+    responses:
+      '200':
+        description: The draft as it stands - its base version, its changes, its ETag.
+        headers:
+          ETag:
+            description: "The draft's ETag - the update's and the discard's If-Match."
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/AgentDraft.yaml#/AgentDraft'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_getAgentDraft.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_getAgentDraft.unauthenticated-401.yaml'
+      '404':
+        description: "Not found - no agent of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/agents/agents_getAgentDraft.not-found-404.yaml'
+  patch:
+    operationId: agents_updateAgentDraft
+    summary: "Update an agent's draft, by scope"
+    tags: [agents]
+    x-kroker-permission: agent.edit
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: agent_id
+        in: path
+        required: true
+        description: "The agent, by reference to the Agent's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/agents/Agent.yaml#/Agent/properties/id'
+      - name: scope
+        in: query
+        required: false
+        description: "The draft's scope - the instance's own or the project's override; omitted, the instance's (FR-AGD-005)."
+        schema:
+          $ref: '../components/schemas/agents/Agent.yaml#/Agent/properties/scope'
+      - name: If-Match
+        in: header
+        required: true
+        description: The ETag the draft GET answered; a stale one is refused with 412 (FR-AGD-005, the lost-update guard).
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/agents/AgentDraftPatch.yaml#/AgentDraftPatch'
+    responses:
+      '200':
+        description: The draft as stored after the write.
+        headers:
+          ETag:
+            description: "The draft's ETag after the write."
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/AgentDraft.yaml#/AgentDraft'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_updateAgentDraft.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_updateAgentDraft.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
+            examples:
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/agents/agents_updateAgentDraft.csrf-rejected-403.yaml'
+      '404':
+        description: "Not found - no agent of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/agents/agents_updateAgentDraft.not-found-404.yaml'
+      '412':
+        description: Stale write - the If-Match ETag is not the draft's current one (stale_if_match); the client refetches the draft (FR-AGD-005).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch'
+            examples:
+              stale-if-match-412:
+                $ref: '../../examples/control-plane/agents/agents_updateAgentDraft.stale-if-match-412.yaml'
+      '422':
+        description: Semantically invalid - a change against the rules, the ADR-6 word in detail (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              model-family-422:
+                $ref: '../../examples/control-plane/agents/agents_updateAgentDraft.model-family-422.yaml'
+  delete:
+    operationId: agents_discardAgentDraft
+    summary: "Discard an agent's draft, by scope"
+    tags: [agents]
+    x-kroker-permission: agent.edit
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: agent_id
+        in: path
+        required: true
+        description: "The agent, by reference to the Agent's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/agents/Agent.yaml#/Agent/properties/id'
+      - name: scope
+        in: query
+        required: false
+        description: "The draft's scope - the instance's own or the project's override; omitted, the instance's (FR-AGD-005)."
+        schema:
+          $ref: '../components/schemas/agents/Agent.yaml#/Agent/properties/scope'
+      - name: If-Match
+        in: header
+        required: true
+        description: The ETag the draft GET answered; a stale one is refused with 412 (FR-AGD-005, the lost-update guard).
+        schema:
+          type: string
+          x-kroker-content-class: D
+    responses:
+      '204':
+        description: The draft is discarded; the definition stands on its last published version, no draft open.
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_discardAgentDraft.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
+            examples:
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/agents/agents_discardAgentDraft.csrf-rejected-403.yaml'
+      '404':
+        description: "Not found - no agent of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/agents/agents_discardAgentDraft.not-found-404.yaml'
+      '412':
+        description: Stale write - the If-Match ETag is not the draft's current one (stale_if_match); the client refetches the draft (FR-AGD-005).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch'
+            examples:
+              stale-if-match-412:
+                $ref: '../../examples/control-plane/agents/agents_discardAgentDraft.stale-if-match-412.yaml'
+/agents/{agent_id}/draft/measure:
+  post:
+    operationId: agents_measureAgentDraft
+    summary: "Measure an agent's draft against the live version"
+    tags: [agents]
+    x-kroker-permission: agent.measure
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: agent_id
+        in: path
+        required: true
+        description: "The agent, by reference to the Agent's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/agents/Agent.yaml#/Agent/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with another intent, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    responses:
+      '200':
+        description: The measurement - a benchmark run comparing the draft against the live version (FR-AGD-008; CR-12 - the run the pipelines plane measures, one id, no new prefix).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/Measurement.yaml#/Measurement'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_measureAgentDraft.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_measureAgentDraft.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
+            examples:
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/agents/agents_measureAgentDraft.csrf-rejected-403.yaml'
+      '404':
+        description: "Not found - no agent of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/agents/agents_measureAgentDraft.not-found-404.yaml'
+      '409':
+        description: Conflict - the Idempotency-Key was replayed with another intent (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch-409:
+                $ref: '../../examples/control-plane/agents/agents_measureAgentDraft.idempotency-mismatch-409.yaml'
+/agents/{agent_id}/versions:
+  get:
+    operationId: agents_listAgentVersions
+    summary: List an agent's versions
+    tags: [agents]
+    x-kroker-permission: project.read
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: agent_id
+        in: path
+        required: true
+        description: "The agent, by reference to the Agent's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/agents/Agent.yaml#/Agent/properties/id'
+      - name: cursor
+        in: query
+        required: false
+        description: The cursor the previous page returned; omit it for the first page (CONVENTIONS, lists).
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: limit
+        in: query
+        required: false
+        description: "The page size to ask for; the server's default applies when omitted."
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: A cursor page of the history - what changed, saved by, runs, completed percent, live / Make live (FR-FAC-021's columns, the same family).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/AgentVersionList.yaml#/AgentVersionList'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_listAgentVersions.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_listAgentVersions.unauthenticated-401.yaml'
+      '404':
+        description: "Not found - no agent of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/agents/agents_listAgentVersions.not-found-404.yaml'
+/agents/{agent_id}/live:
+  put:
+    operationId: agents_setAgentLive
+    summary: Make an agent version live
+    tags: [agents]
+    x-kroker-permission: agent.publish
+    x-kroker-editable: true
+    x-kroker-principal: person
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: agent_id
+        in: path
+        required: true
+        description: "The agent, by reference to the Agent's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/agents/Agent.yaml#/Agent/properties/id'
+      - name: If-Match
+        in: header
+        required: true
+        description: The ETag the agent GET answered; a stale one is refused with 412 (FR-AGD-008, the lost-update guard).
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/agents/SetAgentLiveRequest.yaml#/SetAgentLiveRequest'
+    responses:
+      '200':
+        description: "The definition, its live pointer moved (FR-AGD-008 - the same rules as a publish: the pointer moves, running ones keep theirs)."
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/Agent.yaml#/Agent'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_setAgentLive.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_setAgentLive.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - the caller is not a person (not_a_person), its role is not mapped to agent.publish (not_in_mapped_role), a cookie write carried no valid CSRF token (csrf_rejected), or the token lacks the scope (scope_missing).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem403PersonOnly.yaml#/Problem403PersonOnly'
+            examples:
+              not-a-person-403:
+                $ref: '../../examples/control-plane/agents/agents_setAgentLive.not-a-person-403.yaml'
+              not-in-mapped-role-403:
+                $ref: '../../examples/control-plane/agents/agents_setAgentLive.not-in-mapped-role-403.yaml'
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/agents/agents_setAgentLive.csrf-rejected-403.yaml'
+              scope-missing-403:
+                $ref: '../../examples/control-plane/agents/agents_setAgentLive.scope-missing-403.yaml'
+      '404':
+        description: "Not found - no agent of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/agents/agents_setAgentLive.not-found-404.yaml'
+      '412':
+        description: "Stale write - the definition's live pointer moved since the client read the agent (stale_if_match); the client refetches the definition (FR-AGD-008)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch'
+            examples:
+              stale-if-match-412:
+                $ref: '../../examples/control-plane/agents/agents_setAgentLive.stale-if-match-412.yaml'
+      '422':
+        description: Semantically invalid - a version not of this definition (validation_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              version-not-of-definition-422:
+                $ref: '../../examples/control-plane/agents/agents_setAgentLive.version-not-of-definition-422.yaml'
+/agents/{agent_id}/publish:
+  post:
+    operationId: agents_publishAgent
+    summary: "Publish an agent's draft as a new live version"
+    tags: [agents]
+    x-kroker-permission: agent.publish
+    x-kroker-principal: person
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: agent_id
+        in: path
+        required: true
+        description: "The agent, by reference to the Agent's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/agents/Agent.yaml#/Agent/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with another intent, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/agents/AgentPublishRequest.yaml#/AgentPublishRequest'
+    responses:
+      '200':
+        description: The published version, live (FR-AGD-008; FR-DEC-014 - the same publish the decision's own button performs, idempotent per measurement).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/Agent.yaml#/Agent'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_publishAgent.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_publishAgent.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - the caller is not a person (not_a_person), its role is not mapped to agent.publish (not_in_mapped_role), a cookie write carried no valid CSRF token (csrf_rejected), or the token lacks the scope (scope_missing).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem403PersonOnly.yaml#/Problem403PersonOnly'
+            examples:
+              not-a-person-403:
+                $ref: '../../examples/control-plane/agents/agents_publishAgent.not-a-person-403.yaml'
+              not-in-mapped-role-403:
+                $ref: '../../examples/control-plane/agents/agents_publishAgent.not-in-mapped-role-403.yaml'
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/agents/agents_publishAgent.csrf-rejected-403.yaml'
+              scope-missing-403:
+                $ref: '../../examples/control-plane/agents/agents_publishAgent.scope-missing-403.yaml'
+      '404':
+        description: "Not found - no agent of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/agents/agents_publishAgent.not-found-404.yaml'
+      '409':
+        description: Conflict - the Idempotency-Key was replayed with another intent (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch-409:
+                $ref: '../../examples/control-plane/agents/agents_publishAgent.idempotency-mismatch-409.yaml'
+      '422':
+        description: "Semantically invalid - a body that is neither a measurement nor unmeasured: true (validation_failed)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              neither-member-422:
+                $ref: '../../examples/control-plane/agents/agents_publishAgent.neither-member-422.yaml'
+/agents/{agent_id}/dry-run:
+  post:
+    operationId: agents_dryRunAgent
+    summary: "Replay an agent's draft read-only on the project's recent runs"
+    tags: [agents]
+    x-kroker-permission: agent.edit
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: agent_id
+        in: path
+        required: true
+        description: "The agent, by reference to the Agent's id pattern - never retyped."
+        schema:
+          $ref: '../components/schemas/agents/Agent.yaml#/Agent/properties/id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with another intent, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    responses:
+      '200':
+        description: The draft replayed read-only on the stored inputs of the project's recent runs - a verdict and detail per run, nothing written, nobody asked (FR-BLD-005, AS-FAC-16).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/agents/AgentDryRunResult.yaml#/AgentDryRunResult'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/agents/agents_dryRunAgent.ok.yaml'
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/agents/agents_dryRunAgent.unauthenticated-401.yaml'
+      '403':
+        description: Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
+            examples:
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/agents/agents_dryRunAgent.csrf-rejected-403.yaml'
+      '404':
+        description: "Not found - no agent of the caller's has that id (not_found)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/agents/agents_dryRunAgent.not-found-404.yaml'
+      '409':
+        description: Conflict - the Idempotency-Key was replayed with another intent (idempotency_mismatch).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/agents/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch-409:
+                $ref: '../../examples/control-plane/agents/agents_dryRunAgent.idempotency-mismatch-409.yaml'
 /harnesses: {}
 /harnesses/{harness_id}/install: {}
 /builder/sessions: {}

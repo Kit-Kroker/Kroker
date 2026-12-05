@@ -1,0 +1,10 @@
+summary: "The reviewer's draft - two changes over the base version"
+value:
+  base_version: ver_1c4b9e0a2d7f53a6
+  scope: instance
+  changes:
+    - field: model
+      value: glm-4.6
+    - field: max_turns
+      value: 12
+  etag: '"reviewer-5c0e8a13b9f2d471"'

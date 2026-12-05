@@ -1,0 +1,14 @@
+summary: "Tess makes the second version live"
+description: "Given the history, when Tess makes a version live, then the pointer moves to it and runs already started keep their pinned version (FR-AGD-008)."
+value:
+  id: def_reviewer
+  name: reviewer
+  scope: instance
+  template: reviewer
+  runtime: builtin
+  saved_by: usr_tess
+  saved_at: '2026-12-05T06:08:00Z'
+  live:
+    version: ver_2d5c8f1b4e7a62b9
+    moved_at: '2026-12-05T06:08:00Z'
+  draft: null

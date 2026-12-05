@@ -1,0 +1,14 @@
+summary: "Tess creates a reviewer of her own; it opens as a draft"
+description: "Given the picker's plus, when Tess names a reviewer of her own off the reviewer template, then the definition is created with its draft opened - the draft bar's Discard, Measure and Publish (FR-AGD-008)."
+value:
+  id: def_tess_reviewer
+  name: tess-reviewer
+  scope: project
+  template: reviewer
+  runtime: builtin
+  saved_by: usr_tess
+  saved_at: '2026-12-05T06:00:00Z'
+  live: null
+  draft:
+    base_version: ver_1c4b9e0a2d7f53a6
+    etag: '"tessreviewer-7b1e4c9a2f6d53b8"'

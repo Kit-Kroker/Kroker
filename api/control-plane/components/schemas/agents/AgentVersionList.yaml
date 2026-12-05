@@ -1,0 +1,12 @@
+# The list of GET /agents/{agent_id}/versions: a cursor page of the history.
+AgentVersionList:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      description: The versions, newest first.
+      items:
+        $ref: 'AgentVersion.yaml#/AgentVersion'
+    next_cursor:
+      $ref: '../core/core.yaml#/PageInfo/properties/next_cursor'

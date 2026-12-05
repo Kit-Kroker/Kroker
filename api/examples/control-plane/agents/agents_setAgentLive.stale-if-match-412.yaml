@@ -1,0 +1,7 @@
+summary: "The pointer moved under the write"
+value:
+  type: 'about:blank'
+  title: Precondition Failed
+  status: 412
+  detail: "The definition's live pointer moved since the client read the agent; refetch it and set live again."
+  code: stale_if_match

@@ -1,0 +1,11 @@
+summary: "The draft after the write - the model changed"
+description: "Given the draft, when Tess patches the model, then the draft as stored answers with the change applied and a fresh ETag."
+value:
+  base_version: ver_1c4b9e0a2d7f53a6
+  scope: instance
+  changes:
+    - field: model
+      value: glm-4.6
+    - field: max_turns
+      value: 12
+  etag: '"reviewer-8d3f2b6c1a4e57d9"'

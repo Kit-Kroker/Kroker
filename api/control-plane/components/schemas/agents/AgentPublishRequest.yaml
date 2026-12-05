@@ -1,0 +1,21 @@
+# The body of POST /agents/{agent_id}/publish (FR-AGD-008, FR-DEC-014, CR-12): EXACTLY ONE of a
+# measurement's id and the explicit publish-unmeasured confirmation; neither or both is 422. The
+# publish converges with the decision plane's own button - one publish of the same draft, idempotent
+# per measurement.
+AgentPublishRequest:
+  type: object
+  additionalProperties: false
+  oneOf:
+    - required: [measurement_id]
+    - required: [unmeasured]
+  properties:
+    measurement_id:
+      $ref: '../work/RunCard.yaml#/RunCard/properties/id'
+      description: >-
+        The measurement the draft publishes by; its id IS the benchmark run's own, no new prefix
+        (CR-12). A measurement already published answers 200 with that version again - no second
+        version is made.
+    unmeasured:
+      type: boolean
+      const: true
+      description: Publish without a measurement, confirmed; the audit records it.

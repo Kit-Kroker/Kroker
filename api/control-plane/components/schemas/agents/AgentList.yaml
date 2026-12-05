@@ -1,0 +1,15 @@
+# The list of GET /agents (FR-AGD-001): the agents grouped Check (reviewer, qa, merge_verdict,
+# risk), then Write (clarify, research, architect, planner, devops_planner, analyst, maintainer),
+# then Change code (dev, test, devops); custom agents tagged new; a cursor page of the shared
+# envelope.
+AgentList:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      description: The agent definitions in their groups' order (FR-AGD-001) - Check, then Write, then Change code.
+      items:
+        $ref: 'Agent.yaml#/Agent'
+    next_cursor:
+      $ref: '../core/core.yaml#/PageInfo/properties/next_cursor'

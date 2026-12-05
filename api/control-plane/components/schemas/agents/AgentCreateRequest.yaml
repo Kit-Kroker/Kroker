@@ -1,0 +1,15 @@
+# The body of POST /agents (FR-AGD-008, FR-BLD-001): the name and the template; the definition opens
+# as a draft. A name against its rule is 422.
+AgentCreateRequest:
+  type: object
+  additionalProperties: false
+  required: [name, template]
+  properties:
+    name:
+      type: string
+      pattern: '^[a-z0-9][a-z0-9-]*$'
+      description: Lowercase letters, digits and hyphens; a breach is 422 (FR-AGD-001).
+    template:
+      type: string
+      pattern: '^[a-z][a-z0-9-]*$'
+      description: The built-in the agent is cut from.

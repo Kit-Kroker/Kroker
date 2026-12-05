@@ -1,0 +1,14 @@
+# The 412 of the draft's two rows and the set-live (update draft, discard draft, set live): a stale
+# write - the If-Match ETag is not the draft's current one, or the definition's pointer moved since
+# the client read it (FR-AGD-005, FR-AGD-008).
+Problem412StaleIfMatch:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 412
+        code:
+          type: string
+          const: stale_if_match

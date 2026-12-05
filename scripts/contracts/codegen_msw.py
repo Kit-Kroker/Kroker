@@ -3,8 +3,12 @@
 The two browser planes are bundled; every example under
 ``api/examples/<plane>/`` is read with the example validator's rules (a case
 names a declared response — or the one 3xx of an operation that declares no 2xx;
-``ok`` is the default). One handler is pushed onto ``handlers`` per operation,
-under its own comment, typed by the plane's ``schema.d.ts``; ``x-kroker-example``
+``ok`` is the default). An operation whose only 2xx is a 204 without content
+needs no ``ok`` example — a 204 is the API's own word for "nothing to say" (the
+examples' README exempts it), so its ``ok`` row is synthesized from the contract
+and answered bodylessly; MSW serves a bodyless 204 natively. One handler is
+pushed onto ``handlers`` per operation, under its own comment, typed by the
+plane's ``schema.d.ts``; ``x-kroker-example``
 selects a case and an unknown case answers 501 with the case list; a case's
 ``headers`` are kept and answered with its status, without a body or a content
 type. The coverage test calls every operation through the generated client
@@ -52,6 +56,20 @@ EXAMPLES_DIR = REPO_ROOT / "api" / "examples"
 _Row = tuple[str, int, Any, dict[str, str]]
 
 
+def _only_bodyless_204(op: Any) -> bool:
+    """The operation's one 2xx is a 204 without content: a success the API worded
+    as "nothing to say", which the examples' README exempts from needing a file —
+    so the ``ok`` row is synthesized from the contract itself."""
+    responses = op.node.get("responses")
+    if not isinstance(responses, Mapping):
+        return False
+    successes = [key for key in responses if str(key).isdigit() and 200 <= int(key) < 300]
+    if len(successes) != 1 or successes[0] != "204":
+        return False
+    body = responses["204"]
+    return isinstance(body, Mapping) and not body.get("content")
+
+
 def _cases(document: Mapping[str, Any], examples: Path) -> dict[str, list[_Row]]:
     loaded, findings = load_examples(examples)
     if findings:
@@ -86,7 +104,11 @@ def _cases(document: Mapping[str, Any], examples: Path) -> dict[str, list[_Row]]
         if len(set(names)) != len(names):
             raise CodegenError(f"operation {name} has duplicate cases: {names}")
         if "ok" not in names:
-            raise CodegenError(f"operation {name} has no ok example")
+            if not _only_bodyless_204(operations[name]):
+                raise CodegenError(f"operation {name} has no ok example")
+            # The 204's ok is the contract's own answer, not an example's: a bodyless
+            # success needs no file, so the row is synthesized and served natively.
+            rows.append(("ok", 204, None, {}))
         rows.sort(key=lambda row: row[0])
     return cases
 

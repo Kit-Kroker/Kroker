@@ -1,0 +1,33 @@
+# The draft of the agent's three draft rows (FR-AGD-005, FR-AGD-008): the base version, the changes,
+# the ETag; by scope - the company's (instance) or the project's override, versioned by content
+# address when published and pinned by runs like definitions.
+AgentDraft:
+  type: object
+  required: [base_version, changes, etag]
+  properties:
+    base_version:
+      type: string
+      pattern: '^ver_'
+      description: The version the draft was opened from.
+    scope:
+      type: string
+      enum: [instance, project]
+      x-open-enum: false
+      description: The override the draft edits (FR-AGD-005) - the instance's own or the project's.
+    changes:
+      type: array
+      description: The structured changes to apply - versioned by content address when published (FR-AGD-005).
+      items:
+        type: object
+        required: [field, value]
+        properties:
+          field:
+            type: string
+            pattern: '^[a-z][a-z0-9_]*$'
+            description: The field the change writes (v14 8.3).
+          value:
+            description: The value the change writes; the field's own type is the field's.
+    etag:
+      type: string
+      x-kroker-content-class: D
+      description: The draft's ETag - the update's and the discard's If-Match.

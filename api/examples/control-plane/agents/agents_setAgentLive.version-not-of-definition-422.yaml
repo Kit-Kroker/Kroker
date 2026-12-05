@@ -1,0 +1,7 @@
+summary: "A version of another definition"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "ver_2a7f5c31e9b04dd8 is a version of def_qa, not of def_reviewer; only this definition's versions go live."
+  code: validation_failed

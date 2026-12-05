@@ -1,0 +1,26 @@
+# The answer of POST /agents/{agent_id}/dry-run (FR-BLD-005, AS-FAC-16): the draft replayed
+# read-only on the stored inputs of the project's recent runs - a verdict and a detail per run;
+# nothing is written and nobody is asked.
+AgentDryRunResult:
+  type: object
+  required: [runs]
+  properties:
+    runs:
+      type: array
+      description: One entry per stored run of the project (FR-BLD-005) - read-only, the last 5.
+      items:
+        type: object
+        required: [run, verdict, detail]
+        properties:
+          run:
+            $ref: '../work/RunCard.yaml#/RunCard/properties/id'
+            description: The run whose stored inputs the draft was replayed on.
+          verdict:
+            type: string
+            enum: [same, better, worse]
+            x-open-enum: true
+            description: The replay's verdict against the run's own outcome.
+          detail:
+            type: string
+            x-kroker-content-class: D
+            description: The replay's detail - what differed, if anything.

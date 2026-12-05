@@ -1,0 +1,47 @@
+summary: "The picker's agents - Check, then Write, then Change code"
+description: "Given the picker, when Tess opens it, then the agents are grouped Check (the reviewer and the qa), then Write (the research and the architect), then Change code (the dev and the test), each with its template and runtime chip, and a custom agent is tagged new."
+value:
+  items:
+    - id: def_reviewer
+      name: reviewer
+      scope: instance
+      template: reviewer
+      runtime: builtin
+      saved_by: usr_tess
+      saved_at: '2026-11-28T09:14:03Z'
+      live:
+        version: ver_1c4b9e0a2d7f53a6
+        moved_at: '2026-11-28T09:14:03Z'
+      draft: null
+    - id: def_qa
+      name: qa
+      scope: instance
+      template: qa
+      runtime: builtin
+      saved_by: usr_tess
+      saved_at: '2026-11-28T09:14:03Z'
+      live:
+        version: ver_2d5c8f1b4e7a62b9
+        moved_at: '2026-11-29T11:02:44Z'
+      draft: null
+    - id: def_research
+      name: research
+      scope: instance
+      template: research
+      runtime: builtin
+      saved_by: usr_max
+      saved_at: '2026-11-30T14:20:10Z'
+      live: null
+      draft: null
+    - id: def_dev
+      name: dev
+      scope: instance
+      template: dev
+      runtime: harness
+      saved_by: usr_max
+      saved_at: '2026-11-30T14:20:10Z'
+      live:
+        version: ver_3e6d9a2c5f8b73c1
+        moved_at: '2026-12-01T08:45:29Z'
+      draft: null
+  next_cursor: null

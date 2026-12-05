@@ -1,0 +1,29 @@
+summary: "The reviewer's history - three versions, the first live"
+value:
+  items:
+    - id: ver_3e6d9a2c5f8b73c1
+      content_sha: 3e6d9a2c5f8b73c1b4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7
+      saved_by: usr_tess
+      saved_at: '2026-12-04T05:10:00Z'
+      changed: "The max turns moved to 12"
+      runs: 3
+      completed_percent: 100
+      live: false
+    - id: ver_2d5c8f1b4e7a62b9
+      content_sha: 2d5c8f1b4e7a62b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3
+      saved_by: usr_tess
+      saved_at: '2026-12-01T10:22:31Z'
+      changed: "The prompt was thinned under 100 words"
+      runs: 21
+      completed_percent: 95
+      live: false
+    - id: ver_1c4b9e0a2d7f53a6
+      content_sha: 1c4b9e0a2d7f53a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f1a2
+      saved_by: usr_tess
+      saved_at: '2026-11-28T09:14:03Z'
+      changed: "Cut from the reviewer template"
+      runs: 18
+      completed_percent: 94
+      live: true
+      measurement_id: run-301
+  next_cursor: null

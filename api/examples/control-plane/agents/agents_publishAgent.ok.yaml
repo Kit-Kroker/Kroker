@@ -1,0 +1,15 @@
+summary: "Tess publishes the measured draft; the version goes live"
+description: "Given the measurement run-812 finished, when Tess publishes the draft by it, then a new version becomes live, runs started before keep their pinned version, and the audit records the publish - the same publish the decision's own button performs (FR-DEC-014)."
+value:
+  id: def_reviewer
+  name: reviewer
+  scope: instance
+  template: reviewer
+  runtime: builtin
+  saved_by: usr_tess
+  saved_at: '2026-12-05T06:10:00Z'
+  live:
+    version: ver_7e3a9c15d2b84f60
+    moved_at: '2026-12-05T06:10:00Z'
+  draft: null
+  measurement_id: run-812

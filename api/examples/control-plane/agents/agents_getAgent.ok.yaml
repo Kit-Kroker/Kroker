@@ -1,0 +1,16 @@
+summary: "The reviewer's card - live, with a draft open"
+value:
+  id: def_reviewer
+  name: reviewer
+  scope: instance
+  template: reviewer
+  runtime: builtin
+  saved_by: usr_tess
+  saved_at: '2026-12-05T06:05:00Z'
+  live:
+    version: ver_1c4b9e0a2d7f53a6
+    moved_at: '2026-11-28T09:14:03Z'
+  draft:
+    base_version: ver_1c4b9e0a2d7f53a6
+    etag: '"reviewer-5c0e8a13b9f2d471"'
+  measurement_id: run-301

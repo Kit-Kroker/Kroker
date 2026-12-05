@@ -1,0 +1,20 @@
+summary: "The draft replayed read-only on the last five runs"
+description: "Given the Test tab, when Tess runs the draft on the last 5 runs, then per run it shows a verdict and detail, and nothing is written and nobody is asked."
+x-kroker-scenario: AS-FAC-16
+value:
+  runs:
+    - run: run-771
+      verdict: same
+      detail: "The same verdicts on all five turns; the diff comment matches."
+    - run: run-772
+      verdict: better
+      detail: "One escalation fewer on turn 3; the rest identical."
+    - run: run-773
+      verdict: same
+      detail: "Identical outputs."
+    - run: run-774
+      verdict: worse
+      detail: "One more comment than the baseline on turn 2."
+    - run: run-775
+      verdict: same
+      detail: "Identical outputs."

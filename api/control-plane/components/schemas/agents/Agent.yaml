@@ -1,0 +1,66 @@
+# An agent definition (FR-AGD-002, FR-AGD-008): the card the list and the page read - its name, its
+# template and runtime chips, its live pointer, its last save, the draft when one is open (the S
+# mark's stateful link, the hint's source), and the measurement that published the live version when
+# one did (CR-12; the 0637 precedent's own word). No field is class B or A.
+Agent:
+  type: object
+  required: [id, name, scope, template, runtime, saved_by, saved_at, live]
+  properties:
+    id:
+      type: string
+      pattern: '^def_'
+      description: The agent definition's id (CONVENTIONS, ids) - the DDL's own kind agent.
+    name:
+      type: string
+      pattern: '^[a-z0-9][a-z0-9-]*$'
+      description: >-
+        Lowercase letters, digits and hyphens - the picker's name (FR-AGD-001). Unique is the
+        server's; a breach is 422.
+    scope:
+      type: string
+      enum: [instance, project]
+      x-open-enum: false
+      description: One live pointer per definition and scope (FR-AGD-004) - the instance's own or the project's override.
+    template:
+      type: string
+      pattern: '^[a-z][a-z0-9-]*$'
+      description: The template chip (FR-AGD-002) - the built-in the agent was cut from.
+    runtime:
+      type: string
+      enum: [builtin, harness]
+      x-open-enum: false
+      description: The runtime chip (FR-AGD-002) - Kroker runs the loop, or the harness runs its own.
+    saved_by:
+      type: string
+      pattern: '^usr_'
+      description: The person who saved it; the audit entry records the same.
+    saved_at:
+      type: string
+      format: date-time
+    live:
+      type: [object, 'null']
+      description: The live pointer - the version new runs pin; null until the definition's first publish.
+      required: [version, moved_at]
+      properties:
+        version:
+          type: string
+          pattern: '^ver_'
+        moved_at:
+          type: string
+          format: date-time
+    draft:
+      type: [object, 'null']
+      description: The draft when one is open (FR-AGD-008) - the S mark's stateful link; null when none.
+      required: [base_version, etag]
+      properties:
+        base_version:
+          type: string
+          pattern: '^ver_'
+        etag:
+          type: string
+          x-kroker-content-class: D
+    measurement_id:
+      $ref: '../work/RunCard.yaml#/RunCard/properties/id'
+      description: >-
+        The measurement that published the live version; present when the version was published by a
+        measurement, absent for an unmeasured publish (CR-12; the 0637 precedent).

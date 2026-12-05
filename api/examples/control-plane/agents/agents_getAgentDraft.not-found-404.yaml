@@ -1,0 +1,7 @@
+summary: "No agent of that id"
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: "No agent of the caller's has that id."
+  code: not_found

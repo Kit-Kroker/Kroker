@@ -1,0 +1,8 @@
+summary: "Tess presses Measure; a benchmark run starts"
+description: "Given the draft, when Tess presses Measure, then a measurement starts comparing the draft against the live version on benchmark cases - the same run the pipelines plane measures, one id, no new prefix (CR-12)."
+value:
+  id: run-812
+  agent: def_reviewer
+  baseline: ver_1c4b9e0a2d7f53a6
+  etag: '"reviewer-5c0e8a13b9f2d471"'
+  state: running

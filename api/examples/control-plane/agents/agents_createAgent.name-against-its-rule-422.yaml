@@ -1,0 +1,7 @@
+summary: "A name against its rule"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "The name 'Reviewer!' is not lowercase letters, digits and hyphens (FR-AGD-001); a name against its rule is refused."
+  code: validation_failed

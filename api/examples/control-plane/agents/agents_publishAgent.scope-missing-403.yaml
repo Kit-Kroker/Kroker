@@ -1,0 +1,7 @@
+summary: "The token lacks the needed scope"
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "The token lacks the scope this operation needs; grant it or use a session cookie."
+  code: scope_missing

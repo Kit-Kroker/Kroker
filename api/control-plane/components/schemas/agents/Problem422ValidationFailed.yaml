@@ -1,0 +1,14 @@
+# The 422 of the four rows that take a semantic rule (create, update draft, set live, publish): a
+# name against its rule, a change against the rules, a version not of the definition, or a publish
+# body that is neither a measurement nor unmeasured - the reason in detail (validation_failed).
+Problem422ValidationFailed:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 422
+        code:
+          type: string
+          const: validation_failed

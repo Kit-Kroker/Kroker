@@ -1,0 +1,9 @@
+summary: "The GLM choice for the reviewer is blocked"
+description: "Given dev runs on GLM, when Tess picks a GLM model for reviewer, then the choice is blocked with the ADR-6 word and a one-click fix."
+x-kroker-scenario: AS-FAC-10
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "Checks never run on dev's model family (ADR-6); one click switches the reviewer to a model checks run on."
+  code: validation_failed
