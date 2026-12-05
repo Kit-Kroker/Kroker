@@ -1,0 +1,12 @@
+summary: "The shipped graphs the dashboard shows"
+value:
+  graphs:
+    - {name: standard, sha: 'sha256:1fd0e23442812955b507972ef32561cdd71a33063e1e6535497293a5b98d5f67', nodes: 12, gates: 2, edges: 14}
+  checks:
+    - {name: reachability, passed: true}
+  sections:
+    - title: Coverage
+      note: The shipped set's own coverage.
+      rows:
+        - {k: steps_covered, v: 24}
+        - {k: steps_simulated, v: null}

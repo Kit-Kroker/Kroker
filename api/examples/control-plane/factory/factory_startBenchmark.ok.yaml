@@ -1,0 +1,11 @@
+summary: "Dana starts a benchmark from her token"
+description: "Given Dana's token, when she runs the CLI's benchmark start command, it succeeds exactly as the console's would, and the audit entry names Dana with the token channel while the run executes as the Kroker principal."
+x-kroker-scenario: AS-CLI-01
+value:
+  id: run-771
+  state: queued
+  audit:
+    - principal: {kind: person, id: dana}
+      channel: token
+      action: benchmark.start
+      at: '2026-12-04T21:00:00Z'

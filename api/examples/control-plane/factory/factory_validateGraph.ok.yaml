@@ -1,0 +1,18 @@
+summary: "The validation panel lists every failed check"
+description: "Given the Detailed editor, when Dana drags an out-port to an in-port whose payload names differ, the connection is refused and the panel lists every failed check with its reason."
+x-kroker-scenario: AS-FAC-05
+value:
+  valid: false
+  checks:
+    - {name: reachability, passed: true}
+    - name: port compatibility
+      passed: false
+      reason: The out-port n1 names payload user alone; the in-port n2 names user and session.
+    - {name: required in-ports, passed: true}
+    - {name: bounded cycles, passed: true}
+    - {name: references resolve, passed: true}
+    - {name: gate shape, passed: true}
+    - name: path to a terminal outcome
+      passed: false
+      reason: The gate n2 has no path to a terminal outcome; the edge to n3 is absent.
+    - {name: role models, passed: true}

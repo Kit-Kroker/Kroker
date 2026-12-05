@@ -1,0 +1,17 @@
+summary: "A version saved by its content address"
+description: "The save answers with the saved version - its sha the content's address over the nodes and edges, the layout excluded."
+value:
+  sha: 'sha256:497efd86fd91928395e879ff72f3d9f4d6228eacbc6a8040168d2d2d58ab8360'
+  nodes:
+    - id: n1
+      type: trigger
+      ports:
+        - {direction: out, name: out, payload: user}
+    - id: n2
+      type: gate
+      ports:
+        - {direction: in, name: in, payload: user}
+  edges:
+    - {from: n1, to: n2, max_traversals: 3}
+  saved_by: dana
+  saved_at: '2026-12-04T21:00:00Z'

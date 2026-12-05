@@ -1,0 +1,5 @@
+summary: "The interfaces view, superseded by Harnesses"
+value:
+  interfaces:
+    - {name: graph-events, kind: websocket}
+  superseded_by: harnesses

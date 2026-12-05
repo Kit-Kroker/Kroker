@@ -1,0 +1,7 @@
+summary: "No run of that id"
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: "Not found - no run of that id."
+  code: not_found

@@ -1,0 +1,10 @@
+# A benchmark score's request (D8): the score's intent - what the caller means by scoring this run.
+BenchmarkScoreRequest:
+  type: object
+  description: The score's intent (D8).
+  required: [intent]
+  properties:
+    intent:
+      type: string
+      x-kroker-content-class: D
+      description: What the caller means by scoring this run.

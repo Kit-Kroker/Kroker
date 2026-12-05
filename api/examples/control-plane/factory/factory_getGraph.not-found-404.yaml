@@ -1,0 +1,7 @@
+summary: "No graph of that sha"
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: "Not found - no graph of that sha."
+  code: not_found

@@ -1,0 +1,58 @@
+# The compare view (D8; FR-FAC-021): arms over the graphs with the SC composite - 0.6 quality,
+# 0.2 cost, 0.2 speed - and the rework heatmap.
+CompareView:
+  type: object
+  description: The compare view (FR-FAC-021) - arms over the graphs, the SC composite and the rework heatmap.
+  required: [arms, weights, rework_heatmap]
+  properties:
+    arms:
+      type: array
+      description: Each arm - a graph and the version it stands on.
+      items:
+        type: object
+        required: [graph, version]
+        properties:
+          graph:
+            type: string
+            pattern: '^[a-z][a-z0-9-]*$'
+          version:
+            type: string
+            pattern: '^[a-z0-9_]+$'
+    weights:
+      type: object
+      description: The SC composite's own weights (FR-FAC-021), by name.
+      required: [quality, cost, speed]
+      properties:
+        quality:
+          type: number
+          const: 0.6
+          description: The quality weight.
+        cost:
+          type: number
+          const: 0.2
+          description: The cost weight.
+        speed:
+          type: number
+          const: 0.2
+          description: The speed weight.
+    composite:
+      type: object
+      description: The composite score per arm, the weights applied.
+      additionalProperties:
+        type: number
+    rework_heatmap:
+      type: array
+      description: The rework heatmap - one row per step pair with its rework count.
+      items:
+        type: object
+        required: [from, to, reworks]
+        properties:
+          from:
+            type: string
+            pattern: '^[a-z][a-z0-9-]*$'
+          to:
+            type: string
+            pattern: '^[a-z][a-z0-9-]*$'
+          reworks:
+            type: integer
+            minimum: 0

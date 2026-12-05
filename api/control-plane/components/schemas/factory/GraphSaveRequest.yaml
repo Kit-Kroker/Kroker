@@ -1,0 +1,9 @@
+# A save's request (D8; AS-FAC-05): the document to save - a connection whose payload names differ
+# is refused at validation and the save answers 422 with the reason in detail.
+GraphSaveRequest:
+  type: object
+  description: The document to save (AS-FAC-05); a connection whose payload names differ is refused and the save answers 422.
+  required: [document]
+  properties:
+    document:
+      $ref: 'GraphDocument.yaml#/GraphDocument'

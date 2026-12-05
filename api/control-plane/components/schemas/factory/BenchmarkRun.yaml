@@ -1,0 +1,73 @@
+# A benchmark run (D8; CR-08, F-T55-2): id is the run's own form - RunCard's id, today's workflow
+# id, never a second run id minted; state is open; the score present when finished; the audit entry
+# names the calling person with the token channel (AS-CLI-01) while the run executes as the Kroker
+# principal - a disclosure on the operations, not a mark (F-T55-2).
+BenchmarkRun:
+  type: object
+  description: A benchmark run (CR-08) - authorised and audited as the calling person, the run executing as the Kroker principal.
+  required: [id, state]
+  properties:
+    id:
+      type: string
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: The run's id - RunCard's own form, today's workflow id, never a second run id (CR-01).
+    state:
+      type: string
+      enum: [queued, running, finished, failed]
+      x-open-enum: true
+      description: The run's state (open).
+    score:
+      type: object
+      description: The scored result, present when state is finished.
+      required: [composite]
+      properties:
+        composite:
+          type: number
+          description: The SC composite over the run's metrics.
+        weights:
+          $ref: 'CompareView.yaml#/CompareView/properties/weights'
+    metrics:
+      type: array
+      description: Before and after per metric on the benchmark cases (FR-FAC-004's form).
+      items:
+        type: object
+        required: [case, metric, before, after]
+        properties:
+          case:
+            type: string
+            pattern: '^[a-z0-9_-]+$'
+          metric:
+            type: string
+            pattern: '^[a-z][a-z0-9_]*$'
+          before:
+            type: number
+          after:
+            type: number
+    audit:
+      type: array
+      description: The audit entries - the calling person with the token channel (AS-CLI-01).
+      items:
+        type: object
+        required: [principal, channel]
+        properties:
+          principal:
+            type: object
+            required: [kind, id]
+            properties:
+              kind:
+                type: string
+                enum: [person, automation]
+                x-open-enum: true
+              id:
+                type: string
+                pattern: '^[a-z][a-z0-9-]*$'
+          channel:
+            type: string
+            enum: [token, session]
+            x-open-enum: false
+          action:
+            type: string
+            pattern: '^[a-z][a-z0-9_.]*$'
+          at:
+            type: string
+            format: date-time

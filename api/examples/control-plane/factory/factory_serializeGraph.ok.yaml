@@ -1,0 +1,3 @@
+summary: "A document serialized back to its text"
+value:
+  text: 'nodes: [n1 trigger, n2 gate]; edges: [n1 to n2, max_traversals 3]'

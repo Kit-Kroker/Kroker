@@ -1,0 +1,66 @@
+# The shipped graphs (D8): the wire's own three members - the dashboard's ShippedGraphsWire (M30),
+# a projection, never the graph whole. A section's v of null renders as not measured.
+ShippedGraphs:
+  type: object
+  description: The shipped graphs the dashboard shows (M30) - each graph by name and content sha with its counts, the config checks, and the sections' rows.
+  required: [graphs, checks, sections]
+  properties:
+    graphs:
+      type: array
+      description: Each shipped graph - name, the content's sha, and the counts.
+      items:
+        type: object
+        required: [name, sha, nodes, gates, edges]
+        properties:
+          name:
+            type: string
+            pattern: '^[a-z][a-z0-9-]*$'
+          sha:
+            type: string
+            pattern: '^sha256:[0-9a-f]{64}$'
+            description: The graph's content address, the layout excluded.
+          nodes:
+            type: integer
+            minimum: 0
+          gates:
+            type: integer
+            minimum: 0
+          edges:
+            type: integer
+            minimum: 0
+    checks:
+      type: array
+      description: The configuration checks the shipped set passed.
+      items:
+        type: object
+        required: [name, passed]
+        properties:
+          name:
+            type: string
+            pattern: '^[a-z][a-z0-9_]*$'
+          passed:
+            type: boolean
+    sections:
+      type: array
+      description: The dashboard's sections, each row a k/v pair; v of null renders as not measured.
+      items:
+        type: object
+        required: [title, rows]
+        properties:
+          title:
+            type: string
+            x-kroker-content-class: D
+          note:
+            type: string
+            x-kroker-content-class: D
+          rows:
+            type: array
+            items:
+              type: object
+              required: [k, v]
+              properties:
+                k:
+                  type: string
+                  pattern: '^[a-z][a-z0-9_]*$'
+                v:
+                  description: The value read; null renders as not measured.

@@ -1,0 +1,11 @@
+# A serialization's result (D8): the document's text - the graph document rendered as the text the
+# parse takes back.
+GraphSerialized:
+  type: object
+  description: The graph document's text (D8) - what the parse takes back.
+  required: [text]
+  properties:
+    text:
+      type: string
+      x-kroker-content-class: D
+      description: The document's own text.

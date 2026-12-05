@@ -786,14 +786,490 @@
             examples:
               version-not-of-definition-422:
                 $ref: '../../examples/control-plane/factory/factory_setPipelineLive.version-not-of-definition-422.yaml'
-/graphs/catalog: {}
-/graphs/shipped: {}
-/graphs/parse: {}
-/graphs/serialize: {}
-/graphs/validate: {}
-/graphs: {}
-/graphs/{sha}: {}
-/compare: {}
-/interfaces: {}
-/benchmarks: {}
-/benchmarks/{run_id}/score: {}
+/graphs/catalog:
+  get:
+    operationId: factory_getGraphCatalog
+    summary: "List the graph catalog"
+    tags: [factory]
+    x-kroker-permission: project.read
+    x-kroker-parity: /graphs/catalog
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    responses:
+      '200':
+        description: "The catalog - the step descriptors grouped by canonical stage, the unshipped under the Planned section."
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/GraphCatalog.yaml#/GraphCatalog'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_getGraphCatalog.ok.yaml'
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_getGraphCatalog.unauthenticated-401.yaml'
+/graphs/shipped:
+  get:
+    operationId: factory_listShippedGraphs
+    summary: "List the shipped graphs"
+    tags: [factory]
+    x-kroker-permission: project.read
+    x-kroker-parity: /graphs/shipped
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    responses:
+      '200':
+        description: "The shipped graphs - the wire's three members, the dashboard's own projection."
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/ShippedGraphs.yaml#/ShippedGraphs'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_listShippedGraphs.ok.yaml'
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_listShippedGraphs.unauthenticated-401.yaml'
+/graphs/parse:
+  post:
+    operationId: factory_parseGraph
+    summary: "Parse a graph's text"
+    tags: [factory]
+    x-kroker-permission: project.read
+    description: "Parse the graph's text into a document; nothing is saved."
+    x-kroker-parity: /graphs/parse
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    requestBody:
+      required: true
+      content:
+        text/plain:
+          schema:
+            type: string
+            x-kroker-content-class: D
+    responses:
+      '200':
+        description: "The parsed document with the parser's diagnostics."
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/GraphParseResult.yaml#/GraphParseResult'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_parseGraph.ok.yaml'
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_parseGraph.unauthenticated-401.yaml'
+/graphs/serialize:
+  post:
+    operationId: factory_serializeGraph
+    summary: "Serialize a graph document"
+    tags: [factory]
+    x-kroker-permission: project.read
+    description: "Serialize the graph document back to its text."
+    x-kroker-parity: /graphs/serialize
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/factory/GraphDocument.yaml#/GraphDocument'
+    responses:
+      '200':
+        description: "The document's text."
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/GraphSerialized.yaml#/GraphSerialized'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_serializeGraph.ok.yaml'
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_serializeGraph.unauthenticated-401.yaml'
+/graphs/validate:
+  post:
+    operationId: factory_validateGraph
+    summary: "Validate a graph document"
+    tags: [factory]
+    x-kroker-permission: project.read
+    description: "Validate the graph document against the editor's checks; nothing is saved."
+    x-kroker-parity: /graphs/validate
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/factory/GraphDocument.yaml#/GraphDocument'
+    responses:
+      '200':
+        description: "The validation panel - the eight checks by name, each failed one with its reason."
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/GraphValidation.yaml#/GraphValidation'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_validateGraph.ok.yaml'
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_validateGraph.unauthenticated-401.yaml'
+/graphs:
+  post:
+    operationId: factory_saveGraph
+    summary: "Save a graph version"
+    tags: [factory]
+    x-kroker-permission: pipeline.edit
+    description: "Save a version of the graph, addressed by its content (FR-FAC-020); a connection whose payload names differ is refused with the reason in detail."
+    x-kroker-parity: /graphs
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with another intent, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/factory/GraphSaveRequest.yaml#/GraphSaveRequest'
+    responses:
+      '201':
+        description: "The saved version - its content's sha, the layout excluded."
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/GraphDocument.yaml#/GraphDocument'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_saveGraph.ok.yaml'
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_saveGraph.unauthenticated-401.yaml'
+      '403':
+        description: "Forbidden - the write came without a valid CSRF token (csrf_rejected)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
+            examples:
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/factory/factory_saveGraph.csrf-rejected-403.yaml'
+      '409':
+        description: "Conflict - the Idempotency-Key was replayed with another intent (idempotency_mismatch)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch-409:
+                $ref: '../../examples/control-plane/factory/factory_saveGraph.idempotency-mismatch-409.yaml'
+      '422':
+        description: "Validation failed - a graph that fails validation, the failed checks in detail."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              fails-validation-422:
+                $ref: '../../examples/control-plane/factory/factory_saveGraph.fails-validation-422.yaml'
+/graphs/{sha}:
+  get:
+    operationId: factory_getGraph
+    summary: "Get a graph by its content address"
+    tags: [factory]
+    x-kroker-permission: project.read
+    x-kroker-parity: /graphs/{sha}
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: sha
+        in: path
+        required: true
+        description: "The graph, by its content address - the GraphDocument's own sha."
+        schema:
+          $ref: '../components/schemas/factory/GraphDocument.yaml#/GraphDocument/properties/sha'
+    responses:
+      '200':
+        description: "The graph document - the saved version of that content address."
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/GraphDocument.yaml#/GraphDocument'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_getGraph.ok.yaml'
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_getGraph.unauthenticated-401.yaml'
+      '404':
+        description: "Not found - no graph of that sha."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/factory/factory_getGraph.not-found-404.yaml'
+/compare:
+  get:
+    operationId: factory_getCompare
+    summary: "Compare arms over the graphs"
+    tags: [factory]
+    x-kroker-permission: project.read
+    x-kroker-parity: /compare
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    responses:
+      '200':
+        description: "The compare view - arms over the graphs, the SC composite and the rework heatmap."
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/CompareView.yaml#/CompareView'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_getCompare.ok.yaml'
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_getCompare.unauthenticated-401.yaml'
+/interfaces:
+  get:
+    operationId: factory_getInterfaces
+    summary: "List the graph interfaces view"
+    tags: [factory]
+    x-kroker-permission: project.read
+    x-kroker-parity: /interfaces
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    responses:
+      '200':
+        description: "The interfaces view - the secondary view, superseded by Harnesses."
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/InterfacesView.yaml#/InterfacesView'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_getInterfaces.ok.yaml'
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_getInterfaces.unauthenticated-401.yaml'
+/benchmarks:
+  post:
+    operationId: factory_startBenchmark
+    summary: "Start a benchmark run"
+    tags: [factory]
+    x-kroker-permission: pipeline.measure
+    description: "Authorised and audited as the calling person; the run executes as the Kroker principal (FR-CLI-001, FR-CLI-003)."
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with another intent, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/factory/BenchmarkStartRequest.yaml#/BenchmarkStartRequest'
+    responses:
+      '200':
+        description: "The run, queued - the run executing as the Kroker principal."
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/BenchmarkRun.yaml#/BenchmarkRun'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_startBenchmark.ok.yaml'
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_startBenchmark.unauthenticated-401.yaml'
+      '403':
+        description: "Forbidden - the write came without a valid CSRF token (csrf_rejected)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
+            examples:
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/factory/factory_startBenchmark.csrf-rejected-403.yaml'
+      '409':
+        description: "Conflict - the Idempotency-Key was replayed with another intent (idempotency_mismatch)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch-409:
+                $ref: '../../examples/control-plane/factory/factory_startBenchmark.idempotency-mismatch-409.yaml'
+      '422':
+        description: "Validation failed - a start body against the benchmark's rule."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              against-rule-422:
+                $ref: '../../examples/control-plane/factory/factory_startBenchmark.against-rule-422.yaml'
+/benchmarks/{run_id}/score:
+  post:
+    operationId: factory_scoreBenchmark
+    summary: "Score a benchmark run"
+    tags: [factory]
+    x-kroker-permission: pipeline.measure
+    description: "Authorised and audited as the calling person; the run executes as the Kroker principal (FR-CLI-001, FR-CLI-003). Scoring records the score on the run the start answered."
+    security:
+      - sessionCookie: []
+      - patBearer: []
+    parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: A key the client picks for this write; replayed with another intent, 409.
+        schema:
+          type: string
+          x-kroker-content-class: D
+      - name: run_id
+        in: path
+        required: true
+        description: "The benchmark run, by RunCard's id - never retyped."
+        schema:
+          $ref: '../components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/factory/BenchmarkScoreRequest.yaml#/BenchmarkScoreRequest'
+    responses:
+      '200':
+        description: "The run, finished and scored - the same id the start answered."
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/factory/BenchmarkRun.yaml#/BenchmarkRun'
+            examples:
+              ok:
+                $ref: '../../examples/control-plane/factory/factory_scoreBenchmark.ok.yaml'
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/control-plane/factory/factory_scoreBenchmark.unauthenticated-401.yaml'
+      '403':
+        description: "Forbidden - the write came without a valid CSRF token (csrf_rejected)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
+            examples:
+              csrf-rejected-403:
+                $ref: '../../examples/control-plane/factory/factory_scoreBenchmark.csrf-rejected-403.yaml'
+      '404':
+        description: "Not found - no run of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/control-plane/factory/factory_scoreBenchmark.not-found-404.yaml'
+      '409':
+        description: "Conflict - the Idempotency-Key was replayed with another intent (idempotency_mismatch)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/factory/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch'
+            examples:
+              idempotency-mismatch-409:
+                $ref: '../../examples/control-plane/factory/factory_scoreBenchmark.idempotency-mismatch-409.yaml'

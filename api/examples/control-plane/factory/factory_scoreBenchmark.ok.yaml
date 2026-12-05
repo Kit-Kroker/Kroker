@@ -1,0 +1,10 @@
+summary: "The run scored - the same run id the start answered"
+value:
+  id: run-771
+  state: finished
+  score:
+    composite: 0.87
+    weights: {quality: 0.6, cost: 0.2, speed: 0.2}
+  metrics:
+    - {case: case-01, metric: quality, before: 0.82, after: 0.9}
+    - {case: case-01, metric: cost, before: 0.24, after: 0.2}

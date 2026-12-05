@@ -1,0 +1,25 @@
+# The interfaces view (D8; FR-FAC-021): the secondary view, superseded by Harnesses - kept for the
+# old links, named as superseded.
+InterfacesView:
+  type: object
+  description: The secondary interfaces view (FR-FAC-021), superseded by Harnesses.
+  required: [interfaces, superseded_by]
+  properties:
+    interfaces:
+      type: array
+      description: The interfaces the view still lists.
+      items:
+        type: object
+        required: [name, kind]
+        properties:
+          name:
+            type: string
+            pattern: '^[a-z][a-z0-9-]*$'
+          kind:
+            type: string
+            enum: [rest, websocket]
+            x-open-enum: false
+    superseded_by:
+      type: string
+      const: harnesses
+      description: The view that supersedes this one.

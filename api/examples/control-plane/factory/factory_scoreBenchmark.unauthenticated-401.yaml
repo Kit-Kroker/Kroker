@@ -1,0 +1,7 @@
+summary: "No valid session for factory_scoreBenchmark"
+value:
+  type: 'about:blank'
+  title: Unauthenticated
+  status: 401
+  detail: "Unauthenticated - no valid session cookie or token."
+  code: unauthenticated

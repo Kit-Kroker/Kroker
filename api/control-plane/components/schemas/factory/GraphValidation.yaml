@@ -1,0 +1,28 @@
+# A validation's result (D8; FR-FAC-020, AS-FAC-05): the checks list - the panel's own eight by
+# name, every failed check listed with its reason.
+GraphValidation:
+  type: object
+  description: The validation panel (FR-FAC-020, AS-FAC-05) - the eight checks by name, each failed one with its reason.
+  required: [valid, checks]
+  properties:
+    valid:
+      type: boolean
+      description: True only when every check passed.
+    checks:
+      type: array
+      description: The panel's own eight, in the panel's order; a failed one carries its reason.
+      items:
+        type: object
+        required: [name, passed]
+        properties:
+          name:
+            type: string
+            enum: [reachability, port compatibility, required in-ports, bounded cycles, references resolve, gate shape, path to a terminal outcome, role models]
+            x-open-enum: true
+            description: FR-FAC-020's own check names.
+          passed:
+            type: boolean
+          reason:
+            type: string
+            x-kroker-content-class: D
+            description: Why the check failed; present on a failed check alone.

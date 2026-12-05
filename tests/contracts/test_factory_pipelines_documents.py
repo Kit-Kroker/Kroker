@@ -316,7 +316,10 @@ def test_h12_the_entities_carry_their_fields_and_the_classes_are_d_or_none() -> 
 # H13 — D7: every response with content holds a non-empty examples map of $refs into the factory
 # examples directory; each 2xx's case is named exactly ok; each file's <operationId>.<case> names an
 # operation of the twelve that $refs it; each problem response names one example per code of its
-# schema, and every code in an example is one of its response's.
+# schema, and every code in an example is one of its response's. The walk (the last loop) reads
+# the files the twelve's refs name, not the whole directory: the directory-whole guard DUTY
+# transferred to T055's h13 (test_factory_graphs_documents.py, rows 546-547), which refuses a file
+# naming neither the eleven nor the twelve. The union invariant is held there, not lost here.
 def test_h13_the_examples_are_referenced_named_and_one_per_code() -> None:
     failures: list[str] = []
     directory = _at(reader.ROOT, reader.EXAMPLES)
@@ -356,17 +359,19 @@ def test_h13_the_examples_are_referenced_named_and_one_per_code() -> None:
                 failures.append(
                     f"{label} names {len(entries)} examples for {sorted(codes)}, one per code"
                 )
-    for file in files:
-        oid = file.name.split(".", 1)[0]
+    for name in sorted(referenced):
+        oid = name.split(".", 1)[0]
         if oid not in STATUSES:
-            failures.append(f"{file.name} names no operation of the twelve")
-        elif oid not in referenced.get(file.name, set()):
-            failures.append(f"{file.name} is named by no operation {oid} $refs")
+            failures.append(f"{name} names no operation of the twelve")
+        elif oid not in referenced[name]:
+            failures.append(f"{name} is named by no operation {oid} $refs")
     assert failures == []
 
 
 # H14 — D7, F-T54-4: each of the eight scenarios stands on exactly one file's root
-# x-kroker-scenario, on the file D7 names; no file carries another id.
+# x-kroker-scenario, on the file D7 names; no file OF THE TWELVE carries another id. The foreign
+# check reads the twelve's own files, by operationId; the directory-whole duty transferred to T055's
+# h13 (test_factory_graphs_documents.py, rows 546-547), which refuses a file naming neither plane.
 def test_h14_each_of_the_eight_scenarios_stands_on_its_one_file() -> None:
     failures: list[str] = []
     directory = _at(reader.ROOT, reader.EXAMPLES)
@@ -380,6 +385,8 @@ def test_h14_each_of_the_eight_scenarios_stands_on_its_one_file() -> None:
         if load(path).get("x-kroker-scenario") != scenario:
             failures.append(f"{name} does not carry x-kroker-scenario {scenario}")
     for path in _example_files(reader.ROOT):
+        if path.name.split(".", 1)[0] not in STATUSES:
+            continue
         carried = load(path).get("x-kroker-scenario")
         if carried is not None and path.name not in SCENARIO_FILES:
             failures.append(f"{path.name} carries x-kroker-scenario {carried}, none of its eight")

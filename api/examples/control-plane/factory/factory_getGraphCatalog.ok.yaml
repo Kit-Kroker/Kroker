@@ -1,0 +1,17 @@
+summary: "The catalog's stages for the Detailed editor"
+description: "Given the Detailed editor's palette, the steps sit grouped by canonical stage and the unshipped ones under the Planned · not shipped section."
+value:
+  stages:
+    - stage: understand
+      steps:
+        - {key: intake, who: coordinator, shipped: true}
+    - stage: design
+      steps:
+        - {key: architecture, who: builder, shipped: true}
+    - stage: ship
+      steps:
+        - {key: deploy, who: coordinator, shipped: true}
+    - stage: planned
+      title: Planned · not shipped
+      steps:
+        - {key: simulate, who: builder, shipped: false}

@@ -1,0 +1,7 @@
+summary: "The score without a CSRF token"
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "Forbidden - the write came without a valid CSRF token."
+  code: csrf_rejected

@@ -1,0 +1,38 @@
+# The graphs' catalog (D8; FR-FAC-020): the step descriptors grouped by canonical stage, the
+# unshipped ones under the Planned · not shipped section - the palette the Detailed editor shows.
+GraphCatalog:
+  type: object
+  description: The catalog of step descriptors for the Detailed editor's palette (FR-FAC-020), grouped by canonical stage with the Planned · not shipped section.
+  required: [stages]
+  properties:
+    stages:
+      type: array
+      description: One entry per canonical stage; the unshipped steps sit under the planned entry.
+      items:
+        type: object
+        required: [stage, steps]
+        properties:
+          stage:
+            type: string
+            enum: [understand, design, build, ship, planned]
+            x-open-enum: false
+          title:
+            type: string
+            x-kroker-content-class: D
+            description: The section's own title - Planned · not shipped for the unshipped.
+          steps:
+            type: array
+            items:
+              type: object
+              required: [key, who]
+              properties:
+                key:
+                  type: string
+                  pattern: '^[a-z][a-z0-9-]*$'
+                who:
+                  type: string
+                  enum: [coordinator, builder, reviewer]
+                  x-open-enum: true
+                shipped:
+                  type: boolean
+                  description: False in the Planned · not shipped section alone.

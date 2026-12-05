@@ -1,0 +1,21 @@
+# A benchmark start's request (D8): what to benchmark - the pipeline or the definition - and the
+# case set to run it over.
+BenchmarkStartRequest:
+  type: object
+  description: What to benchmark (D8) - the pipeline or the definition, and the case set.
+  required: [cases]
+  properties:
+    pipeline:
+      type: string
+      pattern: '^[a-z0-9_-]+$'
+      description: The pipeline to benchmark, by its id.
+    definition:
+      type: string
+      pattern: '^sha256:[0-9a-f]{64}$'
+      description: The definition to benchmark, by its content address.
+    cases:
+      type: array
+      description: The benchmark cases to run, by name.
+      items:
+        type: string
+        pattern: '^[a-z0-9_-]+$'

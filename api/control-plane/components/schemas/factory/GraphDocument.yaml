@@ -1,0 +1,67 @@
+# A graph document (D8; FR-FAC-020): sha is the content's address - the save version by content,
+# the layout excluded; nodes typed with a port list of payload names; edges carry max_traversals;
+# saved_by and saved_at are the layout, outside the address.
+GraphDocument:
+  type: object
+  description: A saved graph version (FR-FAC-020) - the content addressed by its sha, the layout excluded.
+  required: [sha, nodes, edges]
+  properties:
+    sha:
+      type: string
+      pattern: '^sha256:[0-9a-f]{64}$'
+      description: The content's address - the sha256 of the canonical JSON over the nodes and edges; the layout (saved_by, saved_at) is excluded from it.
+    nodes:
+      type: array
+      description: The typed nodes, each with its port list of payload names.
+      items:
+        type: object
+        required: [id, type]
+        properties:
+          id:
+            type: string
+            pattern: '^[a-z][a-z0-9_]*$'
+          type:
+            type: string
+            enum: [trigger, gate, terminal]
+            x-open-enum: false
+          ports:
+            type: array
+            description: The node's ports; an in-port's payload names must match the out-port they join.
+            items:
+              type: object
+              required: [name, payload]
+              properties:
+                direction:
+                  type: string
+                  enum: [in, out]
+                  x-open-enum: false
+                name:
+                  type: string
+                  pattern: '^[a-z][a-z0-9_]*$'
+                payload:
+                  type: string
+                  pattern: '^[a-z][a-z0-9_]*$'
+    edges:
+      type: array
+      description: The connections; max_traversals included (FR-FAC-020's edge edit).
+      items:
+        type: object
+        required: [from, to]
+        properties:
+          from:
+            type: string
+            pattern: '^[a-z][a-z0-9_]*$'
+          to:
+            type: string
+            pattern: '^[a-z][a-z0-9_]*$'
+          max_traversals:
+            type: integer
+            minimum: 1
+    saved_by:
+      type: string
+      pattern: '^[a-z][a-z0-9-]*$'
+      description: Who saved this version - the layout, outside the content's address.
+    saved_at:
+      type: string
+      format: date-time
+      description: When this version was saved - the layout, outside the content's address.

@@ -1,0 +1,10 @@
+summary: "Two arms compared with the SC composite"
+value:
+  arms:
+    - {graph: standard, version: ver_1c4b9e0a2d7f53a6}
+    - {graph: standard, version: draft}
+  weights: {quality: 0.6, cost: 0.2, speed: 0.2}
+  composite: {ver_1c4b9e0a2d7f53a6: 0.87, draft: 0.81}
+  rework_heatmap:
+    - {from: plan, to: plan-check, reworks: 2}
+    - {from: architecture, to: plan, reworks: 1}

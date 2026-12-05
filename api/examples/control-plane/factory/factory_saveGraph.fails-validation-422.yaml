@@ -1,0 +1,7 @@
+summary: "A graph that fails validation"
+value:
+  type: 'about:blank'
+  title: Validation Failed
+  status: 422
+  detail: "Validation failed - port compatibility: the out-port n1 names payload user alone; the in-port n2 names user and session."
+  code: validation_failed

@@ -1,0 +1,7 @@
+summary: "A start body against the benchmark's rule"
+value:
+  type: 'about:blank'
+  title: Validation Failed
+  status: 422
+  detail: "Validation failed - a start body against the benchmark's rule."
+  code: validation_failed

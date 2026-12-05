@@ -12,7 +12,12 @@ def test_the_four_src_entries_left_the_baseline():
     baseline = json.loads(pathlib.Path(".file-size-baseline.json").read_text(encoding="utf-8"))
     assert not [k for k in baseline if k.startswith("src/")], baseline
     # The one survivor is out of A's scope by the spec's "Does not cover".
-    assert set(baseline) <= {"tests/test_assessment_workflow_e2e.py"}
+    # factory.yaml: baselined at its landed count by the ceiling ruling (flag-ceiling-1, 4 Dec
+    # 2026, shape (a)); this row amended by its owner under flag-tier-baseline-1 (5 Dec, (a)).
+    assert set(baseline) <= {
+        "tests/test_assessment_workflow_e2e.py",
+        "api/control-plane/paths/factory.yaml",
+    }
 
 
 def test_every_stage_row_says_migrated():
