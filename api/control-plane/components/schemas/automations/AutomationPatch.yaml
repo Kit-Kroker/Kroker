@@ -1,0 +1,59 @@
+# The body of PATCH /automations/{automation_id}: the editable fields alone, each
+# optional - an empty patch is 422. The mode and the switch are not patchable: the go-live
+# and the enabled are their own rows.
+AutomationPatch:
+  type: object
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    name:
+      type: string
+      x-kroker-content-class: B
+      minLength: 1
+      pattern: '\S'
+      description: "The automation's label - the person's own words for what it does (class B)."
+    trigger:
+      type: object
+      required: [kind]
+      additionalProperties: false
+      description: "What starts the automation (FR-AUT-003) - the envelope closed, its kind open: a schedule (\"Every Monday\", \"Every night\"), a tracker (Linear, GitHub, Slack, Sentry - each enters through the issue-intake step and needs a bound connection), a webhook."
+      properties:
+        kind:
+          type: string
+          enum: [schedule, tracker]
+          x-open-enum: true
+          description: "The open set - a schedule, a tracker, a webhook; never a closed list (FR-AUT-003)."
+        tracker:
+          type: string
+          enum: [linear, github, slack, sentry]
+          x-open-enum: true
+          description: "The tracker a tracker-kind trigger listens to; it enters through the issue-intake step and needs a bound connection (FR-AUT-003) - go-live without one is refused (FR-AUT-007)."
+        schedule:
+          type: string
+          x-kroker-content-class: D
+          description: "A schedule-kind trigger's cadence in plain words - \"Every Monday\", \"Every night\" (FR-AUT-003)."
+    action:
+      type: object
+      required: [kind]
+      additionalProperties: false
+      description: "What runs - a pipeline or a single agent (FR-AUT-001), the kind the discriminator."
+      properties:
+        kind:
+          type: string
+          enum: [pipeline, agent]
+          x-open-enum: true
+          description: "A pipeline, or a single agent."
+        pipeline:
+          $ref: '../factory/Pipeline.yaml#/Pipeline/properties/id'
+          description: "The pipeline the action runs, by its definition's id."
+        agent:
+          $ref: '../agents/Agent.yaml#/Agent/properties/id'
+          description: "The single agent the action runs, by its definition's id."
+    run_as:
+      type: string
+      pattern: '^(usr_|kroker$)'
+      description: "The run-as identity (FR-AUT-002) - the starting principal of every run the automation starts: a member, by her usr_ id, or the Kroker service, the principal kroker."
+    budget_owner:
+      type: string
+      pattern: '^usr_'
+      description: "The budget owner, a member by her usr_ id - a MUST (FR-AUT-001); go-live requires she is a member of the project (FR-AUT-007)."

@@ -1,0 +1,7 @@
+summary: "A body against its rule"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "The body's enabled is not a boolean; send true or false (FR-AUT-005)."
+  code: validation_failed

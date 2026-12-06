@@ -1,0 +1,31 @@
+summary: "Yours, two rows: the triage automation in shadow, the nightly digest live and switched off"
+description: "Yours lists every automation of the project with its switch, name, trigger, action, run-as and mode (FR-AUT-004): the triage automation Tess just created, still in shadow, and the nightly retro digest - live, and switched off (AS-AUT-03)."
+value:
+  items:
+  - id: aut_issue_triage
+    name: "issues labelled kroker → triage picks the graph"
+    trigger:
+      kind: tracker
+      tracker: github
+    action:
+      kind: pipeline
+      pipeline: def_issue_triage
+    run_as: kroker
+    budget_owner: usr_olga
+    mode: shadow
+    enabled: true
+    etag: "\"issue-triage-3f9a1c7e5b2d4a68\""
+  - id: aut_retro_digest
+    name: "Nightly retro digest"
+    trigger:
+      kind: schedule
+      schedule: "Every night"
+    action:
+      kind: pipeline
+      pipeline: def_retro_digest
+    run_as: kroker
+    budget_owner: usr_tess
+    mode: live
+    enabled: false
+    etag: "\"retro-digest-c91f4a7e3b5d8260\""
+  page: {next_cursor: null}

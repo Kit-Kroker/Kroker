@@ -1,0 +1,7 @@
+summary: "No valid session cookie or token"
+value:
+  type: 'about:blank'
+  title: Unauthenticated
+  status: 401
+  detail: "Listing an automation's runs needs a valid session cookie or a personal access token."
+  code: unauthenticated

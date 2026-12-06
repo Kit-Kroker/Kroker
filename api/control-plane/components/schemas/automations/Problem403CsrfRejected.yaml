@@ -1,0 +1,14 @@
+# The 403 of the five writes that are not person-only (create, update, delete, enabled,
+# run-now): a write under the session cookie carried no valid CSRF token (CR-20,
+# FR-ID-001).
+Problem403CsrfRejected:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          const: csrf_rejected

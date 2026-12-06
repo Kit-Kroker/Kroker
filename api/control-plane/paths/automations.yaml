@@ -1,7 +1,610 @@
-# automations — path items are written in phase 5.
-/automations: {}
-/automation-templates: {}
-/automations/{automation_id}: {}
-/automations/{automation_id}/enabled: {}
-/automations/{automation_id}/go-live: {}
-/automations/{automation_id}/runs: {}
+# automations — the automations plane: what starts on its own (FR-AUT-001…007). The ten
+# operations on the six path items the root $refs (D2); the skeleton's /state item is split
+# into enabled and go-live - two permissions, FR-AUT-005 and FR-AUT-007. The entity's id is
+# never retyped: every automation_id parameter $refs the Automation's own id (F-T50-1).
+/automations:
+  get:
+    operationId: automations_listAutomations
+    summary: "List Yours: every automation with its switch, trigger, run-as and mode"
+    tags:
+    - automations
+    x-kroker-permission: project.read
+    description: "Yours lists every automation of the project - each with its switch, name, trigger, action, run-as and mode (FR-AUT-004), the page on the core's PageInfo. A broad read: the reads of this plane carry no 403 and no capability gate."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    responses:
+      '200':
+        description: "The page of automations - the cards of Yours, each with its switch, trigger, action, run-as, budget owner, mode and ETag (FR-AUT-004)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/automations/AutomationPage.yaml#/AutomationPage
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/automations/automations_listAutomations.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/automations/automations_listAutomations.unauthenticated-401.yaml
+  post:
+    operationId: automations_createAutomation
+    summary: Create an automation; it starts in shadow
+    tags:
+    - automations
+    x-kroker-permission: automation.edit
+    description: "Creates an automation from the four FR-AUT-001 MUSTs - a trigger, an action (a pipeline or a single agent), a run-as identity and a budget owner. It starts in shadow and switched on: the mode and the switch are the server's own on create, never the body's. The Idempotency-Key makes the create replay-safe."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-starts-work: true
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      description: "A key the client picks for this write; replayed with another intent, 409."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/automations/AutomationCreate.yaml#/AutomationCreate
+    responses:
+      '201':
+        description: "The automation as created - in shadow (FR-AUT-001), switched on by the DDL's own default, with its first ETag."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/automations/Automation.yaml#/Automation
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/automations/automations_createAutomation.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/automations/automations_createAutomation.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected, CR-20)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem403CsrfRejected.yaml#/Problem403CsrfRejected
+            examples:
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/automations/automations_createAutomation.csrf-rejected-403.yaml
+      '409':
+        description: "Conflict - the Idempotency-Key was replayed with another intent; the first write stands."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch
+            examples:
+              idempotency-mismatch-409:
+                $ref: ../../examples/control-plane/automations/automations_createAutomation.idempotency-mismatch-409.yaml
+      '422':
+        description: "Unprocessable - the body is invalid: a trigger without its kind, an action of neither shape, or a run-as or budget owner that is not a member of the project."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/automations/automations_createAutomation.validation-failed-422.yaml
+/automation-templates:
+  get:
+    operationId: automations_listTemplates
+    summary: List the automation templates, the cards to create from
+    tags:
+    - automations
+    x-kroker-permission: project.read
+    description: "The template cards of Automations - four, each a name and a trigger (v14 11) - what a create starts from; one created from a card lands in Yours in shadow with trigger, action, run-as and budget owner set (AS-AUT-01)."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    responses:
+      '200':
+        description: "The page of template cards - a name, a trigger and a one-line description each."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/automations/AutomationTemplatePage.yaml#/AutomationTemplatePage
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/automations/automations_listTemplates.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/automations/automations_listTemplates.unauthenticated-401.yaml
+/automations/{automation_id}:
+  get:
+    operationId: automations_getAutomation
+    summary: Get an automation with its ETag
+    tags:
+    - automations
+    x-kroker-permission: project.read
+    description: "One automation of the project's - its trigger, action, run-as, budget owner, mode and switch. The ETag header carries the value the update and the enabled take in If-Match: read it here before either write."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: automation_id
+      in: path
+      required: true
+      description: "The automation, by reference to the Automation's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/automations/Automation.yaml#/Automation/properties/id
+    responses:
+      '200':
+        description: "The automation; its ETag in the ETag header."
+        headers:
+          ETag:
+            description: "The automation's ETag - the value the update's and the enabled's If-Match take; a stale one is 412."
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/automations/Automation.yaml#/Automation
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/automations/automations_getAutomation.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/automations/automations_getAutomation.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no automation of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/automations/automations_getAutomation.not-found-404.yaml
+  patch:
+    operationId: automations_updateAutomation
+    summary: Update an automation's editable fields under If-Match
+    tags:
+    - automations
+    x-kroker-permission: automation.edit
+    description: "Applies a patch to the editable fields alone - name, trigger, action, run-as and budget owner; an empty patch is 422. If-Match carries the ETag the GET answered: a stale one is refused with 412, the lost-update guard. The mode and the switch are not patched here - the go-live and the enabled are their own rows."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-editable: true
+    parameters:
+    - name: automation_id
+      in: path
+      required: true
+      description: "The automation, by reference to the Automation's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/automations/Automation.yaml#/Automation/properties/id
+    - name: If-Match
+      in: header
+      required: true
+      description: "The ETag the automation GET answered; a stale one is refused with 412."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/automations/AutomationPatch.yaml#/AutomationPatch
+    responses:
+      '200':
+        description: "The automation with the patch applied; its ETag advanced - the next write takes this one."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/automations/Automation.yaml#/Automation
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/automations/automations_updateAutomation.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/automations/automations_updateAutomation.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected, CR-20)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem403CsrfRejected.yaml#/Problem403CsrfRejected
+            examples:
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/automations/automations_updateAutomation.csrf-rejected-403.yaml
+      '404':
+        description: "Not found - no automation of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/automations/automations_updateAutomation.not-found-404.yaml
+      '412':
+        description: "Precondition failed - the If-Match ETag is not the automation's current one; refetch the automation."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch
+            examples:
+              stale-if-match-412:
+                $ref: ../../examples/control-plane/automations/automations_updateAutomation.stale-if-match-412.yaml
+      '422':
+        description: "Unprocessable - an empty patch object, or a field against its rule."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/automations/automations_updateAutomation.validation-failed-422.yaml
+  delete:
+    operationId: automations_deleteAutomation
+    summary: Delete an automation
+    tags:
+    - automations
+    x-kroker-permission: automation.edit
+    description: "Deletes the automation of that id; no content is returned. The control plane's first DELETE."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: automation_id
+      in: path
+      required: true
+      description: "The automation, by reference to the Automation's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/automations/Automation.yaml#/Automation/properties/id
+    responses:
+      '204':
+        description: "The automation is deleted; no content."
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/automations/automations_deleteAutomation.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected, CR-20)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem403CsrfRejected.yaml#/Problem403CsrfRejected
+            examples:
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/automations/automations_deleteAutomation.csrf-rejected-403.yaml
+      '404':
+        description: "Not found - no automation of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/automations/automations_deleteAutomation.not-found-404.yaml
+/automations/{automation_id}/enabled:
+  put:
+    operationId: automations_setEnabled
+    summary: Switch an automation on or off under If-Match
+    tags:
+    - automations
+    x-kroker-permission: automation.edit
+    description: "Sets the switch (FR-AUT-005): off stops new starts and keeps open items running; on lets the trigger start runs again. If-Match carries the ETag the GET answered - a stale one is refused with 412. The skeleton's /state item, split from the go-live: two permissions, FR-AUT-005 and FR-AUT-007."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-editable: true
+    parameters:
+    - name: automation_id
+      in: path
+      required: true
+      description: "The automation, by reference to the Automation's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/automations/Automation.yaml#/Automation/properties/id
+    - name: If-Match
+      in: header
+      required: true
+      description: "The ETag the automation GET answered; a stale one is refused with 412."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/automations/AutomationEnabledPatch.yaml#/AutomationEnabledPatch
+    responses:
+      '200':
+        description: "The automation with the switch set; its ETag advanced."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/automations/Automation.yaml#/Automation
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/automations/automations_setEnabled.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/automations/automations_setEnabled.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected, CR-20)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem403CsrfRejected.yaml#/Problem403CsrfRejected
+            examples:
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/automations/automations_setEnabled.csrf-rejected-403.yaml
+      '404':
+        description: "Not found - no automation of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/automations/automations_setEnabled.not-found-404.yaml
+      '412':
+        description: "Precondition failed - the If-Match ETag is not the automation's current one; refetch the automation."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch
+            examples:
+              stale-if-match-412:
+                $ref: ../../examples/control-plane/automations/automations_setEnabled.stale-if-match-412.yaml
+      '422':
+        description: "Unprocessable - the body's enabled is not a boolean."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/automations/automations_setEnabled.validation-failed-422.yaml
+/automations/{automation_id}/go-live:
+  post:
+    operationId: automations_goLive
+    summary: Make an automation live
+    tags:
+    - automations
+    x-kroker-permission: automation.golive
+    description: "Moves an automation from shadow to live (FR-AUT-007): a person's decision alone, needing automation.golive, a bound connection for the trigger and a budget owner who is a member. It is audited - the audit log records the caller as the principal of go live (AS-EXIT3-03); without the binding it is refused naming it (AS-AUT-02)."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    parameters:
+    - name: automation_id
+      in: path
+      required: true
+      description: "The automation, by reference to the Automation's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/automations/Automation.yaml#/Automation/properties/id
+    - name: Idempotency-Key
+      in: header
+      required: true
+      description: "A key the client picks for this write; replayed with another intent, 409."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    responses:
+      '200':
+        description: "The automation, its mode now live."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/automations/Automation.yaml#/Automation
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/automations/automations_goLive.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/automations/automations_goLive.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - the caller is not a person, is in no role the permission is mapped to, wrote under the session cookie without a valid CSRF token, or holds a token without the scope: the person-only decision's four codes."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/automations/automations_goLive.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/automations/automations_goLive.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/automations/automations_goLive.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/automations/automations_goLive.scope-missing-403.yaml
+      '404':
+        description: "Not found - no automation of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/automations/automations_goLive.not-found-404.yaml
+      '409':
+        description: "Conflict - the Idempotency-Key was replayed with another intent; the first write stands."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch
+            examples:
+              idempotency-mismatch-409:
+                $ref: ../../examples/control-plane/automations/automations_goLive.idempotency-mismatch-409.yaml
+      '422':
+        description: "Unprocessable - the trigger has no bound connection for the project, or the budget owner is not a member; the detail names which (FR-AUT-007)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              missing-binding-422:
+                $ref: ../../examples/control-plane/automations/automations_goLive.missing-binding-422.yaml
+/automations/{automation_id}/runs:
+  get:
+    operationId: automations_listAutomationRuns
+    summary: List an automation's runs
+    tags:
+    - automations
+    x-kroker-permission: project.read
+    description: "The runs the automation started, as the work's own run cards: a shadow run is recorded with its source and external reference and changes nothing (AS-EXIT3-02)."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: automation_id
+      in: path
+      required: true
+      description: "The automation, by reference to the Automation's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/automations/Automation.yaml#/Automation/properties/id
+    responses:
+      '200':
+        description: "The page of the automation's runs - the work's RunCards, by reference."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/automations/AutomationRunPage.yaml#/AutomationRunPage
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/automations/automations_listAutomationRuns.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/automations/automations_listAutomationRuns.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no automation of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/automations/automations_listAutomationRuns.not-found-404.yaml
+  post:
+    operationId: automations_runNow
+    summary: Start one run of an automation now
+    tags:
+    - automations
+    x-kroker-permission: automation.run
+    description: "Queues one run of the automation as if its trigger had fired (FR-AUT-004's Run now): as the automation's run-as identity, the automation its source (AS-AUT-04). The Idempotency-Key makes a double press one run."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: automation_id
+      in: path
+      required: true
+      description: "The automation, by reference to the Automation's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/automations/Automation.yaml#/Automation/properties/id
+    - name: Idempotency-Key
+      in: header
+      required: true
+      description: "A key the client picks for this write; replayed with another intent, 409."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    responses:
+      '200':
+        description: "The run, queued - the work's RunCard: the automation its source, the run-as identity its starting principal."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/work/RunCard.yaml#/RunCard
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/automations/automations_runNow.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/automations/automations_runNow.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected, CR-20)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem403CsrfRejected.yaml#/Problem403CsrfRejected
+            examples:
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/automations/automations_runNow.csrf-rejected-403.yaml
+      '404':
+        description: "Not found - no automation of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/automations/automations_runNow.not-found-404.yaml
+      '409':
+        description: "Conflict - the Idempotency-Key was replayed with another intent; the first write stands."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/automations/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch
+            examples:
+              idempotency-mismatch-409:
+                $ref: ../../examples/control-plane/automations/automations_runNow.idempotency-mismatch-409.yaml

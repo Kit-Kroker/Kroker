@@ -1,0 +1,7 @@
+summary: "No automation of that id"
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: "No automation has that id; nothing went live."
+  code: not_found

@@ -1,0 +1,7 @@
+summary: "An agent session may not make an automation live"
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "Only a person may make an automation live - the decision is audited in her name; an agent session may not."
+  code: not_a_person

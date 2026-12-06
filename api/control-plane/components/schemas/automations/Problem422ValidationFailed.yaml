@@ -1,0 +1,14 @@
+# The 422 of the create, the update and the enabled - a body against its rule - and of the
+# go-live's own: no bound connection for the trigger, the detail naming the missing binding
+# (FR-AUT-007, AS-AUT-02).
+Problem422ValidationFailed:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 422
+        code:
+          type: string
+          const: validation_failed

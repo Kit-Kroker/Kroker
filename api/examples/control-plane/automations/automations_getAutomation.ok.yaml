@@ -1,0 +1,16 @@
+summary: "The triage automation as the GET answers it, with its ETag"
+description: "The automation by its id - the card the update's and the enabled's If-Match is read from: the ETag of this answer is the one the next write carries."
+value:
+  id: aut_issue_triage
+  name: "issues labelled kroker → triage picks the graph"
+  trigger:
+    kind: tracker
+    tracker: github
+  action:
+    kind: pipeline
+    pipeline: def_issue_triage
+  run_as: kroker
+  budget_owner: usr_olga
+  mode: shadow
+  enabled: true
+  etag: "\"issue-triage-3f9a1c7e5b2d4a68\""

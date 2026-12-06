@@ -1,0 +1,17 @@
+summary: "Tess switches the nightly digest off; when its time comes, nothing starts"
+description: "Given a scheduled automation - the nightly retro digest, live - when Tess switches it off and its time comes, then nothing starts; the items it started earlier keep running (AS-AUT-03, FR-AUT-005). The card comes back with the switch off and its ETag advanced."
+x-kroker-scenario: AS-AUT-03
+value:
+  id: aut_retro_digest
+  name: "Nightly retro digest"
+  trigger:
+    kind: schedule
+    schedule: "Every night"
+  action:
+    kind: pipeline
+    pipeline: def_retro_digest
+  run_as: kroker
+  budget_owner: usr_tess
+  mode: live
+  enabled: false
+  etag: "\"retro-digest-c91f4a7e3b5d8260\""

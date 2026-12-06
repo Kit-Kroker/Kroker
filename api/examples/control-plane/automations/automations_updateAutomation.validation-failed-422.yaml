@@ -1,0 +1,7 @@
+summary: "A body against its rule"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "The patch object is empty; name, trigger, action, run-as and budget owner are the editable fields - send at least one."
+  code: validation_failed

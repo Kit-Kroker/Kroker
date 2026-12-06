@@ -1,0 +1,10 @@
+# The body of PUT /automations/{automation_id}/enabled: the switch alone - a blank is 422
+# (FR-AUT-005).
+AutomationEnabledPatch:
+  type: object
+  required: [enabled]
+  additionalProperties: false
+  properties:
+    enabled:
+      type: boolean
+      description: "The switch to set - false stops new starts and keeps open items running (FR-AUT-005)."

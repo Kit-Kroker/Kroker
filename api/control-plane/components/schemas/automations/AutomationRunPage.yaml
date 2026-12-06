@@ -1,0 +1,14 @@
+# The page of GET /automations/{automation_id}/runs - the automation's runs as the work's own
+# RunCards, by reference (never retyped - F-T50-1), on the core's PageInfo.
+AutomationRunPage:
+  type: object
+  required: [items, page]
+  properties:
+    items:
+      type: array
+      description: "The page's runs - the work's RunCards."
+      items:
+        $ref: ../work/RunCard.yaml#/RunCard
+    page:
+      $ref: ../core/core.yaml#/PageInfo
+      description: "The cursor (CONVENTIONS, lists) - next_cursor is null on the last page."

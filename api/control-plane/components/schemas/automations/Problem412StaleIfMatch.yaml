@@ -1,0 +1,14 @@
+# The 412 of the two editable rows (update, enabled): the If-Match ETag is not the
+# automation's current one - the lost-update guard's refusal; the client refetches the
+# automation.
+Problem412StaleIfMatch:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 412
+        code:
+          type: string
+          const: stale_if_match

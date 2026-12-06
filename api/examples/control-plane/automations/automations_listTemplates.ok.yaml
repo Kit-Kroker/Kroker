@@ -1,0 +1,26 @@
+summary: "The four template cards; Tess's create starts from the Sentry one"
+description: "Given Automations, the cards to create from are four - a name and a trigger each (v14 11): Triage new Sentry issues (a Sentry tracker), Nightly retro digest (every night), Weekly benchmark sweep (every Monday) and PR review (a GitHub tracker). When Tess creates one from \"Triage new Sentry issues\", it lands in Yours in shadow with trigger, action, run-as and budget owner set (AS-AUT-01)."
+x-kroker-scenario: AS-AUT-01
+value:
+  items:
+  - name: Triage new Sentry issues
+    description: "Files each new Sentry issue, picks the triage graph and routes the decisions it opens."
+    trigger:
+      kind: tracker
+      tracker: sentry
+  - name: Nightly retro digest
+    description: "Reads the day's runs each night and writes the retro digest (FR-AUT-006)."
+    trigger:
+      kind: schedule
+      schedule: Every night
+  - name: Weekly benchmark sweep
+    description: "Runs the shipped graphs against the benchmark suite every Monday."
+    trigger:
+      kind: schedule
+      schedule: Every Monday
+  - name: PR review
+    description: "Reviews each opened pull request with the reviewer agent."
+    trigger:
+      kind: tracker
+      tracker: github
+  page: {next_cursor: null}

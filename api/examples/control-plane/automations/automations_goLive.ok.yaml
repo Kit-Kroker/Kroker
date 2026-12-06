@@ -1,0 +1,17 @@
+summary: "Tess makes the triage automation live; the audit log records her as the principal"
+description: "Given Tess makes the automation live - the tracker bound to the fixture project, the budget owner a member - when the next labelled issue arrives, then a live run starts in the fixture project, shows the issue's reference in Work, opens decisions routed by role, and the audit log records Tess as the principal of go live (AS-EXIT3-03, FR-AUT-007)."
+x-kroker-scenario: AS-EXIT3-03
+value:
+  id: aut_issue_triage
+  name: "issues labelled kroker → triage picks the graph"
+  trigger:
+    kind: tracker
+    tracker: github
+  action:
+    kind: pipeline
+    pipeline: def_issue_triage
+  run_as: kroker
+  budget_owner: usr_tess
+  mode: live
+  enabled: true
+  etag: "\"issue-triage-c4a8e1d5b9f20736\""

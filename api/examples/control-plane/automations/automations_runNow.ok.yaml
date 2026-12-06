@@ -1,0 +1,27 @@
+summary: "Dana presses Run now on the weekly sweep; one run is queued"
+description: "Given a scheduled automation - the weekly benchmark sweep, run as the Kroker service - when Dana presses Run now, then one run is queued as the automation's run-as identity, with the automation as its source (AS-AUT-04). Unpriced until it starts: cost_usd null, never 0 (FR-WRK-006)."
+x-kroker-scenario: AS-AUT-04
+value:
+  id: run_01j9v8q5r6s7
+  project:
+    id: prj_fixture
+    name: Fixture
+  mode: chain
+  source: automation
+  outcome: queued
+  external_reference: null
+  title: "Weekly benchmark sweep"
+  where: []
+  graph_sha: null
+  graph_name: null
+  started_by:
+    id: kroker
+    kind: kroker
+  started_at: '2026-12-06T03:00:00Z'
+  ended_at: null
+  elapsed_s: 0.0
+  cost_usd: null
+  budget_usd: 5
+  needs_me: false
+  waiting_on: null
+  rerun_of: null

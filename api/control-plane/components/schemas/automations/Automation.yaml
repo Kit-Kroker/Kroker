@@ -1,0 +1,76 @@
+# An automation (FR-AUT-001, FR-AUT-002, FR-AUT-007): the DDL's own mirror (control.sql
+# 237-251) - what starts on its own. A trigger, an action, a run-as identity and a budget
+# owner are MUSTs; the mode is shadow or live (the DDL's own CHECK), the switch on by the
+# DDL's own default, and the ETag the ground of the update's and the enabled's If-Match.
+# The name alone is class B.
+Automation:
+  type: object
+  required: [id, name, trigger, action, run_as, budget_owner, mode, enabled, etag]
+  properties:
+    id:
+      type: string
+      pattern: '^aut_'
+      description: "The automation's id (CONVENTIONS, ids) - the data model's own prefix."
+    name:
+      type: string
+      x-kroker-content-class: B
+      minLength: 1
+      pattern: '\S'
+      description: "The automation's label - the person's own words for what it does (class B)."
+    trigger:
+      type: object
+      required: [kind]
+      additionalProperties: false
+      description: "What starts the automation (FR-AUT-003) - the envelope closed, its kind open: a schedule (\"Every Monday\", \"Every night\"), a tracker (Linear, GitHub, Slack, Sentry - each enters through the issue-intake step and needs a bound connection), a webhook."
+      properties:
+        kind:
+          type: string
+          enum: [schedule, tracker]
+          x-open-enum: true
+          description: "The open set - a schedule, a tracker, a webhook; never a closed list (FR-AUT-003)."
+        tracker:
+          type: string
+          enum: [linear, github, slack, sentry]
+          x-open-enum: true
+          description: "The tracker a tracker-kind trigger listens to; it enters through the issue-intake step and needs a bound connection (FR-AUT-003) - go-live without one is refused (FR-AUT-007)."
+        schedule:
+          type: string
+          x-kroker-content-class: D
+          description: "A schedule-kind trigger's cadence in plain words - \"Every Monday\", \"Every night\" (FR-AUT-003)."
+    action:
+      type: object
+      required: [kind]
+      additionalProperties: false
+      description: "What runs - a pipeline or a single agent (FR-AUT-001), the kind the discriminator."
+      properties:
+        kind:
+          type: string
+          enum: [pipeline, agent]
+          x-open-enum: true
+          description: "A pipeline, or a single agent."
+        pipeline:
+          $ref: '../factory/Pipeline.yaml#/Pipeline/properties/id'
+          description: "The pipeline the action runs, by its definition's id."
+        agent:
+          $ref: '../agents/Agent.yaml#/Agent/properties/id'
+          description: "The single agent the action runs, by its definition's id."
+    run_as:
+      type: string
+      pattern: '^(usr_|kroker$)'
+      description: "The run-as identity (FR-AUT-002) - the starting principal of every run the automation starts: a member, by her usr_ id, or the Kroker service, the principal kroker."
+    budget_owner:
+      type: string
+      pattern: '^usr_'
+      description: "The budget owner, a member by her usr_ id - a MUST (FR-AUT-001); go-live requires she is a member of the project (FR-AUT-007)."
+    mode:
+      type: string
+      enum: [shadow, live]
+      x-open-enum: false
+      description: "Shadow - a run is recorded and nothing is posted, no decision opens, the route is not changed (AS-EXIT3-02); live - a run starts for real (AS-EXIT3-03). Shadow on create (FR-AUT-001); the DDL's own CHECK."
+    enabled:
+      type: boolean
+      description: "The switch (FR-AUT-005) - off stops new starts and keeps open items running; on by the DDL's own default."
+    etag:
+      type: string
+      x-kroker-content-class: D
+      description: "The automation's ETag - the update's and the enabled's If-Match take it; each of the two advances it."

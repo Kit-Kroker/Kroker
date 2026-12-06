@@ -1,0 +1,16 @@
+summary: "Tess takes the budget over from Olga; the card comes back with its ETag advanced"
+description: "Given the triage automation in shadow, when Tess patches the budget owner to herself under the ETag she just read, then the patch is applied and the ETag is advanced - the next write takes the new one (the lost-update guard)."
+value:
+  id: aut_issue_triage
+  name: "issues labelled kroker → triage picks the graph"
+  trigger:
+    kind: tracker
+    tracker: github
+  action:
+    kind: pipeline
+    pipeline: def_issue_triage
+  run_as: kroker
+  budget_owner: usr_tess
+  mode: shadow
+  enabled: true
+  etag: "\"issue-triage-8d2e6b0f4c7a9153\""

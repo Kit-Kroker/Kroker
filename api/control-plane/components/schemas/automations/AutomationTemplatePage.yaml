@@ -1,0 +1,13 @@
+# The page of GET /automation-templates - the four cards (v14 11), on the core's PageInfo.
+AutomationTemplatePage:
+  type: object
+  required: [items, page]
+  properties:
+    items:
+      type: array
+      description: "The page's template cards."
+      items:
+        $ref: AutomationTemplate.yaml#/AutomationTemplate
+    page:
+      $ref: ../core/core.yaml#/PageInfo
+      description: "The cursor (CONVENTIONS, lists) - next_cursor is null on the last page."

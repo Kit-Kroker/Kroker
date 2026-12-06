@@ -1,0 +1,7 @@
+summary: "A body against its rule"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "The trigger carries no kind, the action is neither a pipeline nor a single agent, or the run-as or the budget owner is not a member of the project; an automation needs all four (FR-AUT-001)."
+  code: validation_failed

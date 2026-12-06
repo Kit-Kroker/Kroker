@@ -1,0 +1,13 @@
+# The 409 of the three idempotent rows (create, go-live, run-now): the Idempotency-Key
+# replayed with another intent - the first write stands.
+Problem409IdempotencyMismatch:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          const: idempotency_mismatch

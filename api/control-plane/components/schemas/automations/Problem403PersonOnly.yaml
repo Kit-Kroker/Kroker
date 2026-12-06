@@ -1,0 +1,19 @@
+# The 403 of the go-live alone - the person decision (FR-AUT-007): not a person, in no
+# mapped role, a write under the session cookie without a valid CSRF token, or a token
+# without the scope - the four codes of the finished form.
+Problem403PersonOnly:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          enum:
+          - not_a_person
+          - not_in_mapped_role
+          - csrf_rejected
+          - scope_missing
+          x-open-enum: true

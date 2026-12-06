@@ -1,0 +1,8 @@
+summary: "Go-live refused, naming the missing binding"
+x-kroker-scenario: AS-AUT-02
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "Go-live is refused: the trigger's Sentry tracker has no binding to the project. Bind the connection, then try again (FR-AUT-007)."
+  code: validation_failed

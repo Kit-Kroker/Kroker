@@ -1,0 +1,29 @@
+summary: "The shadow automation's runs: one recorded from a labelled issue, nothing posted"
+description: "Given the shadow automation, when a labelled issue arrives, then a run is recorded with source set to the tracker and its external reference, and nothing is posted to the tracker, no decision opens and the route is not changed by the shadow automation (AS-EXIT3-02)."
+x-kroker-scenario: AS-EXIT3-02
+value:
+  items:
+  - id: run_01j9v7k2m3n4
+    project:
+      id: prj_fixture
+      name: Fixture
+    mode: chain
+    source: github
+    outcome: completed
+    external_reference: "kroker/kroker#412"
+    title: "issues labelled kroker → triage picks the graph"
+    where: []
+    graph_sha: null
+    graph_name: null
+    started_by:
+      id: kroker
+      kind: kroker
+    started_at: '2026-12-06T02:00:00Z'
+    ended_at: '2026-12-06T02:03:00Z'
+    elapsed_s: 180.0
+    cost_usd: 0.42
+    budget_usd: 5
+    needs_me: false
+    waiting_on: null
+    rerun_of: null
+  page: {next_cursor: null}
