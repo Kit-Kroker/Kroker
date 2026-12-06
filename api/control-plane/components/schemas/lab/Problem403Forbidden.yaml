@@ -1,0 +1,14 @@
+# The 403 of the GET alone - the role mapping's refusal (scope_missing): the caller's token lacks
+# the lab.rules.edit scope; the rules are owner-only, every other role denied (R-20) - the audit's
+# own form for a restricted read.
+Problem403Forbidden:
+  allOf:
+  - $ref: ../core/core.yaml#/Problem
+  - type: object
+    properties:
+      status:
+        type: integer
+        const: 403
+      code:
+        type: string
+        const: scope_missing

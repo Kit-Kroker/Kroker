@@ -1,0 +1,7 @@
+summary: "An agent session's publish of the rules is refused"
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "The publish is a person decision - the Owner's alone; no agent principal could have performed it."
+  code: not_a_person

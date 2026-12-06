@@ -1,0 +1,14 @@
+# The 404 of the four operations - no rules draft exists yet (the get and the patch, the
+# singleton's own absence; the publish - no draft to publish), or no experiment of that id (the
+# create).
+Problem404NotFound:
+  allOf:
+  - $ref: ../core/core.yaml#/Problem
+  - type: object
+    properties:
+      status:
+        type: integer
+        const: 404
+      code:
+        type: string
+        const: not_found

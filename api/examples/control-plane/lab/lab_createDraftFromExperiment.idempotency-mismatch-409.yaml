@@ -1,0 +1,7 @@
+summary: "The Idempotency-Key replayed with another intent"
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: "The Idempotency-Key was replayed with another intent; the draft was not created twice."
+  code: idempotency_mismatch

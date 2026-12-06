@@ -1,0 +1,7 @@
+summary: "The caller's token lacks the lab rules scope"
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "The caller's token lacks the lab.rules.edit scope this read needs; the rules are owner-only, every other role denied."
+  code: scope_missing

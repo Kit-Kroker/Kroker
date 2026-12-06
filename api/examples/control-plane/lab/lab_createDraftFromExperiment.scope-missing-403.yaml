@@ -1,0 +1,7 @@
+summary: "The caller's token lacks the pipeline edit scope"
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "The caller's token lacks the pipeline.edit scope this create needs."
+  code: scope_missing

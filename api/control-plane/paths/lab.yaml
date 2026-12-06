@@ -1,4 +1,325 @@
-# lab — path items are written in phase 5.
-/lab/rules/draft: {}
-/lab/rules/publish: {}
-/lab/experiments/{experiment_id}/draft: {}
+# lab — the rules and experiments plane (T058): the three items below hold the four operations of
+# the lab domain - the rules draft pair (the get and the patch, the agents' own draft pair's shape:
+# the ETag and the If-Match), the publish (the agents' and the factory's publish shape: the
+# Idempotency-Key, the 200 the entity, the 409 the replay), and the experiment → draft create
+# (CR-04). The rules are a versioned document, read-only to every agent role, edited by the Owner
+# through a draft (FR-LAB-013); only the hidden score decides what publishes (FR-LAB-008).
+/lab/rules/draft:
+  get:
+    operationId: lab_getRulesDraft
+    summary: Get the singleton rules draft with its ETag
+    description: >-
+      The Owner's working draft of the lab rules (FR-LAB-013) - the document every agent role
+      reads and none writes. Owner-only: the permission is lab.rules.edit, every other role
+      denied (R-20); a caller whose token lacks the scope is refused before the read, the
+      audit's own form for a restricted read.
+    tags:
+    - lab
+    x-kroker-permission: lab.rules.edit
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    responses:
+      '200':
+        description: The singleton rules draft with its ETag (FR-LAB-013); the ETag is the patch's If-Match.
+        headers:
+          ETag:
+            description: The draft's own ETag - the update's If-Match; an If-Match that is not this is 412.
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/lab/LabRulesDraft.yaml#/LabRulesDraft
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/lab/lab_getRulesDraft.ok.yaml
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/lab/lab_getRulesDraft.unauthenticated-401.yaml
+      '403':
+        description: Forbidden - the caller's token lacks the lab.rules.edit scope this read needs (scope_missing); the rules are owner-only, every other role denied (R-20).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem403Forbidden.yaml#/Problem403Forbidden
+            examples:
+              scope-missing-403:
+                $ref: ../../examples/control-plane/lab/lab_getRulesDraft.scope-missing-403.yaml
+      '404':
+        description: Not Found - no rules draft exists yet; the Owner opens one with the first patch (FR-LAB-013).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/lab/lab_getRulesDraft.not-found-404.yaml
+  patch:
+    operationId: lab_updateRulesDraft
+    summary: Replace the rules draft's text under If-Match
+    description: >-
+      The Owner's edit of the rules draft (FR-LAB-013) - person-only: an agent session's write
+      is refused (AS-BRN-05), the Owner edits through the draft. The document is atomic - one
+      text, no partial patch; a blank is 422. The draft's ETag advances with every write.
+    tags:
+    - lab
+    x-kroker-permission: lab.rules.edit
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    x-kroker-editable: true
+    parameters:
+    - name: If-Match
+      in: header
+      required: true
+      description: The ETag the GET returned; an If-Match that is not the draft's current one is 412 - refetch the draft and re-apply (FR-LAB-013).
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/lab/LabRulesDraftPatch.yaml#/LabRulesDraftPatch
+    responses:
+      '200':
+        description: The draft after the write, its ETag advanced (FR-LAB-013).
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/lab/LabRulesDraft.yaml#/LabRulesDraft
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/lab/lab_updateRulesDraft.ok.yaml
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/lab/lab_updateRulesDraft.unauthenticated-401.yaml
+      '403':
+        description: Forbidden - a person-only write; the four codes are an agent principal (not_a_person), a role not mapped to lab.rules.edit (not_in_mapped_role), a cookie write without a CSRF token (csrf_rejected), and a token without the scope (scope_missing).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/lab/lab_updateRulesDraft.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/lab/lab_updateRulesDraft.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/lab/lab_updateRulesDraft.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/lab/lab_updateRulesDraft.scope-missing-403.yaml
+      '404':
+        description: Not Found - no rules draft exists yet to patch; the Owner opens one with the first write (FR-LAB-013).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/lab/lab_updateRulesDraft.not-found-404.yaml
+      '412':
+        description: Precondition Failed - the If-Match ETag is not the draft's current one (stale_if_match); refetch the draft and re-apply (FR-LAB-013).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch
+            examples:
+              stale-if-match-412:
+                $ref: ../../examples/control-plane/lab/lab_updateRulesDraft.stale-if-match-412.yaml
+      '422':
+        description: Unprocessable Entity - the text is blank (validation_failed); the rules are one document, no partial patch (FR-LAB-013).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/lab/lab_updateRulesDraft.validation-failed-422.yaml
+/lab/rules/publish:
+  post:
+    operationId: lab_publishRules
+    summary: Publish the rules draft as the next version
+    description: >-
+      The person decision - the Owner publishes the draft as the next version of the rules
+      document (FR-LAB-013), the version's number unique in the state machine's own table;
+      read-only to every agent role from here.
+    tags:
+    - lab
+    x-kroker-permission: lab.rules.edit
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      description: The client's key for this publish; a key replayed with another intent is 409 (CONVENTIONS, writes).
+      schema:
+        type: string
+        x-kroker-content-class: D
+    responses:
+      '200':
+        description: The published version (FR-LAB-013) - the rules document read-only to every agent role from here.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/lab/LabRulesVersion.yaml#/LabRulesVersion
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/lab/lab_publishRules.ok.yaml
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/lab/lab_publishRules.unauthenticated-401.yaml
+      '403':
+        description: Forbidden - a person-only write; the four codes are an agent principal (not_a_person), a role not mapped to lab.rules.edit (not_in_mapped_role), a cookie write without a CSRF token (csrf_rejected), and a token without the scope (scope_missing).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/lab/lab_publishRules.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/lab/lab_publishRules.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/lab/lab_publishRules.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/lab/lab_publishRules.scope-missing-403.yaml
+      '404':
+        description: Not Found - no rules draft exists to publish (FR-LAB-013).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/lab/lab_publishRules.not-found-404.yaml
+      '409':
+        description: Conflict - the Idempotency-Key replayed with another intent (idempotency_mismatch; CONVENTIONS, writes).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch
+            examples:
+              idempotency-mismatch-409:
+                $ref: ../../examples/control-plane/lab/lab_publishRules.idempotency-mismatch-409.yaml
+/lab/experiments/{experiment_id}/draft:
+  post:
+    operationId: lab_createDraftFromExperiment
+    summary: Create a factory draft from a scored experiment
+    description: >-
+      The person's choice - "Publish as a new version (draft)" (AS-EXIT2-06): a scored
+      experiment whose hidden score beats the live version becomes a factory draft, published
+      through the same draft → publish path (AS-EXIT2-03); no agent principal could have
+      performed the step (FR-LAB-008). The permission is pipeline.edit, not lab.rules.edit -
+      the factory's own declared, standing (T054's ground), the agent-experiments
+      parenthetical the inventory's own note: the draft this create opens is a FACTORY draft
+      (a pipeline version's), not a lab entity; it goes through the change strip and the
+      prompt gate (FR-FAC-005).
+    tags:
+    - lab
+    x-kroker-permission: pipeline.edit
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    parameters:
+    - name: experiment_id
+      in: path
+      required: true
+      description: The experiment to publish - one scored, its hidden score beating the live version (FR-LAB-008).
+      schema:
+        type: string
+        pattern: ^exp_
+    - name: Idempotency-Key
+      in: header
+      required: true
+      description: The client's key for this create; a key replayed with another intent is 409 (CONVENTIONS, writes).
+      schema:
+        type: string
+        x-kroker-content-class: D
+    responses:
+      '200':
+        description: The factory's draft created from the experiment (AS-EXIT2-06) - PipelineDraft by reference, never retyped; it goes through the change strip and the prompt gate (FR-FAC-005).
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/factory/PipelineDraft.yaml#/PipelineDraft
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/lab/lab_createDraftFromExperiment.ok.yaml
+      '401':
+        description: Unauthenticated - no valid session cookie or token (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/lab/lab_createDraftFromExperiment.unauthenticated-401.yaml
+      '403':
+        description: Forbidden - a person-only write; the four codes are an agent principal (not_a_person), a role not mapped to pipeline.edit (not_in_mapped_role), a cookie write without a CSRF token (csrf_rejected), and a token without the scope (scope_missing).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/lab/lab_createDraftFromExperiment.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/lab/lab_createDraftFromExperiment.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/lab/lab_createDraftFromExperiment.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/lab/lab_createDraftFromExperiment.scope-missing-403.yaml
+      '404':
+        description: Not Found - no experiment of that id (FR-LAB-008).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/lab/lab_createDraftFromExperiment.not-found-404.yaml
+      '409':
+        description: Conflict - the Idempotency-Key replayed with another intent (idempotency_mismatch; CONVENTIONS, writes).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch
+            examples:
+              idempotency-mismatch-409:
+                $ref: ../../examples/control-plane/lab/lab_createDraftFromExperiment.idempotency-mismatch-409.yaml
+      '422':
+        description: Unprocessable Entity - the experiment is not scored, or its hidden score does not beat the live version (validation_failed); only the hidden score decides (FR-LAB-008).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/lab/lab_createDraftFromExperiment.validation-failed-422.yaml

@@ -1,0 +1,7 @@
+summary: "No rules draft exists to publish"
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: "No rules draft exists to publish; the Owner opens one with the first patch."
+  code: not_found

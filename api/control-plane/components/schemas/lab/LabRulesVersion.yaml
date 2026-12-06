@@ -1,0 +1,25 @@
+# The published rules version (FR-LAB-013): the version's number - an integer, unique in the state
+# machine's own table - the published rules' text, the Owner who published, when; read-only to
+# every agent role from here.
+LabRulesVersion:
+  type: object
+  required: [version, text, published_by, published_at]
+  properties:
+    version:
+      type: integer
+      minimum: 1
+      description: The version's number, unique in the state machine's own table.
+    text:
+      type: string
+      x-kroker-content-class: B
+      minLength: 1
+      description: The published rules document's markdown (class B).
+    published_by:
+      type: string
+      pattern: '^usr_'
+      x-kroker-content-class: D
+      description: The Owner who published the version - the person decision.
+    published_at:
+      type: string
+      format: date-time
+      description: When the version was published.

@@ -1,0 +1,7 @@
+summary: "The caller's role is not mapped to the pipeline edit"
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "The caller's role is not mapped to pipeline.edit, the permission this create takes - the draft it opens is a factory draft."
+  code: not_in_mapped_role

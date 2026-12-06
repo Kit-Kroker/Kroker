@@ -1,0 +1,17 @@
+summary: "The draft after the Owner's edit - rule 6 reworded, the ETag advanced"
+value:
+  text: |
+    # Lab rules
+
+    1. The hidden set never leaves the system zone - no case text reaches any agent, log or screen.
+    2. The gates run before any validation run; a refused gate ends the run, not the quota.
+    3. A flagged experiment is never a parent.
+    4. No self-review: an experiment's author never reviews, compares or audits it.
+    5. The reviewer and the auditor run on another model family than the author's.
+    6. Validation quota - 6 runs per experiment per day, the quota spending only after the gates pass; an over-quota run waits, it never errors.
+    7. Finalists - the best validation per island, at most 3 a day.
+    8. The DRI approves daily; only the hidden score publishes.
+  etag: '"rules-4d-7c2e9a4f6d8b1e53"'
+  updated_by: usr_owner
+  created_at: '2026-12-04T09:15:00Z'
+  updated_at: '2026-12-06T07:40:00Z'

@@ -1,0 +1,29 @@
+# The singleton rules draft (FR-LAB-013): the rules document's markdown, its ETag for the patch's
+# If-Match, the Owner who last wrote it, the timestamps. The document is atomic - one text, no
+# partial patch; it states the eight rules of v14 §17.4.
+LabRulesDraft:
+  type: object
+  required: [text, etag, updated_by, created_at, updated_at]
+  properties:
+    text:
+      type: string
+      x-kroker-content-class: B
+      minLength: 1
+      description: The rules document's markdown - the Owner's people-written free document (class B).
+    etag:
+      type: string
+      x-kroker-content-class: D
+      description: The draft's own ETag - the update's If-Match; an If-Match that is not this is 412.
+    updated_by:
+      type: string
+      pattern: '^usr_'
+      x-kroker-content-class: D
+      description: The Owner who last wrote the draft.
+    created_at:
+      type: string
+      format: date-time
+      description: When the draft was opened.
+    updated_at:
+      type: string
+      format: date-time
+      description: When the draft was last written; it advances with every patch.

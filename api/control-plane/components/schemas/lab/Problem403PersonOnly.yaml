@@ -1,0 +1,19 @@
+# The 403 of the three person-only writes (the patch, the publish, the create): the four codes -
+# an agent principal (not_a_person), a role not mapped (not_in_mapped_role), a cookie write
+# without a CSRF token (csrf_rejected), a token without the scope (scope_missing).
+Problem403PersonOnly:
+  allOf:
+  - $ref: ../core/core.yaml#/Problem
+  - type: object
+    properties:
+      status:
+        type: integer
+        const: 403
+      code:
+        type: string
+        enum:
+        - not_a_person
+        - not_in_mapped_role
+        - csrf_rejected
+        - scope_missing
+        x-open-enum: true

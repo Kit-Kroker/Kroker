@@ -1,0 +1,7 @@
+summary: "An agent session's publish of an experiment is refused"
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "The choice is a person's - 'Publish as a new version (draft)'; no agent principal could have performed the step."
+  code: not_a_person

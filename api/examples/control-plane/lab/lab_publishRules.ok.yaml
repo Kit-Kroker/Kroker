@@ -1,0 +1,16 @@
+summary: "The published v3 - the eight rules as the tab reads them, read-only from here"
+value:
+  version: 3
+  text: |
+    # Lab rules
+
+    1. The hidden set never leaves the system zone - no case text reaches any agent, log or screen.
+    2. The gates run before any validation run; a refused gate ends the run, not the quota.
+    3. A flagged experiment is never a parent.
+    4. No self-review: an experiment's author never reviews, compares or audits it.
+    5. The reviewer and the auditor run on another model family than the author's.
+    6. Validation quota - 6 runs per experiment per day; the quota spends only after the gates pass.
+    7. Finalists - the best validation per island, at most 3 a day.
+    8. The DRI approves daily; only the hidden score publishes.
+  published_by: usr_owner
+  published_at: '2026-12-02T10:00:00Z'

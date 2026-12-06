@@ -1,0 +1,7 @@
+summary: "A blank rules text"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "The text is blank; the rules are one document, no partial patch."
+  code: validation_failed

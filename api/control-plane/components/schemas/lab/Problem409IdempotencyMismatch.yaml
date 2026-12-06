@@ -1,0 +1,13 @@
+# The 409 of the two I rows (the publish, the create) - the Idempotency-Key replayed with another
+# intent (CONVENTIONS, writes).
+Problem409IdempotencyMismatch:
+  allOf:
+  - $ref: ../core/core.yaml#/Problem
+  - type: object
+    properties:
+      status:
+        type: integer
+        const: 409
+      code:
+        type: string
+        const: idempotency_mismatch

@@ -1,0 +1,14 @@
+# The 422 of the patch and the create - a blank text (the patch; the document is atomic, no
+# partial patch), or an experiment not scored, or one whose hidden score does not beat the live
+# version (the create - FR-LAB-008's own premise, the hidden score the only decider).
+Problem422ValidationFailed:
+  allOf:
+  - $ref: ../core/core.yaml#/Problem
+  - type: object
+    properties:
+      status:
+        type: integer
+        const: 422
+      code:
+        type: string
+        const: validation_failed

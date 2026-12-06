@@ -1,0 +1,13 @@
+# The patch of the rules draft (FR-LAB-013): the text alone - the document is atomic, no partial
+# patch; the rules are one document, v14 §17.4's own eight rules the FR's word. A blank is 422.
+LabRulesDraftPatch:
+  type: object
+  required: [text]
+  additionalProperties: false
+  properties:
+    text:
+      type: string
+      x-kroker-content-class: B
+      minLength: 1
+      pattern: '\S'
+      description: The whole rules document's markdown, replacing the draft's text; a blank is 422.

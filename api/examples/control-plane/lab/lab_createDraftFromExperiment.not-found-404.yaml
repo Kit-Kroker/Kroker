@@ -1,0 +1,7 @@
+summary: "No experiment of that id"
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: "No experiment of that id exists."
+  code: not_found

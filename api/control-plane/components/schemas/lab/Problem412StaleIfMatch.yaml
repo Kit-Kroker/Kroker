@@ -1,0 +1,14 @@
+# The 412 of the ONE E row (the patch) - the If-Match ETag is not the draft's current one; the
+# client refetches the draft and re-applies (FR-LAB-013's own draft path; the 384 ruling's landed
+# form).
+Problem412StaleIfMatch:
+  allOf:
+  - $ref: ../core/core.yaml#/Problem
+  - type: object
+    properties:
+      status:
+        type: integer
+        const: 412
+      code:
+        type: string
+        const: stale_if_match

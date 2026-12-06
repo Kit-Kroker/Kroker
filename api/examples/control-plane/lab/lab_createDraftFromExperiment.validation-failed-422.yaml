@@ -1,0 +1,7 @@
+summary: "The experiment's hidden score does not beat the live version"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "The experiment is not scored, or its hidden score does not beat the live version; only the hidden score decides."
+  code: validation_failed

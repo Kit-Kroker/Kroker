@@ -1,0 +1,9 @@
+summary: "An agent session's write of the rules is refused"
+description: "Given the Lab rules space, when any agent session tries to write it, then it is refused; the Owner edits it through a draft (AS-BRN-05 - the same operation's ok is that draft path)."
+x-kroker-scenario: AS-BRN-05
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "The Lab rules space is read-only to every agent role; the Owner edits it through a draft."
+  code: not_a_person

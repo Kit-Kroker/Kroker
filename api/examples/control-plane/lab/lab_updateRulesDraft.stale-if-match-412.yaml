@@ -1,0 +1,7 @@
+summary: "The If-Match ETag is not the draft's current one"
+value:
+  type: 'about:blank'
+  title: Precondition Failed
+  status: 412
+  detail: "The If-Match ETag is not the draft's current one; refetch the draft and re-apply."
+  code: stale_if_match
