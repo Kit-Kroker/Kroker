@@ -1,0 +1,22 @@
+# A routing entry (FR-CON-012): the DDL's own row (control.sql 302-312) - a role's model
+# and the source it comes through, with an optional fallback.
+RoutingEntry:
+  type: object
+  required: [role, model, source]
+  properties:
+    role:
+      description: "The role routed - the role's id."
+      type: string
+      x-kroker-content-class: D
+    model:
+      description: "The model the role runs on."
+      type: string
+      x-kroker-content-class: D
+    source:
+      description: "The model source the model comes through, by its id."
+      type: string
+      x-kroker-content-class: D
+    fallback:
+      description: "The fallback model, when the first is unavailable."
+      type: string
+      x-kroker-content-class: D

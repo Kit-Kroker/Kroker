@@ -1,0 +1,17 @@
+summary: "Olga narrows the scopes under the ETag she just read; the card comes back advanced"
+description: "Given the GitHub connection, when Olga patches the scopes to repo and read:org under the ETag she just read, then the patch is applied and the ETag is advanced - the next write takes the new one (the lost-update guard). The kind, the host and the reference are not hers to patch: a change of them is a new connection."
+value:
+  id: "con_github"
+  kind: github
+  scopes:
+    - repo
+    - "read:org"
+  egress_host: api.github.com
+  secret_ref: "vault:secret/data/connections/con_github#token"
+  status: connected
+  detail: Token valid; last sync two minutes ago.
+  connected_by: "usr_olga"
+  projects:
+    - id: "prj_billing"
+      name: Billing
+  etag: "\"github-c4a8e1d5b9f20736\""

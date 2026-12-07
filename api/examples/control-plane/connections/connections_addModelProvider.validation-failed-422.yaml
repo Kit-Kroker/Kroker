@@ -1,0 +1,7 @@
+summary: "A body against its rule"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "A reference-less body for a kind needing one, or a reference on the IAM kind, which stores no secret (FR-CON-011)."
+  code: validation_failed

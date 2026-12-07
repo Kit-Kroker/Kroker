@@ -1,0 +1,7 @@
+summary: "A key replayed with another intent"
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: "The Idempotency-Key was replayed with another intent; the first write stands - the connection created first is the one that stands."
+  code: idempotency_mismatch

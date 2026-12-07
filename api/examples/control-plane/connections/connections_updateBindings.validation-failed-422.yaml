@@ -1,0 +1,7 @@
+summary: "A body against its rule"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "A binding names no connection of the company, or carries no resource (FR-CON-004)."
+  code: validation_failed

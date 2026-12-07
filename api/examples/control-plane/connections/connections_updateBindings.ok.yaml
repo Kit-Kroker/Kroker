@@ -1,0 +1,15 @@
+summary: "Tess binds two repositories and a Slack channel to Billing; they show under Connected resources"
+description: "Given Tess, a tech lead, when she binds two repositories and a Slack channel to Billing, then the set is replaced whole and they show under Connected resources (AS-CON-02, FR-CON-004) - owners connect, leads bind (FR-CON-001). The ETag is advanced."
+x-kroker-scenario: AS-CON-02
+value:
+  items:
+    - connection: "con_github"
+      kind: github
+      resource: kroker/kroker
+    - connection: "con_github"
+      kind: github
+      resource: kroker/docs
+    - connection: "con_slack"
+      kind: slack
+      resource: C07TQ4B3K2M
+  etag: "\"bindings-8d2e6b0f4c7a9153\""

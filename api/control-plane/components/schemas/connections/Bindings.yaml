@@ -1,0 +1,15 @@
+# The get's 200 and the put's (FR-CON-004): the project's bindings as one whole set, with
+# the ETag the put's If-Match takes.
+Bindings:
+  type: object
+  required: [items, etag]
+  properties:
+    items:
+      description: "The project's bindings - the set as a whole."
+      type: array
+      items:
+        $ref: 'Binding.yaml#/Binding'
+    etag:
+      description: "The bindings' ETag - the put's If-Match takes it; the put advances it."
+      type: string
+      x-kroker-content-class: D

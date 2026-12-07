@@ -1,0 +1,35 @@
+summary: "Olga raises the company cap for December; the caps are set and the ETag advanced"
+description: "Given the budgets as the GET answered them, when Olga puts the rows with a new company cap under that ETag, then the caps are set, used stays the server's own measure - no put body carries it - and the ETag is advanced (FR-CON-013)."
+value:
+  items:
+    - scope: company
+      month: 2026-12
+      cap:
+        amount: 6000
+        currency: USD
+      used:
+        amount: 1873.4
+        currency: USD
+    - scope: project
+      project:
+        id: "prj_billing"
+        name: Billing
+      month: 2026-12
+      cap:
+        amount: 800
+        currency: USD
+      used:
+        amount: 412.75
+        currency: USD
+    - scope: project
+      project:
+        id: "prj_fixture"
+        name: Fixture
+      month: 2026-12
+      cap:
+        amount: 400
+        currency: USD
+      used:
+        amount: 96.2
+        currency: USD
+  etag: "\"budgets-4d6f8a0b2c4e6d8f\""

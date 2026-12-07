@@ -1,0 +1,48 @@
+# A model source (FR-CON-010, FR-CON-011): the DDL's own row (control.sql 291-299) and the
+# FR's own words - the reference and its metadata, never a value. The id is an opaque
+# class-D string: the conventions name no prefix for it (F-T60-5). set_by, set_at and
+# projects are the FR's metadata, which no column holds (F-T60-4, defaulted).
+ModelSource:
+  type: object
+  required: [id, kind, models, spend_30d, set_by, set_at, projects]
+  properties:
+    id:
+      description: "The model source's id - an opaque string; the conventions name no prefix for it (F-T60-5)."
+      type: string
+      x-kroker-content-class: D
+    kind:
+      description: "The source's kind - the four FR-CON-010 names; the IAM role stores no secret."
+      type: string
+      enum: [api_key, coding_plan, cloud_iam_role, company_gateway]
+      x-open-enum: false
+    masked_credential:
+      description: "The masked credential - what the card shows once the value is stored in the data plane (FR-CON-010, FR-CON-011)."
+      type: string
+      x-kroker-content-class: D
+    models:
+      description: "The models the source serves."
+      type: array
+      items:
+        type: string
+        x-kroker-content-class: D
+    data_terms:
+      description: "The source's data terms, in the provider's own words."
+      type: string
+      x-kroker-content-class: D
+    spend_30d:
+      description: "The source's spend over the last thirty days (FR-CON-010)."
+      $ref: '../core/core.yaml#/Money'
+    set_by:
+      description: "Who set it - a member by her usr_ id (FR-CON-011's metadata)."
+      type: string
+      pattern: '^usr_'
+      x-kroker-content-class: D
+    set_at:
+      description: "When it was set (FR-CON-011's metadata)."
+      type: string
+      format: date-time
+    projects:
+      description: "The projects binding it - the routing's rows the ground (FR-CON-011)."
+      type: array
+      items:
+        $ref: '../core/core.yaml#/ProjectRef'

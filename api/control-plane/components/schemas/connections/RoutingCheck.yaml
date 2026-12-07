@@ -1,0 +1,38 @@
+# The ADR-6 check's result (FR-CON-012): whether the routing stands, and each finding with
+# its one-click fix. The DDL checks ADR-6 at write, not by a constraint (control.sql 301).
+RoutingCheck:
+  type: object
+  required: [ok, findings]
+  properties:
+    ok:
+      description: "Whether the routing stands the ADR-6 check - true when no finding holds (FR-CON-012)."
+      type: boolean
+    findings:
+      description: "The check's findings - empty when ok is true."
+      type: array
+      items:
+        type: object
+        required: [role, detail, fix]
+        additionalProperties: false
+        properties:
+          role:
+            description: "The role whose choice is blocked."
+            type: string
+            x-kroker-content-class: D
+          detail:
+            description: "The blocked choice's own word - why it is refused."
+            type: string
+            x-kroker-content-class: D
+          fix:
+            description: "The one-click fix - the model and the source the role switches to."
+            type: object
+            required: [model, source]
+            properties:
+              model:
+                description: "The model the role switches to."
+                type: string
+                x-kroker-content-class: D
+              source:
+                description: "The source that model comes through, by its id."
+                type: string
+                x-kroker-content-class: D

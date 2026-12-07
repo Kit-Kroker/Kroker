@@ -1,0 +1,14 @@
+# The body of PATCH /connections/{connection_id}: the scopes alone, optional - an empty
+# patch is 422. The kind, the host and the secret reference are not patchable: a change
+# of them is a new connection.
+ConnectionPatch:
+  type: object
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    scopes:
+      description: "The scopes the connection holds - the review shows them before the connect takes effect (FR-CON-003)."
+      type: array
+      items:
+        type: string
+        x-kroker-content-class: D

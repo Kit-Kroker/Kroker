@@ -1,0 +1,7 @@
+summary: "No valid session cookie or token"
+value:
+  type: 'about:blank'
+  title: Unauthenticated
+  status: 401
+  detail: "Listing the model sources needs a valid session cookie or a personal access token (FR-ID-004)."
+  code: unauthenticated

@@ -1,0 +1,13 @@
+# The body of PUT /models/routing: the whole set of entries (FR-CON-012). The ADR-6 check
+# re-runs at write - a reviewer model of the dev's own family is 422, the detail naming
+# the fix.
+RoutingPut:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The whole set of routing entries to hold."
+      type: array
+      items:
+        $ref: 'RoutingEntry.yaml#/RoutingEntry'

@@ -1,0 +1,55 @@
+# A connection (FR-CON-001, FR-CON-002): the DDL's own mirror (control.sql 254-265) - an
+# integration connected at the company level by an owner. The kind is a slug, no set
+# enumerated (F-T60-5); the secret is a REFERENCE alone, never a value (FR-CON-011); the
+# status is one of FR-CON-002's three; the ETag the ground of the update's If-Match.
+Connection:
+  type: object
+  required: [id, kind, scopes, egress_host, secret_ref, status, detail, connected_by, projects, etag]
+  properties:
+    id:
+      description: "The connection's id (CONVENTIONS, ids) - the conventions' own prefix."
+      type: string
+      pattern: '^con_'
+      x-kroker-content-class: D
+    kind:
+      description: "The integration's kind - a slug (github, slack, sentry among them); the set is never enumerated here (F-T60-5)."
+      type: string
+      pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+      x-kroker-content-class: D
+    scopes:
+      description: "The scopes the connection holds - the review shows them before the connect takes effect (FR-CON-003)."
+      type: array
+      items:
+        type: string
+        x-kroker-content-class: D
+    egress_host:
+      description: "The host the integration adds to the egress allow-list - the review shows it (FR-CON-003)."
+      type: string
+      x-kroker-content-class: D
+    secret_ref:
+      description: "The secret's REFERENCE alone, never a value: the value lives in the data plane (FR-CON-011)."
+      type: string
+      x-kroker-content-class: D
+    status:
+      description: "The card's status - one of FR-CON-002's three: connected, needs attention, not connected."
+      type: string
+      enum: [connected, needs_attention, not_connected]
+      x-open-enum: false
+    detail:
+      description: "The server's own words on the status - the card's detail (FR-CON-002)."
+      type: string
+      x-kroker-content-class: D
+    connected_by:
+      description: "Who connected it - a member by her usr_ id (FR-CON-002); owners connect (FR-CON-001)."
+      type: string
+      pattern: '^usr_'
+      x-kroker-content-class: D
+    projects:
+      description: "The projects using it - one per project holding a binding to it (FR-CON-002)."
+      type: array
+      items:
+        $ref: '../core/core.yaml#/ProjectRef'
+    etag:
+      description: "The connection's ETag - the update's If-Match takes it; the update advances it."
+      type: string
+      x-kroker-content-class: D

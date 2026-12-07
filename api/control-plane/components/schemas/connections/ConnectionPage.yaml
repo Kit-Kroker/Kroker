@@ -1,0 +1,14 @@
+# The page of GET /connections - the company's connections as cards: status, detail, who
+# connected it, the projects using it (FR-CON-002), on the core's PageInfo.
+ConnectionPage:
+  type: object
+  required: [items, page]
+  properties:
+    items:
+      description: "The page's connections."
+      type: array
+      items:
+        $ref: 'Connection.yaml#/Connection'
+    page:
+      description: "The cursor (CONVENTIONS, lists) - next_cursor is null on the last page."
+      $ref: '../core/core.yaml#/PageInfo'

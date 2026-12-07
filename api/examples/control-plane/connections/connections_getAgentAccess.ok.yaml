@@ -1,0 +1,14 @@
+summary: "Billing's access matrix: builder write on GitHub, reviewer comment, with the ETag"
+description: "The project's matrix - agent role by tool (FR-CON-005). The ETag of this answer is the one the put takes in If-Match."
+value:
+  items:
+    - agent_role: builder
+      tool: github
+      level: write
+    - agent_role: reviewer
+      tool: github
+      level: comment
+    - agent_role: builder
+      tool: slack
+      level: none
+  etag: "\"access-e5f1a3c7b9d2f4a6\""

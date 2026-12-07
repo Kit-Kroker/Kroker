@@ -1,0 +1,35 @@
+summary: "Budgets for December: the company's row and each project's, used and cap"
+description: "Budgets show the company and each project, used / cap, for the month (FR-CON-013): the company's row names no project, a project's row names its own. The used is the server's own measure; the cap is the one the put set. The ETag of this answer is the one the put takes in If-Match."
+value:
+  items:
+    - scope: company
+      month: 2026-12
+      cap:
+        amount: 5000
+        currency: USD
+      used:
+        amount: 1873.4
+        currency: USD
+    - scope: project
+      project:
+        id: "prj_billing"
+        name: Billing
+      month: 2026-12
+      cap:
+        amount: 800
+        currency: USD
+      used:
+        amount: 412.75
+        currency: USD
+    - scope: project
+      project:
+        id: "prj_fixture"
+        name: Fixture
+      month: 2026-12
+      cap:
+        amount: 400
+        currency: USD
+      used:
+        amount: 96.2
+        currency: USD
+  etag: "\"budgets-9b2d4f6a8c0e2b4d\""

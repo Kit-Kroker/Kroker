@@ -1,0 +1,7 @@
+summary: "A stale write on the budgets"
+value:
+  type: 'about:blank'
+  title: Precondition Failed
+  status: 412
+  detail: "The If-Match ETag is not the budgets's current one - it changed since the client read it; refetch the budgets and apply the change again."
+  code: stale_if_match

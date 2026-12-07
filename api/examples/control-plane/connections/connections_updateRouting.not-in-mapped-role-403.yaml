@@ -1,0 +1,7 @@
+summary: "A caller in no role the permission is mapped to"
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "The caller holds none of the roles access.edit is granted to."
+  code: not_in_mapped_role

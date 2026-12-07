@@ -1,0 +1,7 @@
+summary: "No connection of that id"
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: "No connection has that id; nothing was changed."
+  code: not_found

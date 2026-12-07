@@ -1,0 +1,7 @@
+summary: "A cookie write without a CSRF token"
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "Replacing the bindings under the session cookie carried no valid CSRF token (X-CSRF-Token); the pat bearer scheme needs none (CR-20, FR-ID-001)."
+  code: csrf_rejected

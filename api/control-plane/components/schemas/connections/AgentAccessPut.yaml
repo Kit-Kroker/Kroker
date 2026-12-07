@@ -1,0 +1,12 @@
+# The body of PUT /projects/{project_id}/agent-access: the whole matrix (FR-CON-005). A
+# payment provider is granted test alone - anything else is 422.
+AgentAccessPut:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The whole matrix to hold."
+      type: array
+      items:
+        $ref: 'AccessGrant.yaml#/AccessGrant'

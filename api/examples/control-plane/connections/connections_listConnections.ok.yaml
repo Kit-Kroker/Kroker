@@ -1,0 +1,47 @@
+summary: "The company's connections: GitHub connected, Slack needing attention, Sentry not yet"
+description: "The company's connections as cards (FR-CON-002): GitHub - connected, used by Billing; Slack - needs attention, its token expired; Sentry - not connected, its review still standing. Each card shows its status, detail, who connected it and the projects using it."
+value:
+  items:
+    - id: "con_github"
+      kind: github
+      scopes:
+        - repo
+        - "read:org"
+        - "admin:repo_hook"
+      egress_host: api.github.com
+      secret_ref: "vault:secret/data/connections/con_github#token"
+      status: connected
+      detail: Token valid; last sync two minutes ago.
+      connected_by: "usr_olga"
+      projects:
+        - id: "prj_billing"
+          name: Billing
+      etag: "\"github-5a1e7c3b9d2f4a68\""
+    - id: "con_slack"
+      kind: slack
+      scopes:
+        - "chat:write"
+        - "channels:read"
+      egress_host: slack.com
+      secret_ref: "vault:secret/data/connections/con_slack#token"
+      status: "needs_attention"
+      detail: Token expired - Fix to re-authenticate.
+      connected_by: "usr_olga"
+      projects:
+        - id: "prj_billing"
+          name: Billing
+      etag: "\"slack-1a2b3c4d5e6f7a8b\""
+    - id: "con_sentry"
+      kind: sentry
+      scopes:
+        - "project:read"
+        - "event:write"
+      egress_host: sentry.io
+      secret_ref: "vault:secret/data/connections/con_sentry#token"
+      status: "not_connected"
+      detail: "The review stands: Connect to finish."
+      connected_by: "usr_olga"
+      projects: []
+      etag: "\"sentry-0f9e8d7c6b5a4f3e\""
+  page:
+    next_cursor: null

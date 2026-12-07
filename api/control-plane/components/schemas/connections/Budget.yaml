@@ -1,0 +1,26 @@
+# A budget row (FR-CON-013): the DDL's own row (control.sql 316-325) - the company's or
+# one project's, for a month. The used is the server's own measure: no put body carries it.
+Budget:
+  type: object
+  required: [scope, month, cap, used]
+  properties:
+    scope:
+      description: "The row's scope - the company's or one project's (the DDL's own CHECK)."
+      type: string
+      enum: [company, project]
+      x-open-enum: false
+    project:
+      description: "The project of a project-scoped row; required then, and absent on the company's own row (the DDL's own CHECK)."
+      $ref: '../core/core.yaml#/ProjectRef'
+    month:
+      description: "The month the budget holds for, as YYYY-MM."
+      type: string
+      pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+      x-kroker-content-class: D
+    cap:
+      description: "The cap for the month (FR-CON-013)."
+      $ref: '../core/core.yaml#/Money'
+    used:
+      description: "The used for the month - the server's own measure, read-only: no put body carries it (FR-CON-013)."
+      $ref: '../core/core.yaml#/Money'
+      readOnly: true

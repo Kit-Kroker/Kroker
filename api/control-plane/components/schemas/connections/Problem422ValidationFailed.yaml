@@ -1,0 +1,14 @@
+# The 422 of the create, the update, the provider add, the bindings' put, the access'
+# put and the budgets' put - a body against its rule - and of the routing's own: a
+# reviewer model of the dev's own family, the detail naming the fix (ADR-6, AS-FAC-10).
+Problem422ValidationFailed:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 422
+        code:
+          type: string
+          const: validation_failed

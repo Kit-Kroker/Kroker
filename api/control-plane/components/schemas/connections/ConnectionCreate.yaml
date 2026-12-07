@@ -1,0 +1,19 @@
+# The body of POST /connections: the kind and the scopes, both required (FR-CON-003). The
+# body holds NO secret and NO reference - the value never crosses the control plane; the
+# consent stores it in the data plane (FR-CON-011).
+ConnectionCreate:
+  type: object
+  required: [kind, scopes]
+  additionalProperties: false
+  properties:
+    kind:
+      description: "The integration's kind - a slug (github, slack, sentry among them); the set is never enumerated here (F-T60-5)."
+      type: string
+      pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+      x-kroker-content-class: D
+    scopes:
+      description: "The scopes the connection holds - the review shows them before the connect takes effect (FR-CON-003)."
+      type: array
+      items:
+        type: string
+        x-kroker-content-class: D

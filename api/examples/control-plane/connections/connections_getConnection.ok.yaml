@@ -1,0 +1,18 @@
+summary: "The GitHub connection as the GET answers it, with its ETag"
+description: "The connection by its id - the card after Connect took effect: its status, detail, who connected it and the projects using it (FR-CON-002). The ETag of this answer is the one the next write carries in If-Match."
+value:
+  id: "con_github"
+  kind: github
+  scopes:
+    - repo
+    - "read:org"
+    - "admin:repo_hook"
+  egress_host: api.github.com
+  secret_ref: "vault:secret/data/connections/con_github#token"
+  status: connected
+  detail: Token valid; last sync two minutes ago.
+  connected_by: "usr_olga"
+  projects:
+    - id: "prj_billing"
+      name: Billing
+  etag: "\"github-5a1e7c3b9d2f4a68\""

@@ -1,0 +1,7 @@
+summary: "A body against its rule"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "A row against the DDL's CHECKs: a project row without its project, a company row with one, or a month not shaped YYYY-MM (FR-CON-013)."
+  code: validation_failed

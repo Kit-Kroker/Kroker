@@ -1,0 +1,12 @@
+# The body of PUT /projects/{project_id}/bindings: the whole set (FR-CON-004). An empty
+# array admits nothing bound - the card's own word.
+BindingsPut:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The whole set of bindings to hold; empty binds nothing."
+      type: array
+      items:
+        $ref: 'Binding.yaml#/Binding'

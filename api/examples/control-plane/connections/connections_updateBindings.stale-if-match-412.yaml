@@ -1,0 +1,7 @@
+summary: "A stale write on the bindings"
+value:
+  type: 'about:blank'
+  title: Precondition Failed
+  status: 412
+  detail: "The If-Match ETag is not the bindings's current one - it changed since the client read it; refetch the bindings and apply the change again."
+  code: stale_if_match

@@ -1,0 +1,15 @@
+# The get's 200 and the put's (FR-CON-013): the company's and each project's rows, used
+# and cap, with the ETag the put's If-Match takes.
+Budgets:
+  type: object
+  required: [items, etag]
+  properties:
+    items:
+      description: "The company's row and each project's, for the month."
+      type: array
+      items:
+        $ref: 'Budget.yaml#/Budget'
+    etag:
+      description: "The budgets' ETag - the put's If-Match takes it; the put advances it."
+      type: string
+      x-kroker-content-class: D

@@ -1,9 +1,968 @@
-# connections — path items are written in phase 5.
-/connections: {}
-/connections/{connection_id}: {}
-/projects/{project_id}/bindings: {}
-/projects/{project_id}/agent-access: {}
-/models: {}
-/models/providers: {}
-/models/routing: {}
-/budgets: {}
+# connections — the connections plane: what the company connects and who may use it
+# (FR-CON-001…013). The fifteen operations on the eight path items the root $refs (D2); the
+# connection_id and project_id path parameters $ref the entities' ids and /models/routing takes
+# its project as a REQUIRED query parameter (F-T60-6); the entity's id is never retyped (F-T50-1).
+/connections:
+  get:
+    operationId: connections_listConnections
+    summary: "List the integration cards: status, detail, who connected it, the projects using it"
+    tags:
+    - connections
+    x-kroker-permission: project.read
+    description: "The Integrations cards (FR-CON-002): each connection with its status - Connected, Needs attention or Not connected - its detail, who connected it and the projects using it, on the core's PageInfo. A broad read: the reads of this plane carry no 403 and no capability gate."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    responses:
+      '200':
+        description: "The page of connection cards - status, detail, connected_by, the projects using each and its ETag (FR-CON-002)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/connections/ConnectionPage.yaml#/ConnectionPage
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/connections/connections_listConnections.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/connections/connections_listConnections.unauthenticated-401.yaml
+  post:
+    operationId: connections_createConnection
+    summary: Connect an integration; the answer is the review, before it takes effect
+    tags:
+    - connections
+    x-kroker-permission: connection.manage
+    description: "Starts a connect from a kind and its scopes (FR-CON-003): the body carries no secret and no reference - the value never crosses the control plane (FR-CON-011). The 201 is the review - the scopes, the egress host it adds and the audit entry that will be written - and the connection takes effect when the person completes the consent the review shows. The Idempotency-Key makes the create replay-safe."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    x-kroker-starts-work: true
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      description: "A key the client picks for this write; replayed with another intent, 409."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/connections/ConnectionCreate.yaml#/ConnectionCreate
+    responses:
+      '201':
+        description: "The review - the scopes, the egress host it adds and the audit entry; the status not_connected until the connect takes effect (FR-CON-003)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/connections/ConnectionReview.yaml#/ConnectionReview
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/connections/connections_createConnection.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/connections/connections_createConnection.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - the caller is not a person, is in no role the permission is mapped to, wrote under the session cookie without a valid CSRF token, or holds a token without the scope: the person decision's four codes."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/connections/connections_createConnection.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/connections/connections_createConnection.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/connections/connections_createConnection.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/connections/connections_createConnection.scope-missing-403.yaml
+      '409':
+        description: "Conflict - the Idempotency-Key was replayed with another intent; the first write stands."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch
+            examples:
+              idempotency-mismatch-409:
+                $ref: ../../examples/control-plane/connections/connections_createConnection.idempotency-mismatch-409.yaml
+      '422':
+        description: "Unprocessable - the body is invalid: a kind against its slug rule, or a scope of no string shape."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/connections/connections_createConnection.validation-failed-422.yaml
+/connections/{connection_id}:
+  get:
+    operationId: connections_getConnection
+    summary: Get a connection card with its ETag
+    tags:
+    - connections
+    x-kroker-permission: project.read
+    description: "One connection of the company's - its kind, scopes, egress host, the secret's reference (never its value), status, detail, who connected it, the projects using it and its ETag. The ETag header carries the value the update takes in If-Match: read it here before the write."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: connection_id
+      in: path
+      required: true
+      description: "The connection, by reference to the Connection's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/connections/Connection.yaml#/Connection/properties/id
+    responses:
+      '200':
+        description: "The connection; its ETag in the ETag header."
+        headers:
+          ETag:
+            description: "The entity's ETag - the value the guarded write's If-Match takes; a stale one is 412."
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/connections/Connection.yaml#/Connection
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/connections/connections_getConnection.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/connections/connections_getConnection.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no connection of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/connections/connections_getConnection.not-found-404.yaml
+  patch:
+    operationId: connections_updateConnection
+    summary: Update a connection's scopes under If-Match
+    tags:
+    - connections
+    x-kroker-permission: connection.manage
+    description: "Applies a patch to the scopes alone - the kind, the host and the secret reference are not patchable; a change of them is a new connection. An empty patch is 422. If-Match carries the ETag the GET answered: a stale one is refused with 412, the lost-update guard."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    x-kroker-editable: true
+    parameters:
+    - name: connection_id
+      in: path
+      required: true
+      description: "The connection, by reference to the Connection's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/connections/Connection.yaml#/Connection/properties/id
+    - name: If-Match
+      in: header
+      required: true
+      description: "The ETag the entity's GET answered; a stale one is refused with 412."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/connections/ConnectionPatch.yaml#/ConnectionPatch
+    responses:
+      '200':
+        description: "The connection with the patch applied; its ETag advanced - the next write takes this one."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/connections/Connection.yaml#/Connection
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/connections/connections_updateConnection.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/connections/connections_updateConnection.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - the caller is not a person, is in no role the permission is mapped to, wrote under the session cookie without a valid CSRF token, or holds a token without the scope: the person decision's four codes."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/connections/connections_updateConnection.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/connections/connections_updateConnection.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/connections/connections_updateConnection.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/connections/connections_updateConnection.scope-missing-403.yaml
+      '404':
+        description: "Not found - no connection of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/connections/connections_updateConnection.not-found-404.yaml
+      '412':
+        description: "Precondition failed - the If-Match ETag is not the entity's current one; refetch the entity."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch
+            examples:
+              stale-if-match-412:
+                $ref: ../../examples/control-plane/connections/connections_updateConnection.stale-if-match-412.yaml
+      '422':
+        description: "Unprocessable - an empty patch object; scopes is the editable field - send at least one."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/connections/connections_updateConnection.validation-failed-422.yaml
+  delete:
+    operationId: connections_deleteConnection
+    summary: Delete a connection
+    tags:
+    - connections
+    x-kroker-permission: connection.manage
+    description: "Deletes the connection of that id; no content is returned. The control plane's seventh DELETE."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    parameters:
+    - name: connection_id
+      in: path
+      required: true
+      description: "The connection, by reference to the Connection's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/connections/Connection.yaml#/Connection/properties/id
+    responses:
+      '204':
+        description: "The connection is deleted; no content."
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/connections/connections_deleteConnection.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - the caller is not a person, is in no role the permission is mapped to, wrote under the session cookie without a valid CSRF token, or holds a token without the scope: the person decision's four codes."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/connections/connections_deleteConnection.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/connections/connections_deleteConnection.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/connections/connections_deleteConnection.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/connections/connections_deleteConnection.scope-missing-403.yaml
+      '404':
+        description: "Not found - no connection of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/connections/connections_deleteConnection.not-found-404.yaml
+/projects/{project_id}/bindings:
+  get:
+    operationId: connections_getBindings
+    summary: Get what is bound to the project, with its ETag
+    tags:
+    - connections
+    x-kroker-permission: project.read
+    description: "The project's connected resources (FR-CON-004): per group what is bound to the project - repositories, tracker team, channel, error-tracker projects, payment test mode, design file - or Nothing bound. The ETag header carries the value the put takes in If-Match."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: project_id
+      in: path
+      required: true
+      description: "The project, by reference to its id - never retyped."
+      schema:
+        $ref: ../components/schemas/projects/Project.yaml#/Project/properties/id
+    responses:
+      '200':
+        description: "The project's bindings; their ETag in the ETag header."
+        headers:
+          ETag:
+            description: "The entity's ETag - the value the guarded write's If-Match takes; a stale one is 412."
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/connections/Bindings.yaml#/Bindings
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/connections/connections_getBindings.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/connections/connections_getBindings.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no project of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/connections/connections_getBindings.not-found-404.yaml
+  put:
+    operationId: connections_updateBindings
+    summary: Replace the project's bindings under If-Match
+    tags:
+    - connections
+    x-kroker-permission: connection.bind
+    description: "Replaces the whole set of the project's bindings (FR-CON-004) - the empty set admitted, Nothing bound. If-Match carries the ETag the GET answered: a stale one is refused with 412. A binding naming no connection of the company, or a resource its connection's kind cannot hold, is 422."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    x-kroker-editable: true
+    parameters:
+    - name: project_id
+      in: path
+      required: true
+      description: "The project, by reference to its id - never retyped."
+      schema:
+        $ref: ../components/schemas/projects/Project.yaml#/Project/properties/id
+    - name: If-Match
+      in: header
+      required: true
+      description: "The ETag the entity's GET answered; a stale one is refused with 412."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/connections/BindingsPut.yaml#/BindingsPut
+    responses:
+      '200':
+        description: "The bindings with the set replaced; their ETag advanced."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/connections/Bindings.yaml#/Bindings
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/connections/connections_updateBindings.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/connections/connections_updateBindings.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - the caller is not a person, is in no role the permission is mapped to, wrote under the session cookie without a valid CSRF token, or holds a token without the scope: the person decision's four codes."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/connections/connections_updateBindings.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/connections/connections_updateBindings.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/connections/connections_updateBindings.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/connections/connections_updateBindings.scope-missing-403.yaml
+      '404':
+        description: "Not found - no project of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/connections/connections_updateBindings.not-found-404.yaml
+      '412':
+        description: "Precondition failed - the If-Match ETag is not the entity's current one; refetch the entity."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch
+            examples:
+              stale-if-match-412:
+                $ref: ../../examples/control-plane/connections/connections_updateBindings.stale-if-match-412.yaml
+      '422':
+        description: "Unprocessable - a binding names no connection of the company, or a resource its connection's kind cannot hold."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/connections/connections_updateBindings.validation-failed-422.yaml
+/projects/{project_id}/agent-access:
+  get:
+    operationId: connections_getAgentAccess
+    summary: Get the project's agent access matrix with its ETag
+    tags:
+    - connections
+    x-kroker-permission: project.read
+    description: "The project's matrix of agent role x tool (FR-CON-005): each cell none, read, write, test or comment - enforced for every run through containment and, for agent sessions, through the gateway. The ETag header carries the value the put takes in If-Match."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: project_id
+      in: path
+      required: true
+      description: "The project, by reference to its id - never retyped."
+      schema:
+        $ref: ../components/schemas/projects/Project.yaml#/Project/properties/id
+    responses:
+      '200':
+        description: "The access matrix; its ETag in the ETag header."
+        headers:
+          ETag:
+            description: "The entity's ETag - the value the guarded write's If-Match takes; a stale one is 412."
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/connections/AgentAccess.yaml#/AgentAccess
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/connections/connections_getAgentAccess.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/connections/connections_getAgentAccess.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no project of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/connections/connections_getAgentAccess.not-found-404.yaml
+  put:
+    operationId: connections_updateAgentAccess
+    summary: Replace the project's agent access matrix under If-Match
+    tags:
+    - connections
+    x-kroker-permission: access.edit
+    description: "Replaces the whole matrix of agent role x tool (FR-CON-005). A payment provider granted anything but test is 422 - payment providers allow test mode only. If-Match carries the ETag the GET answered: a stale one is refused with 412."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    x-kroker-editable: true
+    parameters:
+    - name: project_id
+      in: path
+      required: true
+      description: "The project, by reference to its id - never retyped."
+      schema:
+        $ref: ../components/schemas/projects/Project.yaml#/Project/properties/id
+    - name: If-Match
+      in: header
+      required: true
+      description: "The ETag the entity's GET answered; a stale one is refused with 412."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/connections/AgentAccessPut.yaml#/AgentAccessPut
+    responses:
+      '200':
+        description: "The access matrix with the matrix replaced; its ETag advanced."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/connections/AgentAccess.yaml#/AgentAccess
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/connections/connections_updateAgentAccess.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/connections/connections_updateAgentAccess.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - the caller is not a person, is in no role the permission is mapped to, wrote under the session cookie without a valid CSRF token, or holds a token without the scope: the person decision's four codes."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/connections/connections_updateAgentAccess.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/connections/connections_updateAgentAccess.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/connections/connections_updateAgentAccess.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/connections/connections_updateAgentAccess.scope-missing-403.yaml
+      '404':
+        description: "Not found - no project of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/connections/connections_updateAgentAccess.not-found-404.yaml
+      '412':
+        description: "Precondition failed - the If-Match ETag is not the entity's current one; refetch the entity."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch
+            examples:
+              stale-if-match-412:
+                $ref: ../../examples/control-plane/connections/connections_updateAgentAccess.stale-if-match-412.yaml
+      '422':
+        description: "Unprocessable - a payment provider is granted anything but test (FR-CON-005); the detail names the grant."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/connections/connections_updateAgentAccess.validation-failed-422.yaml
+/models:
+  get:
+    operationId: connections_listModels
+    summary: List the model sources with their masked credentials and 30-day spend
+    tags:
+    - connections
+    x-kroker-permission: project.read
+    description: "The model sources (FR-CON-010): API key, coding plan, cloud IAM role with no stored secret, company gateway - each with a masked credential, its models, its data terms, its 30-day spend, who set it and when, and the projects binding it, on the core's PageInfo. A broad read: no 403 and no capability gate."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    responses:
+      '200':
+        description: "The page of model sources - masked credential references, models, data terms, spend and metadata (FR-CON-010)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/connections/ModelSourcePage.yaml#/ModelSourcePage
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/connections/connections_listModels.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/connections/connections_listModels.unauthenticated-401.yaml
+/models/providers:
+  post:
+    operationId: connections_addModelProvider
+    summary: Add a model provider; the control plane keeps a reference, never the value
+    tags:
+    - connections
+    x-kroker-permission: connection.manage
+    description: "Adds a model source from a kind, a secret reference and its models (FR-CON-011): the value itself goes to the data plane - the body holds no property that could carry one. The Idempotency-Key makes the add replay-safe."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      description: "A key the client picks for this write; replayed with another intent, 409."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/connections/ModelProviderCreate.yaml#/ModelProviderCreate
+    responses:
+      '201':
+        description: "The model source as added - the reference and its metadata kept, the credential shown masked (FR-CON-011)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/connections/ModelSource.yaml#/ModelSource
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/connections/connections_addModelProvider.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/connections/connections_addModelProvider.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - the caller is not a person, is in no role the permission is mapped to, wrote under the session cookie without a valid CSRF token, or holds a token without the scope: the person decision's four codes."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/connections/connections_addModelProvider.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/connections/connections_addModelProvider.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/connections/connections_addModelProvider.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/connections/connections_addModelProvider.scope-missing-403.yaml
+      '409':
+        description: "Conflict - the Idempotency-Key was replayed with another intent; the first write stands."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch
+            examples:
+              idempotency-mismatch-409:
+                $ref: ../../examples/control-plane/connections/connections_addModelProvider.idempotency-mismatch-409.yaml
+      '422':
+        description: "Unprocessable - a body without a reference for a kind that needs one, or a reference on the IAM kind, which stores no secret."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/connections/connections_addModelProvider.validation-failed-422.yaml
+/models/routing:
+  get:
+    operationId: connections_getRouting
+    summary: Get the project's model routing, with the ADR-6 check and its ETag
+    tags:
+    - connections
+    x-kroker-permission: project.read
+    description: "The project's routing (FR-CON-012): per role its model, source and fallback, with the ADR-6 check's result - ok, and each finding's role, detail and one-click fix. The project is the REQUIRED query parameter project. The ETag header carries the value the put takes in If-Match."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: project
+      in: query
+      required: true
+      description: "The project the routing is read or replaced for - the inventory's own query word."
+      schema:
+        $ref: ../components/schemas/projects/Project.yaml#/Project/properties/id
+    responses:
+      '200':
+        description: "The routing entries and the ADR-6 check; their ETag in the ETag header."
+        headers:
+          ETag:
+            description: "The entity's ETag - the value the guarded write's If-Match takes; a stale one is 412."
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/connections/Routing.yaml#/Routing
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/connections/connections_getRouting.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/connections/connections_getRouting.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no project of the id the project query names."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/connections/connections_getRouting.not-found-404.yaml
+  put:
+    operationId: connections_updateRouting
+    summary: Replace the project's model routing under If-Match; the ADR-6 check re-runs
+    tags:
+    - connections
+    x-kroker-permission: access.edit
+    description: "Replaces the project's routing entries (FR-CON-012) and re-runs the ADR-6 check. A reviewer model of the dev's own family is 422 - Checks never run on dev's model family (ADR-6) - the detail naming the one-click fix. If-Match carries the ETag the GET answered: a stale one is refused with 412."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    x-kroker-editable: true
+    parameters:
+    - name: project
+      in: query
+      required: true
+      description: "The project the routing is read or replaced for - the inventory's own query word."
+      schema:
+        $ref: ../components/schemas/projects/Project.yaml#/Project/properties/id
+    - name: If-Match
+      in: header
+      required: true
+      description: "The ETag the entity's GET answered; a stale one is refused with 412."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/connections/RoutingPut.yaml#/RoutingPut
+    responses:
+      '200':
+        description: "The routing with the entries replaced and the check re-run; its ETag advanced."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/connections/Routing.yaml#/Routing
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/connections/connections_updateRouting.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/connections/connections_updateRouting.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - the caller is not a person, is in no role the permission is mapped to, wrote under the session cookie without a valid CSRF token, or holds a token without the scope: the person decision's four codes."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/connections/connections_updateRouting.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/connections/connections_updateRouting.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/connections/connections_updateRouting.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/connections/connections_updateRouting.scope-missing-403.yaml
+      '404':
+        description: "Not found - no project of the id the project query names."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/connections/connections_updateRouting.not-found-404.yaml
+      '412':
+        description: "Precondition failed - the If-Match ETag is not the entity's current one; refetch the entity."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch
+            examples:
+              stale-if-match-412:
+                $ref: ../../examples/control-plane/connections/connections_updateRouting.stale-if-match-412.yaml
+      '422':
+        description: "Unprocessable - a reviewer model of the dev's own model family: Checks never run on dev's model family (ADR-6); the detail names the one-click fix."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              model-family-422:
+                $ref: ../../examples/control-plane/connections/connections_updateRouting.model-family-422.yaml
+/budgets:
+  get:
+    operationId: connections_getBudgets
+    summary: Get the company's and each project's budget, used and cap, with its ETag
+    tags:
+    - connections
+    x-kroker-permission: project.read
+    description: "The budgets (FR-CON-013): the company's and each project's row for the month - used and cap - with their ETag, the ground of the put's If-Match. A broad read: no 403 and no capability gate."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    responses:
+      '200':
+        description: "The budgets - a company row and a project row each, used / cap for the month; their ETag in the ETag header (FR-CON-013)."
+        headers:
+          ETag:
+            description: "The entity's ETag - the value the guarded write's If-Match takes; a stale one is 412."
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/connections/Budgets.yaml#/Budgets
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/connections/connections_getBudgets.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/connections/connections_getBudgets.unauthenticated-401.yaml
+  put:
+    operationId: connections_updateBudgets
+    summary: Set the budget caps under If-Match
+    tags:
+    - connections
+    x-kroker-permission: budget.edit
+    description: "Sets the caps of the company's and the projects' rows for the month (FR-CON-013); used is the server's own measure and no put body carries it. A row against the DDL's own CHECKs - a company row naming a project, a project row naming none - is 422. If-Match carries the ETag the GET answered: a stale one is refused with 412."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    x-kroker-editable: true
+    parameters:
+    - name: If-Match
+      in: header
+      required: true
+      description: "The ETag the entity's GET answered; a stale one is refused with 412."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/connections/BudgetsPut.yaml#/BudgetsPut
+    responses:
+      '200':
+        description: "The budgets with the caps set; their ETag advanced."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/connections/Budgets.yaml#/Budgets
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/connections/connections_updateBudgets.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/connections/connections_updateBudgets.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - the caller is not a person, is in no role the permission is mapped to, wrote under the session cookie without a valid CSRF token, or holds a token without the scope: the person decision's four codes."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/connections/connections_updateBudgets.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/connections/connections_updateBudgets.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/connections/connections_updateBudgets.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/connections/connections_updateBudgets.scope-missing-403.yaml
+      '412':
+        description: "Precondition failed - the If-Match ETag is not the entity's current one; refetch the entity."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch
+            examples:
+              stale-if-match-412:
+                $ref: ../../examples/control-plane/connections/connections_updateBudgets.stale-if-match-412.yaml
+      '422':
+        description: "Unprocessable - a row against the DDL's own CHECKs: a company row naming a project, or a project row naming none."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/connections/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/connections/connections_updateBudgets.validation-failed-422.yaml

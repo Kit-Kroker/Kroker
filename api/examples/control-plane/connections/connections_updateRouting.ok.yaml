@@ -1,0 +1,20 @@
+summary: "Tess switches qa's model under the ETag she read; the check re-runs and stands"
+description: "Given the routing as the GET answered it, when Tess replaces the entries under that ETag, then the set is replaced, the ADR-6 check re-runs - ok, no findings - and the ETag is advanced (FR-CON-012)."
+value:
+  items:
+    - role: dev
+      model: glm-5.4
+      source: olga-coding-plan
+      fallback: glm-5.4-air
+    - role: reviewer
+      model: claude-opus-4-1
+      source: company-gateway
+      fallback: claude-sonnet-4-5
+    - role: qa
+      model: claude-opus-4-1
+      source: company-gateway
+      fallback: claude-sonnet-4-5
+  check:
+    ok: true
+    findings: []
+  etag: "\"routing-3f5a7c9e1b3d5f7a\""

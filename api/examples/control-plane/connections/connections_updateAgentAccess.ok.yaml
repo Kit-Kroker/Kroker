@@ -1,0 +1,15 @@
+summary: "Tess sets the matrix - builder write on GitHub, reviewer comment - and a sandbox holds that alone"
+description: "Given Agent access gives builder write on GitHub and reviewer comment, when a run's sandbox for a builder task starts, then it holds exactly the GitHub credential that grant resolves to and no other secret (AS-CON-03, FR-CON-005, FR-CON-006). The matrix is replaced whole; the ETag is advanced."
+x-kroker-scenario: AS-CON-03
+value:
+  items:
+    - agent_role: builder
+      tool: github
+      level: write
+    - agent_role: reviewer
+      tool: github
+      level: comment
+    - agent_role: builder
+      tool: slack
+      level: none
+  etag: "\"access-1c3e5b97a2d4f6a8\""

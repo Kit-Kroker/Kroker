@@ -1,0 +1,27 @@
+# The body of POST /models/providers - a secret reference alone, never a value
+# (FR-CON-011): no property here could carry one. The reference is required unless the
+# kind is cloud_iam_role, which stores no secret; it is absent on that kind.
+ModelProviderCreate:
+  type: object
+  required: [kind, models]
+  additionalProperties: false
+  properties:
+    kind:
+      description: "The source's kind - the four FR-CON-010 names; the IAM role stores no secret."
+      type: string
+      enum: [api_key, coding_plan, cloud_iam_role, company_gateway]
+      x-open-enum: false
+    secret_ref:
+      description: "The secret's REFERENCE alone, never a value: the value lives in the data plane (FR-CON-011)."
+      type: string
+      x-kroker-content-class: D
+    models:
+      description: "The models the source serves."
+      type: array
+      items:
+        type: string
+        x-kroker-content-class: D
+    data_terms:
+      description: "The source's data terms, in the provider's own words."
+      type: string
+      x-kroker-content-class: D

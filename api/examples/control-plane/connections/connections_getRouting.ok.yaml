@@ -1,0 +1,20 @@
+summary: "Billing's routing: dev on GLM, the checks on another family - the ADR-6 check stands"
+description: "Routing per project lists role, model, source and fallback (FR-CON-012): dev runs on GLM through Olga's coding plan; reviewer and qa - the checks - run on Claude through the company gateway. The ADR-6 check re-ran at the last write and stands: ok, no findings. The ETag of this answer is the one the put takes in If-Match."
+value:
+  items:
+    - role: dev
+      model: glm-5.4
+      source: olga-coding-plan
+      fallback: glm-5.4-air
+    - role: reviewer
+      model: claude-opus-4-1
+      source: company-gateway
+      fallback: claude-sonnet-4-5
+    - role: qa
+      model: claude-sonnet-4-5
+      source: company-gateway
+      fallback: claude-opus-4-1
+  check:
+    ok: true
+    findings: []
+  etag: "\"routing-7a9c1e3b5d7f2a4c\""

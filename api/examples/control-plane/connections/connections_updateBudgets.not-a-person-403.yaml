@@ -1,0 +1,7 @@
+summary: "Not a person's decision"
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "Only a person may do this - replacing the budgets is a person's decision, audited in her name; an agent session or the system may not."
+  code: not_a_person

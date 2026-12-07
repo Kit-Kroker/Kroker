@@ -1,0 +1,21 @@
+# A binding (FR-CON-001, FR-CON-004): the DDL's own row (control.sql 268-276) - what a
+# project binds of a connection. The kind is carried along so the card groups without a
+# second call.
+Binding:
+  type: object
+  required: [connection, kind, resource]
+  properties:
+    connection:
+      description: "The connection bound, by its id."
+      type: string
+      pattern: '^con_'
+      x-kroker-content-class: D
+    kind:
+      description: "The connection's kind - carried so the card groups without a second call (FR-CON-004)."
+      type: string
+      pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+      x-kroker-content-class: D
+    resource:
+      description: "The bound thing's own id in the integration - a repository, a channel, a tracker team (FR-CON-004)."
+      type: string
+      x-kroker-content-class: D

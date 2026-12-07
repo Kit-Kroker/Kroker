@@ -1,0 +1,31 @@
+# The body of PUT /budgets: the rows to set (FR-CON-013) - each its scope, project, month
+# and cap, never used: the server measures that. A row against the DDL's CHECKs is 422.
+BudgetsPut:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The whole set of rows to hold."
+      type: array
+      items:
+        type: object
+        required: [scope, month, cap]
+        additionalProperties: false
+        properties:
+          scope:
+            description: "The row's scope - the company's or one project's (the DDL's own CHECK)."
+            type: string
+            enum: [company, project]
+            x-open-enum: false
+          project:
+            description: "The project of a project-scoped row; required then, and absent on the company's own row (the DDL's own CHECK)."
+            $ref: '../core/core.yaml#/ProjectRef'
+          month:
+            description: "The month the budget holds for, as YYYY-MM."
+            type: string
+            pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+            x-kroker-content-class: D
+          cap:
+            description: "The cap for the month (FR-CON-013)."
+            $ref: '../core/core.yaml#/Money'

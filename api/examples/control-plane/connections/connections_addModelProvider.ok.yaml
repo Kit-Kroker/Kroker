@@ -1,0 +1,17 @@
+summary: "Olga adds an Anthropic key; the value goes to the data plane, the card shows it masked"
+description: "Given Models and keys, when Olga adds an Anthropic key, then the value is written to and stored in the data plane, the control plane keeps only its reference and metadata - who set it, when, which projects bind it - and the key is shown masked afterwards (AS-CON-04, FR-CON-011). The source's id is an opaque string: the conventions name no prefix for it (F-T60-5)."
+x-kroker-scenario: AS-CON-04
+value:
+  id: anthropic-key-olga
+  kind: "api_key"
+  masked_credential: "Anthropic key ****7b3e"
+  models:
+    - claude-opus-4-1
+    - claude-sonnet-4-5
+  data_terms: Provider keeps prompts thirty days.
+  spend_30d:
+    amount: 0
+    currency: USD
+  set_by: "usr_olga"
+  set_at: "2026-12-07T09:30:00Z"
+  projects: []

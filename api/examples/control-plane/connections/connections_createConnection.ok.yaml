@@ -1,0 +1,13 @@
+summary: "Olga connects GitHub; the review comes back before anything takes effect"
+description: "Given Olga connects GitHub, when she reviews the connection, then the review shows the scopes, the egress host it adds and that an audit entry will be written - and nothing has taken effect: the status is not_connected until the consent handshake finishes. After Connect, the card shows status, detail, who connected it and the projects using it (AS-CON-01, FR-CON-003)."
+x-kroker-scenario: AS-CON-01
+value:
+  id: "con_github"
+  kind: github
+  scopes:
+    - repo
+    - "read:org"
+    - "admin:repo_hook"
+  egress_host: api.github.com
+  audit_entry: true
+  status: "not_connected"

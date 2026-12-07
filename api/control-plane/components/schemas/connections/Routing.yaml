@@ -1,0 +1,18 @@
+# The get's 200 and the put's (FR-CON-012): the project's routing entries and the ADR-6
+# check's result, with the ETag the put's If-Match takes.
+Routing:
+  type: object
+  required: [items, check, etag]
+  properties:
+    items:
+      description: "The project's routing - one entry per role."
+      type: array
+      items:
+        $ref: 'RoutingEntry.yaml#/RoutingEntry'
+    check:
+      description: "The ADR-6 check's result on the entries as written."
+      $ref: 'RoutingCheck.yaml#/RoutingCheck'
+    etag:
+      description: "The routing's ETag - the put's If-Match takes it; the put advances it."
+      type: string
+      x-kroker-content-class: D

@@ -1,0 +1,34 @@
+# The create's 201 - the review the connect shows before it takes effect (FR-CON-003,
+# F-T60-2): the scopes it will hold, the host it adds, and whether an audit entry will be
+# written. The status is not_connected: the review precedes the effect.
+ConnectionReview:
+  type: object
+  required: [id, kind, scopes, egress_host, audit_entry, status]
+  properties:
+    id:
+      description: "The connection's id (CONVENTIONS, ids) - the conventions' own prefix."
+      type: string
+      pattern: '^con_'
+      x-kroker-content-class: D
+    kind:
+      description: "The integration's kind - a slug (github, slack, sentry among them); the set is never enumerated here (F-T60-5)."
+      type: string
+      pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+      x-kroker-content-class: D
+    scopes:
+      description: "The scopes the connection holds - the review shows them before the connect takes effect (FR-CON-003)."
+      type: array
+      items:
+        type: string
+        x-kroker-content-class: D
+    egress_host:
+      description: "The host the integration adds to the egress allow-list - the review shows it (FR-CON-003)."
+      type: string
+      x-kroker-content-class: D
+    audit_entry:
+      description: "Whether an audit entry will be written - true when the connect takes effect (FR-CON-003)."
+      type: boolean
+    status:
+      description: "The review precedes the effect: not_connected until the consent handshake makes it take effect (F-T60-2)."
+      type: string
+      const: not_connected

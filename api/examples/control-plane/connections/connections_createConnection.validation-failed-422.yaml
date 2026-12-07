@@ -1,0 +1,7 @@
+summary: "A body against its rule"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "The body carries no kind or no scopes, a kind that is no slug, or a scope that is not a string; a connection needs both (FR-CON-003)."
+  code: validation_failed

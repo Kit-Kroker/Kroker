@@ -1,0 +1,14 @@
+# The 404 of the rows that take an id: no connection of that id (the get, the update,
+# the delete); no project of that id (the bindings' and the access' four rows, and the
+# routing's two by the project query).
+Problem404NotFound:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 404
+        code:
+          type: string
+          const: not_found

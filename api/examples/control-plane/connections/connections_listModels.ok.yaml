@@ -1,0 +1,36 @@
+summary: "Models and keys: Olga's coding plan and the company gateway, their credentials masked"
+description: "Models and keys lists the model sources (FR-CON-010) - an API key, a coding plan, a cloud IAM role with no stored secret, a company gateway - each with its masked credential, its models, data terms, 30-day spend, and who set it and when (FR-CON-011). Never a value: the control plane keeps the reference and its metadata."
+value:
+  items:
+    - id: olga-coding-plan
+      kind: "coding_plan"
+      masked_credential: "ZAI coding plan - key ****9f2a"
+      models:
+        - glm-5.4
+        - glm-5.4-air
+      data_terms: Prompts kept thirty days for abuse review alone.
+      spend_30d:
+        amount: 148.2
+        currency: USD
+      set_by: "usr_olga"
+      set_at: "2026-12-01T09:12:00Z"
+      projects:
+        - id: "prj_billing"
+          name: Billing
+    - id: company-gateway
+      kind: "company_gateway"
+      masked_credential: "gateway token ****7c31"
+      models:
+        - claude-opus-4-1
+        - claude-sonnet-4-5
+      data_terms: No training on prompts; EU retention.
+      spend_30d:
+        amount: 2310.55
+        currency: USD
+      set_by: "usr_dana"
+      set_at: "2026-11-18T14:40:00Z"
+      projects:
+        - id: "prj_billing"
+          name: Billing
+  page:
+    next_cursor: null

@@ -1,0 +1,8 @@
+summary: "Routing refused: the reviewer's model is of the dev's own family"
+x-kroker-scenario: AS-FAC-10
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "Checks never run on dev's model family (ADR-6): the reviewer role routes to glm-5.4, the family dev runs on. The fix: switch the reviewer to claude-opus-4-1 through company-gateway - one click (AS-FAC-10)."
+  code: validation_failed

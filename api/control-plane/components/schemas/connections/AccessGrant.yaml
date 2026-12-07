@@ -1,0 +1,19 @@
+# A grant of the agent-access matrix (FR-CON-005): the DDL's own row (control.sql 279-288)
+# - an agent role's level on a tool, the DDL's own five.
+AccessGrant:
+  type: object
+  required: [agent_role, tool, level]
+  properties:
+    agent_role:
+      description: "The agent role - the role's id (builder, reviewer among them)."
+      type: string
+      x-kroker-content-class: D
+    tool:
+      description: "The tool - a connection's kind: GitHub among them."
+      type: string
+      x-kroker-content-class: D
+    level:
+      description: "The grant's level - none, read, write, test, comment: the DDL's own five (FR-CON-005)."
+      type: string
+      enum: [none, read, write, test, comment]
+      x-open-enum: false

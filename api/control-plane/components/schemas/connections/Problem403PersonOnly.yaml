@@ -1,0 +1,20 @@
+# The 403 of the eight writes ALONE - the person decisions (the create, the update, the
+# delete, the four puts, the provider add): not a person, in no mapped role, a write
+# under the session cookie without a valid CSRF token, or a token without the scope -
+# the four codes. The reads carry no 403 (F-T60-7).
+Problem403PersonOnly:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          enum:
+          - not_a_person
+          - not_in_mapped_role
+          - csrf_rejected
+          - scope_missing
+          x-open-enum: true

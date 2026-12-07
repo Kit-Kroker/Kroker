@@ -1,0 +1,7 @@
+summary: "A token without the scope"
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "The caller's token lacks the scope deleting a connection needs (connection.manage)."
+  code: scope_missing

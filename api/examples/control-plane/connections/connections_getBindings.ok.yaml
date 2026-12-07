@@ -1,0 +1,14 @@
+summary: "Billing's bindings: two repositories and a Slack channel, with the ETag"
+description: "The project's bindings as one set (FR-CON-004) - what Connected resources shows per group. The ETag of this answer is the one the put takes in If-Match."
+value:
+  items:
+    - connection: "con_github"
+      kind: github
+      resource: kroker/kroker
+    - connection: "con_github"
+      kind: github
+      resource: kroker/docs
+    - connection: "con_slack"
+      kind: slack
+      resource: C07TQ4B3K2M
+  etag: "\"bindings-2b8d4f6a1c3e5b97\""

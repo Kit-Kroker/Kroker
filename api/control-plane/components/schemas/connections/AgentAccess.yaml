@@ -1,0 +1,15 @@
+# The get's 200 and the put's (FR-CON-005): the project's matrix - agent role by tool -
+# with the ETag the put's If-Match takes.
+AgentAccess:
+  type: object
+  required: [items, etag]
+  properties:
+    items:
+      description: "The project's matrix - one grant per agent role and tool."
+      type: array
+      items:
+        $ref: 'AccessGrant.yaml#/AccessGrant'
+    etag:
+      description: "The matrix's ETag - the put's If-Match takes it; the put advances it."
+      type: string
+      x-kroker-content-class: D
