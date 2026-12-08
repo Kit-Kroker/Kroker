@@ -1,0 +1,12 @@
+# One role's line of the Brain-space matrix (FR-BRN-014): read and write, both required -
+# a dash in the matrix is false.
+RolePermission:
+  type: object
+  required: [read, write]
+  properties:
+    read:
+      description: "Whether the role reads the space - true for every role on a protected one (FR-BRN-014)."
+      type: boolean
+    write:
+      description: "Whether the role writes the space - false where the matrix reads a dash."
+      type: boolean

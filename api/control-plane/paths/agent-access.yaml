@@ -1,6 +1,557 @@
-# agent-access — path items are written in phase 5.
-/agent-connections: {}
-/agent-connections/{session_id}: {}
-/projects/{project_id}/quotas: {}
-/brain/spaces: {}
-/brain/spaces/{space_id}: {}
+# agent-access — the agent-access plane: the agent sessions, the quotas and the Brain spaces
+# (FR-GW-001…020, FR-BRN-014). The nine operations on the five path items the root $refs (D2); the
+# session_id, project_id and space_id path parameters $ref the entities' ids and /brain/spaces takes
+# its project as a REQUIRED query parameter (D2); the entity's id is never retyped (F-T50-1).
+/agent-connections:
+  get:
+    operationId: agentAccess_listConnections
+    summary: "List the agent sessions: client, on behalf of, the locked role, its tools and the state"
+    tags:
+    - agent-access
+    x-kroker-permission: project.read
+    description: "The session list (FR-GW-015): per session its agent avatar, id, client, Internal / External, on behalf of, where it works and since when, the role with its lock and model family, the granted tools and the state - live, waiting for the first call, ended or revoked - on the core's PageInfo. A broad read: the reads of this plane carry no 403 and no capability gate."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    responses:
+      '200':
+        description: "The page of agent sessions - client, on behalf of, the project, the locked role and its tools, the state (FR-GW-015)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/agent-access/AgentConnectionPage.yaml#/AgentConnectionPage
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_listConnections.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_listConnections.unauthenticated-401.yaml
+  post:
+    operationId: agentAccess_createConnection
+    summary: Connect your agent; the answer is the command to paste and the role's tools
+    tags:
+    - agent-access
+    x-kroker-permission: agentsession.create
+    description: "Creates an agent session from a client, on behalf of and a role (FR-GW-016): the body carries no secret, no state and no internal flag - the session is the server's own, its role locked for the session's life. The 201 carries the copyable command and the role's tools (FR-GW-002's row), the command shown once: it holds the session's credential (FR-GW-005). The Idempotency-Key makes the create replay-safe."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    x-kroker-starts-work: true
+    parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      description: "A key the client picks for this write; replayed with another intent, 409."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/agent-access/AgentConnectionCreate.yaml#/AgentConnectionCreate
+    responses:
+      '201':
+        description: "The session created - waiting for the first call, the role locked - with the command to paste and the role's tools (FR-GW-016)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/agent-access/AgentConnectionCreated.yaml#/AgentConnectionCreated
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_createConnection.ok.yaml
+              cursor-201:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_createConnection.cursor-201.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_createConnection.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - the caller is not a person, is in no role the permission is mapped to, wrote under the session cookie without a valid CSRF token, or holds a token without the scope: the person decision's four codes."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_createConnection.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_createConnection.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_createConnection.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_createConnection.scope-missing-403.yaml
+      '409':
+        description: "Conflict - the Idempotency-Key was replayed with another intent; the first write stands."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch
+            examples:
+              idempotency-mismatch-409:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_createConnection.idempotency-mismatch-409.yaml
+      '422':
+        description: "Unprocessable - the body is invalid: a client outside the four, an on_behalf_of of neither prefix, a role outside the five, or a project of no prj_ shape."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_createConnection.validation-failed-422.yaml
+/agent-connections/{session_id}:
+  get:
+    operationId: agentAccess_getConnection
+    summary: Get one agent session
+    tags:
+    - agent-access
+    x-kroker-permission: project.read
+    description: "One agent session - its client, on behalf of, the project it works in and since when, the locked role with its model family, the granted tools and its state (FR-GW-015). The session carries no ETag: neither of its two paths takes If-Match."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: session_id
+      in: path
+      required: true
+      description: "The session, by reference to the AgentConnection's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/agent-access/AgentConnection.yaml#/AgentConnection/properties/id
+    responses:
+      '200':
+        description: "The session - live, waiting for the first call, ended or revoked (FR-GW-015)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/agent-access/AgentConnection.yaml#/AgentConnection
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_getConnection.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_getConnection.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no session of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_getConnection.not-found-404.yaml
+  delete:
+    operationId: agentAccess_revokeConnection
+    summary: Revoke an agent session; the answer is the session ended
+    tags:
+    - agent-access
+    x-kroker-permission: agentsession.revoke
+    description: "Ends the session as one step (FR-GW-008): its claims' fencing values are invalidated, its claims return to Open, its in-flight work is cancelled and its push credentials are invalidated; its Brain edits stay revertible. A person's decision alone."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    parameters:
+    - name: session_id
+      in: path
+      required: true
+      description: "The session, by reference to the AgentConnection's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/agent-access/AgentConnection.yaml#/AgentConnection/properties/id
+    responses:
+      '200':
+        description: "The session ended - state revoked, revoked_at set (FR-GW-008)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/agent-access/AgentConnection.yaml#/AgentConnection
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_revokeConnection.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_revokeConnection.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - the caller is not a person, is in no role the permission is mapped to, wrote under the session cookie without a valid CSRF token, or holds a token without the scope: the person decision's four codes."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_revokeConnection.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_revokeConnection.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_revokeConnection.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_revokeConnection.scope-missing-403.yaml
+      '404':
+        description: "Not found - no session of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_revokeConnection.not-found-404.yaml
+/projects/{project_id}/quotas:
+  get:
+    operationId: agentAccess_getQuotas
+    summary: Get the project's quota settings with their ETag
+    tags:
+    - agent-access
+    x-kroker-permission: project.read
+    description: "The project's quota settings (FR-GW-020): scope, limit and value per row, with their ETag - the ground of the put's If-Match. Usage is never here: Used today is the data plane's (CR-14)."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: project_id
+      in: path
+      required: true
+      description: "The project whose quotas are read or replaced, by reference to its id - never retyped."
+      schema:
+        $ref: ../components/schemas/projects/Project.yaml#/Project/properties/id
+    responses:
+      '200':
+        description: "The quota settings - scope, limit and value per row; their ETag in the ETag header (FR-GW-020)."
+        headers:
+          ETag:
+            description: "The entity's ETag - the value the guarded write's If-Match takes; a stale one is 412."
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/agent-access/Quotas.yaml#/Quotas
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_getQuotas.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_getQuotas.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no project of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_getQuotas.not-found-404.yaml
+  put:
+    operationId: agentAccess_updateQuotas
+    summary: Replace the project's quota settings under If-Match
+    tags:
+    - agent-access
+    x-kroker-permission: access.edit
+    description: "Replaces the whole set of the project's quota settings (FR-GW-020); the body carries no used value. If-Match carries the ETag the GET answered: a stale one is refused with 412."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    x-kroker-editable: true
+    parameters:
+    - name: project_id
+      in: path
+      required: true
+      description: "The project whose quotas are read or replaced, by reference to its id - never retyped."
+      schema:
+        $ref: ../components/schemas/projects/Project.yaml#/Project/properties/id
+    - name: If-Match
+      in: header
+      required: true
+      description: "The ETag the entity's GET answered; a stale one is refused with 412."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/agent-access/QuotasPut.yaml#/QuotasPut
+    responses:
+      '200':
+        description: "The settings with the set replaced; their ETag advanced."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/agent-access/Quotas.yaml#/Quotas
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateQuotas.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateQuotas.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - the caller is not a person, is in no role the permission is mapped to, wrote under the session cookie without a valid CSRF token, or holds a token without the scope: the person decision's four codes."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateQuotas.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateQuotas.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateQuotas.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateQuotas.scope-missing-403.yaml
+      '404':
+        description: "Not found - no project of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateQuotas.not-found-404.yaml
+      '412':
+        description: "Precondition failed - the If-Match ETag is not the entity's current one; refetch the entity."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch
+            examples:
+              stale-if-match-412:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateQuotas.stale-if-match-412.yaml
+      '422':
+        description: "Unprocessable - an invalid setting: a negative value, or a row naming no scope."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateQuotas.validation-failed-422.yaml
+/brain/spaces:
+  get:
+    operationId: agentAccess_listBrainSpaces
+    summary: List the project's Brain spaces
+    tags:
+    - agent-access
+    x-kroker-permission: project.read
+    description: "The project's Brain spaces (FR-BRN-014) on the core's PageInfo. The project is the REQUIRED query parameter project; a project of no such id is 404."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: project
+      in: query
+      required: true
+      description: "The project the Brain spaces are listed for - the inventory's own query word."
+      schema:
+        $ref: ../components/schemas/projects/Project.yaml#/Project/properties/id
+    responses:
+      '200':
+        description: "The page of Brain spaces - id, name, the protected flag, the cap and the role matrix (FR-BRN-014)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/agent-access/BrainSpacePage.yaml#/BrainSpacePage
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_listBrainSpaces.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_listBrainSpaces.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no project of the id the project query names."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_listBrainSpaces.not-found-404.yaml
+/brain/spaces/{space_id}:
+  get:
+    operationId: agentAccess_getBrainSpace
+    summary: Get a Brain space with its role matrix and its ETag
+    tags:
+    - agent-access
+    x-kroker-permission: project.read
+    description: "One Brain space - its name, the protected flag, its storage cap and its matrix of agent role x read / write (FR-BRN-014). The ETag header carries the value the put takes in If-Match."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: space_id
+      in: path
+      required: true
+      description: "The Brain space, by reference to the BrainSpace's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/agent-access/BrainSpace.yaml#/BrainSpace/properties/id
+    responses:
+      '200':
+        description: "The Brain space with its role matrix; its ETag in the ETag header."
+        headers:
+          ETag:
+            description: "The entity's ETag - the value the guarded write's If-Match takes; a stale one is 412."
+            schema:
+              type: string
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/agent-access/BrainSpace.yaml#/BrainSpace
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_getBrainSpace.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_getBrainSpace.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no Brain space of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_getBrainSpace.not-found-404.yaml
+  put:
+    operationId: agentAccess_updateBrainSpace
+    summary: Replace a Brain space's role matrix and cap under If-Match
+    tags:
+    - agent-access
+    x-kroker-permission: access.edit
+    description: "Replaces the whole matrix of agent role x read / write and the storage cap (FR-BRN-014). A write granted on the protected Lab rules space is 422 - Lab rules are read for every role, not editable. If-Match carries the ETag the GET answered: a stale one is refused with 412."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    x-kroker-principal: person
+    x-kroker-editable: true
+    parameters:
+    - name: space_id
+      in: path
+      required: true
+      description: "The Brain space, by reference to the BrainSpace's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/agent-access/BrainSpace.yaml#/BrainSpace/properties/id
+    - name: If-Match
+      in: header
+      required: true
+      description: "The ETag the entity's GET answered; a stale one is refused with 412."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/agent-access/BrainSpacePut.yaml#/BrainSpacePut
+    responses:
+      '200':
+        description: "The Brain space with the matrix and the cap replaced; its ETag advanced."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/agent-access/BrainSpace.yaml#/BrainSpace
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateBrainSpace.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateBrainSpace.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - the caller is not a person, is in no role the permission is mapped to, wrote under the session cookie without a valid CSRF token, or holds a token without the scope: the person decision's four codes."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem403PersonOnly.yaml#/Problem403PersonOnly
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateBrainSpace.not-a-person-403.yaml
+              not-in-mapped-role-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateBrainSpace.not-in-mapped-role-403.yaml
+              csrf-rejected-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateBrainSpace.csrf-rejected-403.yaml
+              scope-missing-403:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateBrainSpace.scope-missing-403.yaml
+      '404':
+        description: "Not found - no Brain space of that id."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateBrainSpace.not-found-404.yaml
+      '412':
+        description: "Precondition failed - the If-Match ETag is not the entity's current one; refetch the entity."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch
+            examples:
+              stale-if-match-412:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateBrainSpace.stale-if-match-412.yaml
+      '422':
+        description: "Unprocessable - a matrix against the space's protection, a role outside the five, or a negative cap_mb."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/agent-access/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/agent-access/agentAccess_updateBrainSpace.validation-failed-422.yaml

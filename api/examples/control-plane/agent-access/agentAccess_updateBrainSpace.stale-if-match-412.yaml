@@ -1,0 +1,7 @@
+summary: "A stale write on the brain space"
+value:
+  type: 'about:blank'
+  title: Precondition Failed
+  status: 412
+  detail: "The If-Match ETag is not the brain space's current one - it changed since the client read it; refetch the brain space and apply the change again."
+  code: stale_if_match

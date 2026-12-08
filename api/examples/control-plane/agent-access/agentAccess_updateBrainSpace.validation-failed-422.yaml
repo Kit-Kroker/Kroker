@@ -1,0 +1,7 @@
+summary: "A body against its rule"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "A write granted on the protected Lab rules space, a role outside the five, or a negative cap_mb (FR-BRN-014)."
+  code: validation_failed

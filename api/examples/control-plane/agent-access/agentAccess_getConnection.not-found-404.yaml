@@ -1,0 +1,7 @@
+summary: "No session of that id"
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: "No session has that id; nothing was read."
+  code: not_found

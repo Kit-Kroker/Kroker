@@ -1,0 +1,13 @@
+# The 401 of the nine operations: no valid session cookie, no valid token, or a
+# revoked token (FR-ID-004).
+Problem401Unauthenticated:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 401
+        code:
+          type: string
+          const: unauthenticated

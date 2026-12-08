@@ -1,0 +1,31 @@
+# The body of POST /agent-connections: the client, on whose behalf, the locked role, the
+# project and the declared model family - all five required (FR-GW-016, FR-GW-012). The
+# body holds NO internal flag, NO state, NO token and NO family_verified: those are the
+# server's own.
+AgentConnectionCreate:
+  type: object
+  required: [client, on_behalf_of, role, project, model_family]
+  additionalProperties: false
+  properties:
+    client:
+      description: "The client the session runs as - one of FR-GW-016's four: Claude Code, Codex CLI, Cursor, any MCP client; the set can grow."
+      type: string
+      enum: [claude_code, codex_cli, cursor, mcp_client]
+      x-open-enum: true
+    on_behalf_of:
+      description: "On whose behalf the session acts - a person by her usr_ id or a project by its prj_ id: an id, not one of two values (FR-GW-016)."
+      type: string
+      pattern: '^(usr_|prj_)'
+      x-kroker-content-class: D
+    role:
+      description: "The session's role - one of FR-GW-002's five, locked: it never changes during a session (FR-GW-017)."
+      type: string
+      enum: [researcher, builder, reviewer, auditor, coordinator]
+      x-open-enum: false
+    project:
+      description: "The project the session works in, by the core's ProjectRef - the DDL's own NOT NULL column; the path carries none."
+      $ref: '../core/core.yaml#/ProjectRef'
+    model_family:
+      description: "The model family, declared at the connect and not verified (FR-GW-012)."
+      type: string
+      x-kroker-content-class: D

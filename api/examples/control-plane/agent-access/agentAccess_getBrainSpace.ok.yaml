@@ -1,0 +1,27 @@
+summary: "The Lab rules space as the GET answers it, with its ETag"
+description: "The Brain space by its id (FR-BRN-014): every role reads it and no role writes it - the Owner edits it through a draft. The ETag of this answer is the one the put takes in If-Match."
+value:
+  id: "spc_lab_rules"
+  project:
+    id: "prj_billing"
+    name: Billing
+  name: Lab rules
+  protected: true
+  cap_mb: 256
+  role_permissions:
+    researcher:
+      read: true
+      write: false
+    builder:
+      read: true
+      write: false
+    reviewer:
+      read: true
+      write: false
+    auditor:
+      read: true
+      write: false
+    coordinator:
+      read: true
+      write: false
+  etag: "\"rules-2f6a4d8c1e5b7a39\""

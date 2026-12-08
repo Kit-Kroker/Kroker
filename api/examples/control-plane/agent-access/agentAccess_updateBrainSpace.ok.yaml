@@ -1,0 +1,28 @@
+summary: "The Owner edits the Lab rules space through a draft; every role reads and no role writes"
+description: "Given the Lab rules space, when any agent session tries to write it, then it is refused; the Owner edits it through a draft - the matrix and the cap replaced whole under the ETag, every role reading and no role writing, the space protected (AS-BRN-05, FR-BRN-014)."
+x-kroker-scenario: AS-BRN-05
+value:
+  id: "spc_lab_rules"
+  project:
+    id: "prj_billing"
+    name: Billing
+  name: Lab rules
+  protected: true
+  cap_mb: 512
+  role_permissions:
+    researcher:
+      read: true
+      write: false
+    builder:
+      read: true
+      write: false
+    reviewer:
+      read: true
+      write: false
+    auditor:
+      read: true
+      write: false
+    coordinator:
+      read: true
+      write: false
+  etag: "\"rules-8e1c5b9a3d7f2a64\""

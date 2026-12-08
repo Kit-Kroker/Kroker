@@ -1,0 +1,17 @@
+# A quota setting (FR-GW-020): the DDL's own row (control.sql 347-355) - scope, limit and
+# value, the first three of the FR's four columns. The entity holds NO used: that is the
+# data plane's (CR-14).
+QuotaSetting:
+  type: object
+  required: [scope, limit, value]
+  properties:
+    scope:
+      description: "The quota's scope - the counting unit FR-GW-009 names (per session, experiment, swarm, project-day); the DDL holds no CHECK and the set is not enumerated here (F-T61-4)."
+      type: string
+      x-kroker-content-class: C
+    limit:
+      description: "The quota's limit - the DDL's own integer."
+      type: integer
+    value:
+      description: "The quota's value - the DDL's own numeric; never the usage, which is the data plane's (CR-14)."
+      type: number

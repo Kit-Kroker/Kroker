@@ -1,0 +1,7 @@
+summary: "A body against its rule"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "A client outside the four, an on_behalf_of of neither prefix, a role outside the five, or a project of no prj_ shape (FR-GW-016)."
+  code: validation_failed

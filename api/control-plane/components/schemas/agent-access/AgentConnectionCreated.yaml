@@ -1,0 +1,13 @@
+# The create's 201 (FR-GW-016): the session the connect started and the command to paste
+# into the client. The command is shown ONCE - it carries the session's credential.
+AgentConnectionCreated:
+  type: object
+  required: [session, command]
+  properties:
+    session:
+      description: "The session the create started: waiting for its first call, the role's tools granted (FR-GW-016)."
+      $ref: 'AgentConnection.yaml#/AgentConnection'
+    command:
+      description: "The copyable command to paste into the client (FR-GW-016) - shown ONCE: it carries the session's credential."
+      type: string
+      x-kroker-content-class: D

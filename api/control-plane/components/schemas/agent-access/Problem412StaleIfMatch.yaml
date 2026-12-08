@@ -1,0 +1,14 @@
+# The 412 of the two editable rows (the two puts): the If-Match ETag is not the
+# entity's current one - the lost-update guard's refusal; the client refetches the
+# entity.
+Problem412StaleIfMatch:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 412
+        code:
+          type: string
+          const: stale_if_match

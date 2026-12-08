@@ -1,0 +1,32 @@
+# The body of PUT /brain/spaces/{space_id}: the settings replaced as one whole under
+# If-Match (FR-BRN-014). The name and the protected flag are not settings - absent here.
+# A write granted on a protected space, a role outside the five or a negative cap is 422.
+BrainSpacePut:
+  type: object
+  required: [role_permissions]
+  additionalProperties: false
+  properties:
+    role_permissions:
+      description: "The matrix, agent role by space (FR-BRN-014): one line for each of FR-GW-002's five roles; a role outside them is refused."
+      type: object
+      required: [researcher, builder, reviewer, auditor, coordinator]
+      additionalProperties: false
+      properties:
+        researcher:
+          description: "The researcher's line of the matrix."
+          $ref: 'RolePermission.yaml#/RolePermission'
+        builder:
+          description: "The builder's line of the matrix."
+          $ref: 'RolePermission.yaml#/RolePermission'
+        reviewer:
+          description: "The reviewer's line of the matrix."
+          $ref: 'RolePermission.yaml#/RolePermission'
+        auditor:
+          description: "The auditor's line of the matrix."
+          $ref: 'RolePermission.yaml#/RolePermission'
+        coordinator:
+          description: "The coordinator's line of the matrix."
+          $ref: 'RolePermission.yaml#/RolePermission'
+    cap_mb:
+      description: "The space's storage cap in megabytes - null when none is set."
+      type: [integer, 'null']

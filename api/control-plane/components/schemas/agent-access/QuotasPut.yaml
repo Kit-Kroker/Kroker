@@ -1,0 +1,26 @@
+# The body of PUT /projects/{project_id}/quotas: the whole set of settings (FR-GW-020),
+# each its scope, limit and value - never used: the data plane measures that (CR-14).
+# A negative value or a row naming no scope is 422.
+QuotasPut:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The whole set of settings to hold."
+      type: array
+      items:
+        type: object
+        required: [scope, limit, value]
+        additionalProperties: false
+        properties:
+          scope:
+            description: "The quota's scope - the counting unit FR-GW-009 names (per session, experiment, swarm, project-day); the DDL holds no CHECK and the set is not enumerated here (F-T61-4)."
+            type: string
+            x-kroker-content-class: C
+          limit:
+            description: "The quota's limit - the DDL's own integer."
+            type: integer
+          value:
+            description: "The quota's value - the DDL's own numeric; never the usage, which is the data plane's (CR-14)."
+            type: number

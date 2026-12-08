@@ -1,0 +1,14 @@
+# The page of GET /brain/spaces - a project's spaces with their matrices (FR-BRN-014),
+# on the core's PageInfo.
+BrainSpacePage:
+  type: object
+  required: [items, page]
+  properties:
+    items:
+      description: "The page's Brain spaces."
+      type: array
+      items:
+        $ref: 'BrainSpace.yaml#/BrainSpace'
+    page:
+      description: "The cursor (CONVENTIONS, lists) - next_cursor is null on the last page."
+      $ref: '../core/core.yaml#/PageInfo'

@@ -1,0 +1,14 @@
+# The page of GET /agent-connections - the sessions with FR-GW-015's per-session fields,
+# on the core's PageInfo.
+AgentConnectionPage:
+  type: object
+  required: [items, page]
+  properties:
+    items:
+      description: "The page's agent sessions."
+      type: array
+      items:
+        $ref: 'AgentConnection.yaml#/AgentConnection'
+    page:
+      description: "The cursor (CONVENTIONS, lists) - next_cursor is null on the last page."
+      $ref: '../core/core.yaml#/PageInfo'

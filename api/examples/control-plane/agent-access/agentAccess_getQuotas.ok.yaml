@@ -1,0 +1,32 @@
+summary: "Billing's quota settings at their defaults, with the ETag"
+description: "The project's quota settings (FR-GW-020): scope, limit and value per row - the defaults, per agent session, per experiment, per swarm and per project-day - never the usage. The ETag of this answer is the one the put takes in If-Match."
+value:
+  items:
+    - scope: "agent_session.claims_open"
+      limit: 3
+      value: 3
+    - scope: "agent_session.brain_writes_per_day"
+      limit: 200
+      value: 200
+    - scope: "agent_session.tokens_per_day"
+      limit: 5000000
+      value: 5000000
+    - scope: "experiment.validation_runs_per_day"
+      limit: 6
+      value: 6
+    - scope: "experiment.sandbox_minutes"
+      limit: 60
+      value: 60
+    - scope: swarm.claims
+      limit: 30
+      value: 30
+    - scope: "swarm.budget_usd"
+      limit: 40
+      value: 40
+    - scope: "project_day.hidden_set_runs"
+      limit: 3
+      value: 3
+    - scope: "project_day.brain_storage_mb"
+      limit: 500
+      value: 500
+  etag: "\"quotas-5b8d2f6a1c4e7a93\""

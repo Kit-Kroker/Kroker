@@ -1,0 +1,78 @@
+summary: "Billing's Brain spaces: the discussions, the how-tos and the Lab rules"
+description: "The project's Brain spaces as cards (FR-BRN-014): the discussions - four roles write; the how-tos - researcher and builder write; the Lab rules - protected, every role reads and no role writes. Each card shows its name, the protected flag, the cap and the role matrix."
+value:
+  items:
+    - id: "spc_discussions"
+      project:
+        id: "prj_billing"
+        name: Billing
+      name: Team discussions
+      protected: false
+      cap_mb: 1024
+      role_permissions:
+        researcher:
+          read: true
+          write: true
+        builder:
+          read: true
+          write: true
+        reviewer:
+          read: true
+          write: true
+        auditor:
+          read: true
+          write: true
+        coordinator:
+          read: true
+          write: false
+      etag: "\"discussions-4a7d1e5c9b3f6a82\""
+    - id: "spc_howtos"
+      project:
+        id: "prj_billing"
+        name: Billing
+      name: How-tos
+      protected: false
+      cap_mb: 2048
+      role_permissions:
+        researcher:
+          read: true
+          write: true
+        builder:
+          read: true
+          write: true
+        reviewer:
+          read: true
+          write: false
+        auditor:
+          read: true
+          write: false
+        coordinator:
+          read: true
+          write: false
+      etag: "\"howtos-6c2e9f4a7b1d8e35\""
+    - id: "spc_lab_rules"
+      project:
+        id: "prj_billing"
+        name: Billing
+      name: Lab rules
+      protected: true
+      cap_mb: 256
+      role_permissions:
+        researcher:
+          read: true
+          write: false
+        builder:
+          read: true
+          write: false
+        reviewer:
+          read: true
+          write: false
+        auditor:
+          read: true
+          write: false
+        coordinator:
+          read: true
+          write: false
+      etag: "\"rules-2f6a4d8c1e5b7a39\""
+  page:
+    next_cursor: null

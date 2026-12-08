@@ -1,0 +1,65 @@
+# An agent session (FR-GW-001, FR-GW-015): the DDL's own mirror (control.sql 329-344) and
+# the FR's own list - the avatar, the id, the client, Internal / External, on behalf of,
+# where it works and since when, the role with its lock and model family, the granted
+# tools and the state. The entity holds NO token_hash (a secret's hash is never an API
+# field, FR-GW-005), NO quota bar and NO ETag.
+AgentConnection:
+  type: object
+  required: [id, client, internal, on_behalf_of, project, created_at, role, model_family, family_verified, tools, state]
+  properties:
+    avatar:
+      description: "The agent's avatar (FR-GW-015) - class D; a client outside the four may have none."
+      type: string
+      x-kroker-content-class: D
+    id:
+      description: "The session's id (CONVENTIONS, ids) - the conventions' own ses_ prefix."
+      type: string
+      pattern: '^ses_'
+      x-kroker-content-class: D
+    client:
+      description: "The client the session runs as - one of FR-GW-016's four: Claude Code, Codex CLI, Cursor, any MCP client; the set can grow."
+      type: string
+      enum: [claude_code, codex_cli, cursor, mcp_client]
+      x-open-enum: true
+    internal:
+      description: "Internal or external (FR-GW-015) - the server's own: false for every client the enum names (FR-GW-007)."
+      type: boolean
+    on_behalf_of:
+      description: "On whose behalf the session acts - a person by her usr_ id or a project by its prj_ id: an id, not one of two values (FR-GW-016)."
+      type: string
+      pattern: '^(usr_|prj_)'
+      x-kroker-content-class: D
+    project:
+      description: "Where it works - the project, by the core's ProjectRef (FR-GW-015)."
+      $ref: '../core/core.yaml#/ProjectRef'
+    created_at:
+      description: "Since when the session exists (FR-GW-015); no column of the DDL's holds it (F-T61-4)."
+      type: string
+      format: date-time
+    role:
+      description: "The session's role - one of FR-GW-002's five, locked: it never changes during a session (FR-GW-017)."
+      type: string
+      enum: [researcher, builder, reviewer, auditor, coordinator]
+      x-open-enum: false
+    model_family:
+      description: "The model family, declared at the connect and not verified (FR-GW-012)."
+      type: string
+      x-kroker-content-class: D
+    family_verified:
+      description: "Whether the family was verified - the DDL's own column; a declared family is not (FR-GW-012)."
+      type: boolean
+    tools:
+      description: "The tools granted - the role's own row of FR-GW-002, one tool per item."
+      type: array
+      items:
+        type: string
+        x-kroker-content-class: D
+    state:
+      description: "The session's state - one of FR-GW-015's four: live, waiting for the first call, ended, revoked."
+      type: string
+      enum: [live, waiting_for_first_call, ended, revoked]
+      x-open-enum: false
+    revoked_at:
+      description: "When the session was revoked - set by the revoke (FR-GW-008), null until then."
+      type: [string, 'null']
+      format: date-time

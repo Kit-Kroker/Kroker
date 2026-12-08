@@ -1,0 +1,29 @@
+summary: "Dana connects Cursor for herself as a builder; an external client will use the session"
+description: "Given Dana creates a connection as builder on behalf of Dana and an external client uses it, the create answers its 201 once more (AS-EXIT4-02): the session waiting for the first call, the command and the builder's tools alone - the session can call only those."
+x-kroker-scenario: AS-EXIT4-02
+value:
+  session:
+    id: "ses_dana-cursor"
+    avatar: CU
+    client: cursor
+    internal: false
+    on_behalf_of: "usr_dana"
+    project:
+      id: "prj_billing"
+      name: Billing
+    created_at: "2026-12-07T09:12:00Z"
+    role: builder
+    model_family: claude
+    family_verified: true
+    tools:
+      - board.read
+      - brain.read
+      - brain.write
+      - board.claim
+      - board.release
+      - board.evidence
+      - repo.write
+      - tests.run
+      - sandbox.run
+    state: "waiting_for_first_call"
+  command: "kroker agent connect --session ses_dana-cursor --token agt_dana-cursor"

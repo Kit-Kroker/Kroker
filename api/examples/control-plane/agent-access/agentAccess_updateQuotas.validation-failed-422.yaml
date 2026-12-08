@@ -1,0 +1,7 @@
+summary: "A body against its rule"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "A negative value, or a row naming no scope (FR-GW-020)."
+  code: validation_failed

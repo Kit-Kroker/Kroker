@@ -1,0 +1,13 @@
+# The 422 of the create and the two puts: a body against its rule - a client outside
+# the enum, a negative value, a write granted on a protected Brain space (FR-BRN-014).
+Problem422ValidationFailed:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 422
+        code:
+          type: string
+          const: validation_failed

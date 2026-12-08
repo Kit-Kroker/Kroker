@@ -1,0 +1,51 @@
+# A Brain space (FR-BRN-014): the DDL's own row (control.sql 358-368) and the FR's own
+# words - its project, its name, whether it is protected (the Lab rules space: read for
+# every role, not editable), its storage cap and the matrix of agent role by space. The
+# ETag is the ground of the put's If-Match.
+BrainSpace:
+  type: object
+  required: [id, project, name, protected, role_permissions, etag]
+  properties:
+    id:
+      description: "The Brain space's id (CONVENTIONS, ids) - the conventions' own spc_ prefix."
+      type: string
+      pattern: '^spc_'
+      x-kroker-content-class: D
+    project:
+      description: "The project the space belongs to, by the core's ProjectRef."
+      $ref: '../core/core.yaml#/ProjectRef'
+    name:
+      description: "The space's name - class C, the DDL's own mark."
+      type: string
+      x-kroker-content-class: C
+    protected:
+      description: "Whether the space is protected - the Lab rules space: read for every role, not editable (FR-BRN-014)."
+      type: boolean
+    cap_mb:
+      description: "The space's storage cap in megabytes - null when none is set."
+      type: [integer, 'null']
+    role_permissions:
+      description: "The matrix, agent role by space (FR-BRN-014): one line for each of FR-GW-002's five roles; a role outside them is refused."
+      type: object
+      required: [researcher, builder, reviewer, auditor, coordinator]
+      additionalProperties: false
+      properties:
+        researcher:
+          description: "The researcher's line of the matrix."
+          $ref: 'RolePermission.yaml#/RolePermission'
+        builder:
+          description: "The builder's line of the matrix."
+          $ref: 'RolePermission.yaml#/RolePermission'
+        reviewer:
+          description: "The reviewer's line of the matrix."
+          $ref: 'RolePermission.yaml#/RolePermission'
+        auditor:
+          description: "The auditor's line of the matrix."
+          $ref: 'RolePermission.yaml#/RolePermission'
+        coordinator:
+          description: "The coordinator's line of the matrix."
+          $ref: 'RolePermission.yaml#/RolePermission'
+    etag:
+      description: "The space's ETag - the put's If-Match takes it; the put advances it."
+      type: string
+      x-kroker-content-class: D

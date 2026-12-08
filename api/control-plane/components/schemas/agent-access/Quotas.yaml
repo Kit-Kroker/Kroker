@@ -1,0 +1,15 @@
+# The quotas' get 200 and put 200 (FR-GW-020): the project's settings as one whole set -
+# never the usage (CR-14) - with the ETag the put's If-Match takes.
+Quotas:
+  type: object
+  required: [items, etag]
+  properties:
+    items:
+      description: "The project's quota settings - the whole set."
+      type: array
+      items:
+        $ref: 'QuotaSetting.yaml#/QuotaSetting'
+    etag:
+      description: "The quotas' ETag - the put's If-Match takes it; the put advances it."
+      type: string
+      x-kroker-content-class: D

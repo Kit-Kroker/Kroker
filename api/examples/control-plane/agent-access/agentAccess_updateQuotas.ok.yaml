@@ -1,0 +1,32 @@
+summary: "Tess raises the Brain writes per day under the ETag she just read; the settings come back advanced"
+description: "Given the settings as the GET answered them, when Tess puts the rows with Brain writes per day raised under that ETag, then the set is replaced whole - the body carried no used value - and the ETag is advanced (FR-GW-020)."
+value:
+  items:
+    - scope: "agent_session.brain_writes_per_day"
+      limit: 400
+      value: 400
+    - scope: "agent_session.brain_writes_per_day"
+      limit: 200
+      value: 200
+    - scope: "agent_session.tokens_per_day"
+      limit: 5000000
+      value: 5000000
+    - scope: "experiment.validation_runs_per_day"
+      limit: 6
+      value: 6
+    - scope: "experiment.sandbox_minutes"
+      limit: 60
+      value: 60
+    - scope: swarm.claims
+      limit: 30
+      value: 30
+    - scope: "swarm.budget_usd"
+      limit: 40
+      value: 40
+    - scope: "project_day.hidden_set_runs"
+      limit: 3
+      value: 3
+    - scope: "project_day.brain_storage_mb"
+      limit: 500
+      value: 500
+  etag: "\"quotas-9c3e7b1d5f2a6e48\""

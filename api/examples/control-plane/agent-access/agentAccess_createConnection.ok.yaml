@@ -1,0 +1,29 @@
+summary: "Dana connects Claude Code for herself as a builder; the command comes back with the role's tools"
+description: "Given Dana opens Connect your agent, picks Claude Code, on behalf of Me, role builder, when she creates the connection, then a session waiting for the first call appears with role builder locked, the command to paste and the builder tools one per line (AS-GW-01, FR-GW-016). The command carries the session's credential and is shown this once."
+x-kroker-scenario: AS-GW-01
+value:
+  session:
+    id: "ses_dana-claude"
+    avatar: CC
+    client: "claude_code"
+    internal: false
+    on_behalf_of: "usr_dana"
+    project:
+      id: "prj_billing"
+      name: Billing
+    created_at: "2026-12-07T09:12:00Z"
+    role: builder
+    model_family: claude
+    family_verified: true
+    tools:
+      - board.read
+      - brain.read
+      - brain.write
+      - board.claim
+      - board.release
+      - board.evidence
+      - repo.write
+      - tests.run
+      - sandbox.run
+    state: "waiting_for_first_call"
+  command: "kroker agent connect --session ses_dana-claude --token agt_dana-claude"

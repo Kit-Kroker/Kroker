@@ -1,0 +1,14 @@
+# The 404 of the seven addressed rows: no session of that id (the get, the revoke);
+# no project of that id (the quotas' get and put, and the Brain spaces' list by the
+# project query); no Brain space of that id (the get, the put).
+Problem404NotFound:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 404
+        code:
+          type: string
+          const: not_found
