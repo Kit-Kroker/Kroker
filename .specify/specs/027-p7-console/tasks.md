@@ -135,7 +135,7 @@ Each task writes the path file, its schemas under
 - [x] T059 [P] [CT] [US3] `automations.yaml`: 10 rows; `enabled` and `go-live` split; go-live refuses without a bound connection (422) (FR-AUT-007). Examples for AS-EXIT3-01…03, AS-AUT-01…04. Verify: `cc --only lint,bundle,examples,scenarios,permissions`.
 - [x] T060 [P] [CT] [US3] `connections.yaml`: 15 rows; connection review payload (scopes, egress host); model providers carry a secret reference only (FR-CON-011). Examples for AS-CON-01…04, AS-FAC-10. Verify: `cc --only lint,bundle,examples,scenarios,permissions`.
 - [x] T061 [P] [CT] [US4] `agent-access.yaml` (renamed, CR-23): agent connections (create returns the command and the role's tools), revoke, quota settings (usage is data plane, CR-14), Brain space settings. Examples for AS-GW-01, 04, AS-EXIT4-02, AS-SH-04. Verify: `cc --only lint,bundle,examples,scenarios,permissions`.
-- [ ] T062 [P] [CT] [US1] `metrics.yaml`: KPIs, closed runs, run time, by source, chain vs swarm, decision waits (CR-13). Examples for AS-RD-02, 03. Verify: `cc --only lint,bundle,examples,scenarios,permissions`.
+- [x] T062 [P] [CT] [US1] `metrics.yaml`: KPIs, closed runs, run time, by source, chain vs swarm, decision waits (CR-13). Examples for AS-RD-02, 03. Verify: `cc --only lint,bundle,examples,scenarios,permissions`.
 
 ## Phase 6: Data plane and ingest
 

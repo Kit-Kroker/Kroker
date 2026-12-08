@@ -1,0 +1,7 @@
+summary: "No project of that id"
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: "No project has the id the project query names; the KPI tiles were not read."
+  code: not_found

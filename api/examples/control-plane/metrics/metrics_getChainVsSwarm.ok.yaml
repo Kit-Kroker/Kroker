@@ -1,0 +1,23 @@
+summary: "Chain vs swarm for Billing over 30 days"
+description: "Given the project Billing and the period 30d, when chain vs swarm is read, then the chain's 26 cases were 81 per cent verified by Kroker or a person at 0.23 tasks reopened or rejected per case, and the swarm's 19 cases 74 per cent verified at 0.37 (FR-RD-012)."
+value:
+  period: 30d
+  project:
+    id: "prj_billing"
+    name: Billing
+  chain:
+    cases: 26
+    verified_share: 0.81
+    rework: 0.23
+    merged: 24
+    cost_usd:
+      amount: 312.4
+      currency: USD
+  swarm:
+    cases: 19
+    verified_share: 0.74
+    rework: 0.37
+    merged: 15
+    cost_usd:
+      amount: 286.9
+      currency: USD

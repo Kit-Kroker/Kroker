@@ -1,0 +1,15 @@
+# Closed runs per week by outcome - twelve weeks, the oldest first (FR-RD-010): a computed view
+# over the engine's runs. The period is fixed, so none is echoed. No etag.
+ClosedRunsPerWeek:
+  type: object
+  required: [project, weeks]
+  additionalProperties: false
+  properties:
+    project:
+      description: "The project the metrics are computed for, by the core's ProjectRef (FR-RD-014) - never retyped."
+      $ref: '../core/core.yaml#/ProjectRef'
+    weeks:
+      description: "The twelve weeks, the oldest first (FR-RD-010's '12 weeks')."
+      type: array
+      items:
+        $ref: 'ClosedRunsWeek.yaml#/ClosedRunsWeek'

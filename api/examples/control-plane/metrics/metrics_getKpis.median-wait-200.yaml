@@ -1,0 +1,44 @@
+summary: "The KPI tiles over a period whose decisions waited on you"
+description: "Given the metrics of the project Billing for 30 days, when 'Median wait on you' is shown, then it equals the median of decided - opened over the 43 decisions of the period and scope - 1642 seconds, against 1840 the period before; the other three tiles as the ok card carries them (AS-RD-03, FR-RD-011)."
+x-kroker-scenario: AS-RD-03
+value:
+  period: 30d
+  project:
+    id: "prj_billing"
+    name: Billing
+  finished_without_person:
+    value: 37.0
+    unit: runs
+    sparkline:
+      - 9.0
+      - 11.0
+      - 8.0
+      - 9.0
+    delta: 4.0
+  cost_per_merged_pr:
+    value: 4.82
+    unit: usd
+    sparkline:
+      - 5.4
+      - 5.1
+      - 4.9
+      - 4.82
+    delta: -0.31
+  merged_prs_per_week:
+    value: 12.5
+    unit: "runs_per_week"
+    sparkline:
+      - 11.0
+      - 13.0
+      - 12.0
+      - 12.5
+    delta: 0.5
+  median_wait_on_you:
+    value: 1642.0
+    unit: seconds
+    sparkline:
+      - 2100.0
+      - 1840.0
+      - 1520.0
+      - 1642.0
+    delta: -198.0

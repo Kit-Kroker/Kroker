@@ -1,0 +1,65 @@
+summary: "Twelve weeks of closed runs for Billing, the oldest first"
+description: "Given the project Billing, when the closed runs per week are read, then twelve weeks answer, the oldest first, each closed by the factory's own outcomes and in total; the week of 12 October closed none - its by_outcome is empty and its total 0 (FR-RD-010). The operation takes no period: the twelve weeks are fixed."
+value:
+  project:
+    id: "prj_billing"
+    name: Billing
+  weeks:
+    - week_start: "2026-09-14"
+      by_outcome:
+        completed: 9
+        failed: 2
+      total: 11
+    - week_start: "2026-09-21"
+      by_outcome:
+        completed: 11
+        failed: 1
+        rejected: 1
+      total: 13
+    - week_start: "2026-09-28"
+      by_outcome:
+        completed: 8
+      total: 8
+    - week_start: "2026-10-05"
+      by_outcome:
+        completed: 14
+        failed: 2
+        escalated: 1
+      total: 17
+    - week_start: "2026-10-12"
+      by_outcome: {}
+      total: 0
+    - week_start: "2026-10-19"
+      by_outcome:
+        completed: 7
+        failed: 1
+      total: 8
+    - week_start: "2026-10-26"
+      by_outcome:
+        completed: 12
+      total: 12
+    - week_start: "2026-11-02"
+      by_outcome:
+        completed: 10
+        failed: 2
+      total: 12
+    - week_start: "2026-11-09"
+      by_outcome:
+        completed: 9
+        rejected: 1
+      total: 10
+    - week_start: "2026-11-16"
+      by_outcome:
+        completed: 15
+        failed: 1
+      total: 16
+    - week_start: "2026-11-23"
+      by_outcome:
+        completed: 6
+      total: 6
+    - week_start: "2026-11-30"
+      by_outcome:
+        completed: 11
+        failed: 2
+        escalated: 1
+      total: 14

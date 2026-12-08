@@ -1,0 +1,39 @@
+summary: "The decision waits of Billing for 30 days, by person role"
+description: "Given the project Billing and the period 30d, when the decision waits are read, then 43 decisions waited a median of 1642 seconds and a 90th percentile of 5760 between opened and decided, and each of the seven person roles carries its own two; the qa and viewer roles routed none, and show null (FR-RD-014, AS-RD-03's own ground)."
+value:
+  period: 30d
+  project:
+    id: "prj_billing"
+    name: Billing
+  decisions: 43
+  median_s: 1642.0
+  p90_s: 5760.0
+  by_role:
+    owner:
+      decisions: 9
+      median_s: 2100.0
+      p90_s: 8640.0
+    tech_lead:
+      decisions: 21
+      median_s: 1320.0
+      p90_s: 3900.0
+    product_owner:
+      decisions: 6
+      median_s: 1845.0
+      p90_s: 5400.0
+    developer:
+      decisions: 4
+      median_s: 420.0
+      p90_s: 1500.0
+    designer:
+      decisions: 3
+      median_s: 2400.0
+      p90_s: 7200.0
+    qa:
+      decisions: 0
+      median_s: null
+      p90_s: null
+    viewer:
+      decisions: 0
+      median_s: null
+      p90_s: null

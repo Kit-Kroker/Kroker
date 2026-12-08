@@ -1,0 +1,20 @@
+# The project's runs by the source they were started from, for a period (FR-RD-014's 'per project
+# and source', FR-RD-010's 'by source'). A computed view - no etag.
+BySource:
+  type: object
+  required: [period, project, sources]
+  additionalProperties: false
+  properties:
+    period:
+      description: "The period the metrics cover - one of FR-RD-010's three (7d, 30d, 90d), the scope echoed; closed."
+      type: string
+      enum: [7d, 30d, 90d]
+      x-open-enum: false
+    project:
+      description: "The project the metrics are computed for, by the core's ProjectRef (FR-RD-014) - never retyped."
+      $ref: '../core/core.yaml#/ProjectRef'
+    sources:
+      description: "One row per source the period's runs were started from."
+      type: array
+      items:
+        $ref: 'SourceRow.yaml#/SourceRow'

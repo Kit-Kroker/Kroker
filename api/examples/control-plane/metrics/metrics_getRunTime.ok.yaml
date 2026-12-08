@@ -1,0 +1,59 @@
+summary: "Where the run time of Billing's 84 runs went in 30 days"
+description: "Given the project Billing and the period 30d, when the run time is read, then 50400 seconds are accounted for over 84 runs, a median run of 412.5 seconds, and one row per stage - code 0.31, review 0.19, architecture 0.12 - each stage's seconds its share of the total (FR-RD-010)."
+value:
+  period: 30d
+  project:
+    id: "prj_billing"
+    name: Billing
+  runs: 84
+  total_s: 50400.0
+  median_run_s: 412.5
+  stages:
+    - stage: code
+      elapsed_s: 15624.0
+      share: 0.31
+    - stage: review
+      elapsed_s: 9576.0
+      share: 0.19
+    - stage: architecture
+      elapsed_s: 6048.0
+      share: 0.12
+    - stage: research
+      elapsed_s: 2520.0
+      share: 0.05
+    - stage: adversary
+      elapsed_s: 2520.0
+      share: 0.05
+    - stage: planning
+      elapsed_s: 2016.0
+      share: 0.04
+    - stage: "deep_review"
+      elapsed_s: 2016.0
+      share: 0.04
+    - stage: qa
+      elapsed_s: 2016.0
+      share: 0.04
+    - stage: context
+      elapsed_s: 1512.0
+      share: 0.03
+    - stage: requirements
+      elapsed_s: 1512.0
+      share: 0.03
+    - stage: analyze
+      elapsed_s: 1512.0
+      share: 0.03
+    - stage: clarify
+      elapsed_s: 1008.0
+      share: 0.02
+    - stage: handoff
+      elapsed_s: 1008.0
+      share: 0.02
+    - stage: intake
+      elapsed_s: 504.0
+      share: 0.01
+    - stage: "quality_gate"
+      elapsed_s: 504.0
+      share: 0.01
+    - stage: deploy
+      elapsed_s: 504.0
+      share: 0.01

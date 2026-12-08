@@ -1,0 +1,40 @@
+summary: "The four KPI tiles of Billing for 30 days - one of them without data, in its empty state"
+description: "Given metrics for 30 days of the project Billing, when the KPI block renders, then every tile is computed from the project's real runs and decisions of the period: 37 merged runs opened no decision; a merged PR costs 4.82 USD, the failed runs included and the two unpriced runs counted; 12.5 merged PRs a week - each with its sparkline and its delta. 'Median wait on you' is a block without data, and shows its empty state: value null, an empty sparkline, delta null (AS-RD-02, FR-RD-011)."
+x-kroker-scenario: AS-RD-02
+value:
+  period: 30d
+  project:
+    id: "prj_billing"
+    name: Billing
+  finished_without_person:
+    value: 37.0
+    unit: runs
+    sparkline:
+      - 9.0
+      - 11.0
+      - 8.0
+      - 9.0
+    delta: 4.0
+  cost_per_merged_pr:
+    value: 4.82
+    unit: usd
+    sparkline:
+      - 5.4
+      - 5.1
+      - 4.9
+      - 4.82
+    delta: -0.31
+  merged_prs_per_week:
+    value: 12.5
+    unit: "runs_per_week"
+    sparkline:
+      - 11.0
+      - 13.0
+      - 12.0
+      - 12.5
+    delta: 0.5
+  median_wait_on_you:
+    value: null
+    unit: seconds
+    sparkline: []
+    delta: null

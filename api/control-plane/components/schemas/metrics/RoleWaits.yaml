@@ -1,0 +1,15 @@
+# One role's decision waits (FR-RD-014): its decisions, the median and the p90 of decided - opened.
+RoleWaits:
+  type: object
+  required: [decisions, median_s, p90_s]
+  additionalProperties: false
+  properties:
+    decisions:
+      description: "The decisions of the period and scope."
+      type: integer
+    median_s:
+      description: "The median wait in seconds - decided - opened over the decisions of the period and scope; null without a decision."
+      type: [number, 'null']
+    p90_s:
+      description: "The 90th percentile of the wait in seconds - null without a decision."
+      type: [number, 'null']

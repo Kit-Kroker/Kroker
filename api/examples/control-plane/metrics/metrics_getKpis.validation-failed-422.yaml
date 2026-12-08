@@ -1,0 +1,7 @@
+summary: "A period outside the three offered"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "A period outside FR-RD-010's three - 7d, 30d and 90d are the ones offered; nothing was computed."
+  code: validation_failed

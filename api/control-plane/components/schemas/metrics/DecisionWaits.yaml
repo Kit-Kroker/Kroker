@@ -1,0 +1,52 @@
+# The decision wait times of a period and a project (FR-RD-014's 'plus decision wait times'): the
+# decisions, the median and the p90 of decided - opened, and the same two for each of the seven
+# person roles a decision routes to (AS-RD-03's own ground). A computed view - no etag.
+DecisionWaits:
+  type: object
+  required: [period, project, decisions, median_s, p90_s, by_role]
+  additionalProperties: false
+  properties:
+    period:
+      description: "The period the metrics cover - one of FR-RD-010's three (7d, 30d, 90d), the scope echoed; closed."
+      type: string
+      enum: [7d, 30d, 90d]
+      x-open-enum: false
+    project:
+      description: "The project the metrics are computed for, by the core's ProjectRef (FR-RD-014) - never retyped."
+      $ref: '../core/core.yaml#/ProjectRef'
+    decisions:
+      description: "The decisions of the period and scope."
+      type: integer
+    median_s:
+      description: "The median wait in seconds - decided - opened over the decisions of the period and scope; null without a decision."
+      type: [number, 'null']
+    p90_s:
+      description: "The 90th percentile of the wait in seconds - null without a decision."
+      type: [number, 'null']
+    by_role:
+      description: "The waits by the person role a decision routes to - the seven of api/permissions.yaml's `roles:`; no other property is admitted."
+      type: object
+      required: [owner, tech_lead, product_owner, developer, designer, qa, viewer]
+      additionalProperties: false
+      properties:
+        owner:
+          description: "The waits of the decisions routed to this role."
+          $ref: 'RoleWaits.yaml#/RoleWaits'
+        tech_lead:
+          description: "The waits of the decisions routed to this role."
+          $ref: 'RoleWaits.yaml#/RoleWaits'
+        product_owner:
+          description: "The waits of the decisions routed to this role."
+          $ref: 'RoleWaits.yaml#/RoleWaits'
+        developer:
+          description: "The waits of the decisions routed to this role."
+          $ref: 'RoleWaits.yaml#/RoleWaits'
+        designer:
+          description: "The waits of the decisions routed to this role."
+          $ref: 'RoleWaits.yaml#/RoleWaits'
+        qa:
+          description: "The waits of the decisions routed to this role."
+          $ref: 'RoleWaits.yaml#/RoleWaits'
+        viewer:
+          description: "The waits of the decisions routed to this role."
+          $ref: 'RoleWaits.yaml#/RoleWaits'

@@ -1,0 +1,13 @@
+# The 404 of the six reads: the project query names no project of that id - the Brain
+# spaces list's own form (D8).
+Problem404NotFound:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 404
+        code:
+          type: string
+          const: not_found

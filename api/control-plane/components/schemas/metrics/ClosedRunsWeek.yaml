@@ -1,0 +1,19 @@
+# One week of closed runs (FR-RD-010): the day the week starts on, its closed runs by outcome and
+# their total. The outcomes are the factory's own - an open map, no key enumerated here.
+ClosedRunsWeek:
+  type: object
+  required: [week_start, by_outcome, total]
+  additionalProperties: false
+  properties:
+    week_start:
+      description: "The week's first day, a date."
+      type: string
+      format: date
+    by_outcome:
+      description: "The week's closed runs by outcome - the factory's own outcomes, an OPEN map: no key is enumerated here."
+      type: object
+      additionalProperties:
+        type: integer
+    total:
+      description: "The week's closed runs in total."
+      type: integer

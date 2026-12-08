@@ -1,0 +1,26 @@
+# One mode's quality (FR-RD-012): its cases, the verified share, the rework per case, its merged
+# runs and its cost - the core's Money by $ref, nullable.
+ModeQuality:
+  type: object
+  required: [cases, verified_share, rework, merged, cost_usd]
+  additionalProperties: false
+  properties:
+    cases:
+      description: "The mode's cases of the period."
+      type: integer
+    verified_share:
+      description: "The share of cases whose criteria Kroker or a person verified (FR-RD-012), 0 to 1 - null without a case."
+      type: [number, 'null']
+      minimum: 0
+      maximum: 1
+    rework:
+      description: "The rework: tasks reopened or rejected per case (FR-RD-012) - null without a case."
+      type: [number, 'null']
+    merged:
+      description: "The mode's merged runs of the period."
+      type: integer
+    cost_usd:
+      description: "The mode's cost of the period, the core's Money by $ref - null when nothing is priced."
+      oneOf:
+        - $ref: '../core/core.yaml#/Money'
+        - type: 'null'

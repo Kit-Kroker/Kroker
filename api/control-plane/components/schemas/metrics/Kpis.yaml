@@ -1,0 +1,28 @@
+# The four KPI tiles of FR-RD-011 for a period and a project, with sparkline and delta (FR-RD-010):
+# a computed view over the engine's own runs and decisions - no metrics store of record (FR-RD-014),
+# no etag, no stored row's id. A tile without data shows its empty state (AS-RD-02's own Then).
+Kpis:
+  type: object
+  required: [period, project, finished_without_person, cost_per_merged_pr, merged_prs_per_week, median_wait_on_you]
+  additionalProperties: false
+  properties:
+    period:
+      description: "The period the metrics cover - one of FR-RD-010's three (7d, 30d, 90d), the scope echoed; closed."
+      type: string
+      enum: [7d, 30d, 90d]
+      x-open-enum: false
+    project:
+      description: "The project the metrics are computed for, by the core's ProjectRef (FR-RD-014) - never retyped."
+      $ref: '../core/core.yaml#/ProjectRef'
+    finished_without_person:
+      description: "Finished without a person: the merged runs that opened no decision (FR-RD-011)."
+      $ref: 'KpiTile.yaml#/KpiTile'
+    cost_per_merged_pr:
+      description: "Cost per merged PR - the failed runs included, the unpriced runs excluded and counted (FR-RD-011)."
+      $ref: 'KpiTile.yaml#/KpiTile'
+    merged_prs_per_week:
+      description: "Merged PRs per week: the runs that ended completed at deploy (FR-RD-011)."
+      $ref: 'KpiTile.yaml#/KpiTile'
+    median_wait_on_you:
+      description: "Median wait on you: the median of decided - opened over the decisions of the period and scope (FR-RD-011, AS-RD-03)."
+      $ref: 'KpiTile.yaml#/KpiTile'

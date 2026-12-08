@@ -1,0 +1,29 @@
+# 'Where run time goes' (FR-RD-010) for a period and a project: the runs, the seconds in total, the
+# median run and the stages' shares. A computed view - no etag.
+RunTime:
+  type: object
+  required: [period, project, runs, total_s, median_run_s, stages]
+  additionalProperties: false
+  properties:
+    period:
+      description: "The period the metrics cover - one of FR-RD-010's three (7d, 30d, 90d), the scope echoed; closed."
+      type: string
+      enum: [7d, 30d, 90d]
+      x-open-enum: false
+    project:
+      description: "The project the metrics are computed for, by the core's ProjectRef (FR-RD-014) - never retyped."
+      $ref: '../core/core.yaml#/ProjectRef'
+    runs:
+      description: "The runs of the period."
+      type: integer
+    total_s:
+      description: "The run time of the period in seconds."
+      type: number
+    median_run_s:
+      description: "The median run's seconds - null when the period closed no run."
+      type: [number, 'null']
+    stages:
+      description: "Where the run time goes: one row per stage, the shares adding to 1."
+      type: array
+      items:
+        $ref: 'RunTimeStage.yaml#/RunTimeStage'

@@ -1,0 +1,53 @@
+summary: "The runs of Billing for 30 days by the source they were started from"
+description: "Given the project Billing and the period 30d, when the runs are read by source, then each source carries its runs, its merged runs, its unpriced runs - excluded from the cost and counted (FR-RD-011) - and its cost; Slack's three runs and the agent's one are every one unpriced, and their cost is null - never 0 (FR-RD-014)."
+value:
+  period: 30d
+  project:
+    id: "prj_billing"
+    name: Billing
+  sources:
+    - source: console
+      runs: 41
+      merged: 28
+      unpriced_runs: 2
+      cost_usd:
+        amount: 198.4
+        currency: USD
+    - source: chat
+      runs: 9
+      merged: 6
+      unpriced_runs: 0
+      cost_usd:
+        amount: 41.25
+        currency: USD
+    - source: cli
+      runs: 14
+      merged: 9
+      unpriced_runs: 1
+      cost_usd:
+        amount: 60.8
+        currency: USD
+    - source: linear
+      runs: 6
+      merged: 4
+      unpriced_runs: 0
+      cost_usd:
+        amount: 27.36
+        currency: USD
+    - source: github
+      runs: 10
+      merged: 7
+      unpriced_runs: 3
+      cost_usd:
+        amount: 31.5
+        currency: USD
+    - source: slack
+      runs: 3
+      merged: 2
+      unpriced_runs: 3
+      cost_usd: null
+    - source: agent
+      runs: 1
+      merged: 0
+      unpriced_runs: 1
+      cost_usd: null

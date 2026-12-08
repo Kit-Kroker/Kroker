@@ -1,0 +1,13 @@
+# The 422 of the five reads that take a period: a period outside FR-RD-010's three
+# (7d, 30d, 90d) - the events' stream's own form for an invalid query (D8).
+Problem422ValidationFailed:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 422
+        code:
+          type: string
+          const: validation_failed

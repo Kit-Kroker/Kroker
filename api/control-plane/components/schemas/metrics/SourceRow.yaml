@@ -1,0 +1,27 @@
+# One source's row (FR-RD-014): the runs started from it, those merged, those unpriced - excluded
+# from the cost and counted (FR-RD-011) - and the cost: the core's Money by $ref, null when no run
+# of the source is priced ('null is unpriced - never 0').
+SourceRow:
+  type: object
+  required: [source, runs, merged, unpriced_runs, cost_usd]
+  additionalProperties: false
+  properties:
+    source:
+      description: "The source a run is started from - FR-WRK-002's open set, as the work plane lands it."
+      type: string
+      enum: [console, chat, cli, linear, github, slack, sentry, agent, benchmark, automation]
+      x-open-enum: true
+    runs:
+      description: "The runs of the period."
+      type: integer
+    merged:
+      description: "The source's merged runs of the period."
+      type: integer
+    unpriced_runs:
+      description: "The unpriced runs - excluded from the cost and counted (FR-RD-011)."
+      type: integer
+    cost_usd:
+      description: "The cost of the source's priced runs, the core's Money by $ref - null when no run is priced: 'null is unpriced - never 0'."
+      oneOf:
+        - $ref: '../core/core.yaml#/Money'
+        - type: 'null'

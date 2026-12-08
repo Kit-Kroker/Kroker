@@ -1,7 +1,367 @@
-# metrics — path items are written in phase 5.
-/metrics/kpis: {}
-/metrics/closed-runs: {}
-/metrics/run-time: {}
-/metrics/by-source: {}
-/metrics/chain-vs-swarm: {}
-/metrics/decisions: {}
+# metrics — the metrics plane: the KPI tiles, the closed runs per week, where the run time goes,
+# the runs by source, chain vs swarm and the decision waits (FR-RD-010…014). The six reads on the six
+# path items the root $refs (D2); every read takes the project as a REQUIRED query parameter and five
+# the period - the project's id by $ref into the projects' schema, never retyped (F-T50-1).
+/metrics/kpis:
+  get:
+    operationId: metrics_getKpis
+    summary: The four KPI tiles - finished without a person, cost per merged PR, merged PRs per week, median wait on you
+    tags:
+    - metrics
+    x-kroker-permission: project.read
+    description: "The KPI tiles of FR-RD-011 for the period and the project, each with its sparkline and its delta against the period before (FR-RD-010): Finished without a person, Cost per merged PR, Merged PRs per week and Median wait on you. Every tile is a computed view over the engine's own runs and decisions - there is no metrics store of record (FR-RD-014) - and a tile without data shows its empty state. The project is the REQUIRED query parameter project, a project of no such id is 404; the period is one of FR-RD-010's three, another value is 422."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: period
+      in: query
+      required: true
+      description: "The period the metrics cover - one of FR-RD-010's three (7d, 30d, 90d), a closed set; a value outside it is 422."
+      schema:
+        type: string
+        enum: [7d, 30d, 90d]
+        x-open-enum: false
+    - name: project
+      in: query
+      required: true
+      description: "The project the metrics are computed for - the REQUIRED query parameter, by reference to the project's id; a project of no such id is 404 (FR-RD-014)."
+      schema:
+        $ref: ../components/schemas/projects/Project.yaml#/Project/properties/id
+    responses:
+      '200':
+        description: "The four KPI tiles of FR-RD-011 for the period and the project, each with its sparkline and delta (FR-RD-010); a tile without data in its empty state."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/metrics/Kpis.yaml#/Kpis
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/metrics/metrics_getKpis.ok.yaml
+              median-wait-200:
+                $ref: ../../examples/control-plane/metrics/metrics_getKpis.median-wait-200.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/metrics/metrics_getKpis.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no project of the id the project query names."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/metrics/metrics_getKpis.not-found-404.yaml
+      '422':
+        description: "Unprocessable - a period outside FR-RD-010's three (7d, 30d, 90d): validation_failed."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/metrics/metrics_getKpis.validation-failed-422.yaml
+/metrics/closed-runs:
+  get:
+    operationId: metrics_getClosedRunsPerWeek
+    summary: Closed runs per week by outcome - the last twelve weeks, the oldest first
+    tags:
+    - metrics
+    x-kroker-permission: project.read
+    description: "Twelve weeks of the project's closed runs, the oldest first, each week closed by outcome and in total (FR-RD-010's 'closed runs per week by outcome (12 weeks)'). The period is FIXED at twelve weeks: the operation takes none, and documents no 422. The project is the REQUIRED query parameter project, by reference to the project's id; a project of no such id is 404."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: project
+      in: query
+      required: true
+      description: "The project the metrics are computed for - the REQUIRED query parameter, by reference to the project's id; a project of no such id is 404 (FR-RD-014)."
+      schema:
+        $ref: ../components/schemas/projects/Project.yaml#/Project/properties/id
+    responses:
+      '200':
+        description: "Twelve weeks of closed runs by outcome, the oldest first - a computed view over the engine's runs (FR-RD-010)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/metrics/ClosedRunsPerWeek.yaml#/ClosedRunsPerWeek
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/metrics/metrics_getClosedRunsPerWeek.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/metrics/metrics_getClosedRunsPerWeek.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no project of the id the project query names."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/metrics/metrics_getClosedRunsPerWeek.not-found-404.yaml
+/metrics/run-time:
+  get:
+    operationId: metrics_getRunTime
+    summary: Where run time goes - the total, the median run and each stage's share
+    tags:
+    - metrics
+    x-kroker-permission: project.read
+    description: "The project's run time for the period (FR-RD-010's 'where run time goes'): the runs, the seconds in total, the median run and, per stage of the pipeline, its seconds and its share of the total. The stage names are the graph's own vocabulary, open - the DAG can grow. The project is the REQUIRED query parameter project; the period is one of FR-RD-010's three."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: period
+      in: query
+      required: true
+      description: "The period the metrics cover - one of FR-RD-010's three (7d, 30d, 90d), a closed set; a value outside it is 422."
+      schema:
+        type: string
+        enum: [7d, 30d, 90d]
+        x-open-enum: false
+    - name: project
+      in: query
+      required: true
+      description: "The project the metrics are computed for - the REQUIRED query parameter, by reference to the project's id; a project of no such id is 404 (FR-RD-014)."
+      schema:
+        $ref: ../components/schemas/projects/Project.yaml#/Project/properties/id
+    responses:
+      '200':
+        description: "Where the run time of the period went: the runs, the seconds, the median run and the stages' shares (FR-RD-010)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/metrics/RunTime.yaml#/RunTime
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/metrics/metrics_getRunTime.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/metrics/metrics_getRunTime.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no project of the id the project query names."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/metrics/metrics_getRunTime.not-found-404.yaml
+      '422':
+        description: "Unprocessable - a period outside FR-RD-010's three (7d, 30d, 90d): validation_failed."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/metrics/metrics_getRunTime.validation-failed-422.yaml
+/metrics/by-source:
+  get:
+    operationId: metrics_getBySource
+    summary: Runs and cost by the source they were started from
+    tags:
+    - metrics
+    x-kroker-permission: project.read
+    description: "The project's runs for the period by the source each was started from (FR-RD-014's 'per project and source', FR-RD-010's 'by source'): per source its runs, its merged runs, its unpriced runs - excluded from the cost and counted (FR-RD-011) - and its cost, the core's Money: null when no run of the source is priced, never 0. The sources are the set a run is started from, open. The project is the REQUIRED query parameter project; the period is one of FR-RD-010's three."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: period
+      in: query
+      required: true
+      description: "The period the metrics cover - one of FR-RD-010's three (7d, 30d, 90d), a closed set; a value outside it is 422."
+      schema:
+        type: string
+        enum: [7d, 30d, 90d]
+        x-open-enum: false
+    - name: project
+      in: query
+      required: true
+      description: "The project the metrics are computed for - the REQUIRED query parameter, by reference to the project's id; a project of no such id is 404 (FR-RD-014)."
+      schema:
+        $ref: ../components/schemas/projects/Project.yaml#/Project/properties/id
+    responses:
+      '200':
+        description: "The period's runs by source - the runs, the merged, the unpriced counted and the cost of each (FR-RD-014)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/metrics/BySource.yaml#/BySource
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/metrics/metrics_getBySource.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/metrics/metrics_getBySource.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no project of the id the project query names."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/metrics/metrics_getBySource.not-found-404.yaml
+      '422':
+        description: "Unprocessable - a period outside FR-RD-010's three (7d, 30d, 90d): validation_failed."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/metrics/metrics_getBySource.validation-failed-422.yaml
+/metrics/chain-vs-swarm:
+  get:
+    operationId: metrics_getChainVsSwarm
+    summary: Chain vs swarm - the verified share and the rework of each mode
+    tags:
+    - metrics
+    x-kroker-permission: project.read
+    description: "The quality of the project's two modes for the period (FR-RD-012): for chain and for swarm its cases, the share of cases whose criteria Kroker or a person verified, the rework - tasks reopened or rejected per case - its merged runs and its cost. The project is the REQUIRED query parameter project; the period is one of FR-RD-010's three."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: period
+      in: query
+      required: true
+      description: "The period the metrics cover - one of FR-RD-010's three (7d, 30d, 90d), a closed set; a value outside it is 422."
+      schema:
+        type: string
+        enum: [7d, 30d, 90d]
+        x-open-enum: false
+    - name: project
+      in: query
+      required: true
+      description: "The project the metrics are computed for - the REQUIRED query parameter, by reference to the project's id; a project of no such id is 404 (FR-RD-014)."
+      schema:
+        $ref: ../components/schemas/projects/Project.yaml#/Project/properties/id
+    responses:
+      '200':
+        description: "Chain vs swarm: each mode's cases, verified share, rework, merged runs and cost (FR-RD-012)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/metrics/ChainVsSwarm.yaml#/ChainVsSwarm
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/metrics/metrics_getChainVsSwarm.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/metrics/metrics_getChainVsSwarm.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no project of the id the project query names."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/metrics/metrics_getChainVsSwarm.not-found-404.yaml
+      '422':
+        description: "Unprocessable - a period outside FR-RD-010's three (7d, 30d, 90d): validation_failed."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/metrics/metrics_getChainVsSwarm.validation-failed-422.yaml
+/metrics/decisions:
+  get:
+    operationId: metrics_getDecisionWaits
+    summary: The decision wait times - the median and the p90, by person role
+    tags:
+    - metrics
+    x-kroker-permission: project.read
+    description: "The decision wait times of the project's decisions in the period (FR-RD-014's 'plus decision wait times'): the decisions, the median and the 90th percentile of decided - opened, and the same two for each of the seven person roles a decision routes to - AS-RD-03's own ground. The project is the REQUIRED query parameter project; the period is one of FR-RD-010's three."
+    security:
+    - sessionCookie: []
+    - patBearer: []
+    parameters:
+    - name: period
+      in: query
+      required: true
+      description: "The period the metrics cover - one of FR-RD-010's three (7d, 30d, 90d), a closed set; a value outside it is 422."
+      schema:
+        type: string
+        enum: [7d, 30d, 90d]
+        x-open-enum: false
+    - name: project
+      in: query
+      required: true
+      description: "The project the metrics are computed for - the REQUIRED query parameter, by reference to the project's id; a project of no such id is 404 (FR-RD-014)."
+      schema:
+        $ref: ../components/schemas/projects/Project.yaml#/Project/properties/id
+    responses:
+      '200':
+        description: "The decision waits of the period and scope: the decisions, the median and the p90, and each person role's (FR-RD-014)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/metrics/DecisionWaits.yaml#/DecisionWaits
+            examples:
+              ok:
+                $ref: ../../examples/control-plane/metrics/metrics_getDecisionWaits.ok.yaml
+      '401':
+        description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/control-plane/metrics/metrics_getDecisionWaits.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no project of the id the project query names."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/control-plane/metrics/metrics_getDecisionWaits.not-found-404.yaml
+      '422':
+        description: "Unprocessable - a period outside FR-RD-010's three (7d, 30d, 90d): validation_failed."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/metrics/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/control-plane/metrics/metrics_getDecisionWaits.validation-failed-422.yaml

@@ -1,0 +1,24 @@
+# A KPI tile (FR-RD-010: 'four KPI tiles with sparkline and delta'): its value, its unit, the
+# sparkline over the period and the delta against the period before. A block without data shows its
+# empty state - value null, sparkline empty, delta null (AS-RD-02's own Then).
+KpiTile:
+  type: object
+  required: [value, unit, sparkline, delta]
+  additionalProperties: false
+  properties:
+    value:
+      description: "The tile's value - null when the block has no data (AS-RD-02's empty state)."
+      type: [number, 'null']
+    unit:
+      description: "The tile's unit - one of the tiles' four."
+      type: string
+      enum: [runs, usd, runs_per_week, seconds]
+      x-open-enum: false
+    sparkline:
+      description: "The tile's sparkline over the period - EMPTY when the block has no data."
+      type: array
+      items:
+        type: number
+    delta:
+      description: "The tile's delta against the period before - null without data."
+      type: [number, 'null']

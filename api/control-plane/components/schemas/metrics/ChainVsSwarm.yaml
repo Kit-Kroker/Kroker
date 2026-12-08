@@ -1,0 +1,21 @@
+# 'Chain vs swarm' (FR-RD-012) for a period and a project: the quality of each mode - the share of
+# cases whose criteria Kroker or a person verified, and the rework. A computed view - no etag.
+ChainVsSwarm:
+  type: object
+  required: [period, project, chain, swarm]
+  additionalProperties: false
+  properties:
+    period:
+      description: "The period the metrics cover - one of FR-RD-010's three (7d, 30d, 90d), the scope echoed; closed."
+      type: string
+      enum: [7d, 30d, 90d]
+      x-open-enum: false
+    project:
+      description: "The project the metrics are computed for, by the core's ProjectRef (FR-RD-014) - never retyped."
+      $ref: '../core/core.yaml#/ProjectRef'
+    chain:
+      description: "The chain mode's quality (FR-RD-012)."
+      $ref: 'ModeQuality.yaml#/ModeQuality'
+    swarm:
+      description: "The swarm mode's quality (FR-RD-012)."
+      $ref: 'ModeQuality.yaml#/ModeQuality'
