@@ -1,0 +1,15 @@
+# The update's body (D8): OPTIONAL fields alone - the title, the status - and no other property; each
+# omitted field stands as it was.
+TaskPatch:
+  type: object
+  additionalProperties: false
+  properties:
+    title:
+      description: "The new title - optional; omitted, the title stands."
+      type: string
+      x-kroker-content-class: A
+    status:
+      description: "The new column - optional; omitted, the status stands (FR-SWM-034's five)."
+      type: string
+      enum: [open, claimed, evidence_posted, verified, rejected]
+      x-open-enum: false

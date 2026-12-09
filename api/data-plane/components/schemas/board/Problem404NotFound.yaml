@@ -1,0 +1,14 @@
+# The 404 of the board rows (board_listTasks, board_getTask, board_listEvents, board_getStats,
+# board_claimTaskAsPerson, board_updateTaskAsPerson): no artifact, run, task or session of the id
+# addressed, no project of the id a project query names. This schema pins ONE code (not_found).
+Problem404NotFound:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 404
+        code:
+          type: string
+          const: not_found

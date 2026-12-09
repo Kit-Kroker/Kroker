@@ -1,0 +1,4 @@
+summary: "The plan's content, as markdown"
+description: "Given the artifact art_01h9k2m4 of the project Billing, when its content is downloaded, then the body is the plan's markdown (FR-RD-002) - content of class A, read from the data plane."
+value:
+  "# Implementation plan - billing exports\n\n## Wave 1\n\n- T1 Write the billing export job\n- T2 Render the export history\n"

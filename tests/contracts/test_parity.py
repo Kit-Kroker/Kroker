@@ -384,14 +384,6 @@ def test_todays_routes_of_the_real_repository():
     ]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "the contract does not carry today's routes "
-        "until phases 5 and 6 land; T077 removes this mark"
-    ),
-)
 def test_every_todays_route_is_carried_exactly_once(tmp_path: Path):
     documents, problems = parity.load_documents(directory=tmp_path)
     assert problems == []

@@ -1,0 +1,17 @@
+summary: "Billing's artifacts filtered to Plan - only plans are listed"
+description: "Given Billing's artifacts, when Pat filters by \"Plan\", then only plans are listed, each with its kind, run and status in one of the two forms - \"auto-approved · SOFT 0.86\", \"approved by Tess · 2026-12-09T09:40:00Z\" - and its title (AS-RD-01, FR-RD-001). The project is the REQUIRED query parameter project and the kind the chip Plan; there is no further page."
+x-kroker-scenario: AS-RD-01
+value:
+  items:
+    - id: "art_01h9k2m4"
+      kind: Plan
+      run: run-7
+      status: "auto-approved · SOFT 0.86"
+      title: Implementation plan - billing exports
+    - id: "art_01h9k3p7"
+      kind: Plan
+      run: run-7f3c
+      status: "approved by Tess · 2026-12-09T09:40:00Z"
+      title: Implementation plan - swarm counters
+  page:
+    next_cursor: null

@@ -1,0 +1,11 @@
+# The run's activity, newest first, with principal and glyph (FR-SWM-035).
+ActivityList:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The run's activity rows, the newest first."
+      type: array
+      items:
+        $ref: 'ActivityRow.yaml#/ActivityRow'

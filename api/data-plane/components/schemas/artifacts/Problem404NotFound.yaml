@@ -1,0 +1,14 @@
+# The 404 of the artifacts rows (artifacts_listArtifacts, artifacts_getArtifact,
+# artifacts_getArtifactContent): no artifact, run, task or session of the id addressed, no project
+# of the id a project query names. This schema pins ONE code (not_found).
+Problem404NotFound:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 404
+        code:
+          type: string
+          const: not_found

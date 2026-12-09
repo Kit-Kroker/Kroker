@@ -1,0 +1,7 @@
+summary: "The task is under a live claim"
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: "A live claim holds the task - a pull on a task already pulled (CR-21); its lease must end or be released first, and the task was not claimed."
+  code: task_locked

@@ -1,0 +1,6 @@
+summary: "The projects with a board - the person's own"
+description: "Given Tess, when the projects with a board are listed, then Billing is hers, by the core's ProjectRef; no query is taken and no 404 is documented (the parity row's own list)."
+value:
+  items:
+    - id: "prj_billing"
+      name: Billing

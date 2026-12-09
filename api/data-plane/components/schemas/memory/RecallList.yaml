@@ -1,0 +1,14 @@
+# The recall of the project (FR-BRN-020): its rows, and the page - the core's PageInfo by `$ref`.
+RecallList:
+  type: object
+  required: [items, page]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The recall rows, one per step or session (FR-BRN-020)."
+      type: array
+      items:
+        $ref: 'RecallEntry.yaml#/RecallEntry'
+    page:
+      description: "The page - the core's PageInfo by $ref, never retyped (F-T50-1)."
+      $ref: '../../../../control-plane/components/schemas/core/core.yaml#/PageInfo'

@@ -1,0 +1,7 @@
+summary: "Nothing of that id"
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: "No artifact, run, task or session has the id addressed; the activity was not listed."
+  code: not_found

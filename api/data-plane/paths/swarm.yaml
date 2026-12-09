@@ -1,0 +1,49 @@
+# swarm - the data plane's swarm path items (T063; D1 (a), F-T63-2): one path file per tag, the root
+# holding its `$ref` rows into it. Every operation carries exactly one tag, the root's ONE security
+# scheme (gatewayJwt) and its inventory row's permission (D3, D5); every id is named by `$ref` to the
+# one owner that typed it, never retyped (F-T50-1).
+/runs/{run_id}/activity:
+  get:
+    operationId: swarm_listActivity
+    summary: The run's swarm activity, newest first
+    tags:
+    - swarm
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The run's activity, newest first with principal and glyph (FR-SWM-035) - each row its time, principal, glyph and text. The run is the REQUIRED path parameter run_id - a run of no such id is 404. When the combined candidate fails a criterion, the failing criterion returns to unverified with an activity row (AS-SWM-07)."
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: "The run - its id is the Temporal workflow id the work plane typed once (CONVENTIONS, ids; never a second run id); a run of no such id is 404."
+      schema:
+        $ref: ../../control-plane/components/schemas/work/RunCard.yaml#/RunCard/properties/id
+    responses:
+      '200':
+        description: "The run's activity rows - time, principal, glyph and text - newest first (FR-SWM-035)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/swarm/ActivityList.yaml#/ActivityList
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/swarm/swarm_listActivity.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/swarm/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/swarm/swarm_listActivity.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no artifact, run, task or session of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/swarm/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/swarm/swarm_listActivity.not-found-404.yaml

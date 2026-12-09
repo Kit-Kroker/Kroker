@@ -1,0 +1,31 @@
+# The claim record (CR-21; the DDL's agent.task_claim) - the SAME record the agents' board.claim writes:
+# its id, the claimant, the fencing value monotonic per task, the lease's end and, once the claim is
+# released, when. released_at is null while the claim is live (AS-SWM-02's Then sets it).
+Claim:
+  type: object
+  required: [id, claimer, fencing_value, lease_expires_at, released_at]
+  additionalProperties: false
+  properties:
+    id:
+      description: "The claim record's id - a string without whitespace (the DDL's agent.task_claim.id)."
+      type: string
+      pattern: '^\S+$'
+      x-kroker-content-class: D
+    claimer:
+      description: "The claimant - the principal that holds the claim: a person (usr_) or an agent session (ses_)."
+      type: string
+      pattern: '^\S+$'
+      x-kroker-content-class: D
+    fencing_value:
+      description: "The fencing value - a whole number from one up, monotonic per task (CR-21; the DDL's bigint)."
+      type: integer
+      format: int64
+      minimum: 1
+    lease_expires_at:
+      description: "When the claim's lease ends - RFC 3339 UTC."
+      type: string
+      format: date-time
+    released_at:
+      description: "When the claim was released - null while the claim is live (the DDL's nullable timestamptz)."
+      type: [string, 'null']
+      format: date-time

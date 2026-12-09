@@ -1,0 +1,18 @@
+# The 409 of the board rows (board_claimTaskAsPerson): the claim's TWO conflicts -
+# idempotency_mismatch (a replayed Idempotency-Key with another intent) and task_locked (a pull on
+# a task already pulled). This schema pins ONE schema with an enum of 2 codes
+# (idempotency_mismatch, task_locked) - the ruling of turn 537.
+Problem409ClaimConflict:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 409
+        code:
+          type: string
+          enum:
+          - idempotency_mismatch
+          - task_locked
+          x-open-enum: true

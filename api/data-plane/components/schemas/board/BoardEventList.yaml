@@ -1,0 +1,14 @@
+# The run's board events: the rows, and the page - the core's PageInfo by `$ref`.
+BoardEventList:
+  type: object
+  required: [items, page]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The run's events, one per row."
+      type: array
+      items:
+        $ref: 'BoardEvent.yaml#/BoardEvent'
+    page:
+      description: "The page - the core's PageInfo by $ref, never retyped (F-T50-1)."
+      $ref: '../../../../control-plane/components/schemas/core/core.yaml#/PageInfo'

@@ -1,0 +1,70 @@
+# sessions - the data plane's sessions path items (T063; D1 (a), F-T63-2): one path file per tag, the root
+# holding its `$ref` rows into it. Every operation carries exactly one tag, the root's ONE security
+# scheme (gatewayJwt) and its inventory row's permission (D3, D5); every id is named by `$ref` to the
+# one owner that typed it, never retyped (F-T50-1).
+/runs/{run_id}/sessions/{session_id}/events:
+  get:
+    operationId: sessions_streamEvents
+    summary: A session's events, as a stream
+    tags:
+    - sessions
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The session's events streamed for a code node (FR-RUN-010): agent turns, tool calls, file writes and denials. The stream is text/event-stream; Last-Event-ID asks for the replay after the event the client last received. The run and the session are the REQUIRED path parameters run_id and session_id - a run or session of no such id is 404."
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: "The run - its id is the Temporal workflow id the work plane typed once (CONVENTIONS, ids; never a second run id); a run of no such id is 404."
+      schema:
+        $ref: ../../control-plane/components/schemas/work/RunCard.yaml#/RunCard/properties/id
+    - name: session_id
+      in: path
+      required: true
+      description: "The harness session, by reference to the agent connection's id pattern - never retyped; a session of no such id is 404."
+      schema:
+        $ref: ../../control-plane/components/schemas/agent-access/AgentConnection.yaml#/AgentConnection/properties/id
+    - name: Last-Event-ID
+      in: header
+      required: false
+      description: "The id of the last event the client received - the event's sequence number. The stream opens at the next retained event, or at the oldest retained one when the value is older than what is kept."
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
+    responses:
+      '200':
+        description: "The session's events - agent turns, tool calls, file writes and denials - as an event stream (FR-RUN-010)."
+        headers:
+          Cache-Control:
+            description: The stream is never cached.
+            schema:
+              type: string
+              const: no-cache
+        content:
+          text/event-stream:
+            schema:
+              $ref: ../components/schemas/sessions/SessionEvent.yaml#/SessionEvent
+            x-kroker-events: SessionEvent
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/sessions/sessions_streamEvents.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/sessions/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/sessions/sessions_streamEvents.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no artifact, run, task or session of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/sessions/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/sessions/sessions_streamEvents.not-found-404.yaml

@@ -1,0 +1,23 @@
+# One event of the run's board: when, what kind, the task it is about and who did it. The kinds grow
+# - OPEN; the two known are the board store's own writes on a task's subject.
+BoardEvent:
+  type: object
+  required: [time, kind, task, actor]
+  additionalProperties: false
+  properties:
+    time:
+      description: "When it happened - RFC 3339 UTC."
+      type: string
+      format: date-time
+    kind:
+      description: "What happened - OPEN: the kinds grow (x-open-enum: true)."
+      type: string
+      enum: [task_added, status_changed]
+      x-open-enum: true
+    task:
+      description: "The task the event is about - its id by $ref to the Task's."
+      $ref: 'Task.yaml#/Task/properties/id'
+    actor:
+      description: "Who did it - the workflow (workflow:<run id>), an agent (agent:<name>) or a principal's id."
+      type: string
+      x-kroker-content-class: D

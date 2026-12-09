@@ -1,0 +1,15 @@
+# The selected project's artifacts across its runs (FR-RD-001): the rows under the kind chips, and the
+# page - the core's PageInfo by `$ref`, never retyped (F-T50-1).
+ArtifactList:
+  type: object
+  required: [items, page]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The rows - one artifact per row, across the project's runs (FR-RD-001)."
+      type: array
+      items:
+        $ref: 'ArtifactSummary.yaml#/ArtifactSummary'
+    page:
+      description: "The page - the core's PageInfo by $ref, never retyped (F-T50-1)."
+      $ref: '../../../../control-plane/components/schemas/core/core.yaml#/PageInfo'

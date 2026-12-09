@@ -1,0 +1,15 @@
+# The 401 of the board rows (board_listProjects, board_listTasks, board_getTask, board_listEvents,
+# board_getStats, board_claimTaskAsPerson, board_updateTaskAsPerson): no credential - the data
+# plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted. This
+# schema pins ONE code (unauthenticated).
+Problem401Unauthenticated:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 401
+        code:
+          type: string
+          const: unauthenticated

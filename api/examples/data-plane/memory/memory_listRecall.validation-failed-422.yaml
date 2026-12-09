@@ -1,0 +1,7 @@
+summary: "An invalid value"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "A run query that is not a run reference. Nothing was written."
+  code: validation_failed

@@ -1,0 +1,18 @@
+summary: "The run's board events"
+description: "Given the run run-7, when the board's events are listed, then T1's row is there three times - added by the workflow, claimed by a session, and back to Open when the lease ended with no evidence (AS-SWM-02); there is no further page."
+value:
+  items:
+    - time: "2026-12-09T09:12:00Z"
+      kind: "task_added"
+      task: T1
+      actor: "workflow:run-7"
+    - time: "2026-12-09T09:45:00Z"
+      kind: "status_changed"
+      task: T1
+      actor: "ses_01h9k5q2"
+    - time: "2026-12-09T10:05:00Z"
+      kind: "status_changed"
+      task: T1
+      actor: "workflow:run-7"
+  page:
+    next_cursor: null

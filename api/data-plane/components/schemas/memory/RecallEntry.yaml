@@ -1,0 +1,31 @@
+# One row of the recall (FR-BRN-020, the FR conditional on Q3): per run or swarm and per step or
+# session - exactly one of step and session is set - the documents and the gotchas recalled.
+RecallEntry:
+  type: object
+  required: [run, step, session, documents, gotchas]
+  additionalProperties: false
+  properties:
+    run:
+      description: "The run the recall is for - per run or swarm (FR-BRN-020); the run's id by $ref."
+      $ref: '../../../../control-plane/components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+    step:
+      description: "The step the recall is for - null when the entry is for a session (FR-BRN-020: per step or session)."
+      type: [string, 'null']
+      x-kroker-content-class: D
+    session:
+      description: "The session the recall is for - null when the entry is for a step; the session's id by $ref."
+      oneOf:
+        - $ref: '../../../../control-plane/components/schemas/agent-access/AgentConnection.yaml#/AgentConnection/properties/id'
+        - type: 'null'
+    documents:
+      description: "The documents recalled - their count is the array's own length (FR-BRN-020)."
+      type: array
+      items:
+        type: string
+        x-kroker-content-class: A
+    gotchas:
+      description: "The gotchas recalled - content of class A."
+      type: array
+      items:
+        type: string
+        x-kroker-content-class: A

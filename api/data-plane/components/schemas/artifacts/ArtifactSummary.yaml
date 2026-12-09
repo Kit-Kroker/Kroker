@@ -1,0 +1,28 @@
+# One row of the artifacts list (FR-RD-001's rows): the artifact's id, its kind, the run that produced
+# it, its status line in one of AS-RD-01's two forms and its title. The kinds grow - the enum is OPEN.
+ArtifactSummary:
+  type: object
+  required: [id, kind, run, status, title]
+  additionalProperties: false
+  properties:
+    id:
+      description: "The artifact's id - an opaque string prefixed art_ (CONVENTIONS, ids)."
+      type: string
+      pattern: '^art_'
+      x-kroker-content-class: D
+    kind:
+      description: "The artifact's kind - FR-RD-001's chips among the kinds that grow: OPEN, a client renders a kind it does not know (x-open-enum: true)."
+      type: string
+      enum: [Spec, Plan, Requirements, Codebase   map, Pull request, Research brief, Report]
+      x-open-enum: true
+    run:
+      description: "The run that produced it - the run's id by $ref to the one owner that typed it (the Temporal workflow id, never a second run id; CONVENTIONS, ids)."
+      $ref: '../../../../control-plane/components/schemas/work/RunCard.yaml#/RunCard/properties/id'
+    status:
+      description: "The status line in one of AS-RD-01's two forms: \"approved by ‹name› · ‹time›\" or \"auto-approved · SOFT ‹score›\"."
+      type: string
+      x-kroker-content-class: D
+    title:
+      description: "The artifact's title - content of class A (D6, F-T63-7)."
+      type: string
+      x-kroker-content-class: A

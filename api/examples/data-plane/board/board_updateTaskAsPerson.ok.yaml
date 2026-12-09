@@ -1,0 +1,14 @@
+summary: "Tess updates T1 as a person - the task with its new ETag"
+description: "Given the ETag the task's GET answered, when Tess patches the title of T1 with it in If-Match, then the updated task answers with a NEW ETag in the ETag header - computed from the stored members as they now stand (F-T63-3); the GET's ETag sent again would be 412 stale_if_match."
+value:
+  id: T1
+  title: Write the billing export job and its test
+  status: open
+  claim:
+    id: "clm_t1_2"
+    claimer: "ses_01h9k5q2"
+    fencing_value: 2
+    lease_expires_at: "2026-12-09T10:05:00Z"
+    released_at: "2026-12-09T10:05:00Z"
+  diverged: false
+  etag: "\"037852f91a9a9a491c0e0036fa634b43b26f00693908b2d7c50c4f79bf2e3069\""

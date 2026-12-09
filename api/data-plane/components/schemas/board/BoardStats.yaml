@@ -1,0 +1,26 @@
+# The run's board counts - one per column of FR-SWM-034's five (D8).
+BoardStats:
+  type: object
+  required: [open, claimed, evidence_posted, verified, rejected]
+  additionalProperties: false
+  properties:
+    open:
+      description: "The run's tasks on this column of FR-SWM-034's board."
+      type: integer
+      minimum: 0
+    claimed:
+      description: "The run's tasks on this column of FR-SWM-034's board."
+      type: integer
+      minimum: 0
+    evidence_posted:
+      description: "The run's tasks on this column of FR-SWM-034's board."
+      type: integer
+      minimum: 0
+    verified:
+      description: "The run's tasks on this column of FR-SWM-034's board."
+      type: integer
+      minimum: 0
+    rejected:
+      description: "The run's tasks on this column of FR-SWM-034's board."
+      type: integer
+      minimum: 0

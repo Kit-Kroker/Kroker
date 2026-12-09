@@ -1,0 +1,8 @@
+summary: "Tess claims T1 as a person - the claim record"
+description: "Given T1 back in Open after its lease ended, when Tess claims it as a person, then the claim record answers: her as the claimant, the fencing value 3 - one up from the released claim's 2, monotonic per task - the lease's end twenty minutes on, and released_at null while the claim is live (CR-21). A task under a live claim would be 409 task_locked."
+value:
+  id: "clm_t1_3"
+  claimer: "usr_01h9tess"
+  fencing_value: 3
+  lease_expires_at: "2026-12-09T10:26:00Z"
+  released_at: null

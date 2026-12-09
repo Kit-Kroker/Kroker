@@ -1,0 +1,22 @@
+# One row of the activity (FR-SWM-035): when, the principal, its glyph and the text.
+ActivityRow:
+  type: object
+  required: [time, principal, glyph, text]
+  additionalProperties: false
+  properties:
+    time:
+      description: "When it happened - RFC 3339 UTC."
+      type: string
+      format: date-time
+    principal:
+      description: "The principal that did it - a person, an agent session or the system."
+      type: string
+      x-kroker-content-class: D
+    glyph:
+      description: "The row's glyph - the mark the activity list shows beside the principal (FR-SWM-035)."
+      type: string
+      x-kroker-content-class: D
+    text:
+      description: "The row's text - content of class A (D8)."
+      type: string
+      x-kroker-content-class: A

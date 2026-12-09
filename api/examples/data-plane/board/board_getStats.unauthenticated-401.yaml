@@ -1,0 +1,7 @@
+summary: "No credential"
+value:
+  type: 'about:blank'
+  title: Unauthenticated
+  status: 401
+  detail: "Reading the board's stats needs the root's gatewayJwt scheme - a gateway token minted for the caller; a cookie session or a PAT is not accepted."
+  code: unauthenticated

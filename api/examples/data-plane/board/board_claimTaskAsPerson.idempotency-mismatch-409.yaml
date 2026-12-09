@@ -1,0 +1,7 @@
+summary: "The key replayed with another intent"
+value:
+  type: 'about:blank'
+  title: Conflict
+  status: 409
+  detail: "The Idempotency-Key was replayed with an intent that does not match the first claim of the task; the first claim stands - the task was not claimed."
+  code: idempotency_mismatch

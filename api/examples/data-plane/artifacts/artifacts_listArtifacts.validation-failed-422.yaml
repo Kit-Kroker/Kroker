@@ -1,0 +1,7 @@
+summary: "An invalid value"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "A kind query that is not one of FR-RD-001's chips. Nothing was written."
+  code: validation_failed

@@ -45,11 +45,13 @@ playwright-report/
 # data-plane artifacts domain); the contract fixtures hold such example trees
 # too. A bare pattern matches at any depth, so those directories were
 # ignored and their files silently dropped from commits. Re-include exactly
-# those two names inside the example and fixture trees; every other rule
-# keeps applying there.
+# those two names inside the example and fixture trees, and the data plane's
+# `artifacts` schema directory (T063's tag - a directory named after a domain,
+# as the examples are); every other rule keeps applying there.
 !api/examples/**/runs/
 !api/examples/**/artifacts/
 !tests/contracts/fixtures/**/runs/
 !tests/contracts/fixtures/**/artifacts/
+!api/data-plane/components/schemas/artifacts/
 # the pinned oasdiff release that scripts/contracts/oasdiff.py downloads and checks
 /.cache/oasdiff/

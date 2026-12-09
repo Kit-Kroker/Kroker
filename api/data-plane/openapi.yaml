@@ -53,7 +53,36 @@ tags:
     description: Secret values, write-only; the control plane holds references only (FR-CON-011)
   - name: codec
     description: Class-B decode and encode for hybrid (FR-HYB-003, FR-HYB-004)
-paths: {}
+paths:
+  # artifacts — paths/artifacts.yaml
+  /artifacts:
+    $ref: './paths/artifacts.yaml#/~1artifacts'
+  /artifacts/{artifact_id}:
+    $ref: './paths/artifacts.yaml#/~1artifacts~1{artifact_id}'
+  /artifacts/{artifact_id}/content:
+    $ref: './paths/artifacts.yaml#/~1artifacts~1{artifact_id}~1content'
+  # memory — paths/memory.yaml
+  /recall:
+    $ref: './paths/memory.yaml#/~1recall'
+  # board — paths/board.yaml
+  /board/projects:
+    $ref: './paths/board.yaml#/~1board~1projects'
+  /runs/{run_id}/board/tasks:
+    $ref: './paths/board.yaml#/~1runs~1{run_id}~1board~1tasks'
+  /runs/{run_id}/board/tasks/{task_id}:
+    $ref: './paths/board.yaml#/~1runs~1{run_id}~1board~1tasks~1{task_id}'
+  /runs/{run_id}/board/events:
+    $ref: './paths/board.yaml#/~1runs~1{run_id}~1board~1events'
+  /runs/{run_id}/board/stats:
+    $ref: './paths/board.yaml#/~1runs~1{run_id}~1board~1stats'
+  /runs/{run_id}/board/tasks/{task_id}/claim:
+    $ref: './paths/board.yaml#/~1runs~1{run_id}~1board~1tasks~1{task_id}~1claim'
+  # swarm — paths/swarm.yaml
+  /runs/{run_id}/activity:
+    $ref: './paths/swarm.yaml#/~1runs~1{run_id}~1activity'
+  # sessions — paths/sessions.yaml
+  /runs/{run_id}/sessions/{session_id}/events:
+    $ref: './paths/sessions.yaml#/~1runs~1{run_id}~1sessions~1{session_id}~1events'
 components:
   securitySchemes:
     gatewayJwt:

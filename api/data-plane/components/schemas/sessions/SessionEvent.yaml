@@ -1,0 +1,27 @@
+# The stream's event union (FR-RUN-010; D7, D8), the schema `x-kroker-events` names: its type - the
+# engine's own kinds, FR-RUN-010's four among them; OPEN, the kinds grow and a client ignores one it
+# does not know - its time, its turn and its payload, an open object. The events' free text is content
+# of class A (D6).
+SessionEvent:
+  type: object
+  required: [type, at, turn, payload]
+  additionalProperties: false
+  properties:
+    type:
+      description: "The event's kind - the engine's own vocabulary, FR-RUN-010's four among the kinds that grow: OPEN, a client ignores a kind it does not know (x-open-enum: true)."
+      type: string
+      enum: [model_turn, tool_call, file_write, tool_denied, tool_result, file_read, command, compaction, result, tool_deferred]
+      x-open-enum: true
+    at:
+      description: "When the event happened - RFC 3339 UTC."
+      type: string
+      format: date-time
+    turn:
+      description: "The agent turn the event belongs to, from one up."
+      type: integer
+      minimum: 1
+    payload:
+      description: "What the event carries - an open object; its free text is content of class A (D6, F-T63-7)."
+      type: object
+      additionalProperties: true
+      x-kroker-content-class: A

@@ -1,0 +1,8 @@
+summary: "The run's counts, one per column"
+description: "Given the run run-7, when the board's counts are read, then each of FR-SWM-034's five columns holds the number of the run's tasks on it - one Open, one Claimed, one Evidence posted, one Verified and none Rejected - the counts of the task list (FR-SWM-034)."
+value:
+  open: 1
+  claimed: 1
+  evidence_posted: 1
+  verified: 1
+  rejected: 0

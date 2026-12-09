@@ -1,0 +1,35 @@
+# One task of the board (FR-SWM-034's card, FR-RUN-004's marker): its id, its title, its status on one
+# of the five columns, its claim - null when no claim stands - the divergence marker and its ETag. The
+# ETag is COMPUTED from the stored members (F-T63-3): the value the ETag header carries and If-Match takes.
+Task:
+  type: object
+  required: [id, title, status, claim, diverged, etag]
+  additionalProperties: false
+  properties:
+    id:
+      description: "The task's id - a string without whitespace, as the engine names a task (CR-01; F-T50-1)."
+      type: string
+      pattern: '^\S+$'
+      x-kroker-content-class: D
+    title:
+      description: "The task's title, from the plan - content of class A."
+      type: string
+      x-kroker-content-class: A
+    status:
+      description: "The task's column - FR-SWM-034's five, a CLOSED enum (the FR's MUST list; the statuses coined by the ruling of turn 537)."
+      type: string
+      enum: [open, claimed, evidence_posted, verified, rejected]
+      x-open-enum: false
+    claim:
+      description: "The task's claim - null when no claim stands; released_at set once the claim is released."
+      oneOf:
+        - $ref: 'Claim.yaml#/Claim'
+        - type: 'null'
+    diverged:
+      description: "The divergence marker of FR-RUN-004 - true where the live status and the authoritative status diverge."
+      type: boolean
+    etag:
+      description: "The task's ETag - computed from its stored members (F-T63-3); the value the ETag header carries and the update's If-Match takes."
+      type: string
+      pattern: '^"[0-9a-f]{64}"$'
+      x-kroker-content-class: D

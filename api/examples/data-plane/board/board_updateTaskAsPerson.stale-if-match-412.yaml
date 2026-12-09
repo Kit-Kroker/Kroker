@@ -1,0 +1,7 @@
+summary: "A stale If-Match"
+value:
+  type: 'about:blank'
+  title: Precondition Failed
+  status: 412
+  detail: "The If-Match header is not the task's current ETag; the task is read again for its ETag first - the task was not updated."
+  code: stale_if_match

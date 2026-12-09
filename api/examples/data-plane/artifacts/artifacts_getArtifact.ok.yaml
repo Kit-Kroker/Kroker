@@ -1,0 +1,9 @@
+summary: "One plan of Billing, with its body"
+description: "Given the artifact art_01h9k2m4 of the project Billing, when it is opened, then its kind, run, status and title are the list's row and its body is the plan's markdown - content of class A, read from the data plane (FR-RD-002)."
+value:
+  id: "art_01h9k2m4"
+  kind: Plan
+  run: run-7
+  status: "auto-approved · SOFT 0.86"
+  title: Implementation plan - billing exports
+  body: "# Implementation plan - billing exports\n\n## Wave 1\n\n- T1 Write the billing export job\n- T2 Render the export history\n"

@@ -1,0 +1,51 @@
+summary: "The run's tasks by live status - one back in Open, its claim released"
+description: "Given a claim on T1 with a twenty-minute lease, when the lease ends at 10:05 with no evidence, then T1 returns to Open and another session may claim it: its claim carries released_at, and the old holder's late evidence is refused (AS-SWM-02, FR-SWM-034). T2 is under a live claim, T3 verified, T4 evidence posted with its live status ahead of the authoritative one - the marker of FR-RUN-004."
+x-kroker-scenario: AS-SWM-02
+value:
+  items:
+    - id: T1
+      title: Write the billing export job
+      status: open
+      claim:
+        id: "clm_t1_2"
+        claimer: "ses_01h9k5q2"
+        fencing_value: 2
+        lease_expires_at: "2026-12-09T10:05:00Z"
+        released_at: "2026-12-09T10:05:00Z"
+      diverged: false
+      etag: "\"43f1cc0c0a7e50ad51a438c24990954f9adc4573cbf4b03e3952d45e8b612a12\""
+    - id: T2
+      title: Render the export history
+      status: claimed
+      claim:
+        id: "clm_t2_1"
+        claimer: "ses_01h9k7w4"
+        fencing_value: 1
+        lease_expires_at: "2026-12-09T10:18:00Z"
+        released_at: null
+      diverged: false
+      etag: "\"61654b85c74761c60555024881df3871075ecd55dedb147e04a59558cb384a17\""
+    - id: T3
+      title: Add the export audit event
+      status: verified
+      claim:
+        id: "clm_t3_1"
+        claimer: "ses_01h9k3p1"
+        fencing_value: 1
+        lease_expires_at: "2026-12-09T10:05:00Z"
+        released_at: "2026-12-09T10:05:00Z"
+      diverged: false
+      etag: "\"058a5c33106c4149bfa10714b292d05af01371beead4bd526db397759ed7f34a\""
+    - id: T4
+      title: Encode the export as CSV
+      status: "evidence_posted"
+      claim:
+        id: "clm_t4_2"
+        claimer: "ses_01h9k9r8"
+        fencing_value: 2
+        lease_expires_at: "2026-12-09T10:22:00Z"
+        released_at: null
+      diverged: true
+      etag: "\"309e6c7273bd56e7026c84fa259196851df3201d342810f7caa569c5f80e5aac\""
+  page:
+    next_cursor: null

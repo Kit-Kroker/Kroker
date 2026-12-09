@@ -1,0 +1,15 @@
+# The run's board tasks by live status (FR-RUN-004, FR-SWM-034): the rows, and the page - the core's
+# PageInfo by `$ref`.
+TaskList:
+  type: object
+  required: [items, page]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The run's tasks, one per row (FR-SWM-034's columns)."
+      type: array
+      items:
+        $ref: 'Task.yaml#/Task'
+    page:
+      description: "The page - the core's PageInfo by $ref, never retyped (F-T50-1)."
+      $ref: '../../../../control-plane/components/schemas/core/core.yaml#/PageInfo'

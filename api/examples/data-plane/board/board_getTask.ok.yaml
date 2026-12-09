@@ -1,0 +1,14 @@
+summary: "One task of the run, with its ETag"
+description: "Given the run run-7 and the task T1, when the task is read, then its status, its released claim and the other members are the list's row, and the ETag header carries the ETag computed from them (FR-SWM-034, F-T63-3) - the value the update's If-Match takes."
+value:
+  id: T1
+  title: Write the billing export job
+  status: open
+  claim:
+    id: "clm_t1_2"
+    claimer: "ses_01h9k5q2"
+    fencing_value: 2
+    lease_expires_at: "2026-12-09T10:05:00Z"
+    released_at: "2026-12-09T10:05:00Z"
+  diverged: false
+  etag: "\"43f1cc0c0a7e50ad51a438c24990954f9adc4573cbf4b03e3952d45e8b612a12\""

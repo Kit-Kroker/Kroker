@@ -1,0 +1,28 @@
+summary: "A live session's events, as a stream"
+description: "Given the code node selected, when a live session runs, then its events stream - an agent turn, a tool call, a file write and a denial - each as its own event of the stream (AS-RUN-02, FR-RUN-010); Last-Event-ID asks for the replay after the event the client last received."
+x-kroker-scenario: AS-RUN-02
+value:
+  - type: "model_turn"
+    at: "2026-12-09T10:14:02Z"
+    turn: 1
+    payload:
+      text: Reading the export job before I change it.
+  - type: "tool_call"
+    at: "2026-12-09T10:14:04Z"
+    turn: 1
+    payload:
+      tool: "read_file"
+      target: src/export/job.py
+  - type: "file_write"
+    at: "2026-12-09T10:14:41Z"
+    turn: 2
+    payload:
+      tool: write
+      target: src/export/csv.py
+  - type: "tool_denied"
+    at: "2026-12-09T10:14:52Z"
+    turn: 2
+    payload:
+      tool: "run_shell"
+      target: rsync -a /etc /tmp/backup
+      text: denied by the sandbox policy

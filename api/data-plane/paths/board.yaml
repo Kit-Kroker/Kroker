@@ -1,0 +1,411 @@
+# board - the data plane's board path items (T063; D1 (a), F-T63-2): one path file per tag, the root
+# holding its `$ref` rows into it. Every operation carries exactly one tag, the root's ONE security
+# scheme (gatewayJwt) and its inventory row's permission (D3, D5); every id is named by `$ref` to the
+# one owner that typed it, never retyped (F-T50-1).
+/board/projects:
+  get:
+    operationId: board_listProjects
+    summary: The projects with a board
+    tags:
+    - board
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The projects with a board - the board app's own projects list, carried into the contract by this operation's parity route. The projects are the person's own: no query is taken, and no 404 is documented."
+    x-kroker-parity: ["/projects", "/projects/{project}"]
+    responses:
+      '200':
+        description: "The projects with a board (the parity row's own list)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/board/ProjectList.yaml#/ProjectList
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/board/board_listProjects.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/board/board_listProjects.unauthenticated-401.yaml
+/runs/{run_id}/board/tasks:
+  get:
+    operationId: board_listTasks
+    summary: The run's board tasks, by live status
+    tags:
+    - board
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The code stage's tasks of the run by live status (FR-RUN-004), each on one of FR-SWM-034's columns - Open, Claimed, Evidence posted, Verified by Kroker, Rejected by Kroker - with a marker where live status and authoritative status diverge. The run is the REQUIRED path parameter run_id - a run of no such id is 404. A claim whose lease ends with no evidence returns its task to Open (AS-SWM-02)."
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: "The run - its id is the Temporal workflow id the work plane typed once (CONVENTIONS, ids; never a second run id); a run of no such id is 404."
+      schema:
+        $ref: ../../control-plane/components/schemas/work/RunCard.yaml#/RunCard/properties/id
+    x-kroker-parity: /projects/{project}/tasks
+    responses:
+      '200':
+        description: "The run's tasks by live status, with the divergence marker where live and authoritative status diverge (FR-RUN-004, FR-SWM-034)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/board/TaskList.yaml#/TaskList
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/board/board_listTasks.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/board/board_listTasks.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no artifact, run, task or session of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/board/board_listTasks.not-found-404.yaml
+/runs/{run_id}/board/tasks/{task_id}:
+  get:
+    operationId: board_getTask
+    summary: One task of the run, with its ETag
+    tags:
+    - board
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "One task of the run - FR-SWM-034's card: id, title, claimant, lease, evidence and the Kroker note; reopened after the revert where applicable. Its ETag is computed from the stored task and returned in the ETag header - the update's If-Match takes it (D4). The run and the task are the REQUIRED path parameters run_id and task_id - a run or task of no such id is 404."
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: "The run - its id is the Temporal workflow id the work plane typed once (CONVENTIONS, ids; never a second run id); a run of no such id is 404."
+      schema:
+        $ref: ../../control-plane/components/schemas/work/RunCard.yaml#/RunCard/properties/id
+    - name: task_id
+      in: path
+      required: true
+      description: "The task, by reference to the Task's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/board/Task.yaml#/Task/properties/id
+    x-kroker-parity: GET /projects/{project}/tasks/{task_id}
+    responses:
+      '200':
+        description: "The task with its status, its claim and its ETag (FR-SWM-034)."
+        headers:
+          ETag:
+            description: "The task's ETag - computed from its stored row, a strong validator; the update's If-Match takes it, any other is 412 stale_if_match (D4, F-T63-3)."
+            schema:
+              type: string
+              pattern: "^\"[0-9a-f]{64}\"$"
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/board/Task.yaml#/Task
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/board/board_getTask.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/board/board_getTask.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no artifact, run, task or session of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/board/board_getTask.not-found-404.yaml
+  patch:
+    operationId: board_updateTaskAsPerson
+    summary: Update a task as a person
+    tags:
+    - board
+    x-kroker-permission: work.pull
+    x-kroker-principal: person
+    x-kroker-editable: true
+    security:
+    - gatewayJwt: []
+    description: "A person's update of a task of the run - a patch of title and status alone (FR-SWM-034's card); every other property is refused. Person principals only - another principal is 403 not_a_person. The If-Match header carries the task's current ETag - any other is 412 stale_if_match. The run and the task are the REQUIRED path parameters run_id and task_id - a run or task of no such id is 404."
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: "The run - its id is the Temporal workflow id the work plane typed once (CONVENTIONS, ids; never a second run id); a run of no such id is 404."
+      schema:
+        $ref: ../../control-plane/components/schemas/work/RunCard.yaml#/RunCard/properties/id
+    - name: task_id
+      in: path
+      required: true
+      description: "The task, by reference to the Task's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/board/Task.yaml#/Task/properties/id
+    - name: If-Match
+      in: header
+      required: true
+      description: "The task's current ETag - the value the task's GET answered in its ETag header; any other is 412 stale_if_match (CONVENTIONS:85)."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/board/TaskPatch.yaml#/TaskPatch
+    x-kroker-parity: PATCH /projects/{project}/tasks/{task_id}
+    responses:
+      '200':
+        description: "The updated task with its new ETag (FR-SWM-034)."
+        headers:
+          ETag:
+            description: "The task's ETag - computed from its stored row, a strong validator; the update's If-Match takes it, any other is 412 stale_if_match (D4, F-T63-3)."
+            schema:
+              type: string
+              pattern: "^\"[0-9a-f]{64}\"$"
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/board/Task.yaml#/Task
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/board/board_updateTaskAsPerson.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/board/board_updateTaskAsPerson.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - a person principal alone claims or updates a task as a person: another principal is refused (not_a_person)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem403NotAPerson.yaml#/Problem403NotAPerson
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/data-plane/board/board_updateTaskAsPerson.not-a-person-403.yaml
+      '404':
+        description: "Not found - no artifact, run, task or session of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/board/board_updateTaskAsPerson.not-found-404.yaml
+      '412':
+        description: "Precondition failed - the If-Match header is not the task's current ETag (stale_if_match): read the task again for its ETag."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch
+            examples:
+              stale-if-match-412:
+                $ref: ../../examples/data-plane/board/board_updateTaskAsPerson.stale-if-match-412.yaml
+      '422':
+        description: "Unprocessable - an invalid patch body: a property outside title and status, or a value of the wrong form."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/data-plane/board/board_updateTaskAsPerson.validation-failed-422.yaml
+/runs/{run_id}/board/events:
+  get:
+    operationId: board_listEvents
+    summary: The run's board events
+    tags:
+    - board
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The run's board events - each its time, kind, task and actor. The run is the REQUIRED path parameter run_id - a run of no such id is 404."
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: "The run - its id is the Temporal workflow id the work plane typed once (CONVENTIONS, ids; never a second run id); a run of no such id is 404."
+      schema:
+        $ref: ../../control-plane/components/schemas/work/RunCard.yaml#/RunCard/properties/id
+    x-kroker-parity: /projects/{project}/events
+    responses:
+      '200':
+        description: "The run's board events - time, kind, task and actor."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/board/BoardEventList.yaml#/BoardEventList
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/board/board_listEvents.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/board/board_listEvents.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no artifact, run, task or session of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/board/board_listEvents.not-found-404.yaml
+/runs/{run_id}/board/stats:
+  get:
+    operationId: board_getStats
+    summary: The run's board counts, per column
+    tags:
+    - board
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "A count of the run's tasks for each of FR-SWM-034's five columns - Open, Claimed, Evidence posted, Verified by Kroker, Rejected by Kroker. The run is the REQUIRED path parameter run_id - a run of no such id is 404."
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: "The run - its id is the Temporal workflow id the work plane typed once (CONVENTIONS, ids; never a second run id); a run of no such id is 404."
+      schema:
+        $ref: ../../control-plane/components/schemas/work/RunCard.yaml#/RunCard/properties/id
+    x-kroker-parity: /projects/{project}/stats
+    responses:
+      '200':
+        description: "The run's counts, one per column of FR-SWM-034's five."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/board/BoardStats.yaml#/BoardStats
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/board/board_getStats.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/board/board_getStats.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no artifact, run, task or session of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/board/board_getStats.not-found-404.yaml
+/runs/{run_id}/board/tasks/{task_id}/claim:
+  post:
+    operationId: board_claimTaskAsPerson
+    summary: Claim a task as a person
+    tags:
+    - board
+    x-kroker-permission: work.pull
+    x-kroker-principal: person
+    security:
+    - gatewayJwt: []
+    description: "A person's claim on a task of the run - the Claimed column of FR-SWM-034. The agents' board.claim writes the SAME record (CR-21), so the claim returns its fencing_value, lease_expires_at and claimer. Person principals only - another principal is 403 not_a_person. The Idempotency-Key header guards the write: a replayed key that does not match the first claim is 409 idempotency_mismatch, and a task under a live claim is 409 task_locked. The run and the task are the REQUIRED path parameters run_id and task_id - a run or task of no such id is 404. No body is taken."
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: "The run - its id is the Temporal workflow id the work plane typed once (CONVENTIONS, ids; never a second run id); a run of no such id is 404."
+      schema:
+        $ref: ../../control-plane/components/schemas/work/RunCard.yaml#/RunCard/properties/id
+    - name: task_id
+      in: path
+      required: true
+      description: "The task, by reference to the Task's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/board/Task.yaml#/Task/properties/id
+    - name: Idempotency-Key
+      in: header
+      required: true
+      description: "A key the caller picks for this claim; replayed with another intent it is 409 idempotency_mismatch (CONVENTIONS:82)."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    x-kroker-parity: POST /projects/{project}/tasks/{task_id}/claim
+    responses:
+      '201':
+        description: "The claim record - fencing_value, lease_expires_at and claimer (CR-21)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/board/Claim.yaml#/Claim
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/board/board_claimTaskAsPerson.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/board/board_claimTaskAsPerson.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - a person principal alone claims or updates a task as a person: another principal is refused (not_a_person)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem403NotAPerson.yaml#/Problem403NotAPerson
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/data-plane/board/board_claimTaskAsPerson.not-a-person-403.yaml
+      '404':
+        description: "Not found - no artifact, run, task or session of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/board/board_claimTaskAsPerson.not-found-404.yaml
+      '409':
+        description: "Conflict - the claim's two conflicts: idempotency_mismatch (a replayed Idempotency-Key that does not match the first claim) or task_locked (a pull on a task already pulled)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/board/Problem409ClaimConflict.yaml#/Problem409ClaimConflict
+            examples:
+              idempotency-mismatch-409:
+                $ref: ../../examples/data-plane/board/board_claimTaskAsPerson.idempotency-mismatch-409.yaml
+              task-locked-409:
+                $ref: ../../examples/data-plane/board/board_claimTaskAsPerson.task-locked-409.yaml

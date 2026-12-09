@@ -1,0 +1,160 @@
+# artifacts - the data plane's artifacts path items (T063; D1 (a), F-T63-2): one path file per tag, the root
+# holding its `$ref` rows into it. Every operation carries exactly one tag, the root's ONE security
+# scheme (gatewayJwt) and its inventory row's permission (D3, D5); every id is named by `$ref` to the
+# one owner that typed it, never retyped (F-T50-1).
+/artifacts:
+  get:
+    operationId: artifacts_listArtifacts
+    summary: The project's artifacts across runs, filtered by kind
+    tags:
+    - artifacts
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The selected project's artifacts across runs with the filter chips by kind (FR-RD-001): All, Spec, Plan, Requirements, Codebase map, Pull request, Research brief and Report. The project is the REQUIRED query parameter project - a project of no such id is 404; the kind query is one of FR-RD-001's chips - another value is 422. Filtered to Plan, only plans are listed, each with its kind, run and status (AS-RD-01)."
+    parameters:
+    - name: project
+      in: query
+      required: true
+      description: "The project - the REQUIRED query parameter, by reference to the project's id; a project of no such id is 404."
+      schema:
+        $ref: ../../control-plane/components/schemas/projects/Project.yaml#/Project/properties/id
+    - name: kind
+      in: query
+      required: true
+      description: "The artifact kind to list - one of FR-RD-001's filter chips, a closed set: All lists every kind, another value is 422."
+      schema:
+        type: string
+        enum: [All, Spec, Plan, Requirements, Codebase   map, Pull request, Research brief, Report]
+        x-open-enum: false
+    x-kroker-parity: /projects/{project}/artifacts/{key}
+    responses:
+      '200':
+        description: "The project's artifacts across runs - each with its id, kind, run, status and title (FR-RD-001)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/artifacts/ArtifactList.yaml#/ArtifactList
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/artifacts/artifacts_listArtifacts.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/artifacts/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/artifacts/artifacts_listArtifacts.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no project of the id the project query names."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/artifacts/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/artifacts/artifacts_listArtifacts.not-found-404.yaml
+      '422':
+        description: "Unprocessable - a kind query that is not one of FR-RD-001's chips."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/artifacts/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/data-plane/artifacts/artifacts_listArtifacts.validation-failed-422.yaml
+/artifacts/{artifact_id}:
+  get:
+    operationId: artifacts_getArtifact
+    summary: One artifact - its summary and its body
+    tags:
+    - artifacts
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "One artifact of the project, from the data plane (FR-RD-002's body and excerpt): the summary's fields - kind, run, status and title - and the body, of content class A (D6). The artifact is the REQUIRED path parameter artifact_id - an artifact of no such id is 404."
+    parameters:
+    - name: artifact_id
+      in: path
+      required: true
+      description: "The artifact, by reference to the Artifact's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/artifacts/Artifact.yaml#/Artifact/properties/id
+    x-kroker-parity: /projects/{project}/artifacts/{key}/versions/{version_id}
+    responses:
+      '200':
+        description: "The artifact - its kind, run, status, title and body (FR-RD-002)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/artifacts/Artifact.yaml#/Artifact
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/artifacts/artifacts_getArtifact.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/artifacts/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/artifacts/artifacts_getArtifact.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no artifact, run, task or session of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/artifacts/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/artifacts/artifacts_getArtifact.not-found-404.yaml
+/artifacts/{artifact_id}/content:
+  get:
+    operationId: artifacts_getArtifactContent
+    summary: One artifact's content, as markdown
+    tags:
+    - artifacts
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The artifact's content for download, from the data plane (FR-RD-002) - a markdown body of content class A (D6). The artifact is the REQUIRED path parameter artifact_id - an artifact of no such id is 404."
+    parameters:
+    - name: artifact_id
+      in: path
+      required: true
+      description: "The artifact, by reference to the Artifact's id pattern - never retyped."
+      schema:
+        $ref: ../components/schemas/artifacts/Artifact.yaml#/Artifact/properties/id
+    x-kroker-parity: ["/projects/{project}/artifacts/{key}/current/markdown", "/projects/{project}/artifacts/{key}/versions/{version_id}/markdown"]
+    responses:
+      '200':
+        description: "The artifact's content as markdown (FR-RD-002)."
+        content:
+          text/markdown:
+            schema:
+              type: string
+              x-kroker-content-class: A
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/artifacts/artifacts_getArtifactContent.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/artifacts/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/artifacts/artifacts_getArtifactContent.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no artifact, run, task or session of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/artifacts/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/artifacts/artifacts_getArtifactContent.not-found-404.yaml

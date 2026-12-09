@@ -1,0 +1,11 @@
+# The projects with a board (D2): the person's own - each the core's ProjectRef by `$ref`, never retyped.
+ProjectList:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The projects with a board - the person's own, each the core's ProjectRef by $ref."
+      type: array
+      items:
+        $ref: '../../../../control-plane/components/schemas/core/core.yaml#/ProjectRef'

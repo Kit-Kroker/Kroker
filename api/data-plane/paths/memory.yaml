@@ -1,0 +1,64 @@
+# memory - the data plane's memory path items (T063; D1 (a), F-T63-2): one path file per tag, the root
+# holding its `$ref` rows into it. Every operation carries exactly one tag, the root's ONE security
+# scheme (gatewayJwt) and its inventory row's permission (D3, D5); every id is named by `$ref` to the
+# one owner that typed it, never retyped (F-T50-1).
+/recall:
+  get:
+    operationId: memory_listRecall
+    summary: The documents and gotchas recalled, per run and per step or session
+    tags:
+    - memory
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "Recall for the project (FR-BRN-020, conditional on Q3): per run or swarm and per step or session, which documents and which gotchas were recalled. The project is the REQUIRED query parameter project - a project of no such id is 404; the run query names one run - another value is 422."
+    parameters:
+    - name: project
+      in: query
+      required: true
+      description: "The project - the REQUIRED query parameter, by reference to the project's id; a project of no such id is 404."
+      schema:
+        $ref: ../../control-plane/components/schemas/projects/Project.yaml#/Project/properties/id
+    - name: run
+      in: query
+      required: true
+      description: "The run whose recall is listed - a run reference, the run's id by $ref (FR-BRN-020); a value of another form is 422."
+      schema:
+        $ref: ../../control-plane/components/schemas/work/RunCard.yaml#/RunCard/properties/id
+    responses:
+      '200':
+        description: "The recall entries - the step or session, the documents and the gotchas recalled (FR-BRN-020)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/memory/RecallList.yaml#/RecallList
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/memory/memory_listRecall.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/memory/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/memory/memory_listRecall.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no project of the id the project query names."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/memory/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/memory/memory_listRecall.not-found-404.yaml
+      '422':
+        description: "Unprocessable - a run query that is not a run reference."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/memory/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/data-plane/memory/memory_listRecall.validation-failed-422.yaml

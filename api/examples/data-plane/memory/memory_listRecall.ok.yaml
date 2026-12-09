@@ -1,0 +1,21 @@
+summary: "The recall of Billing for one run - per step and per session"
+description: "Given the project Billing and the run run-7, when the recall is listed, then one row stands for the architecture step and one for a session, each naming the documents and the gotchas recalled (FR-BRN-020); there is no further page."
+value:
+  items:
+    - run: run-7
+      step: architecture
+      session: null
+      documents:
+        - "doc_01h9arch"
+        - "doc_01h9adr"
+      gotchas:
+        - The export job reads the ledger in UTC - never in local time.
+    - run: run-7
+      step: null
+      session: "ses_01h9k5q2"
+      documents:
+        - "doc_01h9export"
+      gotchas:
+        - csv.py keeps a byte-order mark on the first row unless the caller strips it.
+  page:
+    next_cursor: null

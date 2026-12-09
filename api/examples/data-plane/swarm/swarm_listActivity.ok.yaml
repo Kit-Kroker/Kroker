@@ -1,0 +1,17 @@
+summary: "The run's activity, newest first - the failing criterion back to unverified"
+description: "Given each criterion verified on its own task branch, when the combined candidate fails a criterion, then the merge gate does not open and the failing criterion returns to unverified with the combined check's note - the newest row, with its principal and its glyph (AS-SWM-07, FR-SWM-035)."
+x-kroker-scenario: AS-SWM-07
+value:
+  items:
+    - time: "2026-12-09T10:31:00Z"
+      principal: kroker
+      glyph: x
+      text: "Criterion 'the export is encoded as CSV' back to unverified - the combined candidate fails it: the first row keeps its byte-order mark."
+    - time: "2026-12-09T10:28:00Z"
+      principal: "ses_01h9k9r8"
+      glyph: "+"
+      text: Evidence posted on T4 - the CSV encoder and its test.
+    - time: "2026-12-09T10:25:00Z"
+      principal: "ses_01h9k9r8"
+      glyph: ">"
+      text: The combined check of the candidate started.

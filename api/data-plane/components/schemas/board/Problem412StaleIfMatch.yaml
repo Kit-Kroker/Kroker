@@ -1,0 +1,13 @@
+# The 412 of the board rows (board_updateTaskAsPerson): the If-Match header is not the task's
+# current ETag (stale_if_match). This schema pins ONE code (stale_if_match).
+Problem412StaleIfMatch:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 412
+        code:
+          type: string
+          const: stale_if_match
