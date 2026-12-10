@@ -1,0 +1,47 @@
+# One version of a document (FR-BRN-001: each version records its author principal, time, note, diff,
+# flags and reverted-by; history is never deleted). The number is COMPUTED (F-T64-c). reverted_by is
+# set once the version is reverted and OMITTED while it stands - never null (the order of turn 572).
+Version:
+  type: object
+  required: [id, number, document_id, author, note, diff, flags, created_at]
+  additionalProperties: false
+  properties:
+    id:
+      description: "The version's id - an opaque string prefixed ver_ (CONVENTIONS, ids)."
+      type: string
+      pattern: '^ver_'
+      x-kroker-content-class: D
+    number:
+      description: "The version's number - COMPUTED, a 1-based ordinal over the document's versions by created_at, the id the tie-break; the DDL's id is the identity (F-T64-c)."
+      type: integer
+      minimum: 1
+    document_id:
+      description: "The document the version belongs to - its id by $ref to the Document's (the DDL's document_id)."
+      $ref: 'Document.yaml#/Document/properties/id'
+    author:
+      description: "The version's author principal - the core's Principal by $ref, never retyped (FR-BRN-001: each version records its author principal)."
+      $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Principal'
+    note:
+      description: "The version's note - content of class A (the DDL's note)."
+      type: string
+      x-kroker-content-class: A
+    diff:
+      description: "The version's diff - null where the version carries none (the DDL's nullable diff); its text is content of class A."
+      type: [string, 'null']
+      x-kroker-content-class: A
+    flags:
+      description: "The version's flags - an OPEN enum, the flags grow (x-open-enum: true); FR-BRN-008's example among them."
+      type: array
+      items:
+        type: string
+        enum: [Removes a check named in acceptance criterion 2 of ‹swarm›]
+        x-open-enum: true
+    reverted_by:
+      description: "Who reverted the version - the core's Principal by $ref; OMITTED while the version stands (the DDL's nullable reverted_by)."
+      oneOf:
+        - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Principal'
+        - type: 'null'
+    created_at:
+      description: "When the version was written - RFC 3339 UTC (the DDL's created_at)."
+      type: string
+      format: date-time

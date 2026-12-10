@@ -1,0 +1,15 @@
+# The documents of one Brain space (FR-BRN-002): the rows, and the page - the core's PageInfo by `$ref`,
+# never retyped (F-T50-1).
+DocumentList:
+  type: object
+  required: [items, page]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The rows - one document per row, each with its path and its current version (FR-BRN-002)."
+      type: array
+      items:
+        $ref: 'DocumentSummary.yaml#/DocumentSummary'
+    page:
+      description: "The page - the core's PageInfo by $ref, never retyped (F-T50-1)."
+      $ref: '../../../../control-plane/components/schemas/core/core.yaml#/PageInfo'

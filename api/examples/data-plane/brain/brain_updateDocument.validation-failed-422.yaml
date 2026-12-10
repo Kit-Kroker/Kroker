@@ -1,0 +1,7 @@
+summary: "An invalid value"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "An invalid write body: a property outside note and text, or a value of the wrong form. Nothing was written."
+  code: validation_failed

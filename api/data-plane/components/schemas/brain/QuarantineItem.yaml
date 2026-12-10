@@ -1,0 +1,36 @@
+# One quarantined version (FR-BRN-006; the DDL's agent.brain_quarantine): the item's id, the version by
+# reference, the suspicious passage, why it was flagged, and the decision - keep, or release as quoted
+# text - with who decided it; both null until a person decides, set together (decided once).
+QuarantineItem:
+  type: object
+  required: [id, version, passage, reason, decision, decided_by]
+  additionalProperties: false
+  properties:
+    id:
+      description: "The quarantine item's id - a string without whitespace (the DDL's agent.brain_quarantine.id)."
+      type: string
+      pattern: '^\S+$'
+      x-kroker-content-class: D
+    version:
+      description: "The quarantined version, by reference."
+      $ref: 'VersionRef.yaml#/VersionRef'
+    passage:
+      description: "The suspicious passage - the version's text the injection filter flagged; content of class A (FR-BRN-006)."
+      type: string
+      x-kroker-content-class: A
+    reason:
+      description: "Why it was flagged - the injection filter's own reason (FR-BRN-006)."
+      type: string
+      x-kroker-content-class: D
+    decision:
+      description: "The person's decision - keep, or release_as_quoted; null until decided, and set with decided_by (the DDL's nullable decision; decided once)."
+      oneOf:
+        - type: string
+          enum: [keep, release_as_quoted]
+          x-open-enum: true
+        - type: 'null'
+    decided_by:
+      description: "Who decided - the core's Principal by $ref; null until decided (the DDL's nullable decided_by)."
+      oneOf:
+        - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Principal'
+        - type: 'null'

@@ -1,0 +1,7 @@
+summary: "An invalid value"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "A query value outside its form: an author that is not one of FR-BRN-012's four filters. Nothing was written."
+  code: validation_failed

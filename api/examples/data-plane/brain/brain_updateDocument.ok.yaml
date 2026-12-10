@@ -1,0 +1,15 @@
+summary: "Tess updates the document - the new version v8, the concurrent edit merged"
+description: "Given builder-2's v7 and Tess's edit written at the same time, when both are written, then they merge automatically (FR-BRN-010) and the update answers with the new version v8 - Tess's note, the diff of her change, no flag - and the ETag header carries the document's new ETag (AS-BRN-07). A conflicting edit would become a version of its own, each revertible; a stale If-Match would be 412 stale_if_match."
+x-kroker-scenario: AS-BRN-07
+value:
+  id: "ver_01h9v8"
+  number: 8
+  document_id: "doc_01h9perf"
+  author:
+    id: "usr_01h9tess"
+    kind: person
+    display_name: Tess
+  note: Concurrent with builder-2's edit - the two merged automatically (FR-BRN-010).
+  diff: "@@ -7,0 +8,2 @@\n+The full suite runs against the release branch."
+  flags: []
+  created_at: "2026-12-09T10:02:00Z"

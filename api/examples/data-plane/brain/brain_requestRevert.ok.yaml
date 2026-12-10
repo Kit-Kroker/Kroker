@@ -1,0 +1,7 @@
+summary: "The Owner is asked to revert - the decision opened, its kind brain.revert_protected"
+description: "Given builder-2's edit in the protected Decisions space, when Tess - not the Owner - presses \"Ask the Owner to revert\", then the request opens the decision for the Owner: the 202 answers the core's DecisionRef, its kind brain.revert_protected (FR-BRN-005, F-T64-b), and the Owner's \"Revert\" answer performs the revert (AS-BRN-03)."
+x-kroker-scenario: AS-BRN-03
+value:
+  id: "dec_01h9deci.7c1e"
+  version: 1
+  kind: "brain.revert_protected"

@@ -1,0 +1,12 @@
+# The decide's body (D8): the decision alone, REQUIRED - one of the cell's own two, an OPEN enum (the
+# DDL's decision holds no CHECK: a flagged default, F-T64-i); no other property.
+QuarantineDecision:
+  type: object
+  required: [decision]
+  additionalProperties: false
+  properties:
+    decision:
+      description: "The decision - one of the cell's own two, keep or release_as_quoted (FR-BRN-006)."
+      type: string
+      enum: [keep, release_as_quoted]
+      x-open-enum: true

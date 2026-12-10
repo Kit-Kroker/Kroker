@@ -1,0 +1,19 @@
+# A Brain space by reference (D8): its id, its name and whether it is protected - FR-BRN-002's own
+# "lock when protected". No entity of this directory retypes it.
+SpaceRef:
+  type: object
+  required: [id, name, protected]
+  additionalProperties: false
+  properties:
+    id:
+      description: "The space's id - an opaque string prefixed spc_ (CONVENTIONS, ids)."
+      type: string
+      pattern: '^spc_'
+      x-kroker-content-class: D
+    name:
+      description: "The space's name - one of FR-BRN-002's default spaces, or one the project added."
+      type: string
+      x-kroker-content-class: D
+    protected:
+      description: "Whether the space is protected - FR-BRN-002's lock when protected: true where only the Owner reverts (FR-BRN-005)."
+      type: boolean

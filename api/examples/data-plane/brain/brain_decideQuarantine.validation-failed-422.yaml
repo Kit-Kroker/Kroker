@@ -1,0 +1,7 @@
+summary: "An invalid value"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "An invalid decision body: a property outside decision, or a decision outside keep and release_as_quoted. Nothing was written."
+  code: validation_failed

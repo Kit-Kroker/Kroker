@@ -1,0 +1,77 @@
+summary: "The project's recent edits - builder-2's flagged edit of v7 among them"
+description: "Given T4 rejected because builder-2 read how-to/run-perf-tests.md v7, flagged, when the recent edits of the project Kroker are listed under the author filter everyone, then one row is builder-2's edit of v7 - its type marked flagged, FR-BRN-008's own flag on the version - with the document and the version named, the time of the edit, and Tess's edit v8 after it (AS-SWM-04, FR-BRN-013). Reverting v7 in Brain reopens T4. The project is the REQUIRED query parameter project; there is no further page."
+x-kroker-scenario: AS-SWM-04
+value:
+  items:
+    - author:
+        id: "usr_01h9tess"
+        kind: person
+        display_name: Tess
+      type: edit
+      document:
+        id: "doc_01h9perf"
+        space:
+          id: "spc_01h9howt"
+          name: How-tos
+          protected: false
+        path: how-to/run-perf-tests.md
+        current_version:
+          id: "ver_01h9v9"
+          number: 9
+          author:
+            id: "usr_01h9tess"
+            kind: person
+            display_name: Tess
+          created_at: "2026-12-09T10:26:00Z"
+        updated_at: "2026-12-09T10:26:00Z"
+      version:
+        id: "ver_01h9v8"
+        number: 8
+        author:
+          id: "usr_01h9tess"
+          kind: person
+          display_name: Tess
+        created_at: "2026-12-09T10:02:00Z"
+      time: "2026-12-09T10:02:00Z"
+    - author:
+        id: "ses_01h9build2"
+        kind: "agent_session"
+        display_name: builder-2
+        agent_session:
+          role: builder
+          on_behalf_of:
+            type: person
+            id: "usr_01h9tess"
+      type: edit (flagged)
+      document:
+        id: "doc_01h9perf"
+        space:
+          id: "spc_01h9howt"
+          name: How-tos
+          protected: false
+        path: how-to/run-perf-tests.md
+        current_version:
+          id: "ver_01h9v9"
+          number: 9
+          author:
+            id: "usr_01h9tess"
+            kind: person
+            display_name: Tess
+          created_at: "2026-12-09T10:26:00Z"
+        updated_at: "2026-12-09T10:26:00Z"
+      version:
+        id: "ver_01h9v7"
+        number: 7
+        author:
+          id: "ses_01h9build2"
+          kind: "agent_session"
+          display_name: builder-2
+          agent_session:
+            role: builder
+            on_behalf_of:
+              type: person
+              id: "usr_01h9tess"
+        created_at: "2026-12-09T09:40:00Z"
+      time: "2026-12-09T09:40:00Z"
+  page:
+    next_cursor: null

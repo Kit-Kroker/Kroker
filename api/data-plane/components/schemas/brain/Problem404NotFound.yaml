@@ -1,0 +1,16 @@
+# The 404 of the brain rows (brain_listDocuments, brain_getDocument, brain_updateDocument,
+# brain_listVersions, brain_revertVersion, brain_revertSession, brain_requestRevert,
+# brain_listRecentEdits, brain_listQuarantine, brain_decideQuarantine): no space, document,
+# version, session or quarantine item of the id addressed, no project of the id a project query
+# names. This schema pins ONE code (not_found).
+Problem404NotFound:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 404
+        code:
+          type: string
+          const: not_found

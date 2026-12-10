@@ -1,0 +1,14 @@
+# The 403 of the brain rows (brain_updateDocument, brain_revertVersion, brain_revertSession,
+# brain_requestRevert, brain_decideQuarantine): the caller is not a person (not_a_person) - the
+# five person writes are for person principals alone. This schema pins ONE code (not_a_person).
+Problem403NotAPerson:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          const: not_a_person

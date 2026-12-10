@@ -1,0 +1,37 @@
+summary: "The Decisions space's documents - the space at 81% of its cap"
+description: "Given the space Decisions standing at 81% of its storage cap, when its documents are listed, then each row is a document with its path and its current version (FR-BRN-002) - and the Spaces list renders the space's bar in the waiting colour (AS-BRN-06). The space is the REQUIRED path parameter space_id; no query is taken and there is no further page."
+x-kroker-scenario: AS-BRN-06
+value:
+  items:
+    - id: "doc_01h9adr9"
+      space:
+        id: "spc_01h9deci"
+        name: "Decisions - 81% of its storage cap, its bar in the waiting colour"
+        protected: true
+      path: ADR-009-export-retention.md
+      current_version:
+        id: "ver_01h9a3"
+        number: 3
+        author:
+          id: "usr_01h9ada"
+          kind: person
+          display_name: Ada
+        created_at: "2026-12-09T10:02:00Z"
+      updated_at: "2026-12-09T10:02:00Z"
+    - id: "doc_01h9gdef"
+      space:
+        id: "spc_01h9deci"
+        name: "Decisions - 81% of its storage cap, its bar in the waiting colour"
+        protected: true
+      path: gate-definitions.md
+      current_version:
+        id: "ver_01h9g2"
+        number: 2
+        author:
+          id: "usr_01h9ada"
+          kind: person
+          display_name: Ada
+        created_at: "2026-12-09T09:12:00Z"
+      updated_at: "2026-12-09T09:12:00Z"
+  page:
+    next_cursor: null

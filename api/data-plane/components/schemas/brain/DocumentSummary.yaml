@@ -1,0 +1,26 @@
+# One row of a space's documents list (FR-BRN-002's documents of the space): the document's id, its
+# space by reference, its path, its current version by reference and when it was last updated.
+DocumentSummary:
+  type: object
+  required: [id, space, path, current_version, updated_at]
+  additionalProperties: false
+  properties:
+    id:
+      description: "The document's id - an opaque string prefixed doc_ (CONVENTIONS, ids)."
+      type: string
+      pattern: '^doc_'
+      x-kroker-content-class: D
+    space:
+      description: "The document's space, by reference - its id, its name and whether it is protected."
+      $ref: 'SpaceRef.yaml#/SpaceRef'
+    path:
+      description: "The document's path inside its space (the DDL's path; FR-BRN-002's documents of the space)."
+      type: string
+      x-kroker-content-class: D
+    current_version:
+      description: "The document's current version, by reference."
+      $ref: 'VersionRef.yaml#/VersionRef'
+    updated_at:
+      description: "When the document was last updated - RFC 3339 UTC."
+      type: string
+      format: date-time

@@ -1,0 +1,16 @@
+# The 401 of the brain rows (brain_listDocuments, brain_getDocument, brain_updateDocument,
+# brain_listVersions, brain_revertVersion, brain_revertSession, brain_requestRevert,
+# brain_listRecentEdits, brain_listQuarantine, brain_decideQuarantine): no credential - the data
+# plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted. This
+# schema pins ONE code (unauthenticated).
+Problem401Unauthenticated:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 401
+        code:
+          type: string
+          const: unauthenticated

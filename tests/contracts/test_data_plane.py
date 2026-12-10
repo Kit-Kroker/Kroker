@@ -151,15 +151,19 @@ def _responses(operation: dict[str, Any]) -> dict[str, Any]:
 
 
 def _root_refs(root: Path = ROOT) -> list[tuple[str, str]]:
-    """(path, `$ref`) for every path item of the root that is a `$ref`, in the root's order."""
+    """(path, `$ref`) for every path item of the root that is a `$ref` into one of the five path
+    files, in the root's order; another task's path item is never walked."""
     paths = load(_at(root, OPENAPI)).get("paths")
     if not isinstance(paths, dict):
         return []
-    return [
-        (str(path), item["$ref"])
-        for path, item in paths.items()
-        if isinstance(item, dict) and isinstance(item.get("$ref"), str)
-    ]
+    base = _at(root, OPENAPI).parent
+    owners = {path.resolve() for path in PATHS.values()}
+    refs: list[tuple[str, str]] = []
+    for path, item in paths.items():
+        ref = item.get("$ref") if isinstance(item, dict) else None
+        if isinstance(ref, str) and (base / ref.partition("#")[0]).resolve() in owners:
+            refs.append((str(path), ref))
+    return refs
 
 
 def operations(
@@ -414,11 +418,16 @@ def _nodes(documents: list[tuple[Path, Any]]) -> list[tuple[Path, str, dict[str,
 
 
 def _example_files(root: Path = ROOT) -> list[Path]:
-    """Every file under the data plane's examples directory, in order; none when it is absent."""
+    """Every file under the five tags' example directories, in order; a tag's directory that is
+    absent contributes nothing. Another task's example files are never walked."""
     directory = _at(root, EXAMPLES)
-    if not directory.is_dir():
-        return []
-    return sorted(path for path in directory.rglob("*") if path.is_file())
+    return sorted(
+        path
+        for tag in TAGS
+        if (directory / tag).is_dir()
+        for path in (directory / tag).rglob("*")
+        if path.is_file()
+    )
 
 
 def _parity_values(operation: dict[str, Any]) -> list[tuple[str, str]]:

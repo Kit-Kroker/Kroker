@@ -1,0 +1,671 @@
+# brain - the data plane's Brain path items (T064; D1 (a)): ONE path file, the root holding its nine
+# `$ref` rows into it beside T063's twelve. Every operation carries exactly one tag, the root's ONE
+# security scheme (gatewayJwt) and its inventory row's permission (D3, D5); every id is named by `$ref`
+# to the one owner that typed it, never retyped (F-T50-1).
+/brain/spaces/{space_id}/documents:
+  get:
+    operationId: brain_listDocuments
+    summary: The documents of a Brain space
+    tags:
+    - brain
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The documents of one Brain space (FR-BRN-002's documents of the space), each with its path and its current version. The space is the REQUIRED path parameter space_id - a space of no such id is 404. No query is taken: the scope is the project of the space addressed."
+    parameters:
+    - name: space_id
+      in: path
+      required: true
+      description: "The space, by reference to the SpaceRef's id pattern - never retyped; a space of no such id is 404."
+      schema:
+        $ref: ../components/schemas/brain/SpaceRef.yaml#/SpaceRef/properties/id
+    responses:
+      '200':
+        description: "The space's documents - each its id, space, path, current version and update time (FR-BRN-002)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/brain/DocumentList.yaml#/DocumentList
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/brain/brain_listDocuments.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/brain/brain_listDocuments.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no space, document, version, session or quarantine item of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/brain/brain_listDocuments.not-found-404.yaml
+/brain/documents/{doc_id}:
+  get:
+    operationId: brain_getDocument
+    summary: One document, with its current body and its ETag
+    tags:
+    - brain
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "One document of the Brain (FR-BRN-001's document): the summary's fields, its current version and its body, of content class A (D6). Its ETag is computed from its stored row and returned in the ETag header - the update's If-Match takes it (D4, F-T64-g). The document is the REQUIRED path parameter doc_id - a document of no such id is 404."
+    parameters:
+    - name: doc_id
+      in: path
+      required: true
+      description: "The document, by reference to the Document's id pattern - never retyped; a document of no such id is 404."
+      schema:
+        $ref: ../components/schemas/brain/Document.yaml#/Document/properties/id
+    responses:
+      '200':
+        description: "The document - its space, path, current version, body and ETag (FR-BRN-001)."
+        headers:
+          ETag:
+            description: "The document's ETag - computed from its stored row, a strong validator over the document and its current version; the update's If-Match takes it, any other is 412 stale_if_match (D4, F-T64-g)."
+            schema:
+              type: string
+              pattern: "^\"[0-9a-f]{64}\"$"
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/brain/Document.yaml#/Document
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/brain/brain_getDocument.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/brain/brain_getDocument.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no space, document, version, session or quarantine item of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/brain/brain_getDocument.not-found-404.yaml
+  put:
+    operationId: brain_updateDocument
+    summary: Update a document as a person
+    tags:
+    - brain
+    x-kroker-permission: brain.write
+    x-kroker-principal: person
+    x-kroker-editable: true
+    security:
+    - gatewayJwt: []
+    description: "A person's write of a document (FR-BRN-003): a note and the text, both REQUIRED; the write stores a new version - FR-BRN-010's merge, or two versions where two edits conflict, both revertible. Person principals only - another principal is 403 not_a_person. The If-Match header carries the document's current ETag - any other is 412 stale_if_match. The document is the REQUIRED path parameter doc_id - a document of no such id is 404."
+    parameters:
+    - name: doc_id
+      in: path
+      required: true
+      description: "The document, by reference to the Document's id pattern - never retyped; a document of no such id is 404."
+      schema:
+        $ref: ../components/schemas/brain/Document.yaml#/Document/properties/id
+    - name: If-Match
+      in: header
+      required: true
+      description: "The document's current ETag - the value the document's GET answered in its ETag header; any other is 412 stale_if_match (CONVENTIONS:85)."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/brain/DocumentWrite.yaml#/DocumentWrite
+    responses:
+      '200':
+        description: "The new version - FR-BRN-003's person write; the ETag header carries the document's new ETag (FR-BRN-010)."
+        headers:
+          ETag:
+            description: "The document's ETag - computed from its stored row, a strong validator over the document and its current version; the update's If-Match takes it, any other is 412 stale_if_match (D4, F-T64-g)."
+            schema:
+              type: string
+              pattern: "^\"[0-9a-f]{64}\"$"
+              x-kroker-content-class: D
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/brain/Version.yaml#/Version
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/brain/brain_updateDocument.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/brain/brain_updateDocument.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - a person principal alone writes Brain as a person (the update, the two reverts, the request and the decide): another principal is refused (not_a_person)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem403NotAPerson.yaml#/Problem403NotAPerson
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/data-plane/brain/brain_updateDocument.not-a-person-403.yaml
+      '404':
+        description: "Not found - no space, document, version, session or quarantine item of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/brain/brain_updateDocument.not-found-404.yaml
+      '412':
+        description: "Precondition failed - the If-Match header is not the document's current ETag (stale_if_match): read the document again for its ETag."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem412StaleIfMatch.yaml#/Problem412StaleIfMatch
+            examples:
+              stale-if-match-412:
+                $ref: ../../examples/data-plane/brain/brain_updateDocument.stale-if-match-412.yaml
+      '422':
+        description: "Unprocessable - an invalid write body: a property outside note and text, or a value of the wrong form."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/data-plane/brain/brain_updateDocument.validation-failed-422.yaml
+/brain/documents/{doc_id}/versions:
+  get:
+    operationId: brain_listVersions
+    summary: A document's version history, by author filter
+    tags:
+    - brain
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The document's version history, never deleted (FR-BRN-001) - each version its number, its author principal, note, diff, flags, time and who reverted it. The author query is one of FR-BRN-012's four filters - everyone, people, agents, kroker - another value is 422. The document is the REQUIRED path parameter doc_id - a document of no such id is 404."
+    parameters:
+    - name: doc_id
+      in: path
+      required: true
+      description: "The document, by reference to the Document's id pattern - never retyped; a document of no such id is 404."
+      schema:
+        $ref: ../components/schemas/brain/Document.yaml#/Document/properties/id
+    - name: author
+      in: query
+      required: true
+      description: "The author filter - one of FR-BRN-012's four (everyone, people, agents, kroker), a closed set; another value is 422."
+      schema:
+        type: string
+        enum: [everyone, people, agents, kroker]
+        x-open-enum: false
+    responses:
+      '200':
+        description: "The document's versions, a history never deleted, under the author filter (FR-BRN-001, FR-BRN-012)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/brain/VersionList.yaml#/VersionList
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/brain/brain_listVersions.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/brain/brain_listVersions.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no space, document, version, session or quarantine item of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/brain/brain_listVersions.not-found-404.yaml
+      '422':
+        description: "Unprocessable - an author query that is not one of FR-BRN-012's four filters."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/data-plane/brain/brain_listVersions.validation-failed-422.yaml
+/brain/versions/{version_id}/revert:
+  post:
+    operationId: brain_revertVersion
+    summary: Revert one edit as a person
+    tags:
+    - brain
+    x-kroker-permission: brain.revert
+    x-kroker-principal: person
+    security:
+    - gatewayJwt: []
+    description: "A person's revert of one edit (FR-BRN-004): a new version that undoes only that edit (AS-BRN-01). Person principals only - another principal is 403 not_a_person; in a protected space only the Owner reverts (FR-BRN-005). The Idempotency-Key header guards the write: a replayed key whose intent does not match the first revert is 409 idempotency_mismatch. A revert is idempotent on its target version - a replay on the same target returns the SAME new version (D4, F-T64-f). The version is the REQUIRED path parameter version_id - a version of no such id is 404. No body is taken."
+    parameters:
+    - name: version_id
+      in: path
+      required: true
+      description: "The version, by reference to the Version's id pattern - never retyped; a version of no such id is 404."
+      schema:
+        $ref: ../components/schemas/brain/Version.yaml#/Version/properties/id
+    - name: Idempotency-Key
+      in: header
+      required: true
+      description: "A key the caller picks for this write; replayed with another intent it is 409 idempotency_mismatch (CONVENTIONS:82)."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    responses:
+      '201':
+        description: "The new version that undoes only that edit (FR-BRN-004, AS-BRN-01) - the same one on a replay."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/brain/Version.yaml#/Version
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/brain/brain_revertVersion.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/brain/brain_revertVersion.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - a person principal alone writes Brain as a person (the update, the two reverts, the request and the decide): another principal is refused (not_a_person)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem403NotAPerson.yaml#/Problem403NotAPerson
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/data-plane/brain/brain_revertVersion.not-a-person-403.yaml
+      '404':
+        description: "Not found - no space, document, version, session or quarantine item of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/brain/brain_revertVersion.not-found-404.yaml
+      '409':
+        description: "Conflict - idempotency_mismatch: a replayed Idempotency-Key whose intent does not match the first write; on the decide, a different decision on an already-decided item takes the same code (F-T64-k)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch
+            examples:
+              idempotency-mismatch-409:
+                $ref: ../../examples/data-plane/brain/brain_revertVersion.idempotency-mismatch-409.yaml
+/brain/sessions/{session_id}/revert:
+  post:
+    operationId: brain_revertSession
+    summary: Revert every edit of a session as a person
+    tags:
+    - brain
+    x-kroker-permission: brain.revert
+    x-kroker-principal: person
+    security:
+    - gatewayJwt: []
+    description: "A person's revert of every edit of one agent session across documents (FR-BRN-004), each by a new version (AS-BRN-02); every other author's edits stay. Person principals only - another principal is 403 not_a_person. The Idempotency-Key header guards the write: a replayed key whose intent does not match the first revert is 409 idempotency_mismatch. The session is the REQUIRED path parameter session_id - a session of no such id is 404. No body is taken."
+    parameters:
+    - name: session_id
+      in: path
+      required: true
+      description: "The harness session, by reference to the agent connection's id pattern - never retyped; a session of no such id is 404."
+      schema:
+        $ref: ../../control-plane/components/schemas/agent-access/AgentConnection.yaml#/AgentConnection/properties/id
+    - name: Idempotency-Key
+      in: header
+      required: true
+      description: "A key the caller picks for this write; replayed with another intent it is 409 idempotency_mismatch (CONVENTIONS:82)."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    responses:
+      '200':
+        description: "The revert's result - one new version per reverted edit, and their count (FR-BRN-004)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/brain/RevertResult.yaml#/RevertResult
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/brain/brain_revertSession.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/brain/brain_revertSession.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - a person principal alone writes Brain as a person (the update, the two reverts, the request and the decide): another principal is refused (not_a_person)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem403NotAPerson.yaml#/Problem403NotAPerson
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/data-plane/brain/brain_revertSession.not-a-person-403.yaml
+      '404':
+        description: "Not found - no space, document, version, session or quarantine item of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/brain/brain_revertSession.not-found-404.yaml
+      '409':
+        description: "Conflict - idempotency_mismatch: a replayed Idempotency-Key whose intent does not match the first write; on the decide, a different decision on an already-decided item takes the same code (F-T64-k)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch
+            examples:
+              idempotency-mismatch-409:
+                $ref: ../../examples/data-plane/brain/brain_revertSession.idempotency-mismatch-409.yaml
+/brain/versions/{version_id}/revert-request:
+  post:
+    operationId: brain_requestRevert
+    summary: Ask the Owner to revert an edit in a protected space
+    tags:
+    - brain
+    x-kroker-permission: brain.write
+    x-kroker-principal: person
+    security:
+    - gatewayJwt: []
+    description: "A person's request that the Owner revert an edit in a protected space (FR-BRN-005): the decision opened is returned - the core's DecisionRef, its kind brain.revert_protected (a DECISION KIND, never a permission; F-T64-b). Person principals only - another principal is 403 not_a_person. The Idempotency-Key header guards the write: a replay under the same key returns the same open decision; a replayed key whose intent does not match is 409 idempotency_mismatch. The version is the REQUIRED path parameter version_id - a version of no such id is 404. No body is taken."
+    parameters:
+    - name: version_id
+      in: path
+      required: true
+      description: "The version, by reference to the Version's id pattern - never retyped; a version of no such id is 404."
+      schema:
+        $ref: ../components/schemas/brain/Version.yaml#/Version/properties/id
+    - name: Idempotency-Key
+      in: header
+      required: true
+      description: "A key the caller picks for this write; replayed with another intent it is 409 idempotency_mismatch (CONVENTIONS:82)."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    responses:
+      '202':
+        description: "The decision opened for the Owner - the core's DecisionRef, its kind brain.revert_protected (FR-BRN-005, AS-BRN-03)."
+        content:
+          application/json:
+            schema:
+              $ref: ../../control-plane/components/schemas/core/core.yaml#/DecisionRef
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/brain/brain_requestRevert.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/brain/brain_requestRevert.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - a person principal alone writes Brain as a person (the update, the two reverts, the request and the decide): another principal is refused (not_a_person)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem403NotAPerson.yaml#/Problem403NotAPerson
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/data-plane/brain/brain_requestRevert.not-a-person-403.yaml
+      '404':
+        description: "Not found - no space, document, version, session or quarantine item of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/brain/brain_requestRevert.not-found-404.yaml
+      '409':
+        description: "Conflict - idempotency_mismatch: a replayed Idempotency-Key whose intent does not match the first write; on the decide, a different decision on an already-decided item takes the same code (F-T64-k)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch
+            examples:
+              idempotency-mismatch-409:
+                $ref: ../../examples/data-plane/brain/brain_requestRevert.idempotency-mismatch-409.yaml
+/brain/edits:
+  get:
+    operationId: brain_listRecentEdits
+    summary: The project's recent edits, by author filter
+    tags:
+    - brain
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The project's recent edits (FR-BRN-013) - each row its author, type, document, version and time, under FR-BRN-012's author filter: everyone, people, agents, kroker. The project is the REQUIRED query parameter project - a project of no such id is 404; the author query is one of the four filters - another value is 422."
+    parameters:
+    - name: project
+      in: query
+      required: true
+      description: "The project - the REQUIRED query parameter, by reference to the project's id; a project of no such id is 404."
+      schema:
+        $ref: ../../control-plane/components/schemas/projects/Project.yaml#/Project/properties/id
+    - name: author
+      in: query
+      required: true
+      description: "The author filter - one of FR-BRN-012's four (everyone, people, agents, kroker), a closed set; another value is 422."
+      schema:
+        type: string
+        enum: [everyone, people, agents, kroker]
+        x-open-enum: false
+    responses:
+      '200':
+        description: "The recent edits - author, type, document, version and time per row (FR-BRN-013)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/brain/EditList.yaml#/EditList
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/brain/brain_listRecentEdits.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/brain/brain_listRecentEdits.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no project of the id the project query names."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/brain/brain_listRecentEdits.not-found-404.yaml
+      '422':
+        description: "Unprocessable - a query value outside its form: an author that is not one of FR-BRN-012's four filters."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/data-plane/brain/brain_listRecentEdits.validation-failed-422.yaml
+/brain/quarantine:
+  get:
+    operationId: brain_listQuarantine
+    summary: The versions waiting in quarantine
+    tags:
+    - brain
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The project's quarantined versions - waiting for a person's decision (FR-BRN-006): each the version, the suspicious passage and why it was flagged. The project is the REQUIRED query parameter project - a project of no such id is 404."
+    parameters:
+    - name: project
+      in: query
+      required: true
+      description: "The project - the REQUIRED query parameter, by reference to the project's id; a project of no such id is 404."
+      schema:
+        $ref: ../../control-plane/components/schemas/projects/Project.yaml#/Project/properties/id
+    responses:
+      '200':
+        description: "The quarantined versions waiting for a decision, with the passage and the reason (FR-BRN-006, AS-BRN-04)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/brain/QuarantineList.yaml#/QuarantineList
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/brain/brain_listQuarantine.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/brain/brain_listQuarantine.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no project of the id the project query names."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/brain/brain_listQuarantine.not-found-404.yaml
+      '422':
+        description: "Unprocessable - a project query that is not a project id of the right form."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/data-plane/brain/brain_listQuarantine.validation-failed-422.yaml
+/brain/quarantine/{item_id}:
+  post:
+    operationId: brain_decideQuarantine
+    summary: Decide a quarantined version as a person
+    tags:
+    - brain
+    x-kroker-permission: brain.quarantine
+    x-kroker-principal: person
+    security:
+    - gatewayJwt: []
+    description: "A person's decision on a quarantined version (FR-BRN-006): keep it quarantined, or release it as quoted text - decided once. Person principals only - another principal is 403 not_a_person. The Idempotency-Key header guards the write: the same decision replayed returns the decided item; a different decision on an already-decided item, or a replayed key whose intent does not match the first decision, is 409 idempotency_mismatch (F-T64-k). The item is the REQUIRED path parameter item_id - a quarantine item of no such id is 404."
+    parameters:
+    - name: item_id
+      in: path
+      required: true
+      description: "The quarantine item, by reference to the QuarantineItem's id pattern - never retyped; an item of no such id is 404."
+      schema:
+        $ref: ../components/schemas/brain/QuarantineItem.yaml#/QuarantineItem/properties/id
+    - name: Idempotency-Key
+      in: header
+      required: true
+      description: "A key the caller picks for this write; replayed with another intent it is 409 idempotency_mismatch (CONVENTIONS:82)."
+      schema:
+        type: string
+        x-kroker-content-class: D
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/brain/QuarantineDecision.yaml#/QuarantineDecision
+    responses:
+      '200':
+        description: "The decided quarantine item - keep, or release as quoted text (FR-BRN-006)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/brain/QuarantineItem.yaml#/QuarantineItem
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/brain/brain_decideQuarantine.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/brain/brain_decideQuarantine.unauthenticated-401.yaml
+      '403':
+        description: "Forbidden - a person principal alone writes Brain as a person (the update, the two reverts, the request and the decide): another principal is refused (not_a_person)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem403NotAPerson.yaml#/Problem403NotAPerson
+            examples:
+              not-a-person-403:
+                $ref: ../../examples/data-plane/brain/brain_decideQuarantine.not-a-person-403.yaml
+      '404':
+        description: "Not found - no space, document, version, session or quarantine item of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/brain/brain_decideQuarantine.not-found-404.yaml
+      '409':
+        description: "Conflict - idempotency_mismatch: a replayed Idempotency-Key whose intent does not match the first write; on the decide, a different decision on an already-decided item takes the same code (F-T64-k)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem409IdempotencyMismatch.yaml#/Problem409IdempotencyMismatch
+            examples:
+              idempotency-mismatch-409:
+                $ref: ../../examples/data-plane/brain/brain_decideQuarantine.idempotency-mismatch-409.yaml
+      '422':
+        description: "Unprocessable - an invalid decision body: a property outside decision, or a decision outside keep and release_as_quoted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/brain/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/data-plane/brain/brain_decideQuarantine.validation-failed-422.yaml

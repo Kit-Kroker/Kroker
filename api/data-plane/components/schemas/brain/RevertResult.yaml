@@ -1,0 +1,16 @@
+# The result of a session's revert (FR-BRN-004): the new versions - one per reverted edit of that
+# session, across documents - and their count.
+RevertResult:
+  type: object
+  required: [reverted, count]
+  additionalProperties: false
+  properties:
+    reverted:
+      description: "The new versions - one per reverted edit of the session, across documents (FR-BRN-004)."
+      type: array
+      items:
+        $ref: 'Version.yaml#/Version'
+    count:
+      description: "How many edits were reverted - the array's own length."
+      type: integer
+      minimum: 0

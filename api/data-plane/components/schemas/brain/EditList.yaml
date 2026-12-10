@@ -1,0 +1,15 @@
+# The project's recent edits (FR-BRN-013), under the author filter: the rows, and the page - the core's
+# PageInfo by `$ref`.
+EditList:
+  type: object
+  required: [items, page]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The recent edits - one row per edit: author, type, document, version and time (FR-BRN-013)."
+      type: array
+      items:
+        $ref: 'EditRow.yaml#/EditRow'
+    page:
+      description: "The page - the core's PageInfo by $ref, never retyped (F-T50-1)."
+      $ref: '../../../../control-plane/components/schemas/core/core.yaml#/PageInfo'

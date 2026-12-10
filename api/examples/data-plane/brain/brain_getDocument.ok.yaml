@@ -1,0 +1,20 @@
+summary: "One document, with its current body and its ETag"
+description: "Given the document doc_01h9perf, when it is read, then its space, path, current version and body are the history's last row's - the body at v9, where Tess's revert undid only v7's change (FR-BRN-001) - and its ETag is the value the ETag header carries, the one the update's If-Match takes (F-T64-g)."
+value:
+  id: "doc_01h9perf"
+  space:
+    id: "spc_01h9howt"
+    name: How-tos
+    protected: false
+  path: how-to/run-perf-tests.md
+  current_version:
+    id: "ver_01h9v9"
+    number: 9
+    author:
+      id: "usr_01h9tess"
+      kind: person
+      display_name: Tess
+    created_at: "2026-12-09T10:26:00Z"
+  updated_at: "2026-12-09T10:26:00Z"
+  body: "# How to run the performance tests\n\n## Before a merge\n\nRun the fast group, the concurrency check included.\n\n## Nightly\n\nThe full suite runs against the release branch.\n"
+  etag: "\"c1c360cd54cbba66c2803bb62ce2b6b57daafee1f020a0c9de87a302053189f3\""

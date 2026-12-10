@@ -1,0 +1,36 @@
+# One document of the Brain (FR-BRN-001's document): the summary's five fields, its body - of content
+# class A (D6): the data plane is where customer content is read - and its ETag. The ETag is COMPUTED
+# from the stored row (F-T64-g): the value the ETag header carries and the update's If-Match takes.
+Document:
+  type: object
+  required: [id, space, path, current_version, updated_at, body, etag]
+  additionalProperties: false
+  properties:
+    id:
+      description: "The document's id - an opaque string prefixed doc_ (CONVENTIONS, ids)."
+      type: string
+      pattern: '^doc_'
+      x-kroker-content-class: D
+    space:
+      description: "The document's space, by reference - its id, its name and whether it is protected."
+      $ref: 'SpaceRef.yaml#/SpaceRef'
+    path:
+      description: "The document's path inside its space (the DDL's path; FR-BRN-002's documents of the space)."
+      type: string
+      x-kroker-content-class: D
+    current_version:
+      description: "The document's current version, by reference."
+      $ref: 'VersionRef.yaml#/VersionRef'
+    updated_at:
+      description: "When the document was last updated - RFC 3339 UTC."
+      type: string
+      format: date-time
+    body:
+      description: "The document's body as it stands at its current version - content of class A (D6): the data plane is where customer content is read."
+      type: string
+      x-kroker-content-class: A
+    etag:
+      description: "The document's ETag - computed from its stored row (F-T64-g); the value the ETag header carries and the update's If-Match takes."
+      type: string
+      pattern: '^"[0-9a-f]{64}"$'
+      x-kroker-content-class: D

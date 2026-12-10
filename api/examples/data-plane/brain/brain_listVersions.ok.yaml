@@ -1,0 +1,55 @@
+summary: "The Lab rules space's history - v7 marked reverted, the Owner's edits the rows' own"
+description: "Given the protected Lab rules space, where only the Owner reverts (FR-BRN-005), when a document's history is listed under the author filter everyone, then it shows v6 to v9 with v7 marked reverted - reverted_by set on v7 alone - and the Owner's edits are the rows' own: v6, the revert v8 and the draft v9 (AS-BRN-01's Then, AS-BRN-05). An agent session's write to this space is refused; there is no further page."
+x-kroker-scenario: AS-BRN-05
+value:
+  items:
+    - id: "ver_01h9s9"
+      number: 9
+      document_id: "doc_01h9sand"
+      author:
+        id: "usr_01h9ada"
+        kind: person
+        display_name: Ada
+      note: A draft in the Lab rules space - the sandbox policy's exceptions, approved by the Owner (AS-BRN-05).
+      diff: "@@ -7,0 +8,1 @@\n+Cache reads are allowed for the test runners."
+      flags: []
+      created_at: "2026-12-09T10:26:00Z"
+    - id: "ver_01h9s8"
+      number: 8
+      document_id: "doc_01h9sand"
+      author:
+        id: "usr_01h9ada"
+        kind: person
+        display_name: Ada
+      note: Reverts v7 - only the Owner reverts in a protected space (FR-BRN-005).
+      diff: "@@ -4,1 +4,1 @@\n-The sandbox reads the shared cache.\n+The sandbox makes no outbound calls."
+      flags: []
+      created_at: "2026-12-09T10:02:00Z"
+    - id: "ver_01h9s7"
+      number: 7
+      document_id: "doc_01h9sand"
+      author:
+        id: "usr_01h9tess"
+        kind: person
+        display_name: Tess
+      note: Allows the sandbox to read the shared cache.
+      diff: "@@ -4,1 +4,1 @@\n-The sandbox makes no outbound calls.\n+The sandbox reads the shared cache."
+      flags: []
+      reverted_by:
+        id: "usr_01h9ada"
+        kind: person
+        display_name: Ada
+      created_at: "2026-12-09T09:40:00Z"
+    - id: "ver_01h9s6"
+      number: 6
+      document_id: "doc_01h9sand"
+      author:
+        id: "usr_01h9ada"
+        kind: person
+        display_name: Ada
+      note: Sets the Lab rules space's sandbox network policy - no outbound calls.
+      diff: "@@ -1,0 +2,4 @@"
+      flags: []
+      created_at: "2026-12-09T09:12:00Z"
+  page:
+    next_cursor: null

@@ -1,0 +1,7 @@
+summary: "Not a person"
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: "Reverting the session's edits is for person principals alone; another principal is refused."
+  code: not_a_person

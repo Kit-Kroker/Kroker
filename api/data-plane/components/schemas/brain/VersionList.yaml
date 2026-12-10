@@ -1,0 +1,15 @@
+# A document's version history, never deleted, under the author filter (FR-BRN-001, FR-BRN-012): the
+# rows, and the page - the core's PageInfo by `$ref`.
+VersionList:
+  type: object
+  required: [items, page]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The document's versions, a history never deleted, under the author filter (FR-BRN-001, FR-BRN-012)."
+      type: array
+      items:
+        $ref: 'Version.yaml#/Version'
+    page:
+      description: "The page - the core's PageInfo by $ref, never retyped (F-T50-1)."
+      $ref: '../../../../control-plane/components/schemas/core/core.yaml#/PageInfo'

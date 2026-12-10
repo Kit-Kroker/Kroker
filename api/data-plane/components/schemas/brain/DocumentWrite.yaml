@@ -1,0 +1,14 @@
+# The update's body (D8): the note and the text, both REQUIRED - and no other property (H09 holds the two).
+DocumentWrite:
+  type: object
+  required: [note, text]
+  additionalProperties: false
+  properties:
+    note:
+      description: "The write's note - why the text changed; content of class A (FR-BRN-001: each version records its note)."
+      type: string
+      x-kroker-content-class: A
+    text:
+      description: "The document's new text - content of class A (FR-BRN-003's person write)."
+      type: string
+      x-kroker-content-class: A

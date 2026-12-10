@@ -1,0 +1,15 @@
+summary: "Tess reverts v7 - the new version v9, undoing only v7's change"
+description: "Given builder-2's edit v7 of how-to/run-perf-tests.md and a person's edit v8 after it, when Tess presses \"Revert this edit\" on v7, then a new version v9 undoes only v7's change, v8's change stays, and history still shows v6 to v9 with v7 marked reverted (AS-BRN-01, FR-BRN-004). The revert is idempotent on its target version - a replay answers with this same version."
+x-kroker-scenario: AS-BRN-01
+value:
+  id: "ver_01h9v9"
+  number: 9
+  document_id: "doc_01h9perf"
+  author:
+    id: "usr_01h9tess"
+    kind: person
+    display_name: Tess
+  note: Reverts v7 - builder-2's edit of the pre-merge run; v8's change stays.
+  diff: "@@ -4,1 +4,1 @@\n-Run the fast group.\n+Run the fast group, the concurrency check included."
+  flags: []
+  created_at: "2026-12-09T10:26:00Z"

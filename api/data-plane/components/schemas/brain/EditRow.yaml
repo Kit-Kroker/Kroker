@@ -1,0 +1,24 @@
+# One row of the recent edits (FR-BRN-013): who made the edit, its type, the document by reference,
+# the version by reference and when it was made.
+EditRow:
+  type: object
+  required: [author, type, document, version, time]
+  additionalProperties: false
+  properties:
+    author:
+      description: "Who made the edit - the core's Principal by $ref."
+      $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Principal'
+    type:
+      description: "The edit's type - what the edit was."
+      type: string
+      x-kroker-content-class: D
+    document:
+      description: "The document edited, by reference - the summary's fields."
+      $ref: 'DocumentSummary.yaml#/DocumentSummary'
+    version:
+      description: "The edit's version, by reference."
+      $ref: 'VersionRef.yaml#/VersionRef'
+    time:
+      description: "When the edit was made - RFC 3339 UTC."
+      type: string
+      format: date-time
