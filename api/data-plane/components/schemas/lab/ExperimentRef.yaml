@@ -1,0 +1,24 @@
+# An experiment by reference (D8): its id - the Experiment's own, by `$ref` (F-T50-1) - its change and its
+# island: what an island's card or a finalist's row names an experiment by - an island's card may carry
+# its lineage, a flagged experiment's reading 'not a parent' (FR-LAB-011, AS-LAB-03; MEND-6).
+ExperimentRef:
+  type: object
+  required: [id, change, island]
+  additionalProperties: false
+  properties:
+    id:
+      description: "The experiment's id - the Experiment's own, by reference (F-T50-1: the one owner that typed it)."
+      $ref: 'Experiment.yaml#/Experiment/properties/id'
+    change:
+      description: "The experiment's change - the Experiment's own (the DDL's diff_ref)."
+      type: string
+      x-kroker-content-class: D
+    island:
+      description: "The experiment's island - one of FR-LAB-011's five, a CLOSED enum."
+      type: string
+      enum: [review, planning, build, research, design]
+      x-open-enum: false
+    lineage:
+      description: "The card's lineage (FR-LAB-011): a flagged experiment is never a parent - its card reads 'not a parent' (AS-LAB-03); OMITTED on a card that may be a parent (MEND-6, RULED at F-622-1)."
+      type: string
+      const: not a parent

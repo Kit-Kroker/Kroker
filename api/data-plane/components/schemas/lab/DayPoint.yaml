@@ -1,0 +1,14 @@
+# One day-point of a tile's series (FR-LAB-014's 8-day series): the day and its value - the sentinel: a
+# number to a person, `hidden` to an agent principal, `null` where nothing is measured yet; REQUIRED.
+DayPoint:
+  type: object
+  required: [date, value]
+  additionalProperties: false
+  properties:
+    date:
+      description: "The day the point was measured - a date."
+      type: string
+      format: date
+    value:
+      description: "The day's value - the sentinel: a number to a person, `hidden` to an agent principal, `null` where nothing is measured yet; REQUIRED, never dropped."
+      $ref: 'HiddenNumber.yaml#/HiddenNumber'

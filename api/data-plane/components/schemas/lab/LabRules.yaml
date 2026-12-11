@@ -1,0 +1,22 @@
+# The Lab rules (FR-LAB-013; the DDL's lab_rules_version): the PUBLISHED document, read-only to every role -
+# AS-LAB-05 - its version and when it was published. A draft is the control plane's and is never served
+# here; no PUBLISHED version standing is 404 (F-T65-k).
+LabRules:
+  type: object
+  required: [version, document, published_at]
+  additionalProperties: false
+  properties:
+    version:
+      description: "The rules document's version - an integer, UNIQUE per row (the DDL's lab_rules_version.version)."
+      type: integer
+      minimum: 1
+    document:
+      description: "The PUBLISHED rules document - the eight rules of v14 §17.4 (FR-LAB-013), read-only to every role; content of class A (D6): free text by key (the DDL's jsonb)."
+      type: object
+      additionalProperties:
+        type: string
+        x-kroker-content-class: A
+    published_at:
+      description: "When this version was published - RFC 3339 UTC; a published version carries its time (the DDL's own CHECK), and a draft is never served here (F-T65-k)."
+      type: string
+      format: date-time

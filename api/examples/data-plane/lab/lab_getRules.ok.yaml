@@ -1,0 +1,10 @@
+summary: "The published rules - version 3, read-only to every agent role"
+description: "Given any agent session, when it tries to read the hidden set, write a transition, score, approve or publish, then no such tool exists and the attempt is refused (AS-LAB-05, FR-LAB-003) - the published rules are the surface that names the prohibition: the LATEST PUBLISHED version alone, its number, its document and when it was published (FR-LAB-013). The Owner's draft is never served here; no published version standing is 404 (F-T65-k)."
+x-kroker-scenario: AS-LAB-05
+value:
+  version: 3
+  document:
+    proposal: An agent session may only propose and submit - it writes no transition, score, approval or publication (FR-LAB-003).
+    hidden_set: The hidden set's templates are shown to no agent and no admin; its aggregates alone reach the registry (FR-LAB-006).
+    finalists: The finalists of a day are the best validation of each island, with no flags, at most three a day (FR-LAB-007).
+  published_at: "2026-12-08T17:00:00Z"

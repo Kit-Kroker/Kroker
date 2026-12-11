@@ -1,0 +1,75 @@
+# One experiment of the Lab (FR-LAB-010's detail - AS-EXIT2-05): the summary's fields, its hypothesis link
+# into Brain, its audit flags, its lifecycle - one LabTransition per transition, each naming who wrote it -
+# and whether it may be a parent (COMPUTED: false for a flagged experiment, FR-LAB-011).
+Experiment:
+  type: object
+  required: [id, change, island, author, status, hidden, gap, flag_count, hypothesis_ref, flags, transitions, eligible_as_parent]
+  additionalProperties: false
+  properties:
+    id:
+      description: "The experiment's id - an opaque string without whitespace (CONVENTIONS, ids; the DDL's lab_experiment.id)."
+      type: string
+      pattern: '^\S+$'
+      x-kroker-content-class: D
+    change:
+      description: "The experiment's change - the DDL's diff_ref, FR-LAB-010's Change column: what the experiment changed."
+      type: string
+      x-kroker-content-class: D
+    island:
+      description: "The experiment's island - one of FR-LAB-011's five, a CLOSED enum (the FR's MUST list is its ground)."
+      type: string
+      enum: [review, planning, build, research, design]
+      x-open-enum: false
+    parent:
+      description: "The experiment's parent, by reference to the Experiment's id (the DDL's parent, a reference to the experiment's own table) - OMITTED for a root experiment, never null (the DDL's nullable parent; MEND-5)."
+      oneOf:
+        - $ref: 'Experiment.yaml#/Experiment/properties/id'
+        - type: 'null'
+    author:
+      description: "The experiment's author - a principal id, a STRING: usr_ for a person, kroker for the system, ses_ for an agent session; REQUIRED (the DDL's author text NOT NULL - MEND-5's form; F-G616-1)."
+      type: string
+      x-kroker-content-class: D
+    status:
+      description: "The experiment's status - its lifecycle state, COMPUTED as the last transition's to_state (FR-LAB-002); an OPEN enum, the words grow (x-open-enum: true)."
+      type: string
+      enum: [proposed, ranked, built, gated, rejected, evaluated, flagged, archived, finalist, approved, scored]
+      x-open-enum: true
+    validation:
+      description: "The validation aggregate (FR-LAB-010's Valid.) - the registry's lab_metric.validation; OMITTED while the experiment is not yet evaluated, never null (the DDL's nullable validation; MEND-5)."
+      type: [number, 'null']
+    hidden:
+      description: "The hidden aggregate as THIS principal may see it - the sentinel (F-T65-d, F-T65-l): a number to a person, `hidden` to an agent principal (MEASURED, withheld), `null` where nothing is measured yet; REQUIRED on every row, never dropped."
+      $ref: 'HiddenNumber.yaml#/HiddenNumber'
+    gap:
+      description: "The gap - validation minus hidden (FR-LAB-010: above 0.08 in the failed colour) - the sentinel as `hidden` is: a number, `hidden` or `null`; REQUIRED on every row, never dropped."
+      $ref: 'HiddenNumber.yaml#/HiddenNumber'
+    cost:
+      description: "The cost of a case (FR-LAB-010's Cost/case) - the registry's lab_metric.cost; OMITTED where none is stored, never null (the DDL's nullable cost; MEND-5)."
+      type: [number, 'null']
+    latency_ms:
+      description: "The run time in milliseconds (FR-LAB-010's Time) - the DDL's latency_ms; OMITTED where none is stored, never null (MEND-5)."
+      type: [integer, 'null']
+    code_size:
+      description: "The code size - the DDL's code_size; OMITTED where none is stored, never null (MEND-5)."
+      type: [integer, 'null']
+    flag_count:
+      description: "How many flags stand on the experiment - an integer, never negative (COMPUTED from lab_flag)."
+      type: integer
+      minimum: 0
+    hypothesis_ref:
+      description: "The experiment's hypothesis, by its link into Brain (FR-LAB-010's hypothesis link) - the DDL's hypothesis_ref; REQUIRED (NOT NULL)."
+      type: string
+      x-kroker-content-class: D
+    flags:
+      description: "The experiment's audit flags (FR-LAB-010) - one LabFlag per flag, none omitted."
+      type: array
+      items:
+        $ref: 'LabFlag.yaml#/LabFlag'
+    transitions:
+      description: "The experiment's lifecycle with who wrote each transition (FR-LAB-010's own words) - one LabTransition per transition, in the registry's order."
+      type: array
+      items:
+        $ref: 'LabTransition.yaml#/LabTransition'
+    eligible_as_parent:
+      description: "Whether the experiment may be a parent - COMPUTED false for a flagged experiment (FR-LAB-011's 'not a parent')."
+      type: boolean

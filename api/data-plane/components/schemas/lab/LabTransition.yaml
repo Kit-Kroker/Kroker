@@ -1,0 +1,30 @@
+# One transition of an experiment's lifecycle (FR-LAB-002: only the system writes transitions; FR-LAB-010:
+# 'lifecycle with who wrote each transition'; the DDL's lab_transition): the sequence, the state left and
+# the state reached, who wrote it and when. The DDL's `experiment` column is carried by the nesting (D8).
+# The last transition's `to_state` is the experiment's `status` - COMPUTED.
+LabTransition:
+  type: object
+  required: [seq, from_state, to_state, writer, at]
+  additionalProperties: false
+  properties:
+    seq:
+      description: "The transition's sequence number - the registry's own identity, an integer (the DDL's seq)."
+      type: integer
+    from_state:
+      description: "The state the experiment left - one of the lifecycle's own words, an OPEN enum (F-T65-j)."
+      type: string
+      enum: [proposed, ranked, built, gated, rejected, evaluated, flagged, archived, finalist, approved, scored]
+      x-open-enum: true
+    to_state:
+      description: "The state the experiment reached - one of the lifecycle's own words, an OPEN enum (F-T65-j); the last transition's is the experiment's status."
+      type: string
+      enum: [proposed, ranked, built, gated, rejected, evaluated, flagged, archived, finalist, approved, scored]
+      x-open-enum: true
+    writer:
+      description: "Who wrote the transition - a principal id, a STRING (the DDL's writer text NOT NULL governing; the core's Principal is reserved for a surface naming a full principal object - MEND-5); REQUIRED."
+      type: string
+      x-kroker-content-class: D
+    at:
+      description: "When the transition was written - RFC 3339 UTC (the DDL's at); REQUIRED (NOT NULL)."
+      type: string
+      format: date-time

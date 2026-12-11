@@ -1,0 +1,36 @@
+# One audit flag of an experiment (FR-LAB-010's audit flags; the DDL's lab_flag): where it came from, its
+# kind, its detail, who raised it and when. `raised_by` is OMITTED where the heuristics raised the flag -
+# never null (the DDL's nullable raised_by; MEND-5). The DDL's `experiment` column is carried by the
+# nesting: a flag is read on its experiment (D8).
+LabFlag:
+  type: object
+  required: [id, source, kind, detail, raised_at]
+  additionalProperties: false
+  properties:
+    id:
+      description: "The flag's id - a string without whitespace (the DDL's lab_flag.id)."
+      type: string
+      pattern: '^\S+$'
+      x-kroker-content-class: D
+    source:
+      description: "Where the flag came from - the DDL's own CHECK on lab_flag.source: the heuristics, or an accepted auditor proposal; a CLOSED enum."
+      type: string
+      enum: [heuristic, proposal]
+      x-open-enum: false
+    kind:
+      description: "The flag's kind - an OPEN enum spelling `flagged` alone (RULED: FR-LAB-002's one transition into the flagged state); the kinds grow (x-open-enum: true)."
+      type: string
+      enum: [flagged]
+      x-open-enum: true
+    detail:
+      description: "The flag's detail - why it stands; content of class A (D6)."
+      type: string
+      x-kroker-content-class: A
+    raised_by:
+      description: "Who raised the flag - a principal id, a STRING; OMITTED where the heuristics raised it, never null (the DDL's nullable raised_by; MEND-5)."
+      type: [string, 'null']
+      x-kroker-content-class: D
+    raised_at:
+      description: "When the flag was raised - RFC 3339 UTC (the DDL's raised_at); REQUIRED (NOT NULL)."
+      type: string
+      format: date-time

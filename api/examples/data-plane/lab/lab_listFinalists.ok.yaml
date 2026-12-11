@@ -1,0 +1,19 @@
+summary: "Today's finalists - two, the best validation of two islands, no flags"
+description: "Given two finalists today, when the Owner (UI \"DRI\") answers `lab.finalists` with \"Approve x-118 only\", then only x-118 runs on the hidden set and x-121 does not (AS-LAB-04, FR-LAB-006, FR-LAB-007): the list offers the two - each its experiment by reference, its validation and its approval, the best of its island, no flag on either - x-118's approval reads approved and x-121's not approved (MEND-6). No parameter is taken; there is no further page."
+x-kroker-scenario: AS-LAB-04
+value:
+  items:
+    - experiment:
+        id: "exp_01h9x118"
+        change: x-118 - retrieve the gate checklist before planning
+        island: planning
+      validation: 0.91
+      approval: approved
+    - experiment:
+        id: "exp_01h9x121"
+        change: x-121 - rank the review comments by severity
+        island: review
+      validation: 0.9
+      approval: not approved
+  page:
+    next_cursor: null

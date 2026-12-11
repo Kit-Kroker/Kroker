@@ -1,0 +1,18 @@
+# One tile of the Lab's health (FR-LAB-014): its key - one of the six, a CLOSED enum - and its series of
+# day-points, at most eight (the FR's 8-day series), EMPTY when the registry has no data.
+LabHealthTile:
+  type: object
+  required: [key, series]
+  additionalProperties: false
+  properties:
+    key:
+      description: "The tile's key - one of FR-LAB-014's six, this contract's spelling; a CLOSED enum."
+      type: string
+      enum: [hidden_score, gap, gate_refusals, flagged_share, cost_per_point, island_diversity]
+      x-open-enum: false
+    series:
+      description: "The tile's series of day-points - at most eight (the FR's 8-day series), EMPTY when the registry has no data; the hidden-score and gap tiles carry the sentinel for an agent principal."
+      type: array
+      maxItems: 8
+      items:
+        $ref: 'DayPoint.yaml#/DayPoint'

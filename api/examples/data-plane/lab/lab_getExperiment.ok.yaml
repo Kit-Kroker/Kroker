@@ -1,0 +1,55 @@
+summary: "One experiment - x-118, its lifecycle in order, each transition naming its writer"
+description: "Given a researcher session's proposal and submission of x-118 on the Kroker SDLC bench, when the Lab has processed it and the experiment is read, then its lifecycle shows, in order, gated, evaluated, finalist, approved and scored, each transition naming the principal that wrote it - the Kroker principal, except `approved`, which names the person who answered `lab.finalists` (AS-EXIT2-05, FR-LAB-002, FR-LAB-010). It carries no flag and may be a parent. The experiment is the REQUIRED path parameter experiment_id."
+x-kroker-scenario: AS-EXIT2-05
+value:
+  id: "exp_01h9x118"
+  change: x-118 - retrieve the gate checklist before planning
+  island: planning
+  author: "ses_01h9res7"
+  status: scored
+  validation: 0.91
+  hidden: hidden
+  gap: hidden
+  cost: 0.42
+  latency_ms: 1840
+  code_size: 312
+  flag_count: 0
+  hypothesis_ref: how-to/run-perf-tests.md
+  flags: []
+  transitions:
+    - seq: 1
+      from_state: proposed
+      to_state: ranked
+      writer: "sys_01h9krkr"
+      at: "2026-12-09T08:40:00Z"
+    - seq: 2
+      from_state: ranked
+      to_state: built
+      writer: "sys_01h9krkr"
+      at: "2026-12-09T09:10:00Z"
+    - seq: 3
+      from_state: built
+      to_state: gated
+      writer: "sys_01h9krkr"
+      at: "2026-12-09T09:26:00Z"
+    - seq: 4
+      from_state: gated
+      to_state: evaluated
+      writer: "sys_01h9heval"
+      at: "2026-12-09T10:02:00Z"
+    - seq: 5
+      from_state: evaluated
+      to_state: finalist
+      writer: "sys_01h9krkr"
+      at: "2026-12-09T10:30:00Z"
+    - seq: 6
+      from_state: finalist
+      to_state: approved
+      writer: "usr_01h9ada"
+      at: "2026-12-10T09:00:00Z"
+    - seq: 7
+      from_state: approved
+      to_state: scored
+      writer: "sys_01h9heval"
+      at: "2026-12-10T09:31:00Z"
+  eligible_as_parent: true

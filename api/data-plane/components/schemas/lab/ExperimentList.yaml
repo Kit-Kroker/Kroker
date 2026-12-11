@@ -1,0 +1,15 @@
+# The experiments under the lifecycle filter (FR-LAB-010; AS-LAB-01): the rows, and the page - the core's
+# PageInfo by `$ref`, never retyped. No project is named (F-T65-i).
+ExperimentList:
+  type: object
+  required: [items, page]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The registry table's rows under the lifecycle filter (FR-LAB-010) - one ExperimentSummary per experiment, its `hidden` and `gap` the sentinel on an agent's view (AS-LAB-01)."
+      type: array
+      items:
+        $ref: 'ExperimentSummary.yaml#/ExperimentSummary'
+    page:
+      description: "The page - the core's PageInfo by $ref, never retyped (F-T50-1)."
+      $ref: '../../../../control-plane/components/schemas/core/core.yaml#/PageInfo'

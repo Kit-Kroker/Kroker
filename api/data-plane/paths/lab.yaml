@@ -1,0 +1,250 @@
+# lab - the data plane's Lab path items (T065; D1 (a)): ONE path file, the root holding its seven
+# `$ref` rows into it beside T063's twelve and T064's nine. Every operation carries exactly one tag, the root's ONE
+# security scheme (gatewayJwt) and its inventory row's permission (D3, D5); NO mark, NO body and NO ETag on any
+# of the seven (D4); the experiment's id is named by `$ref` to the one owner that typed it (F-T50-1).
+/lab/experiments:
+  get:
+    operationId: lab_listExperiments
+    summary: The Lab's experiments, by lifecycle filter
+    tags:
+    - lab
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The Lab registry's experiments (FR-LAB-010's registry table), each row its id, change, island, parent, status, validation, hidden, gap, cost, latency, code size and flag count. The status query is OPTIONAL - absent, every status is listed; one of the lifecycle's own words (F-T65-j, an OPEN enum) - another value is 422. No project is named: the scope is the ONE registry (F-T65-i). A score or gap an agent principal may not see is served as the sentinel hidden, never dropped (AS-LAB-01)."
+    parameters:
+    - name: status
+      in: query
+      required: false
+      description: "The lifecycle filter - one of FR-LAB-002's own words (proposed, ranked, built, gated, rejected, evaluated, flagged, archived, finalist, approved, scored), OPTIONAL: absent, every status is listed; the set grows (x-open-enum: true); outside the enum is 422 (F-T65-j)."
+      schema:
+        type: string
+        enum: [proposed, ranked, built, gated, rejected, evaluated, flagged, archived, finalist, approved, scored]
+        x-open-enum: true
+    responses:
+      '200':
+        description: "The experiments - one ExperimentSummary per row, under the lifecycle filter (FR-LAB-010); an agent principal's rows read hidden where a score is withheld (AS-LAB-01)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/lab/ExperimentList.yaml#/ExperimentList
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/lab/lab_listExperiments.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/lab/lab_listExperiments.unauthenticated-401.yaml
+      '422':
+        description: "Unprocessable - a status query that is not one of the lifecycle's own words (F-T65-j)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem422ValidationFailed.yaml#/Problem422ValidationFailed
+            examples:
+              validation-failed-422:
+                $ref: ../../examples/data-plane/lab/lab_listExperiments.validation-failed-422.yaml
+/lab/experiments/{experiment_id}:
+  get:
+    operationId: lab_getExperiment
+    summary: One experiment, with its flags, its lineage and its lifecycle
+    tags:
+    - lab
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "One experiment of the Lab (FR-LAB-010's detail): the summary's fields, its hypothesis link into Brain, its audit flags, its lineage and its lifecycle - each transition naming who wrote it (AS-EXIT2-05). The experiment is the REQUIRED path parameter experiment_id - an experiment of no such id is 404. No query is taken; no project is named (F-T65-i)."
+    parameters:
+    - name: experiment_id
+      in: path
+      required: true
+      description: "The experiment, by reference to the Experiment's id pattern - never retyped; an experiment of no such id is 404."
+      schema:
+        $ref: ../components/schemas/lab/Experiment.yaml#/Experiment/properties/id
+    responses:
+      '200':
+        description: "The experiment - the summary's fields, hypothesis_ref, flags, transitions and eligible_as_parent (FR-LAB-010, AS-EXIT2-05)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/lab/Experiment.yaml#/Experiment
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/lab/lab_getExperiment.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/lab/lab_getExperiment.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no experiment of the id the path addresses."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/lab/lab_getExperiment.not-found-404.yaml
+/lab/islands:
+  get:
+    operationId: lab_listIslands
+    summary: The Lab's islands and their experiments' lineage
+    tags:
+    - lab
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The Lab's five islands (FR-LAB-011's five columns: Review, Planning, Build, Research, Design), each with its experiments as cards by lineage - a flagged experiment is never a parent and shows not a parent (AS-LAB-03). No parameter is taken; no project is named (F-T65-i)."
+    responses:
+      '200':
+        description: "The islands - one per FR-LAB-011's columns, each with its experiments by reference (FR-LAB-011, AS-LAB-03)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/lab/IslandList.yaml#/IslandList
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/lab/lab_listIslands.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/lab/lab_listIslands.unauthenticated-401.yaml
+/lab/case-sets:
+  get:
+    operationId: lab_listCaseSets
+    summary: The Lab's case sets, by tier
+    tags:
+    - lab
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The Lab's case sets (FR-LAB-012's three tiers - dev, validation and hidden): the open tiers with their bucket and metadata; the Hidden tier with its counts and refresh date ALONE - its templates, buckets and metadata are never served, to any principal (FR-LAB-006, AS-LAB-06). No parameter is taken; no project is named (F-T65-i)."
+    responses:
+      '200':
+        description: "The case sets - the open tiers with their bucket and metadata, the Hidden tier with counts and refresh date alone (FR-LAB-012, AS-LAB-06)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/lab/CaseSetList.yaml#/CaseSetList
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/lab/lab_listCaseSets.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/lab/lab_listCaseSets.unauthenticated-401.yaml
+/lab/rules:
+  get:
+    operationId: lab_getRules
+    summary: The published Lab rules
+    tags:
+    - lab
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The Lab rules' LATEST PUBLISHED version alone (FR-LAB-013) - read-only to every agent role: its version, its document and when it was published. No published version standing is 404 not_found (F-T65-k); the Owner's draft is the control plane's and is never served here. No parameter is taken; no project is named (F-T65-i)."
+    responses:
+      '200':
+        description: "The published rules - the latest published version, its document and its publication time (FR-LAB-013, AS-LAB-05)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/lab/LabRules.yaml#/LabRules
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/lab/lab_getRules.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/lab/lab_getRules.unauthenticated-401.yaml
+      '404':
+        description: "Not found - no PUBLISHED rules version stands (F-T65-k); the draft is the control plane's and is never served here."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem404NotFound.yaml#/Problem404NotFound
+            examples:
+              not-found-404:
+                $ref: ../../examples/data-plane/lab/lab_getRules.not-found-404.yaml
+/lab/health:
+  get:
+    operationId: lab_getHealth
+    summary: The Lab's health, six tiles of an 8-day series
+    tags:
+    - lab
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "The Lab's health (FR-LAB-014): as of one instant, EXACTLY six tiles keyed by FR-LAB-014's own names - hidden score, gap, gate refusals, flagged share, cost per point, island diversity - each a series of at most eight day-points, EMPTY when the registry has no data, the tiles never omitted (F-T65-f). The hidden-score and gap tiles carry the sentinel for an agent principal. No parameter is taken; no project is named (F-T65-i)."
+    responses:
+      '200':
+        description: "The health - as_of and six tiles, each its series of day-points (FR-LAB-014, AS-LAB-02)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/lab/LabHealth.yaml#/LabHealth
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/lab/lab_getHealth.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/lab/lab_getHealth.unauthenticated-401.yaml
+/lab/finalists:
+  get:
+    operationId: lab_listFinalists
+    summary: The finalists offered today
+    tags:
+    - lab
+    x-kroker-permission: project.read
+    security:
+    - gatewayJwt: []
+    description: "Today's finalists (FR-LAB-007): the experiments in the finalist state - the best validation per island, no flags, at most 3 a day - offered through lab.finalists for the Owner's answer (AS-LAB-04). No parameter is taken; no project is named (F-T65-i)."
+    responses:
+      '200':
+        description: "The finalists - each its experiment by reference and its validation (FR-LAB-007, AS-LAB-04)."
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/lab/FinalistList.yaml#/FinalistList
+            examples:
+              ok:
+                $ref: ../../examples/data-plane/lab/lab_listFinalists.ok.yaml
+      '401':
+        description: "Unauthenticated - no credential: the data plane takes the root's gatewayJwt scheme alone; a cookie session or a PAT is not accepted."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/lab/Problem401Unauthenticated.yaml#/Problem401Unauthenticated
+            examples:
+              unauthenticated-401:
+                $ref: ../../examples/data-plane/lab/lab_listFinalists.unauthenticated-401.yaml

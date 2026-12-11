@@ -1,0 +1,20 @@
+# The Lab's health (FR-LAB-014; F-T65-f - RULED as a flagged default): the instant it is computed at and its
+# six tiles - EXACTLY six, keyed by the FR's own names, never omitted; a tile's series is EMPTY where the
+# registry has no data. The tiles are COMPUTED over lab_metric, lab_flag and lab_transition; the
+# hidden-score and gap tiles carry the sentinel for an agent principal (AS-LAB-02).
+LabHealth:
+  type: object
+  required: [as_of, tiles]
+  additionalProperties: false
+  properties:
+    as_of:
+      description: "The instant the health is computed at - RFC 3339 UTC."
+      type: string
+      format: date-time
+    tiles:
+      description: "The six tiles - EXACTLY six, keyed by FR-LAB-014's own names, never omitted; a tile's series is EMPTY where the registry has no data (F-T65-f)."
+      type: array
+      minItems: 6
+      maxItems: 6
+      items:
+        $ref: 'LabHealthTile.yaml#/LabHealthTile'

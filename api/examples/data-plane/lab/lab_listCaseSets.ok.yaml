@@ -1,0 +1,23 @@
+summary: "The three case sets - the Hidden tier's counts and refresh date alone"
+description: "Given the hidden run, when it finishes, then only aggregate scores reach the registry and no case text appears on any screen (AS-LAB-06, FR-LAB-006): the Dev and Validation tiers are served with their bucket and metadata, the Hidden tier with its count of cases and the date it was last refreshed ALONE (FR-LAB-012). No parameter is taken; there is no further page."
+x-kroker-scenario: AS-LAB-06
+value:
+  items:
+    - id: "cs_01h9dev01"
+      tier: dev
+      bucket: deveval-dev
+      metadata:
+        cases: "120"
+        runs: no run limit - open to agents (FR-LAB-012)
+    - id: "cs_01h9val01"
+      tier: validation
+      bucket: deveval-validation
+      metadata:
+        cases: "80"
+        runs: the per-experiment daily quota (FR-LAB-012)
+    - id: "cs_01h9hid01"
+      tier: hidden
+      hidden_count: 64
+      hidden_refreshed_on: "2026-12-01"
+  page:
+    next_cursor: null

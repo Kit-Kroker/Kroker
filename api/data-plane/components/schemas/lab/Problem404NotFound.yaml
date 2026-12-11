@@ -1,0 +1,14 @@
+# The 404 of the lab rows (lab_getExperiment, lab_getRules): no experiment of the id the path
+# addresses, or no PUBLISHED rules version standing (F-T65-k). This schema pins ONE code
+# (not_found).
+Problem404NotFound:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 404
+        code:
+          type: string
+          const: not_found

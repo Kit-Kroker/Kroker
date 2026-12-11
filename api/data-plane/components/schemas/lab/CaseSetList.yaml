@@ -1,0 +1,15 @@
+# The case sets (FR-LAB-012): the three tiers - the Hidden tier's counts and refresh date alone (AS-LAB-06) -
+# the rows, and the page - the core's PageInfo by `$ref`.
+CaseSetList:
+  type: object
+  required: [items, page]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The case sets - one row per set, its shape by its tier; the Hidden tier's counts and refresh date alone."
+      type: array
+      items:
+        $ref: 'CaseSet.yaml#/CaseSet'
+    page:
+      description: "The page - the core's PageInfo by $ref, never retyped (F-T50-1)."
+      $ref: '../../../../control-plane/components/schemas/core/core.yaml#/PageInfo'

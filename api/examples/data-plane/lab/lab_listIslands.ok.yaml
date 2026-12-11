@@ -1,0 +1,27 @@
+summary: "The five islands - x-210 flagged, never a parent; x-134 a card of x-118's lineage"
+description: "Given an experiment flagged by the audit, when parents are picked, then it is never a parent and shows \"not a parent\" (AS-LAB-03, FR-LAB-011): x-210's card stands alone in the Build column, no card under it, while x-134's card is indented under its parent x-118 in Planning. No parameter is taken; there is no further page."
+x-kroker-scenario: AS-LAB-03
+value:
+  items:
+    - name: review
+      experiments: []
+    - name: planning
+      experiments:
+        - id: "exp_01h9x118"
+          change: x-118 - retrieve the gate checklist before planning
+          island: planning
+        - id: "exp_01h9x134"
+          change: x-134 - cache the gate checklist between runs
+          island: planning
+    - name: build
+      experiments:
+        - id: "exp_01h9x210"
+          change: x-210 - score the planner on its own plan
+          island: build
+          lineage: not a parent
+    - name: research
+      experiments: []
+    - name: design
+      experiments: []
+  page:
+    next_cursor: null

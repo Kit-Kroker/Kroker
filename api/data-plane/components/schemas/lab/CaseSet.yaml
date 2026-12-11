@@ -1,0 +1,52 @@
+# A case set (FR-LAB-012; the DDL's lab_case_set) - TWO shapes by `tier` (D8): an open tier's - Dev, or
+# Validation - its bucket and its metadata; and the Hidden tier's - counts and refresh date ALONE, served
+# to ANY principal: its templates, buckets and metadata are never served (RULED; FR-LAB-006). Each shape
+# is CLOSED.
+CaseSet:
+  oneOf:
+    - type: object
+      required: [id, tier, bucket, metadata]
+      additionalProperties: false
+      properties:
+        id:
+          description: "The case set's id - a string without whitespace (the DDL's lab_case_set.id)."
+          type: string
+          pattern: '^\S+$'
+          x-kroker-content-class: D
+        tier:
+          description: "An open tier - one of FR-LAB-012's two that agents read: dev, or validation; a CLOSED enum."
+          type: string
+          enum: [dev, validation]
+          x-open-enum: false
+        bucket:
+          description: "The open tier's bucket (the DDL's dev_bucket or validation_bucket) - Dev is open to agents with no run limit, Validation under the per-experiment daily quota (FR-LAB-012)."
+          type: string
+          x-kroker-content-class: D
+        metadata:
+          description: "The open tier's metadata - content of class A (D6): free text by key (the DDL's jsonb)."
+          type: object
+          additionalProperties:
+            type: string
+            x-kroker-content-class: A
+    - type: object
+      required: [id, tier, hidden_count, hidden_refreshed_on]
+      additionalProperties: false
+      properties:
+        id:
+          description: "The case set's id - a string without whitespace (the DDL's lab_case_set.id)."
+          type: string
+          pattern: '^\S+$'
+          x-kroker-content-class: D
+        tier:
+          description: "The Hidden tier - FR-LAB-012's third; a CLOSED enum."
+          type: string
+          enum: [hidden]
+          x-open-enum: false
+        hidden_count:
+          description: "The Hidden tier's count of cases - counts and refresh date ALONE are served, to ANY principal (RULED; FR-LAB-006: its templates, buckets and metadata are never served)."
+          type: integer
+          minimum: 0
+        hidden_refreshed_on:
+          description: "When the Hidden tier was last refreshed - a date (FR-LAB-012's last refreshed date)."
+          type: string
+          format: date

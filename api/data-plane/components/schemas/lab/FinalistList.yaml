@@ -1,0 +1,14 @@
+# The finalists of the day (FR-LAB-007; AS-LAB-04): the rows, and the page - the core's PageInfo by `$ref`.
+FinalistList:
+  type: object
+  required: [items, page]
+  additionalProperties: false
+  properties:
+    items:
+      description: "The finalists - the experiments in the finalist state, best validation per island, no flags, at most 3 a day (FR-LAB-007; AS-LAB-04)."
+      type: array
+      items:
+        $ref: 'Finalist.yaml#/Finalist'
+    page:
+      description: "The page - the core's PageInfo by $ref, never retyped (F-T50-1)."
+      $ref: '../../../../control-plane/components/schemas/core/core.yaml#/PageInfo'

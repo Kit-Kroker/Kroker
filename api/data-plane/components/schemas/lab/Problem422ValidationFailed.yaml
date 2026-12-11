@@ -1,0 +1,13 @@
+# The 422 of the lab rows (lab_listExperiments): a status query outside the lifecycle's own enum
+# (F-T65-j). This schema pins ONE code (validation_failed).
+Problem422ValidationFailed:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 422
+        code:
+          type: string
+          const: validation_failed

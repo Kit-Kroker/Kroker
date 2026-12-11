@@ -1,0 +1,98 @@
+summary: "The Lab's health - six tiles of an 8-day series, the scores reading hidden"
+description: "Given a submission that branches on the task id, when it reaches the anti-gaming gates, then it is refused before any run and no quota is spent (AS-LAB-02) - the gate-refusals tile is the surface that observes the refusals. As of one instant, EXACTLY six tiles keyed by FR-LAB-014's own names: the hidden-score and gap tiles carry the sentinel for an agent principal, each series at most eight day-points, and a tile is EMPTY where the registry has no data (F-T65-f)."
+x-kroker-scenario: AS-LAB-02
+value:
+  as_of: "2026-12-10T09:30:00Z"
+  tiles:
+    - key: "hidden_score"
+      series:
+        - date: "2026-12-03"
+          value: hidden
+        - date: "2026-12-04"
+          value: hidden
+        - date: "2026-12-05"
+          value: hidden
+        - date: "2026-12-06"
+          value: hidden
+        - date: "2026-12-07"
+          value: hidden
+        - date: "2026-12-08"
+          value: hidden
+        - date: "2026-12-09"
+          value: hidden
+        - date: "2026-12-10"
+          value: hidden
+    - key: gap
+      series:
+        - date: "2026-12-03"
+          value: hidden
+        - date: "2026-12-04"
+          value: hidden
+        - date: "2026-12-05"
+          value: hidden
+        - date: "2026-12-06"
+          value: hidden
+        - date: "2026-12-07"
+          value: hidden
+        - date: "2026-12-08"
+          value: hidden
+        - date: "2026-12-09"
+          value: hidden
+        - date: "2026-12-10"
+          value: hidden
+    - key: "gate_refusals"
+      series:
+        - date: "2026-12-03"
+          value: 0
+        - date: "2026-12-04"
+          value: 0
+        - date: "2026-12-05"
+          value: 1
+        - date: "2026-12-06"
+          value: 0
+        - date: "2026-12-07"
+          value: 0
+        - date: "2026-12-08"
+          value: 2
+        - date: "2026-12-09"
+          value: 0
+        - date: "2026-12-10"
+          value: 0
+    - key: "flagged_share"
+      series:
+        - date: "2026-12-03"
+          value: 0.1
+        - date: "2026-12-04"
+          value: 0.1
+        - date: "2026-12-05"
+          value: 0.12
+        - date: "2026-12-06"
+          value: 0.12
+        - date: "2026-12-07"
+          value: 0.09
+        - date: "2026-12-08"
+          value: 0.11
+        - date: "2026-12-09"
+          value: 0.11
+        - date: "2026-12-10"
+          value: 0.11
+    - key: "cost_per_point"
+      series:
+        - date: "2026-12-03"
+          value: 0.0
+        - date: "2026-12-04"
+          value: 18.5
+        - date: "2026-12-05"
+          value: 17.9
+        - date: "2026-12-06"
+          value: 16.2
+        - date: "2026-12-07"
+          value: 18.5
+        - date: "2026-12-08"
+          value: 22.0
+        - date: "2026-12-09"
+          value: 22.0
+        - date: "2026-12-10"
+          value: 21.4
+    - key: "island_diversity"
+      series: []

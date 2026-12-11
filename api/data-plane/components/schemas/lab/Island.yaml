@@ -1,0 +1,17 @@
+# One island of the Lab (FR-LAB-011): its name - one of the five columns, a CLOSED enum - and its cards by
+# lineage, each an ExperimentRef; a flagged experiment among them shows 'not a parent' (AS-LAB-03).
+Island:
+  type: object
+  required: [name, experiments]
+  additionalProperties: false
+  properties:
+    name:
+      description: "The island's name - one of FR-LAB-011's five columns, a CLOSED enum."
+      type: string
+      enum: [review, planning, build, research, design]
+      x-open-enum: false
+    experiments:
+      description: "The island's cards by lineage (FR-LAB-011) - one ExperimentRef per experiment of the island."
+      type: array
+      items:
+        $ref: 'ExperimentRef.yaml#/ExperimentRef'

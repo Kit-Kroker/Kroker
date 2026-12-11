@@ -1,0 +1,19 @@
+# One finalist (FR-LAB-007): the experiment by reference and its validation - the best validation per
+# island, no flags, at most 3 a day; offered through lab.finalists (AS-LAB-04) - its approval once the
+# Owner has answered: approved, or not approved - it does not run (MEND-6).
+Finalist:
+  type: object
+  required: [experiment, validation]
+  additionalProperties: false
+  properties:
+    experiment:
+      description: "The finalist, by reference - its id, its change and its island."
+      $ref: 'ExperimentRef.yaml#/ExperimentRef'
+    validation:
+      description: "The finalist's validation - a number (the best validation per island, FR-LAB-007)."
+      type: number
+    approval:
+      description: "The finalist's approval - the Owner's answer at `lab.finalists` (AS-LAB-04): `approved` - only it runs on the hidden set, its transitions reading approved (by the person) and scored (by the hidden evaluator); `not approved` - it does not run. OMITTED before the Owner has answered; a CLOSED enum (MEND-6, RULED at F-622-1)."
+      type: string
+      enum: [approved, not approved]
+      x-open-enum: false

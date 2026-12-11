@@ -1,0 +1,7 @@
+summary: "An invalid value"
+value:
+  type: 'about:blank'
+  title: Unprocessable Entity
+  status: 422
+  detail: "A status query that is not one of the lifecycle's own words (F-T65-j). Nothing was listed."
+  code: validation_failed

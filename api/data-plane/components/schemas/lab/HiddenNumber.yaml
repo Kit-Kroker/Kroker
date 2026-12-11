@@ -1,0 +1,11 @@
+# The sentinel (D8, F-T65-d, F-T65-l - RULED as a flagged default of record): a value an agent principal may
+# not see is served as `hidden`, never dropped; a value NOT YET measured is served as `null` - to ANY
+# principal. THREE branches (openapi 3.1.0, the landed spelling of the null branch): a number, `null`, or
+# the string `hidden`. A property that bears it is REQUIRED on its entity, never omitted.
+HiddenNumber:
+  oneOf:
+    - type: number
+    - type: 'null'
+    - type: string
+      enum: [hidden]
+      x-open-enum: false

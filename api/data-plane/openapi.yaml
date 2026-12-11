@@ -102,6 +102,21 @@ paths:
     $ref: './paths/brain.yaml#/~1brain~1quarantine'
   /brain/quarantine/{item_id}:
     $ref: './paths/brain.yaml#/~1brain~1quarantine~1{item_id}'
+  # lab — paths/lab.yaml
+  /lab/experiments:
+    $ref: './paths/lab.yaml#/~1lab~1experiments'
+  /lab/experiments/{experiment_id}:
+    $ref: './paths/lab.yaml#/~1lab~1experiments~1{experiment_id}'
+  /lab/islands:
+    $ref: './paths/lab.yaml#/~1lab~1islands'
+  /lab/case-sets:
+    $ref: './paths/lab.yaml#/~1lab~1case-sets'
+  /lab/rules:
+    $ref: './paths/lab.yaml#/~1lab~1rules'
+  /lab/health:
+    $ref: './paths/lab.yaml#/~1lab~1health'
+  /lab/finalists:
+    $ref: './paths/lab.yaml#/~1lab~1finalists'
 components:
   securitySchemes:
     gatewayJwt:

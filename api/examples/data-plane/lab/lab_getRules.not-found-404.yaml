@@ -1,0 +1,7 @@
+summary: "Nothing published"
+value:
+  type: 'about:blank'
+  title: Not Found
+  status: 404
+  detail: "No PUBLISHED rules version stands - a draft is never served here (F-T65-k); the rules were not read."
+  code: not_found
