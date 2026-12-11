@@ -1,0 +1,102 @@
+name: brain.read
+title: Read a Brain document
+description: >-
+  Read a Company Brain document by document id or path at the latest or requested
+  version. Every read is recorded in the append-only Brain read log (read-logged,
+  FR-GW-010). Agent zone only; never writes system-zone state and never returns
+  scores, statuses, or verdicts (FR-BRN-007). On quota exhaustion returns status
+  "wait" (FR-GW-009, never a hard error). Refusals use status "refused" with code in
+  {role_locked, session_revoked, stale_fence, self_review} (stale_fence and
+  self_review are unreachable on read-only brain.read and documented for uniform
+  gateway envelope compliance).
+x-kroker-zone: agent
+x-kroker-roles: [researcher, builder, reviewer, auditor, coordinator]
+x-kroker-quota: read
+x-kroker-permission: project.read
+x-kroker-refusals: [role_locked, session_revoked, stale_fence, self_review]
+input:
+  type: object
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [doc_id]
+      properties:
+        doc_id:
+          type: string
+          pattern: '^\S+$'
+          description: Brain document identifier (e.g. doc_...).
+        version:
+          type: string
+          pattern: '^\S+$'
+          description: Optional version identifier; defaults to the current readable version.
+    - type: object
+      additionalProperties: false
+      required: [path]
+      properties:
+        path:
+          type: string
+          pattern: '^\S+$'
+          description: Document path within its Brain space.
+        space:
+          type: string
+          pattern: '^\S+$'
+          description: Optional Brain space identifier or name when addressing by path.
+        version:
+          type: string
+          pattern: '^\S+$'
+          description: Optional version identifier; defaults to the current readable version.
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [status, doc_id, version, text, read_logged, logged_at]
+      properties:
+        status:
+          const: ok
+        doc_id:
+          type: string
+          pattern: '^\S+$'
+        path:
+          type: string
+          pattern: '^\S+$'
+        version:
+          type: string
+          pattern: '^\S+$'
+        text:
+          type: string
+        read_logged:
+          const: true
+          description: Affirms the read was appended to agent.brain_read_log (FR-GW-010).
+        logged_at:
+          type: string
+          format: date-time
+          description: RFC 3339 UTC timestamp recorded in agent.brain_read_log.
+    - type: object
+      additionalProperties: false
+      required: [status, retry_after_seconds, reason]
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: '(?s).*\S.*'
+        quota_class:
+          type: string
+          pattern: '^\S+$'
+    - type: object
+      additionalProperties: false
+      required: [status, code, detail]
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum: [role_locked, session_revoked, stale_fence, self_review]
+        detail:
+          type: string
+          pattern: '(?s).*\S.*'

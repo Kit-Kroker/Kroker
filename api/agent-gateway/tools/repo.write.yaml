@@ -1,0 +1,76 @@
+name: repo.write
+title: Push a commit to the session's own branch
+description: >-
+  Push an exact commit to the builder session's own branch using its active claim
+  fencing value (FR-GW-002, FR-GW-007, FR-PLT-021). Own branch only; never pushes to
+  main, protected branches, or another session's branch, and never writes system-zone
+  objects. Agent zone only. On quota exhaustion returns status "wait" (FR-GW-009, never
+  a hard error). Refusals use status "refused" with code in {role_locked,
+  session_revoked, stale_fence, self_review} (self_review is unreachable on repo.write
+  and documented for uniform gateway envelope compliance).
+x-kroker-zone: agent
+x-kroker-roles: [builder]
+x-kroker-quota: write
+x-kroker-permission: work.pull
+x-kroker-refusals: [role_locked, session_revoked, stale_fence, self_review]
+input:
+  type: object
+  additionalProperties: false
+  required: [branch, commit, fencing_value]
+  properties:
+    branch:
+      type: string
+      pattern: '^\S+$'
+      description: The builder session's own task or checkpoint branch name.
+    commit:
+      type: string
+      pattern: '^[0-9a-f]{40}$|^[0-9a-f]{64}$'
+      description: Full lowercase hex git commit SHA (40-char SHA-1 or 64-char SHA-256).
+    fencing_value:
+      type: integer
+      format: int64
+      minimum: 1
+      description: Active claim fencing value required for pushes (FR-GW-007).
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [status, branch, pushed_commit]
+      properties:
+        status:
+          const: ok
+        branch:
+          type: string
+          pattern: '^\S+$'
+        pushed_commit:
+          type: string
+          pattern: '^[0-9a-f]{40}$|^[0-9a-f]{64}$'
+    - type: object
+      additionalProperties: false
+      required: [status, retry_after_seconds, reason]
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: '(?s).*\S.*'
+        quota_class:
+          type: string
+          pattern: '^\S+$'
+    - type: object
+      additionalProperties: false
+      required: [status, code, detail]
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum: [role_locked, session_revoked, stale_fence, self_review]
+        detail:
+          type: string
+          pattern: '(?s).*\S.*'

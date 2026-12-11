@@ -1,0 +1,84 @@
+name: tests.run
+title: Run tests against a commit
+description: >-
+  Run a selected test subset against an exact commit in a builder sandbox and return
+  an advisory result summary (FR-GW-002). Agent zone only; never writes system-zone
+  task or criterion verdicts, scores, or approvals (FR-GW-003). Uses the compute quota
+  family (FR-GW-020). On quota exhaustion returns status "wait" (FR-GW-009, never a
+  hard error). Refusals use status "refused" with code in {role_locked,
+  session_revoked, stale_fence, self_review} (stale_fence and self_review are
+  unreachable on tests.run and documented for uniform gateway envelope compliance).
+x-kroker-zone: agent
+x-kroker-roles: [builder]
+x-kroker-quota: compute
+x-kroker-permission: work.pull
+x-kroker-refusals: [role_locked, session_revoked, stale_fence, self_review]
+input:
+  type: object
+  additionalProperties: false
+  required: [commit, selector]
+  properties:
+    commit:
+      type: string
+      pattern: '^[0-9a-f]{40}$|^[0-9a-f]{64}$'
+      description: Full lowercase hex git commit SHA under test (40-char SHA-1 or 64-char SHA-256).
+    selector:
+      type: string
+      pattern: '(?s).*\S.*'
+      description: Non-blank test selector (path, node id, or marker expression).
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [status, commit, passed, failed, skipped, duration_ms, summary]
+      properties:
+        status:
+          const: ok
+        commit:
+          type: string
+          pattern: '^[0-9a-f]{40}$|^[0-9a-f]{64}$'
+        passed:
+          type: integer
+          minimum: 0
+        failed:
+          type: integer
+          minimum: 0
+        skipped:
+          type: integer
+          minimum: 0
+        duration_ms:
+          type: integer
+          minimum: 0
+        summary:
+          type: string
+          pattern: '(?s).*\S.*'
+          description: Advisory test summary; never a system-zone verdict.
+    - type: object
+      additionalProperties: false
+      required: [status, retry_after_seconds, reason]
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: '(?s).*\S.*'
+        quota_class:
+          type: string
+          pattern: '^\S+$'
+    - type: object
+      additionalProperties: false
+      required: [status, code, detail]
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum: [role_locked, session_revoked, stale_fence, self_review]
+        detail:
+          type: string
+          pattern: '(?s).*\S.*'

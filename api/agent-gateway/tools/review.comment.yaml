@@ -1,0 +1,78 @@
+name: review.comment
+title: Post an advisory review comment
+description: >-
+  Post an advisory review comment on a target task, commit, or diff (FR-GW-002,
+  FR-GW-012, FR-GW-013). Agent zone only; never approves merges, answers decision
+  cards, or writes system-zone verdicts (PR-3). On quota exhaustion returns status
+  "wait" (FR-GW-009, never a hard error). Refusals use status "refused" with code in
+  {role_locked, session_revoked, stale_fence, self_review} (self_review is enforced
+  against own or same-family work per PR-6; stale_fence is documented for uniform
+  gateway envelope compliance).
+x-kroker-zone: agent
+x-kroker-roles: [reviewer]
+x-kroker-quota: write
+x-kroker-permission: work.pull
+x-kroker-refusals: [role_locked, session_revoked, stale_fence, self_review]
+input:
+  type: object
+  additionalProperties: false
+  required: [target, comment]
+  properties:
+    target:
+      type: string
+      pattern: '^\S+$'
+      description: Identifier of the task, commit, or diff under review.
+    comment:
+      type: string
+      pattern: '(?s).*\S.*'
+      description: Non-blank advisory review comment text.
+    path:
+      type: string
+      pattern: '^\S+$'
+      description: Optional file path within the reviewed diff.
+    line:
+      type: integer
+      minimum: 1
+      description: Optional 1-based line number within the reviewed file.
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [status, ok, comment_id]
+      properties:
+        status:
+          const: ok
+        ok:
+          const: true
+        comment_id:
+          type: string
+          pattern: '^\S+$'
+    - type: object
+      additionalProperties: false
+      required: [status, retry_after_seconds, reason]
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: '(?s).*\S.*'
+        quota_class:
+          type: string
+          pattern: '^\S+$'
+    - type: object
+      additionalProperties: false
+      required: [status, code, detail]
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum: [role_locked, session_revoked, stale_fence, self_review]
+        detail:
+          type: string
+          pattern: '(?s).*\S.*'

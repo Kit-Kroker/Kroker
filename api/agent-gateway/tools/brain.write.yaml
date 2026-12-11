@@ -1,0 +1,113 @@
+name: brain.write
+title: Write a Brain document version
+description: >-
+  Write a space-scoped version to a Company Brain document (FR-BRN-009: researcher in
+  How-tos/Hypotheses/Discussions, builder in How-tos/Discussions, reviewer and auditor
+  in Discussions, coordinator in Digests; protected Decisions and Lab rules spaces are
+  read-only to all agents). Agent zone only; never writes system-zone scores, statuses,
+  or verdicts (FR-BRN-007). Every write runs through the injection screen before
+  becoming readable (FR-BRN-006); flagged text is not published and returns status
+  "quarantined" with quarantine_id, reason, and matched_rules. On quota exhaustion
+  returns status "wait" (FR-GW-009, never a hard error). Refusals use status "refused"
+  with code in {role_locked, session_revoked, stale_fence, self_review} (stale_fence
+  and self_review are unreachable on brain.write and documented for uniform gateway
+  envelope compliance).
+x-kroker-zone: agent
+x-kroker-roles: [researcher, builder, reviewer, auditor, coordinator]
+x-kroker-quota: write
+x-kroker-permission: brain.write
+x-kroker-refusals: [role_locked, session_revoked, stale_fence, self_review]
+input:
+  type: object
+  additionalProperties: false
+  required: [space, doc, base_version, text]
+  properties:
+    space:
+      type: string
+      pattern: '^\S+$'
+      description: >-
+        Target Brain space (enforced against role write scopes per FR-BRN-009/014;
+        protected Decisions and Lab rules are never writable by agents).
+    doc:
+      type: string
+      pattern: '^\S+$'
+      description: Target document path or identifier within the space.
+    base_version:
+      type: [string, 'null']
+      pattern: '^\S+$'
+      description: Base version identifier for concurrent merge (FR-BRN-010), or null for a new document.
+    text:
+      type: string
+      pattern: '(?s).*\S.*'
+      description: Non-blank document text screened by the injection filter before publish (FR-BRN-006).
+    note:
+      type: string
+      pattern: '(?s).*\S.*'
+      description: Optional edit note recorded on agent.brain_version.
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [status, doc_id, version]
+      properties:
+        status:
+          const: ok
+        doc_id:
+          type: string
+          pattern: '^\S+$'
+        version:
+          type: string
+          pattern: '^\S+$'
+        merged:
+          type: boolean
+          description: True when auto-merged with a concurrent edit (FR-BRN-010).
+    - type: object
+      additionalProperties: false
+      required: [status, quarantine_id, reason, matched_rules]
+      properties:
+        status:
+          const: quarantined
+        quarantine_id:
+          type: string
+          pattern: '^\S+$'
+          description: Identifier of the agent.brain_quarantine entry (FR-BRN-006).
+        reason:
+          type: string
+          pattern: '(?s).*\S.*'
+          description: Explanation of why the injection screen quarantined the write.
+        matched_rules:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            pattern: '^\S+$'
+          description: Non-empty list of injection rule identifiers that flagged the write.
+    - type: object
+      additionalProperties: false
+      required: [status, retry_after_seconds, reason]
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: '(?s).*\S.*'
+        quota_class:
+          type: string
+          pattern: '^\S+$'
+    - type: object
+      additionalProperties: false
+      required: [status, code, detail]
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum: [role_locked, session_revoked, stale_fence, self_review]
+        detail:
+          type: string
+          pattern: '(?s).*\S.*'

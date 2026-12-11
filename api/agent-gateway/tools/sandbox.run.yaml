@@ -1,0 +1,82 @@
+name: sandbox.run
+title: Execute code in a sandbox tier
+description: >-
+  Execute agent-supplied code in one of the five FR-PLT-022 sandbox tiers (script,
+  container, container-nested, microvm, process; the prod profile refuses process per
+  NFR-P7-08). Agent zone only; never accesses system-zone queues (kroker-eval,
+  kroker-hidden), hidden case sets, or secret values (FR-GW-003, FR-GW-005, FR-LAB-015).
+  Uses the sandbox quota family (FR-GW-020). On quota exhaustion returns status "wait"
+  (FR-GW-009, never a hard error). Refusals use status "refused" with code in
+  {role_locked, session_revoked, stale_fence, self_review} (stale_fence and
+  self_review are unreachable on sandbox.run and documented for uniform gateway
+  envelope compliance).
+x-kroker-zone: agent
+x-kroker-roles: [researcher, builder]
+x-kroker-quota: sandbox
+x-kroker-permission: work.pull
+x-kroker-refusals: [role_locked, session_revoked, stale_fence, self_review]
+input:
+  type: object
+  additionalProperties: false
+  required: [script_tier, code]
+  properties:
+    script_tier:
+      type: string
+      enum: [script, container, container-nested, microvm, process]
+      x-open-enum: false
+      description: Fixed sandbox tier per FR-PLT-022 (prod profile refuses process).
+    code:
+      type: string
+      pattern: '(?s).*\S.*'
+      description: Non-blank code to execute in the sandbox.
+    timeout_seconds:
+      type: integer
+      minimum: 1
+      maximum: 3600
+      description: Optional execution timeout in seconds (1..3600).
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [status, exit_code, stdout, stderr, duration_ms]
+      properties:
+        status:
+          const: ok
+        exit_code:
+          type: integer
+        stdout:
+          type: string
+        stderr:
+          type: string
+        duration_ms:
+          type: integer
+          minimum: 0
+    - type: object
+      additionalProperties: false
+      required: [status, retry_after_seconds, reason]
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: '(?s).*\S.*'
+        quota_class:
+          type: string
+          pattern: '^\S+$'
+    - type: object
+      additionalProperties: false
+      required: [status, code, detail]
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum: [role_locked, session_revoked, stale_fence, self_review]
+        detail:
+          type: string
+          pattern: '(?s).*\S.*'

@@ -1,0 +1,139 @@
+name: archive.read
+title: Read Lab archive experiments for an island
+description: >-
+  Read non-hidden Lab archive experiments for a named island (FR-GW-002, FR-LAB-010,
+  FR-LAB-011). Agent zone only; never writes system-zone registry transitions and
+  explicitly excludes all hidden score, gap, hidden case, template, and seed fields
+  (AS-LAB-01, AS-LAB-05, AS-LAB-06). On quota exhaustion returns status "wait"
+  (FR-GW-009, never a hard error). Refusals use status "refused" with code in
+  {role_locked, session_revoked, stale_fence, self_review} (stale_fence and
+  self_review are unreachable on read-only archive.read and documented for uniform
+  gateway envelope compliance).
+x-kroker-zone: agent
+x-kroker-roles: [researcher, coordinator]
+x-kroker-quota: read
+x-kroker-permission: project.read
+x-kroker-refusals: [role_locked, session_revoked, stale_fence, self_review]
+input:
+  type: object
+  additionalProperties: false
+  required: [island]
+  properties:
+    island:
+      type: string
+      enum: [review, planning, build, research, design]
+      x-open-enum: false
+      description: Closed island column name per FR-LAB-011.
+    limit:
+      type: integer
+      minimum: 1
+      maximum: 200
+      description: Optional maximum number of experiments to return (1..200).
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [status, island, experiments]
+      properties:
+        status:
+          const: ok
+        island:
+          type: string
+          enum: [review, planning, build, research, design]
+          x-open-enum: false
+        experiments:
+          type: array
+          description: Non-hidden experiment rows only; hidden score and case fields are excluded.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - change
+              - island
+              - parent
+              - author
+              - status
+              - validation
+              - cost
+              - latency_ms
+              - code_size
+              - flag_count
+              - eligible_parent
+            properties:
+              id:
+                type: string
+                pattern: '^\S+$'
+              change:
+                type: string
+                pattern: '(?s).*\S.*'
+              island:
+                type: string
+                enum: [review, planning, build, research, design]
+                x-open-enum: false
+              parent:
+                type: [string, 'null']
+                pattern: '^\S+$'
+              author:
+                type: string
+                pattern: '^\S+$'
+              status:
+                type: string
+                enum:
+                  - proposed
+                  - ranked
+                  - built
+                  - gated
+                  - rejected
+                  - evaluated
+                  - flagged
+                  - archived
+                  - finalist
+                  - approved
+                  - scored
+                x-open-enum: true
+              validation:
+                type: [number, 'null']
+              cost:
+                type: [number, 'null']
+              latency_ms:
+                type: [integer, 'null']
+                minimum: 0
+              code_size:
+                type: [integer, 'null']
+                minimum: 0
+              flag_count:
+                type: integer
+                minimum: 0
+              eligible_parent:
+                type: boolean
+                description: False when flagged ("not a parent", AS-LAB-03 / FR-LAB-011).
+    - type: object
+      additionalProperties: false
+      required: [status, retry_after_seconds, reason]
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: '(?s).*\S.*'
+        quota_class:
+          type: string
+          pattern: '^\S+$'
+    - type: object
+      additionalProperties: false
+      required: [status, code, detail]
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum: [role_locked, session_revoked, stale_fence, self_review]
+        detail:
+          type: string
+          pattern: '(?s).*\S.*'

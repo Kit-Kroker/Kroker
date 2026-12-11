@@ -1,0 +1,88 @@
+name: metrics.read
+title: Read non-hidden aggregate metrics
+description: >-
+  Read non-hidden aggregate metrics for a scope (FR-GW-002). Agent zone only; never
+  writes system-zone state and explicitly excludes all hidden score, gap, hidden case,
+  template, and seed fields (AS-LAB-01, AS-LAB-05, AS-LAB-06). On quota exhaustion
+  returns status "wait" (FR-GW-009, never a hard error). Refusals use status "refused"
+  with code in {role_locked, session_revoked, stale_fence, self_review} (stale_fence
+  and self_review are unreachable on read-only metrics.read and documented for uniform
+  gateway envelope compliance).
+x-kroker-zone: agent
+x-kroker-roles: [auditor]
+x-kroker-quota: read
+x-kroker-permission: project.read
+x-kroker-refusals: [role_locked, session_revoked, stale_fence, self_review]
+input:
+  type: object
+  additionalProperties: false
+  required: [scope]
+  properties:
+    scope:
+      type: string
+      pattern: '^\S+$'
+      description: Scope identifier (project id, run id, or island name).
+    period:
+      type: string
+      enum: [7d, 30d, 90d]
+      x-open-enum: false
+      description: Optional closed reporting window matching control-plane metrics.
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [status, scope, aggregates]
+      properties:
+        status:
+          const: ok
+        scope:
+          type: string
+          pattern: '^\S+$'
+        aggregates:
+          type: array
+          description: Non-hidden aggregate rows only; hidden score and case fields are excluded.
+          items:
+            type: object
+            additionalProperties: false
+            required: [metric, value]
+            properties:
+              metric:
+                type: string
+                pattern: '^\S+$'
+              value:
+                type: [number, 'null']
+              unit:
+                type: string
+                pattern: '^\S+$'
+              sample_count:
+                type: integer
+                minimum: 0
+    - type: object
+      additionalProperties: false
+      required: [status, retry_after_seconds, reason]
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: '(?s).*\S.*'
+        quota_class:
+          type: string
+          pattern: '^\S+$'
+    - type: object
+      additionalProperties: false
+      required: [status, code, detail]
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum: [role_locked, session_revoked, stale_fence, self_review]
+        detail:
+          type: string
+          pattern: '(?s).*\S.*'
