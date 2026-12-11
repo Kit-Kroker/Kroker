@@ -1,0 +1,70 @@
+name: board.create_task
+title: Create a board task
+description: >-
+  Create a new task on the board linked to a criterion reference (FR-GW-002). Agent zone
+  only; never writes system-zone state. On quota exhaustion returns status "wait"
+  (FR-GW-009, never a hard error). Refusals use status "refused" with code in
+  {role_locked, session_revoked, stale_fence, self_review} (stale_fence and self_review
+  are unreachable on task creation and documented for uniform gateway envelope compliance).
+x-kroker-zone: agent
+x-kroker-roles: [coordinator]
+x-kroker-quota: write
+x-kroker-permission: work.start
+x-kroker-refusals: [role_locked, session_revoked, stale_fence, self_review]
+input:
+  type: object
+  additionalProperties: false
+  required: [title, criterion_ref]
+  properties:
+    title:
+      type: string
+      pattern: '(?s).*\S.*'
+      description: Non-blank human-readable title for the task.
+    criterion_ref:
+      type: string
+      pattern: '^\S+$'
+      description: Non-whitespace criterion reference the task serves.
+    run_id:
+      type: string
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: Optional swarm run identifier targeted by a project-scoped coordinator.
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [status, task_id]
+      properties:
+        status:
+          const: ok
+        task_id:
+          type: string
+          pattern: '^\S+$'
+    - type: object
+      additionalProperties: false
+      required: [status, retry_after_seconds, reason]
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: '(?s).*\S.*'
+        quota_class:
+          type: string
+          pattern: '^\S+$'
+    - type: object
+      additionalProperties: false
+      required: [status, code, detail]
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum: [role_locked, session_revoked, stale_fence, self_review]
+        detail:
+          type: string
+          pattern: '(?s).*\S.*'

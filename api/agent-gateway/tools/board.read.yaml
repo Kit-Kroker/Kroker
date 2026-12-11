@@ -1,0 +1,112 @@
+name: board.read
+title: Read board tasks for a run
+description: >-
+  List tasks on a swarm run's board with optional filtering by status, claimability, or
+  criterion reference. Agent zone only; never writes system-zone state and never returns
+  evidence bodies. On quota exhaustion returns status "wait" (FR-GW-009, never a hard
+  error). Refusals use status "refused" with code in {role_locked, session_revoked,
+  stale_fence, self_review} (stale_fence and self_review are unreachable for read-only
+  board.read and documented for uniform gateway envelope compliance).
+x-kroker-zone: agent
+x-kroker-roles: [researcher, builder, reviewer, auditor, coordinator]
+x-kroker-quota: read
+x-kroker-permission: project.read
+x-kroker-refusals: [role_locked, session_revoked, stale_fence, self_review]
+input:
+  type: object
+  additionalProperties: false
+  required: [run_id]
+  properties:
+    run_id:
+      type: string
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: Identifier of the swarm run whose board is read.
+    filter:
+      type: object
+      additionalProperties: false
+      description: Optional filter restricting the returned task list.
+      properties:
+        status:
+          type: string
+          enum: [open, claimed, evidence_posted, verified, rejected]
+          description: Filter tasks by lifecycle status (Task.yaml / data-model.md).
+        claimable_only:
+          type: boolean
+          description: When true, return only tasks claimable by the calling session.
+        criterion_ref:
+          type: string
+          pattern: '^\S+$'
+          description: Filter tasks linked to the given criterion reference.
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [status, tasks]
+      properties:
+        status:
+          const: ok
+        tasks:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - task_id
+              - title
+              - status
+              - criterion_ref
+              - claimant
+              - lease_expires_at
+              - claimable
+            properties:
+              task_id:
+                type: string
+                pattern: '^\S+$'
+              title:
+                type: string
+                pattern: '(?s).*\S.*'
+              status:
+                type: string
+                enum: [open, claimed, evidence_posted, verified, rejected]
+              criterion_ref:
+                type: [string, 'null']
+                pattern: '^\S+$'
+              claimant:
+                anyOf:
+                  - $ref: '../../control-plane/components/schemas/core/core.yaml#/Principal'
+                  - type: 'null'
+              lease_expires_at:
+                type: [string, 'null']
+                format: date-time
+              claimable:
+                type: boolean
+                description: True only for roles that may claim this task; never exposes evidence bodies.
+    - type: object
+      additionalProperties: false
+      required: [status, retry_after_seconds, reason]
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: '(?s).*\S.*'
+        quota_class:
+          type: string
+          pattern: '^\S+$'
+    - type: object
+      additionalProperties: false
+      required: [status, code, detail]
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum: [role_locked, session_revoked, stale_fence, self_review]
+        detail:
+          type: string
+          pattern: '(?s).*\S.*'

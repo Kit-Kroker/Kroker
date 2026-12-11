@@ -1,0 +1,73 @@
+name: board.claim
+title: Claim a board task
+description: >-
+  Acquire a time-bounded lease and monotonic fencing value on an open board task
+  (CR-21, FR-SWM-006/007, FR-GW-007). Agent zone only; never writes system-zone state.
+  On quota exhaustion returns status "wait" (FR-GW-009, never a hard error). Refusals
+  use status "refused" with code in {role_locked, session_revoked, stale_fence,
+  self_review} (self_review applies when a reviewer attempts to claim own or same-family
+  work; stale_fence is unreachable on initial claim and documented for uniform gateway
+  envelope compliance).
+x-kroker-zone: agent
+x-kroker-roles: [researcher, builder, reviewer]
+x-kroker-quota: claim
+x-kroker-permission: work.pull
+x-kroker-refusals: [role_locked, session_revoked, stale_fence, self_review]
+input:
+  type: object
+  additionalProperties: false
+  required: [task_id]
+  properties:
+    task_id:
+      type: string
+      pattern: '^\S+$'
+      description: Identifier of the board task to claim.
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [status, claim_id, fencing_value, lease_expires_at]
+      properties:
+        status:
+          const: ok
+        claim_id:
+          type: string
+          pattern: '^\S+$'
+        fencing_value:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Monotonic per-task fencing token (CR-21; DDL bigint >= 1).
+        lease_expires_at:
+          type: string
+          format: date-time
+          description: RFC 3339 timestamp when the claim lease expires.
+    - type: object
+      additionalProperties: false
+      required: [status, retry_after_seconds, reason]
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: '(?s).*\S.*'
+        quota_class:
+          type: string
+          pattern: '^\S+$'
+    - type: object
+      additionalProperties: false
+      required: [status, code, detail]
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum: [role_locked, session_revoked, stale_fence, self_review]
+        detail:
+          type: string
+          pattern: '(?s).*\S.*'

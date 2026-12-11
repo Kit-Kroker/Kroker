@@ -1,0 +1,67 @@
+name: board.release
+title: Release a claimed board task
+description: >-
+  Release an active claim on a board task using its fencing value (CR-21, FR-SWM-006).
+  Agent zone only; never writes system-zone state. Carries quota class "none" so release
+  is never quota-blocked; status "wait" (FR-GW-009) is documented in the uniform gateway
+  envelope. Refusals use status "refused" with code in {role_locked, session_revoked,
+  stale_fence, self_review} (self_review is unreachable on release and documented for
+  uniform gateway envelope compliance).
+x-kroker-zone: agent
+x-kroker-roles: [researcher, builder, reviewer]
+x-kroker-quota: none
+x-kroker-permission: work.pull
+x-kroker-refusals: [role_locked, session_revoked, stale_fence, self_review]
+input:
+  type: object
+  additionalProperties: false
+  required: [task_id, fencing_value]
+  properties:
+    task_id:
+      type: string
+      pattern: '^\S+$'
+      description: Identifier of the claimed board task.
+    fencing_value:
+      type: integer
+      format: int64
+      minimum: 1
+      description: Active fencing token held by the calling session (CR-21).
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [status, ok]
+      properties:
+        status:
+          const: ok
+        ok:
+          const: true
+    - type: object
+      additionalProperties: false
+      required: [status, retry_after_seconds, reason]
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: '(?s).*\S.*'
+        quota_class:
+          type: string
+          pattern: '^\S+$'
+    - type: object
+      additionalProperties: false
+      required: [status, code, detail]
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum: [role_locked, session_revoked, stale_fence, self_review]
+        detail:
+          type: string
+          pattern: '(?s).*\S.*'
