@@ -1,0 +1,18 @@
+# Acknowledgement of a published chat message (published_postMessage, FR-CHT-012).
+PublishedMessageCreated:
+  type: object
+  additionalProperties: false
+  required: [id, thread_id, created_at]
+  properties:
+    id:
+      type: string
+      pattern: '^msg_[A-Za-z0-9_-]+$'
+      description: Created chat message identifier.
+    thread_id:
+      type: string
+      pattern: '^cht_[A-Za-z0-9_-]+$'
+      description: Chat thread identifier.
+    created_at:
+      type: string
+      format: date-time
+      description: RFC 3339 UTC timestamp when the message was persisted.

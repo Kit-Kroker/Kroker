@@ -1,0 +1,74 @@
+# Per-call agent session revocation & current rights lookup (lookups_getAgentSession, FR-GW-006, CR-21).
+AgentSessionLookup:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - project_id
+    - role
+    - state
+    - revoked_at
+    - model_family
+    - family_verified
+    - on_behalf_of
+    - on_behalf_of_active
+    - current_permissions
+    - tools
+  properties:
+    id:
+      type: string
+      pattern: '^ses_[A-Za-z0-9_-]+$'
+      description: Agent session identifier.
+    project_id:
+      type: string
+      pattern: '^prj_[A-Za-z0-9_-]+$'
+      description: Project the session is bound to.
+    role:
+      type: string
+      enum: [researcher, builder, reviewer, auditor, coordinator]
+      x-open-enum: false
+      description: Locked agent permission role for this session.
+    state:
+      type: string
+      enum: [live, waiting_for_first_call, ended, revoked]
+      x-open-enum: false
+      description: Current lifecycle state of the session.
+    revoked_at:
+      type: [string, 'null']
+      format: date-time
+      description: RFC 3339 UTC timestamp when revoked; null while not revoked.
+    model_family:
+      type: string
+      x-kroker-content-class: D
+      description: Declared model family for the session.
+    family_verified:
+      type: boolean
+      description: Whether the control plane verified the model family claim.
+    on_behalf_of:
+      type: object
+      additionalProperties: false
+      required: [type, id]
+      description: Principal on whose behalf the session acts.
+      properties:
+        type:
+          type: string
+          enum: [person, project]
+          x-open-enum: false
+        id:
+          type: string
+          pattern: '^(?:usr|prj)_[A-Za-z0-9_-]+$'
+    on_behalf_of_active:
+      type: boolean
+      description: True while the on-behalf-of principal still holds active membership in project_id; false on revocation or lost membership.
+    current_permissions:
+      type: array
+      description: Effective permission intersection for the next tool call; empty when revoked or membership lost.
+      items:
+        type: string
+        x-kroker-content-class: D
+    tools:
+      type: array
+      description: Effective allowed gateway tool names for the next call; empty when revoked or membership lost.
+      items:
+        type: string
+        x-kroker-content-class: D

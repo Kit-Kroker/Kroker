@@ -1,0 +1,8 @@
+summary: hints_postHeartbeat refused with 422 (validation_failed)
+value:
+  type: 'https://kroker.dev/problems/validation-failed'
+  title: 'Validation Failed'
+  status: 422
+  code: 'validation_failed'
+  detail: 'Heartbeat payload missing required at or version field.'
+  instance: '/ingest/v1/heartbeat'

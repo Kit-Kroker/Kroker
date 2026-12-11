@@ -1,0 +1,26 @@
+# Acknowledgement of a published proposed card (published_postCard, FR-CHT-004).
+ProposedCardCreated:
+  type: object
+  additionalProperties: false
+  required: [id, thread_id, state, payload_hash, created_at]
+  properties:
+    id:
+      type: string
+      pattern: '^crd_[A-Za-z0-9_-]+$'
+      description: Created card identifier.
+    thread_id:
+      type: string
+      pattern: '^cht_[A-Za-z0-9_-]+$'
+      description: Chat thread identifier.
+    state:
+      type: string
+      const: proposed
+      description: Initial card state before confirmation.
+    payload_hash:
+      type: string
+      pattern: '^[0-9a-f]{64}$'
+      description: SHA-256 hex digest of the proposed payload bound at confirm time.
+    created_at:
+      type: string
+      format: date-time
+      description: RFC 3339 UTC timestamp when the card was persisted.

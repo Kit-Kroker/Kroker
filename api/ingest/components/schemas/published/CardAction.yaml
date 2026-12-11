@@ -1,0 +1,19 @@
+# Typed action of a proposed card (published_postCard; mirrors sdlc.contracts.published.CardAction).
+CardAction:
+  type: object
+  additionalProperties: false
+  required: [kind]
+  properties:
+    kind:
+      type: string
+      pattern: '^[a-z][a-z0-9_]*$'
+    arguments:
+      type: object
+      additionalProperties: false
+      default: {}
+      patternProperties:
+        '^[a-z][a-z0-9_]*$':
+          type: string
+          maxLength: 4000
+          pattern: '(?s).*\S.*'
+          x-kroker-content-class: B

@@ -1,0 +1,15 @@
+# Agent-access lookup response for a project (lookups_getAgentAccess, FR-CON-005/006).
+AgentAccessLookup:
+  type: object
+  additionalProperties: false
+  required: [project_id, items]
+  properties:
+    project_id:
+      type: string
+      pattern: '^prj_[A-Za-z0-9_-]+$'
+      description: Target project identifier.
+    items:
+      type: array
+      description: Role-to-tool access grants defined for the project.
+      items:
+        $ref: '../../../../control-plane/components/schemas/connections/AccessGrant.yaml#/AccessGrant'

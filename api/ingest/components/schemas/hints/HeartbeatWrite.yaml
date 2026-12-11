@@ -1,0 +1,22 @@
+# Data-plane heartbeat write payload (hints_postHeartbeat, FR-ID-061, CR-17; control.sql:426).
+HeartbeatWrite:
+  type: object
+  additionalProperties: false
+  required: [at, version, status, health]
+  properties:
+    at:
+      type: string
+      format: date-time
+      description: RFC 3339 UTC timestamp when the data plane emitted the heartbeat.
+    version:
+      type: string
+      x-kroker-content-class: D
+      description: Running data-plane build or release version.
+    status:
+      type: string
+      enum: [healthy, degraded, unreachable]
+      x-open-enum: true
+      description: Reported data-plane health state (open enum matching PlaneCard).
+    health:
+      type: object
+      description: Structured operational health summary (class-D metadata only).

@@ -1,0 +1,12 @@
+# 401 of the ingest published tag: missing or invalid dataPlaneToken.
+Problem401Unauthenticated:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 401
+        code:
+          type: string
+          const: unauthenticated

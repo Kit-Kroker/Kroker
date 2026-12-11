@@ -1,0 +1,12 @@
+# 404 of the ingest published tag: target thread or definition does not exist.
+Problem404NotFound:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 404
+        code:
+          type: string
+          const: not_found

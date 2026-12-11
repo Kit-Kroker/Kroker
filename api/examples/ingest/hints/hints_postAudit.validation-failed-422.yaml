@@ -1,0 +1,8 @@
+summary: hints_postAudit refused with 422 (validation_failed)
+value:
+  type: 'https://kroker.dev/problems/validation-failed'
+  title: 'Validation Failed'
+  status: 422
+  code: 'validation_failed'
+  detail: 'Audit entry rejected due to undeclared field or invalid channel.'
+  instance: '/ingest/v1/audit'

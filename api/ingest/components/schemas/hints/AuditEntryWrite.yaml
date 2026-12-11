@@ -1,0 +1,38 @@
+# Data-plane audit write payload (hints_postAudit, FR-ID-071; control.sql:382). Closed to refuse class-A fields.
+AuditEntryWrite:
+  type: object
+  additionalProperties: false
+  required: [principal, channel, action, object, at]
+  properties:
+    principal:
+      $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Principal'
+    channel:
+      $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Channel'
+    action:
+      type: string
+      x-kroker-content-class: D
+      description: Operational action name performed on the data plane.
+    object:
+      type: string
+      x-kroker-content-class: D
+      description: Target object identifier (never class-A content).
+    project:
+      type: [string, 'null']
+      pattern: '^prj_[A-Za-z0-9_-]+$'
+      description: Project identifier when the audit row is project-scoped; null otherwise.
+    at:
+      type: string
+      format: date-time
+      description: RFC 3339 UTC timestamp when the audited action occurred.
+    policy_diff:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [before, after]
+      description: Optional before/after policy metadata for policy mutations; null otherwise.
+      properties:
+        before:
+          type: [object, 'null']
+          description: Policy state before the change; null for creation.
+        after:
+          type: [object, 'null']
+          description: Policy state after the change; null for removal.

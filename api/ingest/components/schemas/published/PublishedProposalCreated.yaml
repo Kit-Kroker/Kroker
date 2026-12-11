@@ -1,0 +1,22 @@
+# Acknowledgement of a published retro proposal (published_postProposal, FR-DEC-045, CR-11).
+PublishedProposalCreated:
+  type: object
+  additionalProperties: false
+  required: [id, state, definition_change, created_at]
+  properties:
+    id:
+      type: string
+      pattern: '^prp_[A-Za-z0-9_-]+$'
+      description: Created proposal identifier.
+    state:
+      type: string
+      const: open
+      description: Initial proposal state awaiting measurement and decision.
+    definition_change:
+      type: string
+      pattern: '^\S+$'
+      description: Opaque reference to the proposed definition change.
+    created_at:
+      type: string
+      format: date-time
+      description: RFC 3339 UTC timestamp when the proposal was persisted.

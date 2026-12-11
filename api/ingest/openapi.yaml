@@ -29,7 +29,662 @@ tags:
     description: What an activity or the agent gateway asks of the control plane — agent access, secret references, run-as identity, agent sessions, Brain space permissions, quota settings
   - name: published
     description: Chat messages, proposed cards and proposals published on behalf of a run; text is bounded and customer content is linked, never embedded (FR-PLT-003)
-paths: {}
+paths:
+  /events:
+    post:
+      operationId: hints_postHints
+      summary: Ingest a batch of run event hints
+      description: Accepts a non-empty batch of id-only run event hints from the data plane (FR-RT-001, ADR-31).
+      tags: [hints]
+      x-kroker-permission: dataplane.ingest
+      requestBody:
+        required: true
+        description: Non-empty batch of EventHint objects (ids only).
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [hints]
+              properties:
+                hints:
+                  type: array
+                  minItems: 1
+                  items:
+                    $ref: '../control-plane/components/schemas/core/core.yaml#/EventHint'
+      responses:
+        '202':
+          description: Event hints accepted for control-plane fan-out.
+          content:
+            application/json:
+              schema:
+                $ref: './components/schemas/hints/HintsAccepted.yaml#/HintsAccepted'
+              examples:
+                ok:
+                  $ref: '../examples/ingest/hints/hints_postHints.ok.yaml'
+        '401':
+          description: Unauthenticated — missing or invalid dataPlaneToken credential.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/hints/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+              examples:
+                unauthenticated-401:
+                  $ref: '../examples/ingest/hints/hints_postHints.unauthenticated-401.yaml'
+        '403':
+          description: Forbidden — caller does not hold the dataplane.ingest permission.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/hints/Problem403Forbidden.yaml#/Problem403Forbidden'
+              examples:
+                forbidden-403:
+                  $ref: '../examples/ingest/hints/hints_postHints.forbidden-403.yaml'
+        '422':
+          description: Validation failed — payload violates schema, length, or class-A refusal constraints.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/hints/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+              examples:
+                validation-failed-422:
+                  $ref: '../examples/ingest/hints/hints_postHints.validation-failed-422.yaml'
+  /heartbeat:
+    post:
+      operationId: hints_postHeartbeat
+      summary: Record a data-plane heartbeat
+      description: Records the data plane's latest version, status, and health snapshot (FR-ID-061, CR-17).
+      tags: [hints]
+      x-kroker-permission: dataplane.ingest
+      requestBody:
+        required: true
+        description: Heartbeat payload matching control.sql data_plane_heartbeat.
+        content:
+          application/json:
+            schema:
+              $ref: './components/schemas/hints/HeartbeatWrite.yaml#/HeartbeatWrite'
+      responses:
+        '200':
+          description: Heartbeat recorded.
+          content:
+            application/json:
+              schema:
+                $ref: './components/schemas/hints/HeartbeatAck.yaml#/HeartbeatAck'
+              examples:
+                ok:
+                  $ref: '../examples/ingest/hints/hints_postHeartbeat.ok.yaml'
+        '401':
+          description: Unauthenticated — missing or invalid dataPlaneToken credential.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/hints/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+              examples:
+                unauthenticated-401:
+                  $ref: '../examples/ingest/hints/hints_postHeartbeat.unauthenticated-401.yaml'
+        '403':
+          description: Forbidden — caller does not hold the dataplane.ingest permission.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/hints/Problem403Forbidden.yaml#/Problem403Forbidden'
+              examples:
+                forbidden-403:
+                  $ref: '../examples/ingest/hints/hints_postHeartbeat.forbidden-403.yaml'
+        '422':
+          description: Validation failed — payload violates schema, length, or class-A refusal constraints.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/hints/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+              examples:
+                validation-failed-422:
+                  $ref: '../examples/ingest/hints/hints_postHeartbeat.validation-failed-422.yaml'
+  /audit:
+    post:
+      operationId: hints_postAudit
+      summary: Append a data-plane audit entry
+      description: Appends an audit row for a person's data-plane write without class-A content (FR-ID-071).
+      tags: [hints]
+      x-kroker-permission: dataplane.ingest
+      requestBody:
+        required: true
+        description: Closed audit entry payload; refuses undeclared class-A fields.
+        content:
+          application/json:
+            schema:
+              $ref: './components/schemas/hints/AuditEntryWrite.yaml#/AuditEntryWrite'
+      responses:
+        '201':
+          description: Audit entry appended.
+          content:
+            application/json:
+              schema:
+                $ref: './components/schemas/hints/AuditEntryCreated.yaml#/AuditEntryCreated'
+              examples:
+                ok:
+                  $ref: '../examples/ingest/hints/hints_postAudit.ok.yaml'
+        '401':
+          description: Unauthenticated — missing or invalid dataPlaneToken credential.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/hints/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+              examples:
+                unauthenticated-401:
+                  $ref: '../examples/ingest/hints/hints_postAudit.unauthenticated-401.yaml'
+        '403':
+          description: Forbidden — caller does not hold the dataplane.ingest permission.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/hints/Problem403Forbidden.yaml#/Problem403Forbidden'
+              examples:
+                forbidden-403:
+                  $ref: '../examples/ingest/hints/hints_postAudit.forbidden-403.yaml'
+        '422':
+          description: Validation failed — payload violates schema, length, or class-A refusal constraints.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/hints/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+              examples:
+                validation-failed-422:
+                  $ref: '../examples/ingest/hints/hints_postAudit.validation-failed-422.yaml'
+  /projects/{project_id}/agent-access:
+    get:
+      operationId: lookups_getAgentAccess
+      summary: Look up project agent-access grants
+      description: Returns the project's agent role to tool access matrix for activity enforcement (FR-CON-005, FR-CON-006).
+      tags: [lookups]
+      x-kroker-permission: dataplane.ingest
+      parameters:
+        - name: project_id
+          in: path
+          required: true
+          description: Target project identifier (`prj_` prefixed).
+          schema: {type: string, pattern: '^prj_[A-Za-z0-9_-]+$'}
+      responses:
+        '200':
+          description: Project agent-access grants.
+          content:
+            application/json:
+              schema:
+                $ref: './components/schemas/lookups/AgentAccessLookup.yaml#/AgentAccessLookup'
+              examples:
+                ok:
+                  $ref: '../examples/ingest/lookups/lookups_getAgentAccess.ok.yaml'
+        '401':
+          description: Unauthenticated — missing or invalid dataPlaneToken credential.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+              examples:
+                unauthenticated-401:
+                  $ref: '../examples/ingest/lookups/lookups_getAgentAccess.unauthenticated-401.yaml'
+        '403':
+          description: Forbidden — caller does not hold the dataplane.ingest permission.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem403Forbidden.yaml#/Problem403Forbidden'
+              examples:
+                forbidden-403:
+                  $ref: '../examples/ingest/lookups/lookups_getAgentAccess.forbidden-403.yaml'
+        '404':
+          description: Not found — target project, thread, automation, session or secret ref does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem404NotFound.yaml#/Problem404NotFound'
+              examples:
+                not-found-404:
+                  $ref: '../examples/ingest/lookups/lookups_getAgentAccess.not-found-404.yaml'
+  /secret-refs/{ref}:
+    get:
+      operationId: lookups_resolveSecretRef
+      summary: Resolve secret reference metadata
+      description: Returns metadata for a secret reference without ever returning its secret value (FR-CON-011).
+      tags: [lookups]
+      x-kroker-permission: dataplane.ingest
+      parameters:
+        - name: ref
+          in: path
+          required: true
+          description: URL-encoded canonical secret reference name (`company/<name>` or `project/<prj>/<name>`).
+          schema: {type: string, pattern: '^(?:company/[a-z0-9][a-z0-9_-]*|project/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*)$'}
+      responses:
+        '200':
+          description: Secret reference metadata (never secret value).
+          content:
+            application/json:
+              schema:
+                $ref: './components/schemas/lookups/SecretRefMetadata.yaml#/SecretRefMetadata'
+              examples:
+                ok:
+                  $ref: '../examples/ingest/lookups/lookups_resolveSecretRef.ok.yaml'
+        '401':
+          description: Unauthenticated — missing or invalid dataPlaneToken credential.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+              examples:
+                unauthenticated-401:
+                  $ref: '../examples/ingest/lookups/lookups_resolveSecretRef.unauthenticated-401.yaml'
+        '403':
+          description: Forbidden — caller does not hold the dataplane.ingest permission.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem403Forbidden.yaml#/Problem403Forbidden'
+              examples:
+                forbidden-403:
+                  $ref: '../examples/ingest/lookups/lookups_resolveSecretRef.forbidden-403.yaml'
+        '404':
+          description: Not found — target project, thread, automation, session or secret ref does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem404NotFound.yaml#/Problem404NotFound'
+              examples:
+                not-found-404:
+                  $ref: '../examples/ingest/lookups/lookups_resolveSecretRef.not-found-404.yaml'
+  /automations/{automation_id}/run-as:
+    get:
+      operationId: lookups_getRunAs
+      summary: Look up automation run-as identity
+      description: Returns the run-as identity, budget owner, mode, and automation_context flag for an automation (FR-AUT-002).
+      tags: [lookups]
+      x-kroker-permission: dataplane.ingest
+      parameters:
+        - name: automation_id
+          in: path
+          required: true
+          description: Target automation identifier (`aut_` prefixed).
+          schema: {type: string, pattern: '^aut_[A-Za-z0-9_-]+$'}
+      responses:
+        '200':
+          description: Automation run-as identity and execution context.
+          content:
+            application/json:
+              schema:
+                $ref: './components/schemas/lookups/RunAsLookup.yaml#/RunAsLookup'
+              examples:
+                ok:
+                  $ref: '../examples/ingest/lookups/lookups_getRunAs.ok.yaml'
+        '401':
+          description: Unauthenticated — missing or invalid dataPlaneToken credential.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+              examples:
+                unauthenticated-401:
+                  $ref: '../examples/ingest/lookups/lookups_getRunAs.unauthenticated-401.yaml'
+        '403':
+          description: Forbidden — caller does not hold the dataplane.ingest permission.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem403Forbidden.yaml#/Problem403Forbidden'
+              examples:
+                forbidden-403:
+                  $ref: '../examples/ingest/lookups/lookups_getRunAs.forbidden-403.yaml'
+        '404':
+          description: Not found — target project, thread, automation, session or secret ref does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem404NotFound.yaml#/Problem404NotFound'
+              examples:
+                not-found-404:
+                  $ref: '../examples/ingest/lookups/lookups_getRunAs.not-found-404.yaml'
+  /agent-sessions/{session_id}:
+    get:
+      operationId: lookups_getAgentSession
+      summary: Look up current agent session state and rights
+      description: Called per tool call by the agent gateway to verify revocation state and current on-behalf-of rights (FR-GW-006, CR-21).
+      tags: [lookups]
+      x-kroker-permission: dataplane.ingest
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          description: Target agent session identifier (`ses_` prefixed).
+          schema: {type: string, pattern: '^ses_[A-Za-z0-9_-]+$'}
+      responses:
+        '200':
+          description: Current session state, revocation status, and effective on-behalf-of permissions.
+          content:
+            application/json:
+              schema:
+                $ref: './components/schemas/lookups/AgentSessionLookup.yaml#/AgentSessionLookup'
+              examples:
+                ok:
+                  $ref: '../examples/ingest/lookups/lookups_getAgentSession.ok.yaml'
+                revoked-200:
+                  $ref: '../examples/ingest/lookups/lookups_getAgentSession.revoked-200.yaml'
+        '401':
+          description: Unauthenticated — missing or invalid dataPlaneToken credential.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+              examples:
+                unauthenticated-401:
+                  $ref: '../examples/ingest/lookups/lookups_getAgentSession.unauthenticated-401.yaml'
+        '403':
+          description: Forbidden — caller does not hold the dataplane.ingest permission.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem403Forbidden.yaml#/Problem403Forbidden'
+              examples:
+                forbidden-403:
+                  $ref: '../examples/ingest/lookups/lookups_getAgentSession.forbidden-403.yaml'
+        '404':
+          description: Not found — target project, thread, automation, session or secret ref does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem404NotFound.yaml#/Problem404NotFound'
+              examples:
+                not-found-404:
+                  $ref: '../examples/ingest/lookups/lookups_getAgentSession.not-found-404.yaml'
+  /projects/{project_id}/brain-spaces:
+    get:
+      operationId: lookups_getBrainSpacePermissions
+      summary: Look up project Brain space permissions
+      description: Returns Brain space settings, protection flags, size caps, and role permissions for a project (FR-BRN-009, FR-BRN-014).
+      tags: [lookups]
+      x-kroker-permission: dataplane.ingest
+      parameters:
+        - name: project_id
+          in: path
+          required: true
+          description: Target project identifier (`prj_` prefixed).
+          schema: {type: string, pattern: '^prj_[A-Za-z0-9_-]+$'}
+      responses:
+        '200':
+          description: Brain space permissions for the project.
+          content:
+            application/json:
+              schema:
+                $ref: './components/schemas/lookups/BrainSpacePermissionsLookup.yaml#/BrainSpacePermissionsLookup'
+              examples:
+                ok:
+                  $ref: '../examples/ingest/lookups/lookups_getBrainSpacePermissions.ok.yaml'
+        '401':
+          description: Unauthenticated — missing or invalid dataPlaneToken credential.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+              examples:
+                unauthenticated-401:
+                  $ref: '../examples/ingest/lookups/lookups_getBrainSpacePermissions.unauthenticated-401.yaml'
+        '403':
+          description: Forbidden — caller does not hold the dataplane.ingest permission.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem403Forbidden.yaml#/Problem403Forbidden'
+              examples:
+                forbidden-403:
+                  $ref: '../examples/ingest/lookups/lookups_getBrainSpacePermissions.forbidden-403.yaml'
+        '404':
+          description: Not found — target project, thread, automation, session or secret ref does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem404NotFound.yaml#/Problem404NotFound'
+              examples:
+                not-found-404:
+                  $ref: '../examples/ingest/lookups/lookups_getBrainSpacePermissions.not-found-404.yaml'
+  /projects/{project_id}/quotas:
+    get:
+      operationId: lookups_getQuotaSettings
+      summary: Look up project quota settings
+      description: Returns control-plane quota settings for a project; live usage counters stay in the data plane (FR-GW-009, CR-14).
+      tags: [lookups]
+      x-kroker-permission: dataplane.ingest
+      parameters:
+        - name: project_id
+          in: path
+          required: true
+          description: Target project identifier (`prj_` prefixed).
+          schema: {type: string, pattern: '^prj_[A-Za-z0-9_-]+$'}
+      responses:
+        '200':
+          description: Project quota settings (never live usage).
+          content:
+            application/json:
+              schema:
+                $ref: './components/schemas/lookups/QuotaSettingsLookup.yaml#/QuotaSettingsLookup'
+              examples:
+                ok:
+                  $ref: '../examples/ingest/lookups/lookups_getQuotaSettings.ok.yaml'
+        '401':
+          description: Unauthenticated — missing or invalid dataPlaneToken credential.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+              examples:
+                unauthenticated-401:
+                  $ref: '../examples/ingest/lookups/lookups_getQuotaSettings.unauthenticated-401.yaml'
+        '403':
+          description: Forbidden — caller does not hold the dataplane.ingest permission.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem403Forbidden.yaml#/Problem403Forbidden'
+              examples:
+                forbidden-403:
+                  $ref: '../examples/ingest/lookups/lookups_getQuotaSettings.forbidden-403.yaml'
+        '404':
+          description: Not found — target project, thread, automation, session or secret ref does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem404NotFound.yaml#/Problem404NotFound'
+              examples:
+                not-found-404:
+                  $ref: '../examples/ingest/lookups/lookups_getQuotaSettings.not-found-404.yaml'
+  /chat/threads/{thread_id}/messages:
+    post:
+      operationId: published_postMessage
+      summary: Publish a chat message on behalf of a run
+      description: Publishes a bounded class-B chat message with artifact references, refusing class-A fields (FR-CHT-012, FR-PLT-003).
+      tags: [published]
+      x-kroker-permission: dataplane.ingest
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          description: Target chat thread identifier (`cht_` prefixed).
+          schema: {type: string, pattern: '^cht_[A-Za-z0-9_-]+$'}
+      requestBody:
+        required: true
+        description: Closed PublishedMessage matching sdlc.contracts.published.PublishedMessage.
+        content:
+          application/json:
+            schema:
+              $ref: './components/schemas/published/PublishedMessage.yaml#/PublishedMessage'
+      responses:
+        '201':
+          description: Published message created.
+          content:
+            application/json:
+              schema:
+                $ref: './components/schemas/published/PublishedMessageCreated.yaml#/PublishedMessageCreated'
+              examples:
+                ok:
+                  $ref: '../examples/ingest/published/published_postMessage.ok.yaml'
+        '401':
+          description: Unauthenticated — missing or invalid dataPlaneToken credential.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+              examples:
+                unauthenticated-401:
+                  $ref: '../examples/ingest/published/published_postMessage.unauthenticated-401.yaml'
+        '403':
+          description: Forbidden — caller does not hold the dataplane.ingest permission.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem403Forbidden.yaml#/Problem403Forbidden'
+              examples:
+                forbidden-403:
+                  $ref: '../examples/ingest/published/published_postMessage.forbidden-403.yaml'
+        '404':
+          description: Not found — target project, thread, automation, session or secret ref does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem404NotFound.yaml#/Problem404NotFound'
+              examples:
+                not-found-404:
+                  $ref: '../examples/ingest/published/published_postMessage.not-found-404.yaml'
+        '422':
+          description: Validation failed — payload violates schema, length, or class-A refusal constraints.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+              examples:
+                validation-failed-422:
+                  $ref: '../examples/ingest/published/published_postMessage.validation-failed-422.yaml'
+  /chat/threads/{thread_id}/cards:
+    post:
+      operationId: published_postCard
+      summary: Publish a proposed card on a chat thread
+      description: Publishes a proposed action card with bounded class-B rows and payload hash, refusing class-A fields (FR-CHT-002, FR-CHT-004).
+      tags: [published]
+      x-kroker-permission: dataplane.ingest
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          description: Target chat thread identifier (`cht_` prefixed).
+          schema: {type: string, pattern: '^cht_[A-Za-z0-9_-]+$'}
+      requestBody:
+        required: true
+        description: Closed ProposedCard matching sdlc.contracts.published.ProposedCard.
+        content:
+          application/json:
+            schema:
+              $ref: './components/schemas/published/ProposedCard.yaml#/ProposedCard'
+      responses:
+        '201':
+          description: Proposed card created.
+          content:
+            application/json:
+              schema:
+                $ref: './components/schemas/published/ProposedCardCreated.yaml#/ProposedCardCreated'
+              examples:
+                ok:
+                  $ref: '../examples/ingest/published/published_postCard.ok.yaml'
+        '401':
+          description: Unauthenticated — missing or invalid dataPlaneToken credential.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+              examples:
+                unauthenticated-401:
+                  $ref: '../examples/ingest/published/published_postCard.unauthenticated-401.yaml'
+        '403':
+          description: Forbidden — caller does not hold the dataplane.ingest permission.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem403Forbidden.yaml#/Problem403Forbidden'
+              examples:
+                forbidden-403:
+                  $ref: '../examples/ingest/published/published_postCard.forbidden-403.yaml'
+        '404':
+          description: Not found — target project, thread, automation, session or secret ref does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem404NotFound.yaml#/Problem404NotFound'
+              examples:
+                not-found-404:
+                  $ref: '../examples/ingest/published/published_postCard.not-found-404.yaml'
+        '422':
+          description: Validation failed — payload violates schema, length, or class-A refusal constraints.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+              examples:
+                validation-failed-422:
+                  $ref: '../examples/ingest/published/published_postCard.validation-failed-422.yaml'
+  /proposals:
+    post:
+      operationId: published_postProposal
+      summary: Publish a retro proposal
+      description: Publishes a retro proposal with bounded class-B fields and definition change by reference, refusing class-A fields (FR-DEC-045, FR-PLT-003, CR-11).
+      tags: [published]
+      x-kroker-permission: dataplane.ingest
+      requestBody:
+        required: true
+        description: Closed PublishedProposal matching sdlc.contracts.published.PublishedProposal.
+        content:
+          application/json:
+            schema:
+              $ref: './components/schemas/published/PublishedProposal.yaml#/PublishedProposal'
+      responses:
+        '201':
+          description: Published proposal created.
+          content:
+            application/json:
+              schema:
+                $ref: './components/schemas/published/PublishedProposalCreated.yaml#/PublishedProposalCreated'
+              examples:
+                ok:
+                  $ref: '../examples/ingest/published/published_postProposal.ok.yaml'
+        '401':
+          description: Unauthenticated — missing or invalid dataPlaneToken credential.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+              examples:
+                unauthenticated-401:
+                  $ref: '../examples/ingest/published/published_postProposal.unauthenticated-401.yaml'
+        '403':
+          description: Forbidden — caller does not hold the dataplane.ingest permission.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem403Forbidden.yaml#/Problem403Forbidden'
+              examples:
+                forbidden-403:
+                  $ref: '../examples/ingest/published/published_postProposal.forbidden-403.yaml'
+        '404':
+          description: Not found — target project, thread, automation, session or secret ref does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem404NotFound.yaml#/Problem404NotFound'
+              examples:
+                not-found-404:
+                  $ref: '../examples/ingest/published/published_postProposal.not-found-404.yaml'
+        '422':
+          description: Validation failed — payload violates schema, length, or class-A refusal constraints.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+              examples:
+                validation-failed-422:
+                  $ref: '../examples/ingest/published/published_postProposal.validation-failed-422.yaml'
 components:
   securitySchemes:
     dataPlaneToken:

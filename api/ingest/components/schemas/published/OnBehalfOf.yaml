@@ -1,0 +1,13 @@
+# Engine-aligned OnBehalfOf for PublishedMessage (F-T67-b Option A; mirrors sdlc.contracts.principals.OnBehalfOf).
+OnBehalfOf:
+  type: object
+  additionalProperties: false
+  required: [type, id]
+  properties:
+    type:
+      type: string
+      enum: [person, project]
+      x-open-enum: false
+    id:
+      type: string
+      pattern: '^\S+$'

@@ -1,0 +1,19 @@
+summary: Active agent session with live on-behalf-of rights
+value:
+  id: ses_01j9abc01
+  project_id: prj_billing
+  role: builder
+  state: live
+  revoked_at: null
+  model_family: claude
+  family_verified: true
+  on_behalf_of:
+    type: person
+    id: usr_dana
+  on_behalf_of_active: true
+  current_permissions:
+    - project.read
+    - work.edit
+  tools:
+    - git_diff
+    - work_update

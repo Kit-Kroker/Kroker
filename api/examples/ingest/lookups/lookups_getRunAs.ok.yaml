@@ -1,0 +1,9 @@
+summary: Automation run-as identity lookup
+value:
+  automation_id: aut_nightly_sync
+  project_id: prj_billing
+  run_as: usr_dana
+  budget_owner: usr_olga
+  mode: live
+  enabled: true
+  automation_context: true

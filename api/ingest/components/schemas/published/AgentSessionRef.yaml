@@ -1,0 +1,12 @@
+# Engine-aligned AgentSessionRef for PublishedMessage (F-T67-b Option A; mirrors sdlc.contracts.principals.AgentSessionRef).
+AgentSessionRef:
+  type: object
+  additionalProperties: false
+  required: [role, on_behalf_of]
+  properties:
+    role:
+      type: string
+      enum: [researcher, builder, reviewer, auditor, coordinator]
+      x-open-enum: false
+    on_behalf_of:
+      $ref: './OnBehalfOf.yaml#/OnBehalfOf'

@@ -62,10 +62,10 @@ def core() -> dict:
     return drift.load_document(drift.CORE)
 
 
-# H01 — D1: SET_ASIDE holds the one name; the five pairs come in D1's order, with their models.
+# H01 — D1 (F-T67-a): SET_ASIDE holds the two lint extensions; the five pairs in D1's order.
 def test_h01_the_set_aside_constant_and_the_five_pairs_in_their_order():
     drift = _drift()
-    assert drift.SET_ASIDE == frozenset({"x-kroker-content-class"})
+    assert drift.SET_ASIDE == frozenset({"x-kroker-content-class", "x-open-enum"})
     assert [pair.name for pair in drift.PAIRS] == [
         "EventHint",
         "hints_postHints",
@@ -88,17 +88,17 @@ def test_h02_the_live_pair_equals_on_the_real_files():
     assert drift.check_pair(drift.PAIRS[0]) == ([EQUAL_EVENT_HINT], 0, False)
 
 
-# H03 — D4, D5: main() on the real files returns 0 and prints its six lines, in this order.
+# H03 — D4, D5 (F-T67-c): main() on the real files returns 0 and prints all 5 pairs equal.
 def test_h03_main_on_the_real_files_returns_zero_and_prints_its_six_lines(capsys):
     drift = _drift()
     assert drift.main() == 0
     assert capsys.readouterr().out.splitlines() == [
         EQUAL_EVENT_HINT,
-        f"{PREFIX}hints_postHints {NOT_IN_INGEST}",
-        f"{PREFIX}published_postMessage {NOT_IN_INGEST}",
-        f"{PREFIX}published_postCard {NOT_IN_INGEST}",
-        f"{PREFIX}published_postProposal {NOT_IN_INGEST}",
-        f"{PREFIX}1 of 5 pairs equal; 4 waiting for T067",
+        f"{PREFIX}hints_postHints equals api/ingest/openapi.yaml#hints_postHints",
+        f"{PREFIX}published_postMessage equals api/ingest/openapi.yaml#published_postMessage",
+        f"{PREFIX}published_postCard equals api/ingest/openapi.yaml#published_postCard",
+        f"{PREFIX}published_postProposal equals api/ingest/openapi.yaml#published_postProposal",
+        f"{PREFIX}5 of 5 pairs equal; 0 waiting for T067",
     ]
 
 
@@ -377,7 +377,7 @@ def test_h21_the_output_is_ascii_only_under_a_non_utf8_locale():
     )
     assert wrapper.returncode == 0, wrapper.stderr
     text = wrapper.stdout.decode("ascii")
-    assert f"{PREFIX}1 of 5 pairs equal; 4 waiting for T067" in text.splitlines()
+    assert f"{PREFIX}5 of 5 pairs equal; 0 waiting for T067" in text.splitlines()
 
 
 # H22 — D2 (b): a $ref with a sibling that is not prose keeps the sibling, and the ref is reduced.
@@ -404,11 +404,11 @@ def test_h23_the_check_and_the_wrapper_run_from_another_working_directory(tmp_pa
     assert check.returncode == 0, check.stderr
     assert check.stdout.decode("ascii").splitlines() == [
         EQUAL_EVENT_HINT,
-        f"{PREFIX}hints_postHints {NOT_IN_INGEST}",
-        f"{PREFIX}published_postMessage {NOT_IN_INGEST}",
-        f"{PREFIX}published_postCard {NOT_IN_INGEST}",
-        f"{PREFIX}published_postProposal {NOT_IN_INGEST}",
-        f"{PREFIX}1 of 5 pairs equal; 4 waiting for T067",
+        f"{PREFIX}hints_postHints equals api/ingest/openapi.yaml#hints_postHints",
+        f"{PREFIX}published_postMessage equals api/ingest/openapi.yaml#published_postMessage",
+        f"{PREFIX}published_postCard equals api/ingest/openapi.yaml#published_postCard",
+        f"{PREFIX}published_postProposal equals api/ingest/openapi.yaml#published_postProposal",
+        f"{PREFIX}5 of 5 pairs equal; 0 waiting for T067",
     ]
     wrapper = subprocess.run(
         [sys.executable, check_contracts.__file__, "--only", "engine"],
@@ -419,7 +419,7 @@ def test_h23_the_check_and_the_wrapper_run_from_another_working_directory(tmp_pa
     )
     assert wrapper.returncode == 0, wrapper.stderr
     text = wrapper.stdout.decode("ascii")
-    assert f"{PREFIX}1 of 5 pairs equal; 4 waiting for T067" in text.splitlines()
+    assert f"{PREFIX}5 of 5 pairs equal; 0 waiting for T067" in text.splitlines()
 
 
 # --- T038: C01–C25, written by qa-chaos ---

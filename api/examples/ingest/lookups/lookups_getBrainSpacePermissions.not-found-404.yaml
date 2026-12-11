@@ -1,0 +1,8 @@
+summary: lookups_getBrainSpacePermissions refused with 404 (not_found)
+value:
+  type: 'https://kroker.dev/problems/not-found'
+  title: 'Not Found'
+  status: 404
+  code: 'not_found'
+  detail: 'No project found with id prj_missing.'
+  instance: '/ingest/v1/projects/prj_billing/brain-spaces'

@@ -1,0 +1,23 @@
+# Published chat message request body (published_postMessage, FR-CHT-012, FR-PLT-003; mirrors sdlc.contracts.published.PublishedMessage).
+PublishedMessage:
+  type: object
+  additionalProperties: false
+  required: [kind, principal, text]
+  properties:
+    kind:
+      type: string
+      enum: [kroker, agent]
+      x-open-enum: false
+    principal:
+      $ref: './Principal.yaml#/Principal'
+    text:
+      type: string
+      maxLength: 4000
+      pattern: '(?s).*\S.*'
+      x-kroker-content-class: B
+    artifact_ids:
+      type: array
+      default: []
+      items:
+        type: string
+        pattern: '^art_\S*$'

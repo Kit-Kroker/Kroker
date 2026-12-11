@@ -1,0 +1,10 @@
+summary: Project agent-access grants lookup
+value:
+  project_id: prj_billing
+  items:
+    - agent_role: builder
+      tool: github
+      level: write
+    - agent_role: reviewer
+      tool: github
+      level: comment

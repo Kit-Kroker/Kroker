@@ -1,0 +1,18 @@
+# Proposed chat card request body (published_postCard, FR-CHT-002/004; mirrors sdlc.contracts.published.ProposedCard).
+ProposedCard:
+  type: object
+  additionalProperties: false
+  required: [action, rows, payload_hash]
+  properties:
+    action:
+      $ref: './CardAction.yaml#/CardAction'
+    rows:
+      type: array
+      items:
+        type: string
+        maxLength: 4000
+        pattern: '(?s).*\S.*'
+        x-kroker-content-class: B
+    payload_hash:
+      type: string
+      pattern: '^[0-9a-f]{64}$'

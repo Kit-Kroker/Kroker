@@ -1,0 +1,8 @@
+summary: lookups_getAgentSession refused with 404 (not_found)
+value:
+  type: 'https://kroker.dev/problems/not-found'
+  title: 'Not Found'
+  status: 404
+  code: 'not_found'
+  detail: 'No agent session found with id ses_missing.'
+  instance: '/ingest/v1/agent-sessions/ses_01j9abc01'

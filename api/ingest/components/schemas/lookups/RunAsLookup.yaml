@@ -1,0 +1,34 @@
+# Automation run-as lookup response (lookups_getRunAs, FR-AUT-002).
+RunAsLookup:
+  type: object
+  additionalProperties: false
+  required: [automation_id, project_id, run_as, budget_owner, mode, enabled, automation_context]
+  properties:
+    automation_id:
+      type: string
+      pattern: '^aut_[A-Za-z0-9_-]+$'
+      description: Automation identifier.
+    project_id:
+      type: string
+      pattern: '^prj_[A-Za-z0-9_-]+$'
+      description: Owning project identifier.
+    run_as:
+      type: string
+      pattern: '^(?:usr_[A-Za-z0-9_-]+|kroker)$'
+      description: Effective principal under whose permissions the automation executes.
+    budget_owner:
+      type: string
+      pattern: '^usr_[A-Za-z0-9_-]+$'
+      description: Person identifier billed for automation runs.
+    mode:
+      type: string
+      enum: [shadow, live]
+      x-open-enum: false
+      description: Automation execution mode.
+    enabled:
+      type: boolean
+      description: Whether the automation is enabled to run.
+    automation_context:
+      type: boolean
+      const: true
+      description: Always true for automation runs so person-only actions are refused.

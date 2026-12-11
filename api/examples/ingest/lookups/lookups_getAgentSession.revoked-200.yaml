@@ -1,0 +1,20 @@
+summary: Agent session whose on-behalf-of person lost Billing membership (next tool call refused)
+description: >-
+  Dana lost her Billing project membership while ses_01j9abc01 was open; on the next
+  per-call lookup the control plane reports on_behalf_of_active false with empty
+  current_permissions and tools so the agent gateway refuses the call.
+x-kroker-scenario: AS-GW-03
+value:
+  id: ses_01j9abc01
+  project_id: prj_billing
+  role: builder
+  state: revoked
+  revoked_at: '2026-12-11T16:32:00Z'
+  model_family: claude
+  family_verified: true
+  on_behalf_of:
+    type: person
+    id: usr_dana
+  on_behalf_of_active: false
+  current_permissions: []
+  tools: []

@@ -1,0 +1,8 @@
+summary: lookups_getRunAs refused with 404 (not_found)
+value:
+  type: 'https://kroker.dev/problems/not-found'
+  title: 'Not Found'
+  status: 404
+  code: 'not_found'
+  detail: 'No automation found with id aut_missing.'
+  instance: '/ingest/v1/automations/aut_nightly_sync/run-as'

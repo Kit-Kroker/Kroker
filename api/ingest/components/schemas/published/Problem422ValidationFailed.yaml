@@ -1,0 +1,12 @@
+# 422 of the ingest published tag: over-length text or undeclared class-A field.
+Problem422ValidationFailed:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 422
+        code:
+          type: string
+          const: validation_failed

@@ -1,0 +1,8 @@
+summary: hints_postHints refused with 422 (validation_failed)
+value:
+  type: 'https://kroker.dev/problems/validation-failed'
+  title: 'Validation Failed'
+  status: 422
+  code: 'validation_failed'
+  detail: 'hints must contain at least one valid EventHint item.'
+  instance: '/ingest/v1/events'

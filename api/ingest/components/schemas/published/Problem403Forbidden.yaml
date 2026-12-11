@@ -1,0 +1,12 @@
+# 403 of the ingest published tag: caller lacks dataplane.ingest.
+Problem403Forbidden:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          const: not_in_mapped_role

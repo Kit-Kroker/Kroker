@@ -1,0 +1,10 @@
+# Acknowledgement of an accepted EventHint batch (hints_postHints, FR-RT-001, ADR-31).
+HintsAccepted:
+  type: object
+  additionalProperties: false
+  required: [accepted]
+  properties:
+    accepted:
+      type: integer
+      minimum: 1
+      description: Number of event hints accepted from the batch.

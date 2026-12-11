@@ -1,0 +1,10 @@
+summary: Project quota settings lookup (settings only, no usage)
+value:
+  project_id: prj_billing
+  items:
+    - scope: project-day
+      limit: 500
+      value: 500
+    - scope: per-session
+      limit: 40
+      value: 40

@@ -1,0 +1,8 @@
+summary: published_postMessage refused with 404 (not_found)
+value:
+  type: 'https://kroker.dev/problems/not-found'
+  title: 'Not Found'
+  status: 404
+  code: 'not_found'
+  detail: 'No chat thread found with id cht_missing.'
+  instance: '/ingest/v1/chat/threads/cht_01j9thr01/messages'

@@ -1,0 +1,15 @@
+# Acknowledgement of a recorded data-plane heartbeat (hints_postHeartbeat, CR-17).
+HeartbeatAck:
+  type: object
+  additionalProperties: false
+  required: [recorded_at, status]
+  properties:
+    recorded_at:
+      type: string
+      format: date-time
+      description: RFC 3339 UTC timestamp recorded by the control plane.
+    status:
+      type: string
+      enum: [healthy, degraded, unreachable]
+      x-open-enum: true
+      description: Recorded data-plane health status.

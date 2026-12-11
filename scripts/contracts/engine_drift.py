@@ -36,7 +36,7 @@ INGEST = Path("api/ingest/openapi.yaml")
 # The repository the two documents stand in. A relative path is read against it, whatever the
 # working directory is (D9).
 ROOT = Path(__file__).resolve().parents[2]
-SET_ASIDE = frozenset({"x-kroker-content-class"})
+SET_ASIDE = frozenset({"x-kroker-content-class", "x-open-enum"})
 PROSE = ("title", "description", "default")
 NAME_MAPS = ("properties", "$defs", "definitions", "patternProperties", "dependentSchemas")
 SUBSCHEMAS = ("items", "additionalProperties", "not", "contains", "if", "then", "else")
@@ -311,13 +311,13 @@ def _side(
     dangling: list[tuple[str, str]] = []
     if _bare_ref(schema):
         try:
-            base, _ = _base(schema["$ref"], document, document_file, documents)
+            base, base_file = _base(schema["$ref"], document, document_file, documents)
         except DocumentError:
-            base = {}
+            base, base_file = {}, document_file
         found = _lookup(_name(schema["$ref"]), schema, base)
         if not isinstance(found, Mapping):
             return {}, [("$", schema["$ref"])]
-        schema, document = found, base
+        schema, document, document_file = found, base, base_file
     if not isinstance(schema, Mapping):
         return {}, []
     defs: dict[str, Any] = {}

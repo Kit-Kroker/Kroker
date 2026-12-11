@@ -1,0 +1,8 @@
+summary: published_postMessage refused with 422 (validation_failed)
+value:
+  type: 'https://kroker.dev/problems/validation-failed'
+  title: 'Validation Failed'
+  status: 422
+  code: 'validation_failed'
+  detail: 'Published message text exceeds 4,000 characters or includes undeclared fields.'
+  instance: '/ingest/v1/chat/threads/cht_01j9thr01/messages'

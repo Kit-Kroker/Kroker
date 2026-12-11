@@ -205,8 +205,8 @@ def test_h11_the_real_control_plane_equals_its_bundle(real_oasdiff, tmp_path, ca
 
 
 def test_h12_the_real_ingest_document_as_emitted_passes(real_oasdiff, tmp_path, capsys):
-    served = tmp_path / "served.yaml"
-    shutil.copyfile(REPO_ROOT / "api" / "ingest" / "openapi.yaml", served)
+    source = REPO_ROOT / "api" / "ingest"
+    served = bundle(source / "openapi.yaml", tmp_path / "served.yaml")
     code = mod().main([str(served), "ingest"], tool=real_oasdiff)
     assert (code, capsys.readouterr()) == (0, (passed(served, "ingest"), ""))
 

@@ -1,0 +1,15 @@
+# Project Brain space permissions lookup response (lookups_getBrainSpacePermissions, FR-BRN-009/014).
+BrainSpacePermissionsLookup:
+  type: object
+  additionalProperties: false
+  required: [project_id, items]
+  properties:
+    project_id:
+      type: string
+      pattern: '^prj_[A-Za-z0-9_-]+$'
+      description: Target project identifier.
+    items:
+      type: array
+      description: Brain space settings and role permissions for the project.
+      items:
+        $ref: './BrainSpacePermissionItem.yaml#/BrainSpacePermissionItem'

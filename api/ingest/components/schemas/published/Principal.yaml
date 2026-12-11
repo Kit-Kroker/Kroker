@@ -1,0 +1,24 @@
+# Engine-aligned Principal for PublishedMessage (F-T67-b Option A; mirrors sdlc.contracts.principals.Principal).
+Principal:
+  type: object
+  additionalProperties: false
+  required: [id, kind]
+  properties:
+    id:
+      type: string
+      pattern: '^\S+$'
+    kind:
+      type: string
+      pattern: '^[a-z][a-z0-9_]*$'
+    display_name:
+      anyOf:
+        - type: string
+          pattern: '(?s).*\S.*'
+          x-kroker-content-class: D
+        - type: 'null'
+      default: null
+    agent_session:
+      anyOf:
+        - $ref: './AgentSessionRef.yaml#/AgentSessionRef'
+        - type: 'null'
+      default: null

@@ -1,0 +1,24 @@
+# Published retro proposal request body (published_postProposal, FR-DEC-045, FR-PLT-003; mirrors sdlc.contracts.published.PublishedProposal).
+PublishedProposal:
+  type: object
+  additionalProperties: false
+  required: [now, proposed, why, definition_change]
+  properties:
+    now:
+      type: string
+      maxLength: 4000
+      pattern: '(?s).*\S.*'
+      x-kroker-content-class: B
+    proposed:
+      type: string
+      maxLength: 4000
+      pattern: '(?s).*\S.*'
+      x-kroker-content-class: B
+    why:
+      type: string
+      maxLength: 4000
+      pattern: '(?s).*\S.*'
+      x-kroker-content-class: B
+    definition_change:
+      type: string
+      pattern: '^\S+$'

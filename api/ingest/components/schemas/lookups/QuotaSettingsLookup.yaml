@@ -1,0 +1,15 @@
+# Project quota settings lookup response (lookups_getQuotaSettings, FR-GW-009, CR-14). Settings only; never usage.
+QuotaSettingsLookup:
+  type: object
+  additionalProperties: false
+  required: [project_id, items]
+  properties:
+    project_id:
+      type: string
+      pattern: '^prj_[A-Za-z0-9_-]+$'
+      description: Target project identifier.
+    items:
+      type: array
+      description: Control-plane quota settings for the project (no live usage counters).
+      items:
+        $ref: '../../../../control-plane/components/schemas/agent-access/QuotaSetting.yaml#/QuotaSetting'

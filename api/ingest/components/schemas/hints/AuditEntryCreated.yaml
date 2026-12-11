@@ -1,0 +1,14 @@
+# Acknowledgement of an appended audit entry (hints_postAudit, FR-ID-071).
+AuditEntryCreated:
+  type: object
+  additionalProperties: false
+  required: [id, at]
+  properties:
+    id:
+      type: integer
+      minimum: 1
+      description: Assigned bigint identity of the control-plane audit_entry row.
+    at:
+      type: string
+      format: date-time
+      description: RFC 3339 UTC timestamp stored on the audit row.

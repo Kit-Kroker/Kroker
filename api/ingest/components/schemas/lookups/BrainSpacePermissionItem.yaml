@@ -1,0 +1,29 @@
+# One Brain space's permission and cap settings (lookups_getBrainSpacePermissions, FR-BRN-009/014).
+BrainSpacePermissionItem:
+  type: object
+  additionalProperties: false
+  required: [id, name, protected, cap_mb, role_permissions]
+  properties:
+    id:
+      type: string
+      pattern: '^spc_[A-Za-z0-9_-]+$'
+      description: Brain space identifier.
+    name:
+      type: string
+      x-kroker-content-class: C
+      description: Brain space display name.
+    protected:
+      type: boolean
+      description: Whether writes require approval / protected revert workflow.
+    cap_mb:
+      type: [integer, 'null']
+      minimum: 1
+      description: Storage cap in megabytes, or null when uncapped.
+    role_permissions:
+      type: object
+      description: Mapping of role id to granted Brain permissions on this space.
+      additionalProperties:
+        type: array
+        items:
+          type: string
+          x-kroker-content-class: D

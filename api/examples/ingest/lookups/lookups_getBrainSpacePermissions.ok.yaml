@@ -1,0 +1,14 @@
+summary: Project Brain space permissions lookup
+value:
+  project_id: prj_billing
+  items:
+    - id: spc_architecture
+      name: Architecture Notes
+      protected: true
+      cap_mb: 256
+      role_permissions:
+        builder:
+          - brain.read
+        reviewer:
+          - brain.read
+          - brain.propose
