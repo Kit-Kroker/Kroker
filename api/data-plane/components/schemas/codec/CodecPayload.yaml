@@ -1,0 +1,27 @@
+# Temporal protojson temporalio.api.common.v1.Payload wire shape (T066, FR-HYB-003/004, F-T66-e, F-T66-i Option A):
+# Both metadata values (map<string, bytes>) and data (bytes) carry format: byte with NO x-kroker-content-class marker;
+# metadata.encoding carries the class signal — base64 'ZW5jcnlwdGVkL2tyb2tlci12MQ==' ('encrypted/kroker-v1') marks
+# class-B or workflow ciphertext, while 'anNvbi9wbGFpbg==' ('json/plain') marks decoded JSON plaintext.
+CodecPayload:
+  type: object
+  required: [metadata, data]
+  additionalProperties: false
+  properties:
+    metadata:
+      description: >-
+        Temporal Payload metadata map (`map<string, bytes>`, base64-encoded values).
+        Standard `encoding` values: `anNvbi9wbGFpbg==` (`json/plain`) for plaintext
+        payloads and `ZW5jcnlwdGVkL2tyb2tlci12MQ==` (`encrypted/kroker-v1`) for
+        customer-key-encrypted class-B or workflow payloads.
+      type: object
+      additionalProperties:
+        type: string
+        format: byte
+    data:
+      description: >-
+        Base64-encoded payload bytes (`bytes` in Temporal protojson). Plaintext JSON
+        bytes when `metadata.encoding` is `anNvbi9wbGFpbg==` (`json/plain`);
+        customer-key ciphertext bytes when `metadata.encoding` is
+        `ZW5jcnlwdGVkL2tyb2tlci12MQ==` (`encrypted/kroker-v1`).
+      type: string
+      format: byte

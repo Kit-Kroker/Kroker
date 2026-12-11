@@ -1,0 +1,12 @@
+# The 404 of the quotas domain (quotas_getUsage, F-T66-j): no project of the id named in ?project.
+Problem404NotFound:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 404
+        code:
+          type: string
+          const: not_found

@@ -1,0 +1,12 @@
+# The 401 of the codec domain (codec_decodePayloads, codec_encodePayloads): missing or invalid gatewayJwt credential.
+Problem401Unauthenticated:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 401
+        code:
+          type: string
+          const: unauthenticated

@@ -1,0 +1,17 @@
+summary: "Browser decodes a work-item title and a chat message via the data-plane codec (AS-HYB-04)"
+description: >-
+  Given a person viewing a work-item title and a chat message in hybrid mode, when the
+  page renders, the browser decodes both payloads through the codec endpoint inside the
+  customer network (FR-HYB-003, FR-HYB-004, AS-HYB-04); server-side title search is not
+  offered in hybrid (self-hosted only). `metadata.encoding` value `anNvbi9wbGFpbg==` decodes
+  to `json/plain`; the two decoded `data` payloads carry the work-item title and the
+  chat message JSON objects.
+x-kroker-scenario: AS-HYB-04
+value:
+  payloads:
+    - metadata:
+        encoding: 'anNvbi9wbGFpbg=='
+      data: 'eyJraW5kIjoid29ya19pdGVtX3RpdGxlIiwidGV4dCI6IkFkZCBTU08gbG9naW4gZ2F0ZSBmb3IgZW50ZXJwcmlzZSB0ZW5hbnRzIn0='
+    - metadata:
+        encoding: 'anNvbi9wbGFpbg=='
+      data: 'eyJraW5kIjoiY2hhdF9tZXNzYWdlIiwidGV4dCI6Ik9sZ2EgYXBwcm92ZWQgdGhlIHJvbGxvdXQgYWZ0ZXIgcmV2aWV3aW5nIHRoZSBzdGFnaW5nIG1ldHJpY3MuIn0='

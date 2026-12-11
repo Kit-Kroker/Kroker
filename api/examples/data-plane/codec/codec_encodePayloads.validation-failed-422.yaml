@@ -1,0 +1,7 @@
+summary: "Malformed payload batch"
+value:
+  type: 'about:blank'
+  title: Validation failed
+  status: 422
+  detail: "Request body must contain a payloads array of valid Temporal protojson Payload objects."
+  code: validation_failed

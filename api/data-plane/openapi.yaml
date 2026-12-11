@@ -117,6 +117,17 @@ paths:
     $ref: './paths/lab.yaml#/~1lab~1health'
   /lab/finalists:
     $ref: './paths/lab.yaml#/~1lab~1finalists'
+  # quotas — paths/quotas.yaml
+  /quotas/usage:
+    $ref: './paths/quotas.yaml#/~1quotas~1usage'
+  # secrets — paths/secrets.yaml
+  /secrets/{name}:
+    $ref: './paths/secrets.yaml#/~1secrets~1{name}'
+  # codec — paths/codec.yaml
+  /codec/decode:
+    $ref: './paths/codec.yaml#/~1codec~1decode'
+  /codec/encode:
+    $ref: './paths/codec.yaml#/~1codec~1encode'
 components:
   securitySchemes:
     gatewayJwt:

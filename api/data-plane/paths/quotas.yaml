@@ -1,0 +1,71 @@
+# Data-plane quota usage (T066, CR-14, FR-GW-020): settings stay in the control plane
+# (agentAccess_getQuotas / agentAccess_updateQuotas, class C); live usage counters live
+# in the data plane (agent.quota_counter, class A).
+/quotas/usage:
+  get:
+    operationId: quotas_getUsage
+    summary: Current quota usage for a project
+    tags:
+      - quotas
+    x-kroker-permission: project.read
+    security:
+      - gatewayJwt: []
+    description: >-
+      Current quota usage counters for one project (CR-14, FR-GW-020 "Used today").
+      Settings remain in the control plane (class C); counters live in the data plane
+      (`agent.quota_counter`, class A). A known project with no recorded counters returns
+      200 with an empty `items` list; an unknown project id returns 404 `not_found`.
+    parameters:
+      - name: project
+        in: query
+        required: true
+        description: >-
+          The project id (REQUIRED query parameter, by reference to `Project.id`).
+          An unknown project id returns 404; a malformed project id returns 422.
+        schema:
+          $ref: '../../control-plane/components/schemas/projects/Project.yaml#/Project/properties/id'
+    responses:
+      '200':
+        description: >-
+          Current quota usage for the project (unpaginated wrapper matching
+          `agent-access/Quotas.yaml`). Empty `items` when a known project has no
+          recorded counters yet.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/quotas/QuotaUsage.yaml#/QuotaUsage'
+            examples:
+              ok:
+                $ref: '../../examples/data-plane/quotas/quotas_getUsage.ok.yaml'
+      '401':
+        description: >-
+          Unauthenticated — no valid gateway token; the data plane accepts `gatewayJwt`
+          alone.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/quotas/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/data-plane/quotas/quotas_getUsage.unauthenticated-401.yaml'
+      '404':
+        description: >-
+          Not found — no project with the id named in the `project` query parameter.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/quotas/Problem404NotFound.yaml#/Problem404NotFound'
+            examples:
+              not-found-404:
+                $ref: '../../examples/data-plane/quotas/quotas_getUsage.not-found-404.yaml'
+      '422':
+        description: >-
+          Unprocessable — the `project` query parameter is missing or not a valid
+          project id (`^prj_`).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/quotas/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation-failed-422:
+                $ref: '../../examples/data-plane/quotas/quotas_getUsage.validation-failed-422.yaml'

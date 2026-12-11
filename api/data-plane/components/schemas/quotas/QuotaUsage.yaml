@@ -1,0 +1,15 @@
+# Current quota usage for one project (T066, CR-14, FR-GW-020, F-T66-j):
+# Unpaginated bounded wrapper matching control-plane agent-access/Quotas.yaml.
+QuotaUsage:
+  type: object
+  required: [project, items]
+  additionalProperties: false
+  properties:
+    project:
+      description: "The project whose quota usage counters are reported (by reference to Project.id)."
+      $ref: '../../../../control-plane/components/schemas/projects/Project.yaml#/Project/properties/id'
+    items:
+      description: "Recorded quota usage counters for this project; empty when a known project has no counters yet."
+      type: array
+      items:
+        $ref: 'QuotaUsageItem.yaml#/QuotaUsageItem'

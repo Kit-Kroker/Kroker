@@ -1,0 +1,7 @@
+summary: "No gateway token"
+value:
+  type: 'about:blank'
+  title: Unauthenticated
+  status: 401
+  detail: "A valid gatewayJwt bearer token is required to read quota usage."
+  code: unauthenticated

@@ -1,0 +1,12 @@
+# Temporal HTTP Codec Server compatible batch envelope (T066, FR-HYB-003, FR-HYB-004, F-T66-e Shape A):
+# Used for both request and 200 response of codec_decodePayloads and codec_encodePayloads.
+CodecPayloadBatch:
+  type: object
+  required: [payloads]
+  additionalProperties: false
+  properties:
+    payloads:
+      description: "Ordered list of Temporal protojson Payloads to decode or encode."
+      type: array
+      items:
+        $ref: 'CodecPayload.yaml#/CodecPayload'

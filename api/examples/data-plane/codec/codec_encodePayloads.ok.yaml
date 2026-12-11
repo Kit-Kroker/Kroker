@@ -1,0 +1,16 @@
+summary: "Encode a work-item title and chat message batch into customer-key ciphertext"
+description: >-
+  Encodes plaintext payloads with the customer-held key inside the customer network
+  (FR-HYB-004). `metadata.encoding` value `ZW5jcnlwdGVkL2tyb2tlci12MQ==` decodes to `encrypted/kroker-v1`
+  (marking class-B ciphertext) and `metadata.key_id` value `Y3VzdC1rbXMta2V5LTAx` decodes to
+  `cust-kms-key-01`.
+value:
+  payloads:
+    - metadata:
+        encoding: 'ZW5jcnlwdGVkL2tyb2tlci12MQ=='
+        key_id: 'Y3VzdC1rbXMta2V5LTAx'
+      data: 'a3Jva2VyLXYxOm5vbmNlMDE6Y2lwaGVydGV4dC13b3JrLWl0ZW0tdGl0bGUtMDAwMQ=='
+    - metadata:
+        encoding: 'ZW5jcnlwdGVkL2tyb2tlci12MQ=='
+        key_id: 'Y3VzdC1rbXMta2V5LTAx'
+      data: 'a3Jva2VyLXYxOm5vbmNlMDI6Y2lwaGVydGV4dC1jaGF0LW1lc3NhZ2UtMDAwMg=='

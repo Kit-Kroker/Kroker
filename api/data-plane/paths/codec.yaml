@@ -1,0 +1,119 @@
+# Data-plane hybrid codec endpoints (T066, FR-HYB-003, FR-HYB-004, AS-HYB-04):
+# Temporal Remote Data Converter compatible {payloads: [{metadata, data}]} batch shape
+# (Shape A, F-T66-e; protojson map<string, bytes> format: byte, F-T66-i Option A).
+# OperationIds carry F-T66-g RULED INVENTORY CORRECTION: codec_decodePayloads,
+# codec_encodePayloads (satisfying kroker/operation-id-shape).
+/codec/decode:
+  post:
+    operationId: codec_decodePayloads
+    summary: Decode encrypted Temporal workflow payloads or class-B fields
+    tags:
+      - codec
+    x-kroker-permission: project.read
+    security:
+      - gatewayJwt: []
+    description: >-
+      Decode a batch of customer-key-encrypted payloads inside the customer network
+      (FR-HYB-003, FR-HYB-004, AS-HYB-04). Uses the Temporal HTTP Codec Server
+      `{payloads: [{metadata, data}]}` protojson wire shape (`map<string, bytes>` and
+      `bytes` as base64 strings). The `metadata.encoding` entry carries the class
+      signal: `encrypted/kroker-v1` (base64 `ZW5jcnlwdGVkL2tyb2tlci12MQ==`) marks
+      class-B or workflow ciphertext decoded to `json/plain` (base64
+      `anNvbi9wbGFpbg==`).
+    requestBody:
+      required: true
+      description: Batch of encoded payloads to decode (`CodecPayloadBatch`).
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/codec/CodecPayloadBatch.yaml#/CodecPayloadBatch'
+    responses:
+      '200':
+        description: >-
+          Decoded payload batch in the same order as the request (`CodecPayloadBatch`).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/codec/CodecPayloadBatch.yaml#/CodecPayloadBatch'
+            examples:
+              ok:
+                $ref: '../../examples/data-plane/codec/codec_decodePayloads.ok.yaml'
+      '401':
+        description: >-
+          Unauthenticated — no valid gateway token; the data plane accepts `gatewayJwt`
+          alone.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/codec/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/data-plane/codec/codec_decodePayloads.unauthenticated-401.yaml'
+      '422':
+        description: >-
+          Unprocessable — malformed `CodecPayloadBatch` or undecodable ciphertext
+          envelope.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/codec/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation-failed-422:
+                $ref: '../../examples/data-plane/codec/codec_decodePayloads.validation-failed-422.yaml'
+/codec/encode:
+  post:
+    operationId: codec_encodePayloads
+    summary: Encode plaintext Temporal workflow payloads or class-B fields
+    tags:
+      - codec
+    x-kroker-permission: project.read
+    security:
+      - gatewayJwt: []
+    description: >-
+      Encode a batch of plaintext payloads with the customer-held key inside the
+      customer network before storage in the control plane or workflow history
+      (FR-HYB-003, FR-HYB-004). Uses the Temporal HTTP Codec Server
+      `{payloads: [{metadata, data}]}` protojson wire shape (`map<string, bytes>` and
+      `bytes` as base64 strings). Plaintext `json/plain` (base64 `anNvbi9wbGFpbg==`)
+      payloads are returned encrypted with `metadata.encoding` set to
+      `encrypted/kroker-v1` (base64 `ZW5jcnlwdGVkL2tyb2tlci12MQ==`).
+    requestBody:
+      required: true
+      description: Batch of plaintext payloads to encode (`CodecPayloadBatch`).
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/codec/CodecPayloadBatch.yaml#/CodecPayloadBatch'
+    responses:
+      '200':
+        description: >-
+          Encoded ciphertext payload batch in the same order as the request
+          (`CodecPayloadBatch`).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/codec/CodecPayloadBatch.yaml#/CodecPayloadBatch'
+            examples:
+              ok:
+                $ref: '../../examples/data-plane/codec/codec_encodePayloads.ok.yaml'
+      '401':
+        description: >-
+          Unauthenticated — no valid gateway token; the data plane accepts `gatewayJwt`
+          alone.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/codec/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated-401:
+                $ref: '../../examples/data-plane/codec/codec_encodePayloads.unauthenticated-401.yaml'
+      '422':
+        description: >-
+          Unprocessable — malformed `CodecPayloadBatch` or invalid payload encoding.
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/codec/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+            examples:
+              validation-failed-422:
+                $ref: '../../examples/data-plane/codec/codec_encodePayloads.validation-failed-422.yaml'

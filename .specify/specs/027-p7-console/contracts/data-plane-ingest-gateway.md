@@ -44,8 +44,8 @@ minted by `identity_mintGatewayToken` (CR-05); every operation declares
 | lab_listFinalists | GET /lab/finalists | project.read | | FR-LAB-001/007 | CR-04 |
 | quotas_getUsage | GET /quotas/usage?project | project.read | | FR-GW-020 "Used today" | CR-14 |
 | secrets_setSecret | PUT /secrets/{name} (write-only value) | connection.manage | P | FR-CON-011, FR-PLT-040/041, AS-CON-04 | |
-| codec_decode | POST /codec/decode | project.read | | FR-HYB-003/004, AS-HYB-04 | |
-| codec_encode | POST /codec/encode | project.read | | FR-HYB-004 | |
+| codec_decodePayloads | POST /codec/decode | project.read | | FR-HYB-003/004, AS-HYB-04 | |
+| codec_encodePayloads | POST /codec/encode | project.read | | FR-HYB-004 | |
 
 Hidden scores and gaps are served to agent principals as `hidden` (the
 schema's explicit sentinel), never omitted silently (AS-LAB-01).

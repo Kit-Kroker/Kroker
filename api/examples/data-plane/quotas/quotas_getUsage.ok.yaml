@@ -1,0 +1,24 @@
+summary: "Session at 3/3 claims-open quota bar; fourth claim receives wait (AS-GW-05)"
+description: >-
+  Given the claims-open quota is 3, when an agent session tries a fourth claim, it
+  receives wait (not an error to retry) and the data-plane usage endpoint renders the
+  quota bar at 3/3 (used: 3, limit: 3) without mutating control-plane settings (CR-14,
+  FR-GW-020, AS-GW-05).
+x-kroker-scenario: AS-GW-05
+value:
+  project: 'prj_01k6alpha'
+  items:
+    - scope: session
+      scope_id: 'ses_01k6worker1'
+      counter: claims_open
+      window: '2026-12-11T00:00:00Z'
+      used: 3
+      limit: 3
+      resets_at: '2026-12-12T00:00:00Z'
+    - scope: project
+      scope_id: 'prj_01k6alpha'
+      counter: hidden_set_runs
+      window: '2026-12-11T00:00:00Z'
+      used: 1
+      limit: 3
+      resets_at: '2026-12-12T00:00:00Z'

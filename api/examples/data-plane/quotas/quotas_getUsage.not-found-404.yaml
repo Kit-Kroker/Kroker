@@ -1,0 +1,7 @@
+summary: "Unknown project id"
+value:
+  type: 'about:blank'
+  title: Not found
+  status: 404
+  detail: "No project exists with id prj_01k6unknown."
+  code: not_found

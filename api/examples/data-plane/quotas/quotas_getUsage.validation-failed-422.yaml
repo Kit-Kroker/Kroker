@@ -1,0 +1,7 @@
+summary: "Malformed project query parameter"
+value:
+  type: 'about:blank'
+  title: Validation failed
+  status: 422
+  detail: "The required query parameter project must start with prj_."
+  code: validation_failed

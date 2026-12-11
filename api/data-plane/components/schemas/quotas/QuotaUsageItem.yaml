@@ -1,0 +1,38 @@
+# One quota usage counter row (T066, CR-14, FR-GW-020, F-T66-d; mirrors agent.quota_counter in data.sql:114-125):
+# scope is a CLOSED 4-value enum grounded in quota_counter_one_scope CHECK (session, experiment, swarm, project).
+# Optional limit and resets_at are included when a control-plane setting exists so AS-GW-05's 3/3 bar renders
+# self-contained without mutating CR-14's boundary.
+QuotaUsageItem:
+  type: object
+  required: [scope, scope_id, counter, window, used]
+  additionalProperties: false
+  properties:
+    scope:
+      description: "The counting scope enforced by agent.quota_counter's CHECK (session, experiment, swarm, or project)."
+      type: string
+      enum: [session, experiment, swarm, project]
+      x-open-enum: false
+    scope_id:
+      description: "The identifier of the scoped entity (session id, experiment id, swarm id, or project id; data.sql class A)."
+      type: string
+      x-kroker-content-class: A
+    counter:
+      description: "The counter name tracked in agent.quota_counter (for example claims_open, brain_writes, hidden_set_runs; data.sql class A)."
+      type: string
+      x-kroker-content-class: A
+    window:
+      description: "The start instant of the counting window (RFC 3339 UTC; mirrors agent.quota_counter.window)."
+      type: string
+      format: date-time
+    used:
+      description: "Current usage count in this window (mirrors agent.quota_counter.value bigint NOT NULL DEFAULT 0)."
+      type: integer
+      minimum: 0
+    limit:
+      description: "Optional configured quota cap when a corresponding control-plane QuotaSetting exists (renders FR-GW-020's used/limit bar without mutating CR-14)."
+      type: integer
+      minimum: 0
+    resets_at:
+      description: "Optional instant when this windowed counter resets (RFC 3339 UTC), present when a windowed setting applies."
+      type: string
+      format: date-time

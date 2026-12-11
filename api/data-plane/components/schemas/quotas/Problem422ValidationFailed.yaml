@@ -1,0 +1,12 @@
+# The 422 of the quotas domain (quotas_getUsage): missing or malformed ?project query parameter.
+Problem422ValidationFailed:
+  allOf:
+    - $ref: '../../../../control-plane/components/schemas/core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 422
+        code:
+          type: string
+          const: validation_failed
