@@ -68,6 +68,13 @@
             examples:
               ok:
                 $ref: ../../examples/control-plane/connections/connections_createConnection.ok.yaml
+        links:
+          getConnection:
+            operationId: connections_getConnection
+            parameters: {connection_id: '$response.body#/id'}
+          deleteConnection:
+            operationId: connections_deleteConnection
+            parameters: {connection_id: '$response.body#/id'}
       '401':
         description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
         content:
@@ -144,6 +151,19 @@
             examples:
               ok:
                 $ref: ../../examples/control-plane/connections/connections_getConnection.ok.yaml
+        links:
+          updateConnection:
+            operationId: connections_updateConnection
+            parameters: {connection_id: '$response.body#/id', If-Match: '$response.body#/etag'}
+          deleteConnection:
+            operationId: connections_deleteConnection
+            parameters: {connection_id: '$response.body#/id'}
+          getBindings:
+            operationId: connections_getBindings
+            parameters: {project_id: '$response.body#/projects/0/id'}
+          getAgentAccess:
+            operationId: connections_getAgentAccess
+            parameters: {project_id: '$response.body#/projects/0/id'}
       '401':
         description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
         content:
@@ -343,6 +363,10 @@
             examples:
               ok:
                 $ref: ../../examples/control-plane/connections/connections_getBindings.ok.yaml
+        links:
+          updateBindings:
+            operationId: connections_updateBindings
+            parameters: {project_id: '$request.path.project_id', If-Match: '$response.body#/etag'}
       '401':
         description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
         content:
@@ -488,6 +512,10 @@
             examples:
               ok:
                 $ref: ../../examples/control-plane/connections/connections_getAgentAccess.ok.yaml
+        links:
+          updateAgentAccess:
+            operationId: connections_updateAgentAccess
+            parameters: {project_id: '$request.path.project_id', If-Match: '$response.body#/etag'}
       '401':
         description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
         content:

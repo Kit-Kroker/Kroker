@@ -28,8 +28,9 @@ import pytest
 import requests
 import schemathesis
 import yaml
-from hypothesis import settings
+from hypothesis import HealthCheck, settings
 from schemathesis.config import ChecksConfig
+from schemathesis.generation import GenerationMode
 from schemathesis.generation.stateful import run_state_machine_as_test
 
 from scripts.contracts.bundle import BundleError, bundle, root_for
@@ -146,6 +147,12 @@ def _load(target: str, directory: Path):
     config = schemathesis.Config()
     config.projects.default.update(base_url=_base_url(target, document, examples))
     config.projects.default.checks = ChecksConfig.from_dict(ONLY_TWO_CHECKS)
+    if not _given_base_url():
+        # The examples stub validates no request input, so negative mutations do not exercise
+        # input validation while adding runtime and triggering Schemathesis 4.34.2's
+        # filter_too_much rejections at mutations.py:476/506. Live KROKER_CONTRACT_BASE_URL
+        # runs keep full POSITIVE + NEGATIVE generation.
+        config.projects.default.generation.modes = [GenerationMode.POSITIVE]
     return schemathesis.openapi.from_path(path, config=config)
 
 
@@ -201,6 +208,16 @@ def test_stateful(target: str, request: pytest.FixtureRequest) -> None:
         def get_call_kwargs(self, case) -> dict:
             return {"session": SESSION}
 
+    # On live KROKER_CONTRACT_BASE_URL runs (which keep POSITIVE + NEGATIVE), Schemathesis
+    # 4.34.2's negative mutator (mutations.py:476/506) can trip HealthCheck.filter_too_much
+    # when its random swarm mask finds no applicable operator; Schemathesis's own fuzz
+    # executor (engine/fuzz/_executor.py:158) suppresses the same health check.
+    suppress = (HealthCheck.filter_too_much,) if _given_base_url() else ()
     run_state_machine_as_test(
-        WithSession, settings=settings(max_examples=STATEFUL_EXAMPLES, deadline=None)
+        WithSession,
+        settings=settings(
+            max_examples=STATEFUL_EXAMPLES,
+            deadline=None,
+            suppress_health_check=suppress,
+        ),
     )

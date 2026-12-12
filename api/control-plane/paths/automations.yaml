@@ -67,6 +67,29 @@
             examples:
               ok:
                 $ref: ../../examples/control-plane/automations/automations_createAutomation.ok.yaml
+        links:
+          getAutomation:
+            operationId: automations_getAutomation
+            parameters:
+              automation_id: '$response.body#/id'
+          updateAutomation:
+            operationId: automations_updateAutomation
+            parameters:
+              automation_id: '$response.body#/id'
+              If-Match: '$response.body#/etag'
+          setEnabled:
+            operationId: automations_setEnabled
+            parameters:
+              automation_id: '$response.body#/id'
+              If-Match: '$response.body#/etag'
+          goLive:
+            operationId: automations_goLive
+            parameters:
+              automation_id: '$response.body#/id'
+          deleteAutomation:
+            operationId: automations_deleteAutomation
+            parameters:
+              automation_id: '$response.body#/id'
       '401':
         description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
         content:
@@ -167,6 +190,33 @@
             examples:
               ok:
                 $ref: ../../examples/control-plane/automations/automations_getAutomation.ok.yaml
+        links:
+          updateAutomation:
+            operationId: automations_updateAutomation
+            parameters:
+              automation_id: '$response.body#/id'
+              If-Match: '$response.body#/etag'
+          setEnabled:
+            operationId: automations_setEnabled
+            parameters:
+              automation_id: '$response.body#/id'
+              If-Match: '$response.body#/etag'
+          goLive:
+            operationId: automations_goLive
+            parameters:
+              automation_id: '$response.body#/id'
+          listAutomationRuns:
+            operationId: automations_listAutomationRuns
+            parameters:
+              automation_id: '$response.body#/id'
+          runNow:
+            operationId: automations_runNow
+            parameters:
+              automation_id: '$response.body#/id'
+          deleteAutomation:
+            operationId: automations_deleteAutomation
+            parameters:
+              automation_id: '$response.body#/id'
       '401':
         description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
         content:
@@ -441,6 +491,19 @@
             examples:
               ok:
                 $ref: ../../examples/control-plane/automations/automations_goLive.ok.yaml
+        links:
+          getAutomation:
+            operationId: automations_getAutomation
+            parameters:
+              automation_id: '$response.body#/id'
+          runNow:
+            operationId: automations_runNow
+            parameters:
+              automation_id: '$response.body#/id'
+          listAutomationRuns:
+            operationId: automations_listAutomationRuns
+            parameters:
+              automation_id: '$response.body#/id'
       '401':
         description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
         content:
@@ -572,6 +635,11 @@
             examples:
               ok:
                 $ref: ../../examples/control-plane/automations/automations_runNow.ok.yaml
+        links:
+          getRun:
+            operationId: work_getRun
+            parameters:
+              run_id: '$response.body#/id'
       '401':
         description: "Unauthenticated - no valid session cookie or token (FR-ID-004)."
         content:

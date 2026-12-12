@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts.contracts.codegen_common import CodegenError
+from scripts.contracts.codegen_msw import _only_bodyless_204
 from scripts.contracts.codegen_ts import server_url
 from scripts.contracts.validate_examples import (
     ExampleError,
@@ -194,7 +195,11 @@ def build_table(document: Mapping[str, Any], examples: Path) -> StubTable:
         if not entries:
             raise StubError(f"operation {operation.operation_id} has no example")
         if "ok" not in names:
-            raise StubError(f"operation {operation.operation_id} has no ok example")
+            if not _only_bodyless_204(operation):
+                raise StubError(f"operation {operation.operation_id} has no ok example")
+            # Parity with `codegen_msw.py`: a bodyless 204 success needs no `.ok.yaml` file,
+            # so its `ok` entry is synthesized from the contract itself.
+            entries = [*entries, _Entry("ok", 204, None, {})]
         answers = tuple(
             Answer(
                 entry.case,

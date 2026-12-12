@@ -88,6 +88,29 @@
             examples:
               ok:
                 $ref: '../../examples/control-plane/chat/chat_createThread.ok.yaml'
+        links:
+          getThread:
+            operationId: chat_getThread
+            parameters:
+              thread_id: '$response.body#/thread/id'
+          listMessages:
+            operationId: chat_listMessages
+            parameters:
+              thread_id: '$response.body#/thread/id'
+          postMessage:
+            operationId: chat_postMessage
+            parameters:
+              thread_id: '$response.body#/thread/id'
+          confirmCard:
+            operationId: chat_confirmCard
+            parameters:
+              thread_id: '$response.body#/thread/id'
+              card_id: '$response.body#/card/id'
+          cancelCard:
+            operationId: chat_cancelCard
+            parameters:
+              thread_id: '$response.body#/thread/id'
+              card_id: '$response.body#/card/id'
       '401':
         description: Unauthenticated - no valid session cookie or token.
         content:
@@ -167,6 +190,16 @@
             examples:
               ok:
                 $ref: '../../examples/control-plane/chat/chat_getThread.ok.yaml'
+        links:
+          updateThread:
+            operationId: chat_updateThread
+            parameters:
+              thread_id: '$response.body#/id'
+              If-Match: '$response.header.ETag'
+          postMessage:
+            operationId: chat_postMessage
+            parameters:
+              thread_id: '$response.body#/id'
       '401':
         description: Unauthenticated - no valid session cookie or token.
         content:
@@ -378,6 +411,21 @@
             examples:
               ok:
                 $ref: '../../examples/control-plane/chat/chat_postMessage.ok.yaml'
+        links:
+          listMessages:
+            operationId: chat_listMessages
+            parameters:
+              thread_id: '$response.body#/thread_id'
+          confirmCard:
+            operationId: chat_confirmCard
+            parameters:
+              thread_id: '$response.body#/thread_id'
+              card_id: '$response.body#/card/id'
+          cancelCard:
+            operationId: chat_cancelCard
+            parameters:
+              thread_id: '$response.body#/thread_id'
+              card_id: '$response.body#/card/id'
       '401':
         description: Unauthenticated - no valid session cookie or token.
         content:
@@ -466,6 +514,15 @@
             examples:
               ok:
                 $ref: '../../examples/control-plane/chat/chat_confirmCard.ok.yaml'
+        links:
+          getThread:
+            operationId: chat_getThread
+            parameters:
+              thread_id: '$response.body#/card/thread_id'
+          getRun:
+            operationId: work_getRun
+            parameters:
+              run_id: '$response.body#/run/id'
       '401':
         description: Unauthenticated - no valid session cookie or token.
         content:

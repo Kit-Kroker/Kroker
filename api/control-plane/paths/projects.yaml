@@ -223,6 +223,23 @@
             examples:
               created:
                 $ref: '../../examples/control-plane/projects/projects_createProject.ok.yaml'
+        links:
+          getProject:
+            operationId: projects_getProject
+            parameters:
+              project_id: '$response.body#/id'
+          listMembers:
+            operationId: projects_listMembers
+            parameters:
+              project_id: '$response.body#/id'
+          inviteMember:
+            operationId: projects_inviteMember
+            parameters:
+              project_id: '$response.body#/id'
+          getBindings:
+            operationId: connections_getBindings
+            parameters:
+              project_id: '$response.body#/id'
       '401':
         description: Unauthenticated - no valid session cookie or token (FR-ID-004).
         content:
@@ -294,6 +311,20 @@
             examples:
               project:
                 $ref: '../../examples/control-plane/projects/projects_getProject.ok.yaml'
+        links:
+          updateProject:
+            operationId: projects_updateProject
+            parameters:
+              project_id: '$response.body#/id'
+              If-Match: '$response.header.ETag'
+          listMembers:
+            operationId: projects_listMembers
+            parameters:
+              project_id: '$response.body#/id'
+          inviteMember:
+            operationId: projects_inviteMember
+            parameters:
+              project_id: '$response.body#/id'
       '401':
         description: Unauthenticated - no valid session cookie or token (FR-ID-004).
         content:
@@ -444,6 +475,17 @@
             examples:
               page:
                 $ref: '../../examples/control-plane/projects/projects_listMembers.ok.yaml'
+        links:
+          changeMemberRole:
+            operationId: projects_changeMemberRole
+            parameters:
+              project_id: '$request.path.project_id'
+              member_id: '$response.body#/items/0/id'
+          removeMember:
+            operationId: projects_removeMember
+            parameters:
+              project_id: '$request.path.project_id'
+              member_id: '$response.body#/items/0/id'
       '401':
         description: Unauthenticated - no valid session cookie or token (FR-ID-004).
         content:
@@ -502,6 +544,11 @@
             examples:
               invited:
                 $ref: '../../examples/control-plane/projects/projects_inviteMember.ok.yaml'
+        links:
+          listMembers:
+            operationId: projects_listMembers
+            parameters:
+              project_id: '$response.body#/project_id'
       '401':
         description: Unauthenticated - no valid session cookie or token (FR-ID-004).
         content:
@@ -599,6 +646,12 @@
             examples:
               updated:
                 $ref: '../../examples/control-plane/projects/projects_changeMemberRole.ok.yaml'
+        links:
+          removeMember:
+            operationId: projects_removeMember
+            parameters:
+              project_id: '$request.path.project_id'
+              member_id: '$response.body#/id'
       '401':
         description: Unauthenticated - no valid session cookie or token (FR-ID-004).
         content:

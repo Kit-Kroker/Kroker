@@ -1,0 +1,72 @@
+# Pipeline draft -> measure -> publish stateful chain links (T073, F-T73-a/d/f).
+# Externalized here because api/control-plane/paths/factory.yaml is baselined at 1275 lines.
+CreatePipelineToGetPipeline:
+  operationId: factory_getPipeline
+  parameters:
+    pipeline_id: '$response.body#/id'
+CreatePipelineToGetPipelineDraft:
+  operationId: factory_getPipelineDraft
+  parameters:
+    pipeline_id: '$response.body#/id'
+GetPipelineToGetPipelineDraft:
+  operationId: factory_getPipelineDraft
+  parameters:
+    pipeline_id: '$response.body#/id'
+GetPipelineToListPipelineVersions:
+  operationId: factory_listPipelineVersions
+  parameters:
+    pipeline_id: '$response.body#/id'
+GetPipelineDraftToUpdatePipelineDraft:
+  operationId: factory_updatePipelineDraft
+  parameters:
+    pipeline_id: '$request.path.pipeline_id'
+    If-Match: '$response.body#/etag'
+GetPipelineDraftToMeasurePipelineDraft:
+  operationId: factory_measurePipelineDraft
+  parameters:
+    pipeline_id: '$request.path.pipeline_id'
+GetPipelineDraftToDiscardPipelineDraft:
+  operationId: factory_discardPipelineDraft
+  parameters:
+    pipeline_id: '$request.path.pipeline_id'
+    If-Match: '$response.body#/etag'
+UpdatePipelineDraftToMeasurePipelineDraft:
+  operationId: factory_measurePipelineDraft
+  parameters:
+    pipeline_id: '$request.path.pipeline_id'
+UpdatePipelineDraftToDiscardPipelineDraft:
+  operationId: factory_discardPipelineDraft
+  parameters:
+    pipeline_id: '$request.path.pipeline_id'
+    If-Match: '$response.body#/etag'
+MeasurePipelineDraftToGetMeasurement:
+  operationId: factory_getMeasurement
+  parameters:
+    run_id: '$response.body#/id'
+MeasurePipelineDraftToPublishPipeline:
+  operationId: factory_publishPipeline
+  parameters:
+    pipeline_id: '$response.body#/pipeline'
+  requestBody:
+    measurement_id: '$response.body#/id'
+GetMeasurementToPublishPipeline:
+  operationId: factory_publishPipeline
+  parameters:
+    pipeline_id: '$response.body#/pipeline'
+  requestBody:
+    measurement_id: '$response.body#/id'
+PublishPipelineToGetPipelineVersion:
+  operationId: factory_getPipelineVersion
+  parameters:
+    pipeline_id: '$response.body#/pipeline/id'
+    version_id: '$response.body#/id'
+PublishPipelineToListPipelineVersions:
+  operationId: factory_listPipelineVersions
+  parameters:
+    pipeline_id: '$response.body#/pipeline/id'
+PublishPipelineToSetPipelineLive:
+  operationId: factory_setPipelineLive
+  parameters:
+    pipeline_id: '$response.body#/pipeline/id'
+  requestBody:
+    version: '$response.body#/id'

@@ -5,9 +5,7 @@
     summary: List the pipeline definitions
     tags: [factory]
     x-kroker-permission: project.read
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: scope
         in: query
@@ -53,9 +51,7 @@
     summary: Create a pipeline definition; it opens as a draft
     tags: [factory]
     x-kroker-permission: pipeline.edit
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: Idempotency-Key
         in: header
@@ -80,6 +76,11 @@
             examples:
               ok:
                 $ref: '../../examples/control-plane/factory/factory_createPipeline.ok.yaml'
+        links:
+          getPipeline:
+            $ref: '../components/links/factory.yaml#/CreatePipelineToGetPipeline'
+          getPipelineDraft:
+            $ref: '../components/links/factory.yaml#/CreatePipelineToGetPipelineDraft'
       '401':
         description: Unauthenticated - no valid session cookie or token (FR-ID-004).
         content:
@@ -122,9 +123,7 @@
     summary: Get a pipeline definition in its simple view
     tags: [factory]
     x-kroker-permission: project.read
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: pipeline_id
         in: path
@@ -148,6 +147,11 @@
             examples:
               ok:
                 $ref: '../../examples/control-plane/factory/factory_getPipeline.ok.yaml'
+        links:
+          getPipelineDraft:
+            $ref: '../components/links/factory.yaml#/GetPipelineToGetPipelineDraft'
+          listPipelineVersions:
+            $ref: '../components/links/factory.yaml#/GetPipelineToListPipelineVersions'
       '401':
         description: Unauthenticated - no valid session cookie or token (FR-ID-004).
         content:
@@ -172,9 +176,7 @@
     summary: "Get a pipeline's draft"
     tags: [factory]
     x-kroker-permission: project.read
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: pipeline_id
         in: path
@@ -200,6 +202,13 @@
                 $ref: '../../examples/control-plane/factory/factory_getPipelineDraft.ok.yaml'
               three-changes:
                 $ref: '../../examples/control-plane/factory/factory_getPipelineDraft.three-changes.yaml'
+        links:
+          updatePipelineDraft:
+            $ref: '../components/links/factory.yaml#/GetPipelineDraftToUpdatePipelineDraft'
+          measurePipelineDraft:
+            $ref: '../components/links/factory.yaml#/GetPipelineDraftToMeasurePipelineDraft'
+          discardPipelineDraft:
+            $ref: '../components/links/factory.yaml#/GetPipelineDraftToDiscardPipelineDraft'
       '401':
         description: Unauthenticated - no valid session cookie or token (FR-ID-004).
         content:
@@ -224,9 +233,7 @@
     tags: [factory]
     x-kroker-permission: pipeline.edit
     x-kroker-editable: true
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: pipeline_id
         in: path
@@ -263,6 +270,11 @@
             examples:
               ok:
                 $ref: '../../examples/control-plane/factory/factory_updatePipelineDraft.ok.yaml'
+        links:
+          measurePipelineDraft:
+            $ref: '../components/links/factory.yaml#/UpdatePipelineDraftToMeasurePipelineDraft'
+          discardPipelineDraft:
+            $ref: '../components/links/factory.yaml#/UpdatePipelineDraftToDiscardPipelineDraft'
       '401':
         description: Unauthenticated - no valid session cookie or token (FR-ID-004).
         content:
@@ -313,9 +325,7 @@
     summary: "Discard a pipeline's draft"
     tags: [factory]
     x-kroker-permission: pipeline.edit
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: pipeline_id
         in: path
@@ -388,9 +398,7 @@
     summary: "Measure a pipeline's draft against the live version"
     tags: [factory]
     x-kroker-permission: pipeline.measure
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: pipeline_id
         in: path
@@ -415,6 +423,11 @@
             examples:
               ok:
                 $ref: '../../examples/control-plane/factory/factory_measurePipelineDraft.ok.yaml'
+        links:
+          getMeasurement:
+            $ref: '../components/links/factory.yaml#/MeasurePipelineDraftToGetMeasurement'
+          publishPipeline:
+            $ref: '../components/links/factory.yaml#/MeasurePipelineDraftToPublishPipeline'
       '401':
         description: Unauthenticated - no valid session cookie or token (FR-ID-004).
         content:
@@ -457,9 +470,7 @@
     summary: Get a measurement by its run id
     tags: [factory]
     x-kroker-permission: project.read
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: run_id
         in: path
@@ -477,6 +488,9 @@
             examples:
               ok:
                 $ref: '../../examples/control-plane/factory/factory_getMeasurement.ok.yaml'
+        links:
+          publishPipeline:
+            $ref: '../components/links/factory.yaml#/GetMeasurementToPublishPipeline'
       '401':
         description: Unauthenticated - no valid session cookie or token (FR-ID-004).
         content:
@@ -502,9 +516,7 @@
     tags: [factory]
     x-kroker-permission: pipeline.publish
     x-kroker-principal: person
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: pipeline_id
         in: path
@@ -535,6 +547,13 @@
             examples:
               ok:
                 $ref: '../../examples/control-plane/factory/factory_publishPipeline.ok.yaml'
+        links:
+          getPipelineVersion:
+            $ref: '../components/links/factory.yaml#/PublishPipelineToGetPipelineVersion'
+          listPipelineVersions:
+            $ref: '../components/links/factory.yaml#/PublishPipelineToListPipelineVersions'
+          setPipelineLive:
+            $ref: '../components/links/factory.yaml#/PublishPipelineToSetPipelineLive'
       '401':
         description: Unauthenticated - no valid session cookie or token (FR-ID-004).
         content:
@@ -592,9 +611,7 @@
     summary: "List a pipeline's versions"
     tags: [factory]
     x-kroker-permission: project.read
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: pipeline_id
         in: path
@@ -650,9 +667,7 @@
     summary: Get a pipeline version
     tags: [factory]
     x-kroker-permission: project.read
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: pipeline_id
         in: path
@@ -702,9 +717,7 @@
     x-kroker-permission: pipeline.publish
     x-kroker-editable: true
     x-kroker-principal: person
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: pipeline_id
         in: path
@@ -793,9 +806,7 @@
     tags: [factory]
     x-kroker-permission: project.read
     x-kroker-parity: /graphs/catalog
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     responses:
       '200':
         description: "The catalog - the step descriptors grouped by canonical stage, the unshipped under the Planned section."
@@ -822,9 +833,7 @@
     tags: [factory]
     x-kroker-permission: project.read
     x-kroker-parity: /graphs/shipped
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     responses:
       '200':
         description: "The shipped graphs - the wire's three members, the dashboard's own projection."
@@ -852,9 +861,7 @@
     x-kroker-permission: project.read
     description: "Parse the graph's text into a document; nothing is saved."
     x-kroker-parity: /graphs/parse
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     requestBody:
       required: true
       content:
@@ -889,9 +896,7 @@
     x-kroker-permission: project.read
     description: "Serialize the graph document back to its text."
     x-kroker-parity: /graphs/serialize
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     requestBody:
       required: true
       content:
@@ -925,9 +930,7 @@
     x-kroker-permission: project.read
     description: "Validate the graph document against the editor's checks; nothing is saved."
     x-kroker-parity: /graphs/validate
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     requestBody:
       required: true
       content:
@@ -961,9 +964,7 @@
     x-kroker-permission: pipeline.edit
     description: "Save a version of the graph, addressed by its content (FR-FAC-020); a connection whose payload names differ is refused with the reason in detail."
     x-kroker-parity: /graphs
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: Idempotency-Key
         in: header
@@ -1031,9 +1032,7 @@
     tags: [factory]
     x-kroker-permission: project.read
     x-kroker-parity: /graphs/{sha}
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: sha
         in: path
@@ -1076,9 +1075,7 @@
     tags: [factory]
     x-kroker-permission: project.read
     x-kroker-parity: /compare
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     responses:
       '200':
         description: "The compare view - arms over the graphs, the SC composite and the rework heatmap."
@@ -1105,9 +1102,7 @@
     tags: [factory]
     x-kroker-permission: project.read
     x-kroker-parity: /interfaces
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     responses:
       '200':
         description: "The interfaces view - the secondary view, superseded by Harnesses."
@@ -1134,9 +1129,7 @@
     tags: [factory]
     x-kroker-permission: pipeline.measure
     description: "Authorised and audited as the calling person; the run executes as the Kroker principal (FR-CLI-001, FR-CLI-003)."
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: Idempotency-Key
         in: header
@@ -1204,9 +1197,7 @@
     tags: [factory]
     x-kroker-permission: pipeline.measure
     description: "Authorised and audited as the calling person; the run executes as the Kroker principal (FR-CLI-001, FR-CLI-003). Scoring records the score on the run the start answered."
-    security:
-      - sessionCookie: []
-      - patBearer: []
+    security: [{sessionCookie: []}, {patBearer: []}]
     parameters:
       - name: Idempotency-Key
         in: header

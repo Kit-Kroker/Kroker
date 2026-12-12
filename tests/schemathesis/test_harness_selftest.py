@@ -48,7 +48,7 @@ def run_harness(*flags, env=None, drop=()) -> tuple[int, str]:
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=600,
     )
     return done.returncode, done.stdout + done.stderr
 
@@ -240,8 +240,8 @@ def test_s14_the_stateful_test_runs_and_asks_the_server_under_test():
 def test_s15_with_no_variable_set_the_run_passes_against_the_stubs():
     code, output = run_harness("-o", "addopts=")
     assert code == 0, output
-    assert "2 passed, 6 skipped" in output, output
-    assert "5 subtests passed" in output, output
+    assert "6 passed, 2 skipped" in output, output
+    assert "192 subtests passed" in output, output
 
 
 def test_s17_a_base_url_of_only_slashes_counts_as_unset():

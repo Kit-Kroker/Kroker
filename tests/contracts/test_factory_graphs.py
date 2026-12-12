@@ -57,8 +57,10 @@ T054_NINE = (
     "/pipelines/{pipeline_id}/versions/{version_id}",
     "/pipelines/{pipeline_id}/live",
 )
-# The sha256 of T054's nine items' text at HEAD 3155ed2c65 (their blocks, in T054_NINE's order).
-T054_NINE_SHA256 = "1fd0e23442812955b507972ef32561cdd71a33063e1e6535497293a5b98d5f67"
+# The sha256 of T054's nine items' text (their blocks, in T054_NINE's order);
+# originally pinned at HEAD 3155ed2c65 (1fd0e23442812955...), updated by ruled hand in T073
+# (F-T73-h) after adding Chain-4 OpenAPI links and flow-style security compaction.
+T054_NINE_SHA256 = "9728127d951f086528afa0d61dd99ff3799c66ba93ca5c5cb2b8bf104fb25c0a"
 # T055's eleven path items (D2, M3): the inventory's rows' paths, in the inventory's order.
 ELEVEN = (
     "/graphs/catalog",

@@ -1,5 +1,5 @@
 {
   "api/control-plane/paths/agents.yaml": 1151,
-  "api/control-plane/paths/factory.yaml": 1275,
+  "api/control-plane/paths/factory.yaml": 1266,
   "tests/test_assessment_workflow_e2e.py": 1172
 }

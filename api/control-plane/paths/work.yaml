@@ -154,6 +154,19 @@
                 $ref: '../../examples/control-plane/work/work_startRun.chat-ok.yaml'
               swarm-ok:
                 $ref: '../../examples/control-plane/work/work_startRun.swarm-ok.yaml'
+        links:
+          getRun:
+            operationId: work_getRun
+            parameters:
+              run_id: '$response.body#/id'
+          getRunGraph:
+            operationId: work_getRunGraph
+            parameters:
+              run_id: '$response.body#/id'
+          listRunDecisions:
+            operationId: work_listRunDecisions
+            parameters:
+              run_id: '$response.body#/id'
       '401':
         description: Unauthenticated - no valid session cookie or token.
         content:
@@ -292,6 +305,23 @@
                 $ref: '../../examples/control-plane/work/work_getRun.ok.yaml'
               swarm:
                 $ref: '../../examples/control-plane/work/work_getRun.swarm-200.yaml'
+        links:
+          getRunGraph:
+            operationId: work_getRunGraph
+            parameters:
+              run_id: '$response.body#/id'
+          listRunDecisions:
+            operationId: work_listRunDecisions
+            parameters:
+              run_id: '$response.body#/id'
+          steerRun:
+            operationId: work_steerRun
+            parameters:
+              run_id: '$response.body#/id'
+          cancelRun:
+            operationId: work_cancelRun
+            parameters:
+              run_id: '$response.body#/id'
       '401':
         description: Unauthenticated - no valid session cookie or token.
         content:
@@ -484,6 +514,15 @@
                 $ref: '../../examples/control-plane/work/work_steerRun.ok.yaml'
               queued:
                 $ref: '../../examples/control-plane/work/work_steerRun.queued-200.yaml'
+        links:
+          getRun:
+            operationId: work_getRun
+            parameters:
+              run_id: '$response.body#/run_id'
+          cancelRun:
+            operationId: work_cancelRun
+            parameters:
+              run_id: '$response.body#/run_id'
       '401':
         description: Unauthenticated - no valid session cookie or token.
         content:

@@ -253,6 +253,7 @@ paths:
           in: path
           required: true
           description: URL-encoded canonical secret reference name (`company/<name>` or `project/<prj>/<name>`).
+          example: company/anthropic-key
           schema: {type: string, pattern: '^(?:company/[a-z0-9][a-z0-9_-]*|project/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*)$'}
       responses:
         '200':
