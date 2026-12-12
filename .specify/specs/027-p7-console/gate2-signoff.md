@@ -37,4 +37,68 @@ All four T078 commands executed sequentially against a clean checkout of `8cd24c
 | `mcp` | All 5 sub-steps passed (`cargo-fmt`, `cargo-clippy`, `cargo-test` `30 passed`, `cargo-build-release`, `parity` `23 passed`) |
 | `core-without-ee` | `10848 passed`, `18 skipped`, `0 failed` (`pytest exited with status 0` without `ee/`) |
 
-*(Readiness checklist and track-owner / owner sign-off lines are added in T079; the post-sign-off handoff note and plan commitments are added in T080.)*
+## Gate-2 readiness
+
+All six items of `.specify/specs/027-p7-console/plan.md` §Gate-2 readiness, audited against `97603f645d` (T078 closing commit) and its recorded all-green whole-set verification run on `8cd24c865f`:
+
+1. [x] `python scripts/check_contracts.py` green; `python scripts/verify.py` green including the new gates.
+   - Verified in the T078 whole-set run on `8cd24c865f` (recorded above): `python scripts/check_contracts.py` exited `0` (`82.5s`, `11/11` steps, `0` codegen drift, `0` breaking changes) and `python scripts/verify.py` exited `0` (`3398.3s`, `11/11` gates: `all gates pass`).
+   - Freeze-review reverse parity check (`scripts/verify.py` vs `.github/workflows/ci.yml`): all `11/11` default-tier gates have a matching CI line (`test`: 7 gates, `ui`: 1, `contracts`: 1, `mcp`: 1, `core-without-ee`: 1).
+2. [x] Every inventory row exists as an operation or tool; every CR row above is closed; every old route mapped once (parity check).
+   - Inventory vs live contracts (`97603f645d`): exact 1-to-1 match across all `187/187` operations (`141` control-plane + `34` data-plane + `12` ingest; `0` missing, `0` extra) and all `18/18` agent-gateway tools (`0` missing, `0` extra), alongside the `8` engine-contract modules inventoried in `data-plane-ingest-gateway.md`.
+   - Contract review (`.specify/specs/027-p7-console/contract-review.md`): `25/25` rows (`CR-01`–`CR-25`) carry a non-empty `Outcome` (closed in T075).
+   - Route parity (`python -m scripts.contracts.parity`): exited `0` — `parity ok: 32 of today's routes, each carried exactly once`.
+3. [x] Codegen produces both sides with no diff; MSW coverage test green.
+   - `src/kroker_api/` (`54` generated Python DTO modules) and `interfaces/dashboard/frontend/src/api/generated/` (`7` generated TypeScript & MSW files, including `msw/handlers.ts` and `msw/coverage.test.ts`) produce `0` diff under `check_contracts.py` (`codegen` step).
+   - `vitest-dashboard` inside `verify.py` (`ui` gate) passed `54` test files / `1513` tests including `src/api/generated/msw/coverage.test.ts`.
+4. [x] DDL grant test green on Postgres; queue map covers every activity.
+   - `pytest -m docker tests/data_model -q` exited `0` (`37.4s`, `25 passed`, `0 failed`) against PostgreSQL, verifying `control.sql`, `data.sql`, and `roles.sql` grants.
+   - `docs/data-model/queues.md` maps all `100` registered `@activity.defn` names across `8` queue classes (plus `1` planned P7 activity row); all `46` queue-map contract tests (`tests/contracts/test_queue_map.py`: `17`, `tests/contracts/test_queue_map_chaos.py`: `29`) pass inside `pytest`.
+5. [x] `api/CHANGELOG.md` 1.0.0; every document at 1.0.0.
+   - `api/CHANGELOG.md` (`76` lines) carries the `1.0.0` Gate-2 Freeze entry.
+   - All three OpenAPI documents (`api/control-plane/openapi.yaml`, `api/data-plane/openapi.yaml`, `api/ingest/openapi.yaml`) declare `info.version: 1.0.0`.
+   - `api/agent-gateway/injection-rules.yaml` declares `version: 1.0.0`.
+   - *Factual note (frozen as-is in T076):* `api/agent-gateway/roles.yaml` carries schema integer `version: 1`, and the `18` tool YAML files under `api/agent-gateway/tools/*.yaml` carry no `version` field.
+6. [ ] Each track owner (BE, FE, QA) signs `gate2-signoff.md`: the set is enough to build their track alone.
+   - Pending human track-owner and owner signatures below.
+
+## Track-owner and owner sign-off
+
+Each signer records whether the frozen contract set is sufficient to build their track independently before Gate 2 closes:
+
+- **BE track owner** — enough to build my track alone: yes / no, with gaps | Signature / Date: `___` | Gaps: `___`
+- **FE track owner** — enough to build my track alone: yes / no, with gaps | Signature / Date: `___` | Gaps: `___`
+- **QA track owner** — enough to build my track alone: yes / no, with gaps | Signature / Date: `___` | Gaps: `___`
+- **Owner** *(Gate-2 freeze / `api-v1.0.0` tag approval)* — enough to build my track alone: yes / no, with gaps | Signature / Date: `___` | Gaps: `___`
+
+## Freeze-review carries, deviations, and task-text amendments
+
+Record-only summary of all Phase 3–8 carries addressed to T079 (audited at `97603f645d`; zero code, CI, or schema changes made in T079 so the all-green `8cd24c865f` whole-set record above remains intact).
+
+### PRE-PUSH DISPOSITION ITEMS (OPEN CI BLOCKERS — MUST BE RULED AT T080 BEFORE PUSH)
+
+1. **`F-T31-1` (CI `test` job lacks Node / `npm ci`) — OPEN PRE-PUSH BLOCKER:** `.github/workflows/ci.yml` (`test` job) does not run `actions/setup-node` or `npm ci`, while `uv run --no-sync pytest` runs `tests/contracts/*` tests that require `node_modules/`. **Disposition at T080 before push:** orchestrator/owner rules either a small pre-push CI-fix commit or an explicit owner waiver.
+2. **`F-T31-6` (`.nvmrc` pinned to Node `20` vs Node `22` / `>=22.22.2`) — OPEN PRE-PUSH BLOCKER:** `interfaces/dashboard/frontend/.nvmrc` still specifies `20` (consumed by the `ui` and `contracts` CI jobs), whereas `core-without-ee` pins Node `22`, `tests/contracts/test_parity.py` fails 2 line-count assertions under Node 20's Redocly deprecation banner (also noted at T077 `F-T77-4`), and the `eval` extra (`promptfoo 0.127.0`) requires `Node >= 22.22.2` (resolved locally in T078 via Node `v22.24.0`). **Disposition at T080 before push:** orchestrator/owner rules either a small pre-push CI-fix commit or an explicit owner waiver.
+
+### Open owner / orchestrator carries (non-blocking for Gate-2 sign-off)
+
+- **`T033` + `F-T67-b` (`Principal` schema alignment & drift-test candidate):** `src/sdlc/contracts/principals.py` notes a JSON-Schema drift test against `api/control-plane/components/schemas/core/core.yaml#/Principal` as a T079 candidate; T067 measured `0` dangling references and `8` structural/JSON-Schema differences (`#`, `$.additionalProperties`, `$.properties.agent_session`, `$.properties.display_name.pattern`, `$.properties.id.pattern`, `$.properties.kind.enum`, `$.properties.kind.pattern`, `$.properties.kind.x-open-enum`). Recorded for owner disposition (splitting `tests/contracts/test_signals.py` [893 lines] was explicitly dropped from T079 at T033 close-out).
+- **`F-T43-15` (`docs/data-model/README.md` hardcoded test-count wording):** `docs/data-model/README.md:58-76` states literal expected pass/deselected counts (`40 passed`, `34 passed`, `25 passed, 74 deselected`) in three prose sentences; accurate at `97603f645d`, recorded as a non-blocking wording carry for the owner.
+- **Phase 3 Ruling 6 (`npm audit` — not a gate):** `14` pre-Phase-2 lockfile audit findings remain an owner triage item (not a CI gate).
+- **`T077` (`F-T77-4` — `tests/contracts/test_parity.py` Node-20 line-count sensitivity):** Passes cleanly on Node `v22.24.0` (`58/58` tests green); linked to `F-T31-6` above.
+
+### Closed / verified Phase 3–8 carries, task-text amendments, and recorded deviations
+
+- **Phase 3 Ruling 1 (`F7` & `F-T31-2` — task-text amendment):** `.github/workflows/ci.yml` (`core-without-ee` job) installs with a bare `npm ci` at repository root across all workspaces; both guards (`tests/test_verify.py`, `tests/test_check_ui.py`) exempt exactly `npm ci`.
+- **Phase 3 Ruling 2 (`F-T31-3` — `contracts` CI job colour):** Was red from T031 until `scenarios`, `permissions`, and `codegen` landed behind `scripts/check_contracts.py`; measured **GREEN** at `97603f645d` (`11/11` steps, `rc=0`, `82.5s`, `0` drift, `0` breaking changes).
+- **Phase 3 Ruling 3 (`F-T31-4` — CI run lines):** Both CI run lines invoke `uv run --no-sync python` where the task text wrote `python`.
+- **Phase 3 Ruling 4 (`F-T31-5` — `PYTEST_ADDOPTS`):** `scripts/verify.py` sets no `PYTEST_ADDOPTS`; the caller controls it.
+- **Phase 3 Ruling 5 (reverse parity check):** Verified once at freeze review — all `11/11` gates in `scripts/verify.py` (`ruff`, `ruff-format`, `file-size`, `mypy`, `imports`, `pytest`, `pytest-temporal`, `ui`, `contracts`, `mcp`, `core-without-ee`) have a matching CI line in `.github/workflows/ci.yml` (`pytest-temporal` runs with `continue-on-error: true`); the automated parity test stays one-directional.
+- **Phase 3 Ruling 7 (wrapper test file ceiling watch):** `tests/contracts/test_check_contracts.py` is `976 / 1000` lines at `97603f645d` (sibling `tests/contracts/test_check_contracts_ascii.py` is `104` lines); split by concern before crossing `980` lines if edited further. `python scripts/check_file_size.py --full` exits `0`.
+- **Phase 3 Ruling 8 (ASCII help text):** Resolved without a task tick in `7f25bccc5fbc4b2e17ebfc578ce1cc3cea95fa04` (`7f25bccc5f`, 2026-11-27, `fix(contracts): make the wrapper's help text ASCII (rulings 7 and 8)`).
+- **`T032` (`F-T32-1` — `.importlinter` scope):** Live `sdlc-contracts-does-not-import-engine-runtime` omits `sdlc.activities` because that module does not yet exist in the tree (import-linter refuses any contract naming a missing sub-module; `tests/contracts/test_import_boundaries.py::test_h17` pins adding it when `sdlc.activities` is created).
+- **`T040` (`T040-COMMITTED-PROOF-OPEN` — process deviation on record):** Commit `f977fdc3f8c1f7eb148a4880eb3c36f4e733656f` (`f977fdc3f8`, 2026-11-28) was committed before its passing proof ran; the operative gap was closed by `proof-2` (`17/17` checks passing at `f977fdc3f8`), and the process deviation remains recorded here.
+- **`T044` & `B-1` (channel observation — `qa-happy` self-start):** On 2026-11-28 (~19:55), the `qa-happy` seat briefly entered `working` state without an implementer prompt (and recurred once in `B-1`); verified zero file or tree modifications before and after; ruled a channel fact requiring no corrective action.
+- **`T067` (record-run timeout lesson):** An executor-imposed 40-minute shell timeout terminated `gates-1` with `SIGTERM` (exit `143`) mid-run; closed cleanly on `gates-3` (`89/89` checks) and established the standing operational rule that full verification record runs are exempt from the 40-minute clock bound.
+
+*(Post-sign-off handoff note — `api-v1.0.0` tag, BE-4 follow-ups, and every row of `plan.md` §Commitments — is added in T080.)*
