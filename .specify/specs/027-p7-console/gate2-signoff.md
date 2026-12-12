@@ -75,10 +75,10 @@ Each signer records whether the frozen contract set is sufficient to build their
 
 Record-only summary of all Phase 3–8 carries addressed to T079 (audited at `97603f645d`; zero code, CI, or schema changes made in T079 so the all-green `8cd24c865f` whole-set record above remains intact).
 
-### PRE-PUSH DISPOSITION ITEMS (OPEN CI BLOCKERS — MUST BE RULED AT T080 BEFORE PUSH)
+### PRE-PUSH DISPOSITION ITEMS (RESOLVED AT T080 IN PRE-PUSH CI-FIX COMMIT `a6a02dc488`)
 
-1. **`F-T31-1` (CI `test` job lacks Node / `npm ci`) — OPEN PRE-PUSH BLOCKER:** `.github/workflows/ci.yml` (`test` job) does not run `actions/setup-node` or `npm ci`, while `uv run --no-sync pytest` runs `tests/contracts/*` tests that require `node_modules/`. **Disposition at T080 before push:** orchestrator/owner rules either a small pre-push CI-fix commit or an explicit owner waiver.
-2. **`F-T31-6` (`.nvmrc` pinned to Node `20` vs Node `22` / `>=22.22.2`) — OPEN PRE-PUSH BLOCKER:** `interfaces/dashboard/frontend/.nvmrc` still specifies `20` (consumed by the `ui` and `contracts` CI jobs), whereas `core-without-ee` pins Node `22`, `tests/contracts/test_parity.py` fails 2 line-count assertions under Node 20's Redocly deprecation banner (also noted at T077 `F-T77-4`), and the `eval` extra (`promptfoo 0.127.0`) requires `Node >= 22.22.2` (resolved locally in T078 via Node `v22.24.0`). **Disposition at T080 before push:** orchestrator/owner rules either a small pre-push CI-fix commit or an explicit owner waiver.
+1. **`F-T31-1` (CI `test` job lacks Node / `npm ci`) — RESOLVED IN `a6a02dc488`:** `.github/workflows/ci.yml` (`test` job) now runs `actions/setup-node@v7` (reading `interfaces/dashboard/frontend/.nvmrc`) and `npm ci` before `ruff`/`pytest` so `tests/contracts/*` in the default pytest tier have `node_modules/` on CI; all existing steps and sibling jobs are unchanged. *Caveat:* CI itself runs on GitHub's runners post-push — the owner observes the first run.
+2. **`F-T31-6` (`.nvmrc` pinned to Node `20` vs Node `22` / `>=22.22.2`) — RESOLVED IN `a6a02dc488`:** `interfaces/dashboard/frontend/.nvmrc` updated `20` -> `22` (consumed by `ui`, `contracts`, and `test` CI jobs), eliminating Node 20's Redocly deprecation banner (`tests/contracts/test_parity.py`, `F-T77-4`) and matching the `eval` extra's `promptfoo 0.127.0` requirement (`Node >= 22.22.2`, verified locally on `v22.24.0`). *Caveat:* CI itself runs on GitHub's runners post-push — the owner observes the first run.
 
 ### Open owner / orchestrator carries (non-blocking for Gate-2 sign-off)
 
@@ -101,4 +101,43 @@ Record-only summary of all Phase 3–8 carries addressed to T079 (audited at `97
 - **`T044` & `B-1` (channel observation — `qa-happy` self-start):** On 2026-11-28 (~19:55), the `qa-happy` seat briefly entered `working` state without an implementer prompt (and recurred once in `B-1`); verified zero file or tree modifications before and after; ruled a channel fact requiring no corrective action.
 - **`T067` (record-run timeout lesson):** An executor-imposed 40-minute shell timeout terminated `gates-1` with `SIGTERM` (exit `143`) mid-run; closed cleanly on `gates-3` (`89/89` checks) and established the standing operational rule that full verification record runs are exempt from the 40-minute clock bound.
 
-*(Post-sign-off handoff note — `api-v1.0.0` tag, BE-4 follow-ups, and every row of `plan.md` §Commitments — is added in T080.)*
+## Post-sign-off handoff note
+
+### 1. Tagging `api-v1.0.0` and post-freeze change control
+
+- **Sign-off before tag:** Track owners (BE, FE, QA) and the owner sign `gate2-signoff.md` above (closing Gate-2 readiness item 6). The `api-v1.0.0` git tag is **not** created before the owner signs (only `v0.0.1` exists at T080 close-out).
+- **Orchestrator tag action:** After the owner signs, the orchestrator creates and pushes the `api-v1.0.0` tag on the signed freeze commit.
+- **`oasdiff` switches to `breaking` mode:** Once `refs/tags/api-v1.0.0` exists, `scripts/contracts/oasdiff.py` (`mode()`) automatically switches from `report` mode to `breaking` mode and fails (`exit 1`) on any breaking OpenAPI change against `api-v1.0.0` across `control-plane`, `data-plane`, and `ingest`. CI's `contracts` job already checks out with `fetch-depth: 0` (`.github/workflows/ci.yml:129-131`) so the tag reaches CI runners.
+- **Change control after Gate 2:** Any post-freeze contract change requires a written change request per `docs/roadmap/p7-delivery.md` (reason, diff, sign-off from all three track owners, version bump, and `api/CHANGELOG.md` entry).
+- **Pre-push CI-fix record (`a6a02dc488`) & caveat:** Commit `a6a02dc488` (`fix(ci): add Node 22 and npm ci to test job and bump .nvmrc to 22 (F-T31-1, F-T31-6)`) resolved both open CI blockers before push (verified locally: YAML parse, `pytest tests/test_verify.py tests/test_check_ui.py` `30` passed, `python scripts/check_file_size.py --full` exited `0`). **Caveat:** CI itself runs on GitHub's runners post-push — the owner observes the first run.
+
+### 2. Phase-2 follow-ups recorded for BE-4 (and BE-2)
+
+The four server/engine enforcement follow-ups recorded in Phase 2 (`tasks.md:167`) to wire once the Phase-3 runtime packages exist:
+
+1. **Uncomment the control-plane import-linter contract (`BE-4`, `FR-PLT-005`):** In `.importlinter:58-69`, uncomment `[importlinter:contract:control-plane-does-not-import-content-modules]` (`kroker_server` forbidden from importing `sdlc.artifacts`, `sdlc.memory`, `sdlc.board`, `sdlc.harness`) and add `kroker_server` to `root_packages` when `kroker_server` exists. Also add `sdlc.activities` to `[importlinter:contract:sdlc-contracts-does-not-import-engine-runtime]` the day that package exists (pinned by `tests/contracts/test_import_boundaries.py::test_h17`, `F-T32-1`).
+2. **Test `ROLE_PERMISSIONS` = `api/permissions.yaml` (`BE-4`, `FR-ID-031`, `FR-PLT-005`, `R-11`):** Assert equality between the server's runtime `ROLE_PERMISSIONS` mapping and the frozen oracle `api/permissions.yaml` (`37` permissions, `3` pseudo-permissions, `7` roles).
+3. **Test `pools.py` = `docs/data-model/queues.md` (`BE-2` in `plan.md` §Commitments; grouped with the Phase-2 follow-ups in `tasks.md:167`; `FR-PLT-030`, constitution IV):** Assert equality between `pools.py` and the frozen queue map `docs/data-model/queues.md` (`100` registered `@activity.defn` names across `8` queue classes, plus `1` planned P7 activity row).
+4. **Wire `scripts/contracts/diff_emitted.py` to the server's emitted document (`BE-4`, `R-07`):** Run `python scripts/contracts/diff_emitted.py <emitted> <plane>` (`control-plane`, `data-plane`, `ingest`) against each server's emitted OpenAPI document in tests/CI. Carry two Phase-2 T024/T025 notes into BE-4: (a) the emitted document is compared as given against the bundled contract (bundle-form sensitivity); (b) private-CA environment variables are ignored where `trust_env = False` applies (open point E).
+
+### 3. Commitments handed to the track task files (`plan.md` §Commitments)
+
+Every row of `.specify/specs/027-p7-console/plan.md` §Commitments (`13` rows, verbatim) handed to the Phase-3 track task files:
+
+| Track | Commitment | Spec source |
+|---|---|---|
+| QA-3 | axe accessibility scan per screen (WCAG 2.2 AA, keyboard, focus) | NFR-P7-12 |
+| QA-3 | browser matrix (Chrome, Edge, Firefox on Windows and Linux; + Safari on macOS) | NFR-P7-13 |
+| QA-3 | steer one agent and the whole swarm | FR-SWM-018 |
+| QA-4 | secret canary through prompts, history, memory, Brain, logs | NFR-P7-05, FR-GW-005, FR-BRN-021 |
+| QA-4 | evaluator sandbox has no network | FR-LAB-005, FR-PLT-024 |
+| QA-5 | 7-day wait on a decision with a time-skipped engine | NFR-P7-01 |
+| QA-5 | timing run for list/detail p95 and start acknowledgement | NFR-P7-15 |
+| QA-5 | upgrade with a failed migration; old-queue drain; split-plane RLS and mTLS; long swarm | NFR-P7-10, FR-PLT-031, FR-HYB-002/006, FR-SWM-019 |
+| QA-6 | reconstruction of every artifact, decision, retry and cost item | NFR-P7-04 |
+| BE | CLI benchmark start audited with the person, run executed as the Kroker principal | FR-CLI-001/003 (spec-review ruling b) |
+| BE-2 | `pools.py` tested equal to `docs/data-model/queues.md` (until then the map is checked against `@activity.defn` names only) | FR-PLT-030, constitution IV |
+| BE-4 | `ROLE_PERMISSIONS` tested equal to `api/permissions.yaml`; control-plane import-linter contract enabled | FR-ID-031, FR-PLT-005 |
+| BE / FE | every `Test(BE)` and `Component(FE)` row of `traceability.md` | traceability.md |
+
+*(Reference count at freeze: `.specify/specs/027-p7-console/traceability.md` holds `26` `Test(BE)` rows and `32` `Component(FE)` rows.)*
