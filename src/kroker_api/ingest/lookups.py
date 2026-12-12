@@ -1,0 +1,255 @@
+# generated — do not edit
+# source: api/ingest/openapi.yaml — regenerate with `python -m scripts.contracts.codegen python`
+
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Annotated, Literal
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
+
+from ._internal import AccessGrant, QuotaSetting
+
+
+class AgentAccessLookup(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    project_id: Annotated[
+        str,
+        Field(description='Target project identifier.', pattern='^prj_[A-Za-z0-9_-]+$'),
+    ]
+    items: Annotated[
+        list[AccessGrant],
+        Field(description='Role-to-tool access grants defined for the project.'),
+    ]
+
+
+class Kind(StrEnum):
+    api_key = 'api_key'
+    coding_plan = 'coding_plan'
+    cloud_iam_role = 'cloud_iam_role'
+    company_gateway = 'company_gateway'
+
+
+class BoundProject(RootModel[str]):
+    root: Annotated[str, Field(pattern='^prj_[A-Za-z0-9_-]+$')]
+
+
+class SecretRefMetadata(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    ref: Annotated[
+        str,
+        Field(
+            description='Canonical secret reference name.',
+            pattern='^(?:company/[a-z0-9][a-z0-9_-]*|project/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*)$',
+        ),
+    ]
+    kind: Annotated[Kind, Field(description='Secret credential kind.')]
+    masked_credential: Annotated[
+        str | None,
+        Field(
+            description='Masked display hint (e.g. trailing four characters); never the secret value.'
+        ),
+    ] = None
+    set_by: Annotated[
+        str,
+        Field(
+            description='Person principal identifier who last wrote the secret.',
+            pattern='^usr_[A-Za-z0-9_-]+$',
+        ),
+    ]
+    set_at: Annotated[
+        AwareDatetime,
+        Field(description='RFC 3339 UTC timestamp when the secret was last written.'),
+    ]
+    bound_projects: Annotated[
+        list[BoundProject],
+        Field(description='Project identifiers bound to this secret reference.'),
+    ]
+
+
+class Mode(StrEnum):
+    shadow = 'shadow'
+    live = 'live'
+
+
+class RunAsLookup(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    automation_id: Annotated[
+        str, Field(description='Automation identifier.', pattern='^aut_[A-Za-z0-9_-]+$')
+    ]
+    project_id: Annotated[
+        str,
+        Field(description='Owning project identifier.', pattern='^prj_[A-Za-z0-9_-]+$'),
+    ]
+    run_as: Annotated[
+        str,
+        Field(
+            description='Effective principal under whose permissions the automation executes.',
+            pattern='^(?:usr_[A-Za-z0-9_-]+|kroker)$',
+        ),
+    ]
+    budget_owner: Annotated[
+        str,
+        Field(
+            description='Person identifier billed for automation runs.',
+            pattern='^usr_[A-Za-z0-9_-]+$',
+        ),
+    ]
+    mode: Annotated[Mode, Field(description='Automation execution mode.')]
+    enabled: Annotated[
+        bool, Field(description='Whether the automation is enabled to run.')
+    ]
+    automation_context: Annotated[
+        Literal[True],
+        Field(
+            description='Always true for automation runs so person-only actions are refused.'
+        ),
+    ]
+
+
+class Role(StrEnum):
+    researcher = 'researcher'
+    builder = 'builder'
+    reviewer = 'reviewer'
+    auditor = 'auditor'
+    coordinator = 'coordinator'
+
+
+class State(StrEnum):
+    live = 'live'
+    waiting_for_first_call = 'waiting_for_first_call'
+    ended = 'ended'
+    revoked = 'revoked'
+
+
+class Type(StrEnum):
+    person = 'person'
+    project = 'project'
+
+
+class OnBehalfOf(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    type: Type
+    id: Annotated[str, Field(pattern='^(?:usr|prj)_[A-Za-z0-9_-]+$')]
+
+
+class AgentSessionLookup(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: Annotated[
+        str,
+        Field(description='Agent session identifier.', pattern='^ses_[A-Za-z0-9_-]+$'),
+    ]
+    project_id: Annotated[
+        str,
+        Field(
+            description='Project the session is bound to.',
+            pattern='^prj_[A-Za-z0-9_-]+$',
+        ),
+    ]
+    role: Annotated[
+        Role, Field(description='Locked agent permission role for this session.')
+    ]
+    state: Annotated[
+        State, Field(description='Current lifecycle state of the session.')
+    ]
+    revoked_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description='RFC 3339 UTC timestamp when revoked; null while not revoked.'
+        ),
+    ]
+    model_family: Annotated[
+        str, Field(description='Declared model family for the session.')
+    ]
+    family_verified: Annotated[
+        bool,
+        Field(description='Whether the control plane verified the model family claim.'),
+    ]
+    on_behalf_of: Annotated[
+        OnBehalfOf, Field(description='Principal on whose behalf the session acts.')
+    ]
+    on_behalf_of_active: Annotated[
+        bool,
+        Field(
+            description='True while the on-behalf-of principal still holds active membership in project_id; false on revocation or lost membership.'
+        ),
+    ]
+    current_permissions: Annotated[
+        list[str],
+        Field(
+            description='Effective permission intersection for the next tool call; empty when revoked or membership lost.'
+        ),
+    ]
+    tools: Annotated[
+        list[str],
+        Field(
+            description='Effective allowed gateway tool names for the next call; empty when revoked or membership lost.'
+        ),
+    ]
+
+
+class BrainSpacePermissionItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: Annotated[
+        str,
+        Field(description='Brain space identifier.', pattern='^spc_[A-Za-z0-9_-]+$'),
+    ]
+    name: Annotated[str, Field(description='Brain space display name.')]
+    protected: Annotated[
+        bool,
+        Field(
+            description='Whether writes require approval / protected revert workflow.'
+        ),
+    ]
+    cap_mb: Annotated[
+        int | None,
+        Field(description='Storage cap in megabytes, or null when uncapped.', ge=1),
+    ]
+    role_permissions: Annotated[
+        dict[str, list[str]],
+        Field(
+            description='Mapping of role id to granted Brain permissions on this space.'
+        ),
+    ]
+
+
+class BrainSpacePermissionsLookup(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    project_id: Annotated[
+        str,
+        Field(description='Target project identifier.', pattern='^prj_[A-Za-z0-9_-]+$'),
+    ]
+    items: Annotated[
+        list[BrainSpacePermissionItem],
+        Field(description='Brain space settings and role permissions for the project.'),
+    ]
+
+
+class QuotaSettingsLookup(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    project_id: Annotated[
+        str,
+        Field(description='Target project identifier.', pattern='^prj_[A-Za-z0-9_-]+$'),
+    ]
+    items: Annotated[
+        list[QuotaSetting],
+        Field(
+            description='Control-plane quota settings for the project (no live usage counters).'
+        ),
+    ]

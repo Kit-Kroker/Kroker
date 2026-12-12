@@ -258,7 +258,7 @@ def coverage_source(
         base = f"{plane.upper().replace('-', '_')}_BASE_URL"
         lines.append(
             f"const {plane.replace('-', '_')} = create{name}Client({{ "
-            f"baseUrl: `http://kroker.test${{{base}}}`, fetch: liveFetch }})"
+            f"baseUrl: `https://kroker.test${{{base}}}`, fetch: liveFetch }})"
         )
     lines += ["", "const operations: Array<[string, () => Promise<Response>]> = ["]
     for plane in planes:

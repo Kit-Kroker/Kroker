@@ -3,8 +3,7 @@ import re
 import subprocess
 import sys
 import tomllib
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from pathlib import Path
 
 import pydantic
@@ -39,16 +38,7 @@ def refusal(call: Callable[[], object]) -> str:
     return str(caught.value)
 
 
-@contextmanager
-def imported(output: Path) -> Iterator[Callable[[str], object]]:
-    """Import the modules generated into `output`, then forget them again."""
-    sys.path.insert(0, str(output))
-    try:
-        yield importlib.import_module
-    finally:
-        sys.path.remove(str(output))
-        for name in [n for n in sys.modules if n == "kroker_api" or n.startswith("kroker_api.")]:
-            del sys.modules[name]
+from tests.contracts.test_codegen_t74 import isolate_kroker_api as imported
 
 
 @pytest.fixture(scope="module")
@@ -453,12 +443,20 @@ def test_c6_schema_domains_refuses_what_it_cannot_read_as_a_domain(tmp_path):
         return tmp_path / name
 
     base = "components/schemas"
-    first, second = f"{base}/work/Run.yaml", f"{base}/lab/Run.yaml"
-    tree = plane("twice", {first: "Run: {type: object}\n", second: "Run: {type: string}\n"})
-    twice = tmp_path / "twice"
-    assert refusal(lambda: codegen.schema_domains(tree)) == (
-        f"schema Run is defined in {twice / second} and in {twice / first}"
+    first, second, unique = (
+        f"{base}/work/Run.yaml",
+        f"{base}/lab/Run.yaml",
+        f"{base}/work/Only.yaml",
     )
+    tree = plane(
+        "twice",
+        {
+            first: "Run: {type: object}\n",
+            second: "Run: {type: string}\n",
+            unique: "Only: {type: object}\n",
+        },
+    )
+    assert codegen.schema_domains(tree) == {"Only": "work"}
     bad_dir = plane("digits", {f"{base}/9bad/Run.yaml": "Run: {type: object}\n"})
     assert refusal(lambda: codegen.schema_domains(bad_dir)) == "'9bad' cannot be a module name"
     for name, text, complaint in (

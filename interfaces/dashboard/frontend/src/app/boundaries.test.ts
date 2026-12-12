@@ -411,7 +411,7 @@ describe('import resolution (T003)', () => {
 
     const resolvesOnDisk = (native: string): boolean => {
       if (existsSync(native) && statSync(native).isFile()) return true
-      for (const suffix of ['.ts', '.tsx', '.vue', '.js']) {
+      for (const suffix of ['.ts', '.tsx', '.vue', '.js', '.d.ts']) {
         const p = `${native}${suffix}`
         if (existsSync(p) && statSync(p).isFile()) return true
       }

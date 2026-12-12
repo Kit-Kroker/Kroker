@@ -500,3 +500,35 @@ def test_c14_a_204_example_is_served_through_the_generated_client(tmp_path):
     run = vitest_msw(home)
     assert run.returncode == 0, run.stdout + run.stderr
     assert re.search(rf"^\s*Tests\s+{wanted} passed", run.stdout, re.M), run.stdout
+
+
+def test_c15_a_secure_cookie_redirect_example_is_served_over_https(tmp_path):
+    api, examples_dir = contract(
+        tmp_path,
+        {
+            "/login/callback": {
+                "get": {
+                    "operationId": "completeLogin",
+                    "responses": {"302": {"description": "redirect"}},
+                }
+            }
+        },
+    )
+    write(
+        examples_dir / "control-plane/login/completeLogin.ok.yaml",
+        (
+            "value: null\n"
+            "x-kroker-status: 302\n"
+            "x-kroker-headers:\n"
+            "  Location: /\n"
+            "  Set-Cookie: kroker_session=synthetic; Path=/; HttpOnly; Secure; SameSite=Lax\n"
+        ),
+    )
+    home = frontend(tmp_path / "dashboard")
+    generated = home / "src/api/generated"
+    codegen.generate_ts(generated, api)
+    msw().generate_msw(generated, api, examples_dir)
+    coverage = (generated / "msw" / "coverage.test.ts").read_text(encoding="utf-8")
+    assert "https://kroker.test" in coverage
+    run = vitest_msw(home)
+    assert run.returncode == 0, run.stdout + run.stderr

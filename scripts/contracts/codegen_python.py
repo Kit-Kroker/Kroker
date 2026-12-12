@@ -12,6 +12,7 @@ The CLI and the step wrappers live in :mod:`scripts.contracts.codegen`.
 
 from __future__ import annotations
 
+import copy
 import json
 import keyword
 import re
@@ -42,6 +43,9 @@ GENERATOR_FLAGS = (
     "builtin",
     "--use-annotated",
     "--no-allow-remote-refs",
+    "--keep-field-defaults-off-branch-roots",
+    "--type-mappings",
+    "email=string",
 )
 TOOL_FLAGS = (
     "--openapi-scopes",
@@ -81,11 +85,11 @@ def schema_domains(plane: Path) -> dict[str, str]:
     `components/schemas/core/*.yaml` hold the shared schemas and
     `components/schemas/<domain>/<Name>.yaml` one domain's schema each
     (api/CONVENTIONS.md), so a schema's directory is its domain. A schema
-    defined anywhere else has no entry here and is shared. A name defined
-    in two files is refused: there is one source of truth per schema.
+    defined anywhere else — or defined in more than one domain directory
+    (F-T74-a Option A) — has no entry here and is routed to `core`.
     """
     domains: dict[str, str] = {}
-    origins: dict[str, Path] = {}
+    duplicates: set[str] = set()
     for directory in _children(Path(plane) / "components" / "schemas"):
         if not directory.is_dir() or directory.name == CORE:
             continue
@@ -93,12 +97,188 @@ def schema_domains(plane: Path) -> dict[str, str]:
         for file in _children(directory):
             if file.suffix == ".yaml":
                 for name in _mapping(file):
-                    if name in origins:
-                        raise CodegenError(
-                            f"schema {name} is defined in {origins[name]} and in {file}"
-                        )
-                    domains[name], origins[name] = domain, file
+                    if name in domains or name in duplicates:
+                        domains.pop(name, None)
+                        duplicates.add(name)
+                    else:
+                        domains[name] = domain
     return domains
+
+
+def _resolve_local_ref(doc: Mapping[str, Any], ref: str) -> dict[str, Any] | None:
+    if not ref.startswith("#/"):
+        return None
+    cur: Any = doc
+    for part in ref[2:].split("/"):
+        part = part.replace("~1", "/").replace("~0", "~")
+        if isinstance(cur, Mapping) and part in cur:
+            cur = cur[part]
+        else:
+            return None
+    return cur if isinstance(cur, dict) else None
+
+
+def _const_of(doc: Mapping[str, Any], schema: Any) -> tuple[bool, Any]:
+    """If schema pins a single const (directly or via $ref), return (True, value)."""
+    if not isinstance(schema, Mapping):
+        return (False, None)
+    if "$ref" in schema and isinstance(schema["$ref"], str):
+        target = _resolve_local_ref(doc, schema["$ref"])
+        if target is not None:
+            return _const_of(doc, target)
+    if "const" in schema:
+        return (True, schema["const"])
+    return (False, None)
+
+
+def normalize_allof_for_mypy(document: Mapping[str, Any]) -> dict[str, Any]:
+    """Normalize two JSON-Schema allOf patterns where datamodel-code-generator
+    emits mypy-incompatible Python inheritance (F-T74-b Option M1):
+
+    1. ``allOf: [$ref: Base, {properties: ...}]`` where ``Base`` has a property
+       whose schema is a named enum ``$ref`` (e.g. ``Problem.code -> ProblemCode``)
+       and a sibling narrows that property with ``const`` or ``enum``: merge the
+       base object properties into a flat object schema.
+    2. ``allOf: [$ref: BaseWithOneOf, ...]`` where outer/sibling properties pin
+       a ``const`` that contradicts one or more ``oneOf`` branches of the base:
+       prune contradictory branches and merge the single surviving branch.
+    """
+    out: dict[str, Any] = copy.deepcopy(dict(document))
+    schemas = (out.get("components") or {}).get("schemas")
+    if not isinstance(schemas, dict):
+        return out
+
+    for sname, schema in list(schemas.items()):
+        if not isinstance(schema, dict) or "allOf" not in schema:
+            continue
+        allof = schema["allOf"]
+        if not isinstance(allof, list) or len(allof) < 2:
+            continue
+        refs = [i for i, item in enumerate(allof) if isinstance(item, dict) and "$ref" in item]
+        if len(refs) != 1:
+            continue
+        ref_idx = refs[0]
+        base = _resolve_local_ref(out, allof[ref_idx]["$ref"])
+        if not isinstance(base, dict):
+            continue
+
+        sib_props: dict[str, Any] = {}
+        sib_req: list[str] = []
+        for i, item in enumerate(allof):
+            if i == ref_idx or not isinstance(item, dict):
+                continue
+            sib_props.update(item.get("properties") or {})
+            sib_req.extend(item.get("required") or [])
+        outer_props = schema.get("properties") or {}
+        all_override_props = {**sib_props, **outer_props}
+        base_props = base.get("properties") or {}
+
+        # Case 2: base has oneOf branches pinning a const that contradicts outer/sibling const.
+        if isinstance(base.get("oneOf"), list) and all_override_props:
+            pinned = {
+                k: v
+                for k, prop in all_override_props.items()
+                for ok, v in [_const_of(out, prop)]
+                if ok
+            }
+            if pinned:
+                matching_branches = []
+                pruned_any = False
+                for branch in base["oneOf"]:
+                    if not isinstance(branch, dict):
+                        matching_branches.append(branch)
+                        continue
+                    bprops = branch.get("properties") or {}
+                    contradicts = False
+                    for pk, pv in pinned.items():
+                        if pk in bprops:
+                            bok, bv = _const_of(out, bprops[pk])
+                            if bok and bv != pv:
+                                contradicts = True
+                                break
+                    if contradicts:
+                        pruned_any = True
+                    else:
+                        matching_branches.append(branch)
+                if (
+                    pruned_any
+                    and len(matching_branches) == 1
+                    and isinstance(matching_branches[0], dict)
+                ):
+                    br = matching_branches[0]
+                    merged_props = copy.deepcopy(base_props)
+                    merged_props.update(copy.deepcopy(br.get("properties") or {}))
+                    merged_props.update(copy.deepcopy(all_override_props))
+                    merged_req = list(
+                        dict.fromkeys(
+                            [
+                                *(base.get("required") or []),
+                                *(br.get("required") or []),
+                                *sib_req,
+                                *(schema.get("required") or []),
+                            ]
+                        )
+                    )
+                    new_schema = {
+                        k: v
+                        for k, v in schema.items()
+                        if k not in ("allOf", "properties", "required")
+                    }
+                    new_schema["type"] = "object"
+                    if merged_req:
+                        new_schema["required"] = merged_req
+                    new_schema["properties"] = merged_props
+                    schemas[sname] = new_schema
+                    continue
+
+        # Case 1: base property is a $ref to an enum, overridden by const/enum in sibling.
+        has_enum_override = False
+        for pname, pschema in all_override_props.items():
+            if pname in base_props and isinstance(base_props[pname], dict):
+                bp = base_props[pname]
+                if "$ref" in bp:
+                    target = _resolve_local_ref(out, bp["$ref"])
+                    if (
+                        isinstance(target, dict)
+                        and "enum" in target
+                        and isinstance(pschema, dict)
+                        and ("const" in pschema or "enum" in pschema)
+                    ):
+                        has_enum_override = True
+                        break
+        if has_enum_override:
+            merged_props = copy.deepcopy(base_props)
+            for pname, pschema in all_override_props.items():
+                if (
+                    pname in merged_props
+                    and isinstance(merged_props[pname], dict)
+                    and isinstance(pschema, dict)
+                ):
+                    merged = copy.deepcopy(pschema)
+                    if "description" not in merged and "description" in merged_props[pname]:
+                        merged["description"] = merged_props[pname]["description"]
+                    merged_props[pname] = merged
+                else:
+                    merged_props[pname] = copy.deepcopy(pschema)
+            merged_req = list(
+                dict.fromkeys(
+                    [
+                        *(base.get("required") or []),
+                        *sib_req,
+                        *(schema.get("required") or []),
+                    ]
+                )
+            )
+            new_schema = {
+                k: v for k, v in schema.items() if k not in ("allOf", "properties", "required")
+            }
+            new_schema["type"] = "object"
+            if merged_req:
+                new_schema["required"] = merged_req
+            new_schema["properties"] = merged_props
+            schemas[sname] = new_schema
+
+    return out
 
 
 def qualify(document: Mapping[str, Any], domains: Mapping[str, str]) -> dict[str, Any]:
@@ -146,7 +326,7 @@ def generate_plane(
     _clear(package)
     if not _schemas(document):
         return [_write(package / "__init__.py", header(source) + "\n")]
-    _generate(qualify(document, domains or {}), package, source)
+    _generate(qualify(normalize_allof_for_mypy(document), domains or {}), package, source)
     return sorted(package.rglob("*.py"))
 
 

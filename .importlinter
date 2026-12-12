@@ -19,6 +19,7 @@
 [importlinter]
 root_packages =
     sdlc
+    kroker_api
 include_external_packages = True
 
 [importlinter:contract:sdlc-does-not-import-kroker-api]
@@ -29,15 +30,14 @@ source_modules =
 forbidden_modules =
     kroker_api
 
-# Staged: enabled when kroker_api exists (phase 5: also add kroker_api to root_packages; the
-# include_external_packages switch is then no longer needed).
-# [importlinter:contract:kroker-api-does-not-import-sdlc]
-# name = kroker_api does not import sdlc
-# type = forbidden
-# source_modules =
-#     kroker_api
-# forbidden_modules =
-#     sdlc
+# Enabled in T074 (F-T74-f): kroker_api is now generated and committed.
+[importlinter:contract:kroker-api-does-not-import-sdlc]
+name = kroker_api does not import sdlc
+type = forbidden
+source_modules =
+    kroker_api
+forbidden_modules =
+    sdlc
 
 # Enabled in T032, with src/sdlc/contracts (sdlc is already a root package). R-10 names
 # sdlc.activities as well. RULED on COMMIT-T032-DONE (F-T32-1, 27 Nov 2026): a live import
