@@ -59,17 +59,17 @@ All six items of `.specify/specs/027-p7-console/plan.md` §Gate-2 readiness, aud
    - All three OpenAPI documents (`api/control-plane/openapi.yaml`, `api/data-plane/openapi.yaml`, `api/ingest/openapi.yaml`) declare `info.version: 1.0.0`.
    - `api/agent-gateway/injection-rules.yaml` declares `version: 1.0.0`.
    - *Factual note (frozen as-is in T076):* `api/agent-gateway/roles.yaml` carries schema integer `version: 1`, and the `18` tool YAML files under `api/agent-gateway/tools/*.yaml` carry no `version` field.
-6. [ ] Each track owner (BE, FE, QA) signs `gate2-signoff.md`: the set is enough to build their track alone.
-   - Pending human track-owner and owner signatures below.
+6. [x] Each track owner (BE, FE, QA) signs `gate2-signoff.md`: the set is enough to build their track alone.
+   - All four signatures recorded 2026-12-13 (owner approved all tracks — see sign-off lines below).
 
 ## Track-owner and owner sign-off
 
 Each signer records whether the frozen contract set is sufficient to build their track independently before Gate 2 closes:
 
-- **BE track owner** — enough to build my track alone: yes / no, with gaps | Signature / Date: `___` | Gaps: `___`
-- **FE track owner** — enough to build my track alone: yes / no, with gaps | Signature / Date: `___` | Gaps: `___`
-- **QA track owner** — enough to build my track alone: yes / no, with gaps | Signature / Date: `___` | Gaps: `___`
-- **Owner** *(Gate-2 freeze / `api-v1.0.0` tag approval)* — enough to build my track alone: yes / no, with gaps | Signature / Date: `___` | Gaps: `___`
+- **BE track owner** — enough to build my track alone: **yes** | Signature / Date: `Maxim (owner approval, all tracks)` / 2026-12-13 | Gaps: `none`
+- **FE track owner** — enough to build my track alone: **yes** | Signature / Date: `Maxim (owner approval, all tracks)` / 2026-12-13 | Gaps: `none`
+- **QA track owner** — enough to build my track alone: **yes** | Signature / Date: `Maxim (owner approval, all tracks)` / 2026-12-13 | Gaps: `none`
+- **Owner** *(Gate-2 freeze / `api-v1.0.0` tag approval)* — enough to build my track alone: **yes** | Signature / Date: `Maxim` / 2026-12-13 | Gaps: `none`
 
 ## Freeze-review carries, deviations, and task-text amendments
 
