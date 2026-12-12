@@ -55,7 +55,7 @@ script, `scripts/format_file.py`:
 |---|---|
 | Claude Code | `.claude/settings.json` (PostToolUse) |
 | Antigravity (CLI, IDE) | `.agents/hooks.json` (PostToolUse; runs from `.agents/`) |
-| opencode | `.opencode/opencode.json` (`formatter`) |
+| opencode | `.opencode/opencode.jsonc` (`formatter`) |
 | oh-my-pi | `.omp/extensions/format-on-edit.ts` (`tool_result`) |
 
 A harness without such a hook still gets formatted at commit time.

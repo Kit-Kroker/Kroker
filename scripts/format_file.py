@@ -17,7 +17,7 @@ One script for every harness, so the standard lives in one place:
 ``--hook`` reads the PostToolUse payload of Claude Code
 (``tool_input.file_path``) and of Antigravity (``toolCall.args.Path``).
 Wiring: ``.claude/settings.json``, ``.agents/hooks.json``,
-``.opencode/opencode.json``, ``.omp/extensions/format-on-edit.ts``.
+``.opencode/opencode.jsonc``, ``.omp/extensions/format-on-edit.ts``.
 
 Best effort by design: a missing tool or a lint error ruff cannot fix is
 reported on stderr and never fails the edit -- the commit-time hooks and CI

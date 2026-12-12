@@ -1,0 +1,23 @@
+// Shared, committed opencode config (opencode.json stays gitignored for local overrides).
+// Formats each edited file through scripts/format_file.py, like the other harnesses.
+{
+  "$schema": "https://opencode.ai/config.json",
+  "formatter": {
+    "kroker": {
+      "command": ["python3", "scripts/format_file.py", "$FILE"],
+      "extensions": [
+        ".py",
+        ".ts",
+        ".tsx",
+        ".js",
+        ".jsx",
+        ".mjs",
+        ".cjs",
+        ".vue",
+        ".css",
+        ".html",
+        ".json"
+      ]
+    }
+  }
+}
