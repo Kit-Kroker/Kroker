@@ -5,7 +5,7 @@ This file pins R-16's third check (T044): every class-B column of `docs/data-mod
 `x-kroker-content-class: B` in the control plane's documents under `api/control-plane/`
 (read by `yaml.safe_load`). A field corresponds by name: the column's name is a key of a
 `properties` mapping whose value carries the marker with exactly the string `B`. The cross-check
-H09 is marked as an expected failure until Phase 5 lands; T077 removes that mark. H01-H08 are
+H09 pins that invariant live (T077 retired its xfail mark). H01-H08 are
 the readers' rows and the fixture rows: they pass today and are written by qa-happy (T044); the
 refusals (C01-C13) are written by qa-chaos in this same file, each on a copy under `tmp_path`.
 """
@@ -301,15 +301,7 @@ def test_h08_missing_fields_names_exactly_the_columns_without_a_field() -> None:
 
 
 # H09 — D3, D5: the cross-check: every class-B column of control.sql has a class-B field in the
-# control plane's contract. Marked until Phase 5 lands; T077 removes this mark.
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "the control-plane contract carries no class-B field until Phase 5 lands; "
-        "T077 removes this mark"
-    ),
-)
+# control plane's contract (xfail retired in T077).
 def test_every_class_b_column_has_a_class_b_field() -> None:
     assert missing_fields(class_b_columns(), marked_fields()) == []
 

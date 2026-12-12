@@ -17,7 +17,7 @@ import pytest
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "check_contracts.py"
 
-# R-09's order: T030's, with T038's "engine" after "roles"; T077 adds "parity" after it.
+# R-09's order: T030's, with T038's "engine" after "roles" and T077's "parity" after it.
 R09_ORDER = (
     "install",
     "lint",
@@ -27,6 +27,7 @@ R09_ORDER = (
     "permissions",
     "roles",
     "engine",
+    "parity",
     "codegen",
     "oasdiff",
 )
@@ -93,11 +94,11 @@ def _command(*arguments: str, cwd: Path) -> subprocess.CompletedProcess[str]:
 
 
 # The strings Part C gives by name, held here so each test reads the same text.
-LATER = {"bundle": "examples, scenarios, permissions, roles, engine, codegen, oasdiff"}
+LATER = {"bundle": "examples, scenarios, permissions, roles, engine, parity, codegen, oasdiff"}
 
 
-# H01 — B2: the steps are the ten of R-09's order, by name.
-def test_h01_the_steps_are_the_ten_in_r09_order():
+# H01 — B2: the steps are the eleven of R-09's order, by name.
+def test_h01_the_steps_are_the_eleven_in_r09_order():
     wrapper = _wrapper()
     assert [name for name, _ in wrapper.STEPS] == list(R09_ORDER)
 
@@ -141,7 +142,7 @@ def test_h06_banners_and_success_line_are_exact_and_stderr_is_empty(monkeypatch,
     _toy(monkeypatch, wrapper)
     assert wrapper.main([]) == 0
     out, err = capsys.readouterr()
-    assert out.splitlines() == [BANNER.format(n) for n in R09_ORDER] + [OK.format(10, 10)]
+    assert out.splitlines() == [BANNER.format(n) for n in R09_ORDER] + [OK.format(11, 11)]
     assert err == ""
 
 
@@ -151,7 +152,7 @@ def test_h07_under_only_the_success_line_counts_ran_of_the_table(monkeypatch, ca
     _toy(monkeypatch, wrapper)
     assert wrapper.main(["--only", "lint,bundle"]) == 0
     out, _ = capsys.readouterr()
-    assert out.splitlines() == [BANNER.format("lint"), BANNER.format("bundle"), OK.format(2, 10)]
+    assert out.splitlines() == [BANNER.format("lint"), BANNER.format("bundle"), OK.format(2, 11)]
 
 
 # H08 — B6, B9: a failing step stops the run; the status is 1 and no later step runs.
@@ -397,7 +398,7 @@ def test_c09_a_name_given_twice_runs_once(monkeypatch, capsys):
     assert wrapper.main(["--only", "lint,lint"]) == 0
     assert calls == ["lint"]
     out, _ = capsys.readouterr()
-    assert out.splitlines()[-1] == OK.format(1, 10)
+    assert out.splitlines()[-1] == OK.format(1, 11)
 
 
 # C10 — B3: names are case-sensitive.
@@ -464,7 +465,9 @@ def test_c15_a_failing_first_step_names_every_other_step_as_not_run(monkeypatch,
     wrapper.main([])
     assert calls == ["install"]
     _, err = capsys.readouterr()
-    later = "lint, bundle, examples, scenarios, permissions, roles, engine, codegen, oasdiff"
+    later = (
+        "lint, bundle, examples, scenarios, permissions, roles, engine, parity, codegen, oasdiff"
+    )
     assert err == STOP.format("install", 1, later) + "\n"
 
 
@@ -540,7 +543,7 @@ def test_c22_a_step_returning_false_is_a_pass(monkeypatch, capsys):
     assert calls == list(R09_ORDER)
     out, err = capsys.readouterr()
     assert err == ""
-    assert out.splitlines()[-1] == OK.format(10, 10)
+    assert out.splitlines()[-1] == OK.format(11, 11)
 
 
 # C23 — B5 as amended (Amendment 7): a step's SystemExit is a failure of that step,
@@ -658,15 +661,16 @@ def test_h21_each_existing_step_calls_its_own_modules_main_once(monkeypatch):
         wrapper.permissions,
         wrapper.agent_roles,
         wrapper.engine_drift,
+        wrapper.parity,
         wrapper.codegen,
         wrapper.oasdiff,
     ):
         monkeypatch.setattr(module, "main", recorder(module))
     functions = dict(wrapper.STEPS)
-    names = ("bundle", "examples", "scenarios", "permissions", "roles", "engine")
+    names = ("bundle", "examples", "scenarios", "permissions", "roles", "engine", "parity")
     names += ("codegen", "oasdiff")
     returned = [functions[name]() for name in names]
-    assert returned == [5] * 8
+    assert returned == [5] * 9
     assert calls == [  # H21
         ("bundle", ()),
         ("validate_examples", ()),
@@ -674,6 +678,7 @@ def test_h21_each_existing_step_calls_its_own_modules_main_once(monkeypatch):
         ("permissions", ()),
         ("agent_roles", ()),
         ("engine_drift", ()),
+        ("parity", ()),
         ("codegen", (["check"],)),
         ("oasdiff", ()),
     ]
@@ -856,7 +861,7 @@ def test_c31_the_success_line_and_the_stop_line_are_flushed(monkeypatch, failing
     _toy(monkeypatch, wrapper, failing=failing)
     assert wrapper.main([]) == (0 if failing is None else 1)
     if failing is None:
-        line = OK.format(10, 10)
+        line = OK.format(11, 11)
     else:
         line = STOP.format("bundle", 1, LATER["bundle"])
     # The flush is what W9 asks for; whether the line and its newline were written in one call or
@@ -967,5 +972,5 @@ def test_h30_as_a_command_a_passing_step_ends_the_command_with_status_zero(tmp_p
     _fake_tool(tmp_path / "bin", "npm", script="exit 0")
     result = _command_with(tmp_path / "bin", "--only", "install", cwd=tmp_path)
     assert result.returncode == 0
-    assert result.stdout == BANNER.format("install") + "\n" + OK.format(1, 10) + "\n"
+    assert result.stdout == BANNER.format("install") + "\n" + OK.format(1, 11) + "\n"
     assert result.stderr == ""

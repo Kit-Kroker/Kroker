@@ -2,8 +2,8 @@
 
 `python scripts/check_contracts.py` runs every step of ``STEPS`` — ``npm ci``, redocly lint,
 the bundle, the examples, the scenario ids, the permission oracle, the agent roles, the
-engine-contract drift check, the codegen drift check, oasdiff — and stops at the first that
-fails, naming it and what was not run.
+engine-contract drift check, parity, the codegen drift check, oasdiff — and stops at the first
+that fails, naming it and what was not run.
 ``--only lint,bundle`` runs just those, still in the table's order.
 ``tests/contracts/test_check_contracts.py`` is the contract of this behaviour (T029).
 
@@ -40,6 +40,7 @@ from scripts.contracts import (
     codegen,
     engine_drift,
     oasdiff,
+    parity,
     permissions,
     scenarios,
     validate_examples,
@@ -123,6 +124,11 @@ def step_engine() -> int:
     return engine_drift.main()
 
 
+def step_parity() -> int:
+    """The parity check: every route today's code serves, carried once."""
+    return parity.main()
+
+
 def step_codegen() -> int:
     """The drift check: regenerate in place, then fail on any drift from the index."""
     return codegen.main(["check"])
@@ -142,6 +148,7 @@ STEPS: tuple[tuple[str, Callable[[], int]], ...] = (
     ("permissions", step_permissions),
     ("roles", step_roles),
     ("engine", step_engine),
+    ("parity", step_parity),
     ("codegen", step_codegen),
     ("oasdiff", step_oasdiff),
 )

@@ -228,12 +228,12 @@ def test_main(case: Path, tmp_path: Path, monkeypatch, capsys):
     assert capsys.readouterr().out == f"work.pull: {UNUSED}\n"
 
 
-def test_the_real_oracle_agrees_with_the_real_spec_table():
+def test_the_real_oracle_agrees_with_the_real_spec_table(tmp_path: Path):
     # Against the real files with no bundles and no tools: every defined name is unused, and
     # nothing else is reported. The real spec table matches the oracle's roles and cells.
     oracle = read(pm.ORACLE_FILE)
     defined = len(oracle["permissions"]) + len(oracle["pseudo_permissions"])
-    findings = check_permissions(pm.ORACLE_FILE, pm.SPEC_FILE, pm.TOOLS_DIR, {})
+    findings = check_permissions(pm.ORACLE_FILE, pm.SPEC_FILE, tmp_path / "no-tools", {})
     assert len(findings) == defined, [str(f) for f in findings]
     assert all(f.path is None and f.message.endswith(UNUSED) for f in findings)
 
@@ -246,15 +246,13 @@ def test_the_real_oracle_agrees_with_the_real_spec_table():
 
 
 def test_the_real_contract_declares_no_unknown_permission(tmp_path: Path):
-    # Bundle the real planes and check them. Today the contract has no operation content yet,
-    # so every permission is reported unused; no name may be reported as unknown.
+    # Bundle the real planes and check them against the real oracle, spec table and tools:
+    # every defined permission is declared and no unknown permission is declared.
     for plane in pm.PLANES:
         bundle(root_for(plane), tmp_path / f"{plane}.yaml")
     documents_ = {plane: read(tmp_path / f"{plane}.yaml") for plane in pm.PLANES}
     findings = check_permissions(pm.ORACLE_FILE, pm.SPEC_FILE, pm.TOOLS_DIR, documents_)
-    assert all(f.path is None and f.message.endswith(UNUSED) for f in findings), [
-        str(f) for f in findings
-    ]
+    assert findings == [], [str(f) for f in findings]
 
 
 # --- qa-chaos (T017): where the permission check could go wrong ---------------------------

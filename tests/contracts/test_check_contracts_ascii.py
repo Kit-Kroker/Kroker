@@ -27,6 +27,7 @@ R09_ORDER = (
     "permissions",
     "roles",
     "engine",
+    "parity",
     "codegen",
     "oasdiff",
 )

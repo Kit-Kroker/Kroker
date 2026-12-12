@@ -345,8 +345,8 @@ def _against(table: Table, design: Design | None) -> list[str]:
                     + str(design.line)
                     + ")"
                 )
-        for cls, listed in design.lists.items():
-            for name in listed:
+        for cls, cols in design.lists.items():
+            for name in cols:
                 if name not in names:
                     form = at + " has no column " + name + ", which the design names under class "
                     out.append(form + cls + WHERE + str(design.line) + ")")

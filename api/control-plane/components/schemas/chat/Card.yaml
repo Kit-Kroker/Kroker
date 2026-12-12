@@ -20,6 +20,7 @@ Card:
       description: Optional - a person's words; null where the card has none.
     rows:
       type: array
+      x-kroker-content-class: B
       items:
         type: string
         x-kroker-content-class: B

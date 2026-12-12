@@ -32,7 +32,7 @@ and the DDL it describes, in one commit (`docs/documentation-rules.md:102-111`).
 
 | File | Holds | Checked by | Rows | Needs |
 |---|---|---|---|---|
-| `control.sql` | the control store: 34 tables in the default schema `public` | `pytest tests/data_model/test_annotations.py -q`, `pytest tests/contracts/test_class_b_columns.py -q`, and with the other two `pytest -m docker tests/data_model -q` | 40, 21 and 1 xfailed, and 25 | nothing beyond the repository for the fast test - a line grammar on the standard library (`tests/data_model/annotations.py`); the docker test needs `docker` on PATH |
+| `control.sql` | the control store: 34 tables in the default schema `public` | `pytest tests/data_model/test_annotations.py -q`, `pytest tests/contracts/test_class_b_columns.py -q`, and with the other two `pytest -m docker tests/data_model -q` | 40, 22, and 25 | nothing beyond the repository for the fast test - a line grammar on the standard library (`tests/data_model/annotations.py`); the docker test needs `docker` on PATH |
 | `data.sql` | the data store: the schemas `agent`, `system` and `secrets`, and 22 tables | `pytest tests/data_model/test_annotations_data.py -q`, and with the other two `pytest -m docker tests/data_model -q` | 34, and 25 | the same |
 | `roles.sql` | the five database roles and their grants | `pytest tests/data_model/test_annotations_data.py -q`, and with the other two `pytest -m docker tests/data_model -q` | 34, and 25 | the same |
 | `zones.md` | the zone map: every table, bucket and queue with its zone, its writers and what enforces the assignment | `python scripts/check_file_size.py --full` | - | nothing - the ceiling alone |
@@ -92,11 +92,8 @@ pytest tests/contracts/test_queue_map.py tests/contracts/test_queue_map_chaos.py
 
 The sixth reads `control.sql` through the first test's reader and the control
 plane's documents under `api/control-plane/`, and checks that every class-B
-column has a field marked `x-kroker-content-class: B` there. No field of the
-contract is marked class B, so the check is one row marked `xfail(strict=True)`:
-its 22 rows give `21 passed, 1 xfailed`, the count line read with `-o addopts=`.
-T077, a task of record (`.specify/specs/027-p7-console/tasks.md:164`), removes
-the mark.
+column has a field marked `x-kroker-content-class: B` there; its 22 rows report
+`22 passed`:
 
 ```
 pytest tests/contracts/test_class_b_columns.py -q

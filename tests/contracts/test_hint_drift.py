@@ -352,6 +352,7 @@ def test_h20_the_wrappers_engine_step_returns_zero_in_its_place():
         "permissions",
         "roles",
         "engine",
+        "parity",
         "codegen",
         "oasdiff",
     ]
