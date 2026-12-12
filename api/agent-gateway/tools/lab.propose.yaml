@@ -1,0 +1,124 @@
+name: lab.propose
+title: Propose a Lab experiment
+description: >-
+  Write a proposal row to agent.lab_proposal (kind: proposal) for an island and
+  optional parent experiment (FR-LAB-003, FR-LAB-011). Never writes
+  system.lab_transition. Flagged experiments are ineligible as parents
+  (AS-LAB-03). Over quota returns wait. Refusals: role_locked and
+  session_revoked are reachable; stale_fence and self_review are unreachable.
+x-kroker-zone: agent
+x-kroker-roles:
+  - researcher
+x-kroker-quota: write
+x-kroker-permission: work.pull
+x-kroker-refusals:
+  - role_locked
+  - session_revoked
+  - stale_fence
+  - self_review
+input:
+  type: object
+  additionalProperties: false
+  required:
+    - island
+    - parent
+    - hypothesis_doc
+  properties:
+    island:
+      type: string
+      enum:
+        - review
+        - planning
+        - build
+        - research
+        - design
+      x-open-enum: false
+    parent:
+      type:
+        - string
+        - "null"
+      pattern: ^\S+$
+      description: >-
+        Parent experiment id (exp_...) or null for a root experiment; flagged
+        experiments are ineligible (AS-LAB-03).
+    hypothesis_doc:
+      type: string
+      pattern: ^\S+$
+      description: Brain hypothesis document id (doc_...).
+    title:
+      type: string
+      pattern: (?s).*\S.*
+    summary:
+      type: string
+      pattern: (?s).*\S.*
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required:
+        - status
+        - proposal_id
+        - proposal_kind
+        - island
+        - parent
+      properties:
+        status:
+          const: ok
+        proposal_id:
+          type: string
+          pattern: ^\S+$
+        proposal_kind:
+          const: proposal
+        island:
+          type: string
+          enum:
+            - review
+            - planning
+            - build
+            - research
+            - design
+          x-open-enum: false
+        parent:
+          type:
+            - string
+            - "null"
+          pattern: ^\S+$
+    - type: object
+      additionalProperties: false
+      required:
+        - status
+        - retry_after_seconds
+        - reason
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: (?s).*\S.*
+        quota_class:
+          type: string
+          pattern: ^\S+$
+    - type: object
+      additionalProperties: false
+      required:
+        - status
+        - code
+        - detail
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum:
+            - role_locked
+            - session_revoked
+            - stale_fence
+            - self_review
+        detail:
+          type: string
+          pattern: (?s).*\S.*

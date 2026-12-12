@@ -1,0 +1,99 @@
+name: lab.flag
+title: Propose a flag on a Lab experiment
+description: >-
+  Write a flag proposal row to agent.lab_proposal (kind: flag) only
+  (FR-LAB-003). Proposal only (proposal_only: true): never writes
+  system.lab_flag or system.lab_transition. Over quota returns wait. Refusals:
+  role_locked, session_revoked, and self_review are reachable (PR-6, FR-GW-012,
+  ADR-32, v14 rule 18: auditor never judges own session, same model family, or
+  with only a declared external model family); stale_fence is unreachable.
+x-kroker-zone: agent
+x-kroker-roles:
+  - auditor
+x-kroker-quota: write
+x-kroker-permission: work.pull
+x-kroker-refusals:
+  - role_locked
+  - session_revoked
+  - stale_fence
+  - self_review
+input:
+  type: object
+  additionalProperties: false
+  required:
+    - experiment_id
+    - reason
+  properties:
+    experiment_id:
+      type: string
+      pattern: ^\S+$
+    reason:
+      type: string
+      pattern: (?s).*\S.*
+    kind:
+      type: string
+      enum:
+        - flagged
+      x-open-enum: true
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required:
+        - status
+        - flag_proposal_id
+        - experiment_id
+        - proposal_only
+        - proposal_kind
+      properties:
+        status:
+          const: ok
+        flag_proposal_id:
+          type: string
+          pattern: ^\S+$
+        experiment_id:
+          type: string
+          pattern: ^\S+$
+        proposal_only:
+          const: true
+        proposal_kind:
+          const: flag
+    - type: object
+      additionalProperties: false
+      required:
+        - status
+        - retry_after_seconds
+        - reason
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: (?s).*\S.*
+        quota_class:
+          type: string
+          pattern: ^\S+$
+    - type: object
+      additionalProperties: false
+      required:
+        - status
+        - code
+        - detail
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum:
+            - role_locked
+            - session_revoked
+            - stale_fence
+            - self_review
+        detail:
+          type: string
+          pattern: (?s).*\S.*

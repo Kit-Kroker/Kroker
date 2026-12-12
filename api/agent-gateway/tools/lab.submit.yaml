@@ -1,0 +1,131 @@
+name: lab.submit
+title: Submit a Lab experiment commit
+description: >-
+  Write a submission row to agent.lab_proposal (kind: submission) for a
+  proposal and commit (FR-LAB-003, FR-LAB-004, AS-LAB-02). Anti-gaming gates
+  run before any validation run; a gate refusal returns status=gate_refused
+  with quota_spent=false and spends no validation quota. Never writes
+  system.lab_transition. Over quota returns wait. Refusals: role_locked and
+  session_revoked are reachable; stale_fence and self_review are unreachable.
+x-kroker-zone: agent
+x-kroker-roles:
+  - researcher
+x-kroker-quota: validation
+x-kroker-permission: work.pull
+x-kroker-refusals:
+  - role_locked
+  - session_revoked
+  - stale_fence
+  - self_review
+input:
+  type: object
+  additionalProperties: false
+  required:
+    - proposal_id
+    - commit
+  properties:
+    proposal_id:
+      type: string
+      pattern: ^\S+$
+    commit:
+      type: string
+      pattern: ^[0-9a-f]{40}$|^[0-9a-f]{64}$
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required:
+        - status
+        - submission_id
+        - proposal_id
+        - commit
+        - gates_passed
+        - quota_spent
+      properties:
+        status:
+          const: ok
+        submission_id:
+          type: string
+          pattern: ^\S+$
+        proposal_id:
+          type: string
+          pattern: ^\S+$
+        commit:
+          type: string
+          pattern: ^[0-9a-f]{40}$|^[0-9a-f]{64}$
+        gates_passed:
+          const: true
+        quota_spent:
+          const: true
+    - type: object
+      additionalProperties: false
+      required:
+        - status
+        - proposal_id
+        - commit
+        - quota_spent
+        - failed_gates
+        - reason
+      properties:
+        status:
+          const: gate_refused
+        proposal_id:
+          type: string
+          pattern: ^\S+$
+        commit:
+          type: string
+          pattern: ^[0-9a-f]{40}$|^[0-9a-f]{64}$
+        quota_spent:
+          const: false
+        failed_gates:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum:
+              - task_literals
+              - task_id_branching
+              - evaluator_file_reads
+            x-open-enum: true
+        reason:
+          type: string
+          pattern: (?s).*\S.*
+    - type: object
+      additionalProperties: false
+      required:
+        - status
+        - retry_after_seconds
+        - reason
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: (?s).*\S.*
+        quota_class:
+          type: string
+          pattern: ^\S+$
+    - type: object
+      additionalProperties: false
+      required:
+        - status
+        - code
+        - detail
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum:
+            - role_locked
+            - session_revoked
+            - stale_fence
+            - self_review
+        detail:
+          type: string
+          pattern: (?s).*\S.*

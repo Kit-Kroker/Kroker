@@ -1,0 +1,179 @@
+name: lab.compare
+title: Compare two Lab experiments (advisory)
+description: >-
+  Advisory read comparison of two Lab experiments over non-hidden metrics only
+  (AS-LAB-01, AS-LAB-05, AS-LAB-06; explicitly excludes hidden score, gap,
+  hidden cases, templates, and seeds). No agent.lab_proposal write. Over quota
+  returns wait. Refusals: role_locked, session_revoked, and self_review are
+  reachable (PR-6, FR-GW-012: strictly refused if calling reviewer authored
+  either experiment, shares model family with either author, or is an external
+  session with only a declared unverified model family); stale_fence is
+  unreachable.
+x-kroker-zone: agent
+x-kroker-roles:
+  - reviewer
+x-kroker-quota: read
+x-kroker-permission: project.read
+x-kroker-refusals:
+  - role_locked
+  - session_revoked
+  - stale_fence
+  - self_review
+input:
+  type: object
+  additionalProperties: false
+  required:
+    - experiment_a
+    - experiment_b
+  properties:
+    experiment_a:
+      type: string
+      pattern: ^\S+$
+    experiment_b:
+      type: string
+      pattern: ^\S+$
+    focus:
+      type: string
+      pattern: (?s).*\S.*
+output:
+  discriminator:
+    propertyName: status
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required:
+        - status
+        - advisory
+        - experiment_a
+        - experiment_b
+        - summary
+        - metrics_comparison
+      properties:
+        status:
+          const: ok
+        advisory:
+          const: true
+        experiment_a:
+          type: string
+          pattern: ^\S+$
+        experiment_b:
+          type: string
+          pattern: ^\S+$
+        summary:
+          type: string
+          pattern: (?s).*\S.*
+        metrics_comparison:
+          type: object
+          additionalProperties: false
+          required:
+            - experiment_a
+            - experiment_b
+          properties:
+            experiment_a:
+              type: object
+              additionalProperties: false
+              required:
+                - validation
+                - cost
+                - latency_ms
+                - code_size
+                - flag_count
+              properties:
+                validation:
+                  type:
+                    - number
+                    - "null"
+                cost:
+                  type:
+                    - number
+                    - "null"
+                  minimum: 0
+                latency_ms:
+                  type:
+                    - integer
+                    - "null"
+                  minimum: 0
+                code_size:
+                  type:
+                    - integer
+                    - "null"
+                  minimum: 0
+                flag_count:
+                  type: integer
+                  minimum: 0
+            experiment_b:
+              type: object
+              additionalProperties: false
+              required:
+                - validation
+                - cost
+                - latency_ms
+                - code_size
+                - flag_count
+              properties:
+                validation:
+                  type:
+                    - number
+                    - "null"
+                cost:
+                  type:
+                    - number
+                    - "null"
+                  minimum: 0
+                latency_ms:
+                  type:
+                    - integer
+                    - "null"
+                  minimum: 0
+                code_size:
+                  type:
+                    - integer
+                    - "null"
+                  minimum: 0
+                flag_count:
+                  type: integer
+                  minimum: 0
+        preferred:
+          type: string
+          enum:
+            - experiment_a
+            - experiment_b
+            - tie
+            - inconclusive
+    - type: object
+      additionalProperties: false
+      required:
+        - status
+        - retry_after_seconds
+        - reason
+      properties:
+        status:
+          const: wait
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          pattern: (?s).*\S.*
+        quota_class:
+          type: string
+          pattern: ^\S+$
+    - type: object
+      additionalProperties: false
+      required:
+        - status
+        - code
+        - detail
+      properties:
+        status:
+          const: refused
+        code:
+          type: string
+          enum:
+            - role_locked
+            - session_revoked
+            - stale_fence
+            - self_review
+        detail:
+          type: string
+          pattern: (?s).*\S.*
