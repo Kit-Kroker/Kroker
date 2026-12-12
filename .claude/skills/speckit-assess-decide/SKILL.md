@@ -1,11 +1,13 @@
 ---
 name: speckit-assess-decide
-description: Apply a go / needs-clarification / kill gate and hand survivors off into
-  Spec-Driven Development
+description: Apply a go / needs-clarification / kill gate and hand survivors off into Spec-Driven Development
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
-  author: github-spec-kit
+  author: spec-kit-core
   source: assess:commands/speckit.assess.decide.md
+  version: 1.0.3
+user-invocable: true
+disable-model-invocation: false
 ---
 
 # Decide: Go, Clarify, or Kill

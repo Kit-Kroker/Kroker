@@ -1,11 +1,13 @@
 ---
 name: speckit-assess-shape
-description: 'Shape a concept: solution options, scope, appetite, and trade-offs (no
-  implementation design)'
+description: 'Shape a concept: solution options, scope, appetite, and trade-offs (no implementation design)'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
-  author: github-spec-kit
+  author: spec-kit-core
   source: assess:commands/speckit.assess.shape.md
+  version: 1.0.3
+user-invocable: true
+disable-model-invocation: false
 ---
 
 # Shape a Concept

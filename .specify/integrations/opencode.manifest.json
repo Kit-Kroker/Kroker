@@ -1,17 +1,16 @@
 {
   "integration": "opencode",
-  "version": "0.11.3",
-  "installed_at": "2026-09-17T12:48:06.840808+00:00",
+  "version": "1.5.0",
+  "installed_at": "2026-12-12T23:14:51.873118+00:00",
   "files": {
-    ".opencode/commands/speckit.analyze.md": "56285817b93f55ae926eade0528673d25ffcf441e8109492323bfbe8941be8f7",
-    ".opencode/commands/speckit.clarify.md": "06170223a4fc180c3c13bc1f784a53a0f35938620ba0b61a838836ce2461feba",
-    ".opencode/commands/speckit.constitution.md": "597be4edf0f94bf3e515b314af65ed134262d00168da142b3835039f47add16d",
-    ".opencode/commands/speckit.implement.md": "6b96854799a9b331c249be40090974a60d70a300e527594d73a7a9ed984539ca",
-    ".opencode/commands/speckit.converge.md": "e684d5430e975ed22d2ff439d46e91d98f338dfd253ce31ef767d8f818278c65",
-    ".opencode/commands/speckit.plan.md": "286cb17524461a865101adffd2faec5ab327911b41922de3efc231f9ff4a966b",
-    ".opencode/commands/speckit.checklist.md": "cba7274dd9bc47d074c6d0ba278582471b3c8cefcedfba1c67c2a87bee684bed",
-    ".opencode/commands/speckit.specify.md": "36ed429935c7a7c69e5a6e674194739f08921c7195a21ade8113929435e55968",
-    ".opencode/commands/speckit.tasks.md": "d724eeaab161f8c0ce2947a1d2c639c05cfcd209716113bfb43cb79261ebd81d",
-    ".opencode/commands/speckit.taskstoissues.md": "083de0a1ec7115505bd432b6475f789c5d4347eeeb9a2d4f042529f1c0800858"
+    ".opencode/commands/speckit.analyze.md": "17626bde353393dcedbce8daee441102705e94a6fccbc83fc961fc1f5e6815ee",
+    ".opencode/commands/speckit.clarify.md": "d4f0d5f326e95953cad5febad246c37365e5597384c4d81654e133db70728fbb",
+    ".opencode/commands/speckit.constitution.md": "c172c743a9acb14362406ed397054af2d29187ab62bc61a836ef2d26d0eec00d",
+    ".opencode/commands/speckit.implement.md": "2a78422193cf7f364651afde41badc46a3c555efae7c894ffce5b23743b0a6ff",
+    ".opencode/commands/speckit.converge.md": "df4c6397e09530180593e00750ed40a4f889fc911d184df656c2ca9a01500934",
+    ".opencode/commands/speckit.plan.md": "e1c843928eac1aa842d0f157de321ccd5bc2359858514b9b648bfe6db15d7a5f",
+    ".opencode/commands/speckit.checklist.md": "1b6a8c2d6893ae80e7b7b7aed7d7805e6d895d7c6aa36b13b3db65a7d05c0ad5",
+    ".opencode/commands/speckit.specify.md": "61591ee91d4f9008deb501aa33c160b8710688f73db165d6f3712210fb07fdcb",
+    ".opencode/commands/speckit.tasks.md": "9e347e43b4e4560a620077187e214931d9962849993a41251325013f163eae07"
   }
 }
