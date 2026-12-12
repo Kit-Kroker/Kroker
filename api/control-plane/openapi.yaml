@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kroker Control Plane API
-  version: 0.1.0
+  version: 1.0.0
   description: |
     Public API of the Kroker control plane (ADR-27). One company,
     self-hosted (P7). Every surface — SPA, CLI, MCP — acts through this API

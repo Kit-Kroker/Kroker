@@ -1,0 +1,76 @@
+# Kroker API & Contracts Changelog
+
+All notable changes to the Kroker P7 contract set (`api/`, `src/sdlc/contracts/`,
+and `docs/data-model/`) are recorded here (spec 027, R-22).
+
+After Gate 2 sign-off, the orchestrator tags `api-v1.0.0` and `oasdiff` enforces
+no breaking changes against that tag; subsequent contract changes land by change
+request with a new version entry here and regenerated artifacts.
+
+## 1.0.0 — 2026-12-13 (Gate 2 Freeze)
+
+Initial frozen contract baseline for the P7 Console & Hybrid platform. Every
+OpenAPI document is frozen at `info.version: 1.0.0`.
+
+### OpenAPI documents & operation counts (3 documents, 151 paths, 187 operations)
+
+| Document | `info.version` | Paths | Operations | Domains / tags (operations) |
+|---|---:|---:|---:|---|
+| `api/control-plane/openapi.yaml` | `1.0.0` | 107 | 141 | `agent-access` (9), `agents` (17), `audit` (1), `automations` (10), `capabilities` (3), `chat` (10), `connections` (15), `decisions` (8), `events` (1), `factory` (23), `identity` (10), `lab` (4), `metrics` (6), `projects` (13), `work` (11) |
+| `api/data-plane/openapi.yaml` | `1.0.0` | 32 | 34 | `artifacts` (3), `board` (7), `brain` (10), `codec` (2), `lab` (7), `memory` (1), `quotas` (1), `secrets` (1), `sessions` (1), `swarm` (1) |
+| `api/ingest/openapi.yaml` | `1.0.0` | 12 | 12 | `hints` (3), `lookups` (6), `published` (3) |
+| **Total** | — | **151** | **187** | **28 tags across 3 planes** |
+
+Supporting contract governance & validation files under `api/`:
+
+- `api/CONVENTIONS.md` — naming, content classes, id prefixes, security, and split rules.
+- `api/permissions.yaml` — permission oracle (7 roles, 37 permissions, 3 pseudo-permissions).
+- `api/redocly.yaml` & `api/redocly/plugins/kroker.js` — Redocly config and 11 custom `kroker/*` lint rules.
+- `api/examples/` — 926 validated response examples (751 control-plane, 123 data-plane, 52 ingest) and `api/examples/scenario-exemptions.yaml` (29 reasoned exemption entries; 162 scenarios, 152 API-facing: 28 exempt, 124 with examples, 0 uncovered).
+
+### Agent-gateway tools & policies (`api/agent-gateway/`, 18 tools)
+
+| Group | Count | Tools (`api/agent-gateway/tools/<name>.yaml`) |
+|---|---:|---|
+| Board | 5 | `board.read`, `board.claim`, `board.release`, `board.evidence`, `board.create_task` |
+| Brain | 2 | `brain.read`, `brain.write` |
+| Repo, execution, review & telemetry | 7 | `repo.write`, `tests.run`, `sandbox.run`, `review.comment`, `metrics.read`, `activity.read`, `archive.read` |
+| Lab | 4 | `lab.propose`, `lab.submit`, `lab.compare`, `lab.flag` |
+| **Total** | **18** | All 18 tool schemas carry zone, role, quota, permission, refusal, input, and output definitions |
+
+Gateway configuration & policy documents:
+
+- `api/agent-gateway/roles.yaml` — 5 agent roles (`researcher`, `builder`, `reviewer`, `auditor`, `coordinator`) with tool grants and Brain-space write scopes (schema `version: 1`).
+- `api/agent-gateway/injection-rules.yaml` — versioned Brain prompt-injection filter rule set (`version: 1.0.0`, 5 named rules, 26 regex patterns with flagging and passing examples).
+- `api/agent-gateway/README.md` — fencing values, `wait` semantics, declared model family, and injection-filter rules.
+
+### Engine-contract modules (`src/sdlc/contracts/`, 10 modules)
+
+| Module | Contents |
+|---|---|
+| `src/sdlc/contracts/__init__.py` | Engine-contract package boundary (isolated from engine runtime) |
+| `src/sdlc/contracts/answers.py` | `AnswerResult` (`won` / `late`, winner principal; CR-03) |
+| `src/sdlc/contracts/hints.py` | `EventHint` discriminated union (8 event variants; drift-checked against `core.yaml#/EventHint` and `hints_postHints`) |
+| `src/sdlc/contracts/ids.py` | `dec_` codec for workflow id + pending key (CR-02) |
+| `src/sdlc/contracts/principals.py` | `Principal`, `OnBehalfOf`, `AgentSessionRef` (CR-03, CR-21) |
+| `src/sdlc/contracts/published.py` | `PublishedMessage`, `ProposedCard`, `PublishedProposal`, `CardAction` (drift-checked against ingest `published_*` bodies) |
+| `src/sdlc/contracts/queries.py` | `PendingDecisions`, `SwarmState` (and `OfferedAnswer`, `SwarmUsage`, `CriterionState`, `RosterSession`, `TaskState`) |
+| `src/sdlc/contracts/search_attributes.py` | `SearchAttribute`, `SearchAttributes` (13 Temporal run search attributes) |
+| `src/sdlc/contracts/signals.py` | 11 workflow signals (`Decide`, `Steer`, `Cancel`, `Claim`, `Release`, `Evidence`, `PullTask`, `PushTask`, `ReleaseTask`, `Revoke`, `BrainVersionReverted`) |
+| `src/sdlc/contracts/starts.py` | Workflow start payloads (`GraphStart`, `SwarmStart`, `AgentSessionStart`, `AssistantTurnStart`, `AutomationStart`, `BrainRevertRequestStart`, `LabStart`, `MeasurementStart`, plus `Start`, `PinnedDocument`, `RosterEntry`, `SwarmBounds`) |
+
+### Data-model files (`docs/data-model/`, 6 files)
+
+| File | Contents |
+|---|---|
+| `docs/data-model/README.md` | Frozen scope, class-annotation invariants, and verification commands |
+| `docs/data-model/control.sql` | Control-store DDL: 34 tables in `public` (`company_id` on every table; 216 tagged columns: 10 class B, 111 class C, 95 class D; zero class A) |
+| `docs/data-model/data.sql` | Data-store DDL: 22 tables across `agent` (12), `system` (9), and `secrets` (1) schemas (125 class-A columns) |
+| `docs/data-model/roles.sql` | 5 PostgreSQL roles (`kroker_control`, `kroker_agent`, `kroker_gateway`, `kroker_system`, `kroker_secrets`) and grant matrix |
+| `docs/data-model/zones.md` | Zone map: every table, bucket, and queue mapped to zone, writers, readers, and enforcement |
+| `docs/data-model/queues.md` | Activity → queue class map across 8 queue classes (100 registered `@activity.defn` names across 125 definitions, plus planned P7 activities) |
+
+### Generated contract artifacts (61 files, committed at T074)
+
+- `src/kroker_api/` — 54 generated Pydantic v2 DTO modules (`control_plane`, `data_plane`, `ingest`, `agent_gateway`).
+- `interfaces/dashboard/frontend/src/api/generated/` — 7 generated TypeScript & MSW files (`control-plane/{schema.d.ts,client.ts}`, `data-plane/{schema.d.ts,client.ts}`, `client.test.ts`, `msw/{handlers.ts,coverage.test.ts}`).

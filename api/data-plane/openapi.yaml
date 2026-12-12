@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kroker Data-Plane Gateway API
-  version: 0.1.0
+  version: 1.0.0
   description: |
     Content for the browser, channel C (concept.md §6.2): artifacts, memory
     and recall, the board, swarm activity, live harness sessions, Brain, Lab

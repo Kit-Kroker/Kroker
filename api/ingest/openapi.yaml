@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kroker Ingest API
-  version: 0.1.0
+  version: 1.0.0
   description: |
     Channel B — data plane → control plane, outbound HTTPS only
     (concept.md §6.2). The data plane posts run event hints, heartbeats and
