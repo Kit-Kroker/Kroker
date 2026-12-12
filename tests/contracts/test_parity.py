@@ -396,7 +396,11 @@ def test_main_reports_a_plane_that_cannot_be_bundled_and_compares_nothing(capsys
     assert lines[0] == (
         f"{output_for('no-such-plane')}: redocly bundle failed for {root_for('no-such-plane')}:"
     )
-    assert len(lines) == 4
+    # The detail lines are redocly's own error output and vary by environment
+    # (CI runners emit more diagnostic lines than a local checkout); the tool's
+    # contract is the header plus a failed-bundle report with no comparison.
+    assert len(lines) >= 2
+    assert "does not exist" in "\n".join(lines)
     assert not any("carried by" in line or "parity ok" in line for line in lines)
 
 
@@ -958,5 +962,7 @@ def test_aa6_the_entry_point_passes_its_arguments():
     assert lines[0] == (
         f"{output_for('no-such-plane')}: redocly bundle failed for {root_for('no-such-plane')}:"
     )
-    assert len(lines) == 4
-    assert "does not exist" in lines[1]
+    # The detail lines are redocly's own error output and vary by environment;
+    # the tool's contract is the header plus the missing-file diagnosis.
+    assert len(lines) >= 2
+    assert "does not exist" in "\n".join(lines)

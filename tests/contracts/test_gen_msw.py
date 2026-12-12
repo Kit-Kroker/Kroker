@@ -78,14 +78,24 @@ def node(home: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
 def vitest_msw(home: Path) -> subprocess.CompletedProcess[str]:
-    """The generated coverage test alone, in the dashboard's vitest config."""
-    return node(
+    """The generated coverage test alone, in the dashboard's vitest config.
+
+    ANSI escapes are stripped so assertions match vitest's plain-text summary
+    identically on TTY and CI runners (vitest highlights the summary line).
+    """
+    run = node(
         home,
         str(codegen.REPO_ROOT / "node_modules" / "vitest" / "vitest.mjs"),
         "run",
         "src/api/generated/msw",
         "--cache=false",
+    )
+    return subprocess.CompletedProcess(
+        run.args, run.returncode, _ANSI.sub("", run.stdout), run.stderr
     )
 
 
