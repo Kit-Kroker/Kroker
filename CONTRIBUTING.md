@@ -46,9 +46,19 @@ checks go through `python scripts/check_ui.py`, never `npm` directly.
 
 The pre-commit hooks run ruff (fix + format), Prettier over the code in
 `interfaces/` and `api/` (generated clients excluded), mypy over `src/`,
-and the file-size check (1000 lines per file, no waivers). Claude Code
-sessions format each file right after an edit (`.claude/settings.json` ->
-`scripts/format_file.py`); other agents can call the same script.
+and the file-size check (1000 lines per file, no waivers).
+
+Agents also format each file right after they edit it, all through one
+script, `scripts/format_file.py`:
+
+| Harness | Wiring |
+|---|---|
+| Claude Code | `.claude/settings.json` (PostToolUse) |
+| Antigravity (CLI, IDE) | `.agents/hooks.json` (PostToolUse; runs from `.agents/`) |
+| opencode | `.opencode/opencode.json` (`formatter`) |
+| oh-my-pi | `.omp/extensions/format-on-edit.ts` (`tool_result`) |
+
+A harness without such a hook still gets formatted at commit time.
 
 ## Branches
 

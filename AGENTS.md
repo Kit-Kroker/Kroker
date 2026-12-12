@@ -69,7 +69,8 @@ Config lives in `pyproject.toml` under `[tool.ruff]` / `[tool.ruff.lint]` /
 `[tool.mypy]`; Prettier (`interfaces/`, `api/`) in `.prettierrc.json`. The
 enforced set is `.pre-commit-config.yaml` — check it before assuming a check
 is mandatory in CI. After editing a file, `python3 scripts/format_file.py
-<path>` formats it to the standard (Claude Code runs it for you).
+<path>` formats it to the standard. Claude Code, Antigravity, opencode and
+oh-my-pi run it for you after every edit (wiring: `CONTRIBUTING.md`).
 
 ## Branches: main is PR-only
 

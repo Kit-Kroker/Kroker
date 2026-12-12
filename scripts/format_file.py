@@ -8,11 +8,16 @@ Standard (the same tools pre-commit runs on commit):
 * ``interfaces/**``, ``api/**`` code -- Prettier (``.prettierrc.json``),
   ``.prettierignore`` honoured (generated clients stay untouched).
 
-Two ways in:
+One script for every harness, so the standard lives in one place:
 
-    python scripts/format_file.py path [path ...]
-    python scripts/format_file.py --hook      # JSON on stdin (Claude Code
-                                              # PostToolUse: tool_input.file_path)
+    python3 scripts/format_file.py path [path ...]   # opencode formatter,
+                                                     # oh-my-pi extension, by hand
+    python3 scripts/format_file.py --hook            # hook JSON on stdin
+
+``--hook`` reads the PostToolUse payload of Claude Code
+(``tool_input.file_path``) and of Antigravity (``toolCall.args.Path``).
+Wiring: ``.claude/settings.json``, ``.agents/hooks.json``,
+``.opencode/opencode.json``, ``.omp/extensions/format-on-edit.ts``.
 
 Best effort by design: a missing tool or a lint error ruff cannot fix is
 reported on stderr and never fails the edit -- the commit-time hooks and CI
@@ -92,9 +97,19 @@ def hook_paths() -> list[Path]:
         payload = json.load(sys.stdin)
     except json.JSONDecodeError:
         return []
-    tool_input = payload.get("tool_input") or {}
-    file_path = tool_input.get("file_path") or tool_input.get("notebook_path")
-    return [Path(file_path)] if file_path else []
+    if not isinstance(payload, dict):
+        return []
+    candidates: list[object] = []
+    # Claude Code: {"tool_input": {"file_path": ...}}
+    claude = payload.get("tool_input")
+    if isinstance(claude, dict):
+        candidates += [claude.get("file_path"), claude.get("notebook_path")]
+    # Antigravity: {"toolCall": {"args": {"Path": ...}}}
+    call = payload.get("toolCall")
+    args = call.get("args") if isinstance(call, dict) else None
+    if isinstance(args, dict):
+        candidates += [args.get("Path"), args.get("path"), args.get("TargetFile")]
+    return [Path(c) for c in candidates if isinstance(c, str) and c]
 
 
 def main(argv: list[str]) -> int:
