@@ -1,0 +1,127 @@
+# The agent gateway's role → tool table and its Brain-space write scopes.
+#
+# Source of the requirements: spec-agents.md FR-GW-002 (the five roles and their
+# tools; research R-13 and R-18) and FR-BRN-002 / FR-BRN-009 / FR-BRN-014 (the six
+# default spaces and the agent role × space write matrix). A session holds exactly
+# one of these roles, locked for the session's life (FR-GW-017).
+#
+# Who reads what:
+# - scripts/contracts/agent_roles.py reads `roles.<role>.tools` only
+#   (tests/contracts/test_agent_roles.py);
+# - tests/contracts/test_agent_access_examples.py reads `version`, `brain_spaces`
+#   and `roles.<role>.brain_write_spaces`, and holds the agent-access examples'
+#   tool lists equal to `tools` (F6).
+#
+# A Brain space is named by its lowercase kebab slug - the token brain.write takes
+# in `input.space` (`^\S+$`); `label` carries the spec's own spelling of the name.
+version: 1
+
+# The six default spaces (FR-BRN-002). Every role reads every space; `decisions`
+# and `lab-rules` are protected and no agent role writes them.
+brain_spaces:
+  how-tos:
+    label: How-tos
+    protected: false
+    agent_writable: true
+  hypotheses:
+    label: Hypotheses
+    protected: false
+    agent_writable: true
+  discussions:
+    label: Discussions
+    protected: false
+    agent_writable: true
+  digests:
+    label: Digests
+    protected: false
+    agent_writable: true
+  decisions:
+    label: Decisions
+    protected: true
+    agent_writable: false
+  lab-rules:
+    label: Lab rules
+    protected: true
+    agent_writable: false
+
+roles:
+  researcher:
+    description: >-
+      Explores hypotheses, writes Brain notes in How-tos/Hypotheses/Discussions,
+      claims research tasks, runs sandboxes, and proposes/submits Lab candidates.
+    tools:
+      - archive.read
+      - board.claim
+      - board.evidence
+      - board.read
+      - board.release
+      - brain.read
+      - brain.write
+      - lab.propose
+      - lab.submit
+      - sandbox.run
+    brain_write_spaces:
+      - how-tos
+      - hypotheses
+      - discussions
+
+  builder:
+    description: >-
+      Claims build tasks, writes code on its own branch with a valid fencing
+      value, runs tests and sandboxes, and posts evidence and Brain notes.
+    tools:
+      - board.claim
+      - board.evidence
+      - board.read
+      - board.release
+      - brain.read
+      - brain.write
+      - repo.write
+      - sandbox.run
+      - tests.run
+    brain_write_spaces:
+      - how-tos
+      - discussions
+
+  reviewer:
+    description: >-
+      Claims review tasks, posts review comments, and performs cross-family
+      advisory comparisons via lab.compare (never self-review or unverified
+      external family).
+    tools:
+      - board.claim
+      - board.read
+      - board.release
+      - brain.read
+      - brain.write
+      - lab.compare
+      - review.comment
+    brain_write_spaces:
+      - discussions
+
+  auditor:
+    description: >-
+      Inspects metrics and activity streams and files proposal-only flags via
+      lab.flag without modifying code or writing system verdicts.
+    tools:
+      - activity.read
+      - board.read
+      - brain.read
+      - brain.write
+      - lab.flag
+      - metrics.read
+    brain_write_spaces:
+      - discussions
+
+  coordinator:
+    description: >-
+      Creates board tasks, reads archives, and publishes Digests; never claims
+      tasks or mutates repository branches.
+    tools:
+      - archive.read
+      - board.create_task
+      - board.read
+      - brain.read
+      - brain.write
+    brain_write_spaces:
+      - digests
