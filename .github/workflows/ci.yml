@@ -16,6 +16,10 @@ jobs:
         with:
           python-version: "3.13"
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: interfaces/dashboard/frontend/.nvmrc
+
       # Everything below runs from uv.lock: pip resolved the floors
       # independently and could pick up a breaking 0.x minor on any push
       # while the dev venv stayed behind (they drifted 31 minors apart).
@@ -24,6 +28,12 @@ jobs:
 
       - name: Install dependencies (from uv.lock)
         run: uv sync --frozen --extra dev
+
+      # Setup, not a gate (exempt alongside `uv sync --frozen` in
+      # tests/test_verify.py and tests/test_check_ui.py): tests/contracts/*
+      # in the default pytest tier invokes the workspace tools in node_modules/.
+      - name: Install node_modules (from package-lock.json)
+        run: npm ci
 
       - name: Ruff check
         run: uv run --no-sync ruff check .
