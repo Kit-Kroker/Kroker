@@ -66,9 +66,18 @@ mypy
 ```
 
 Config lives in `pyproject.toml` under `[tool.ruff]` / `[tool.ruff.lint]` /
-`[tool.mypy]`. These are being wired into `.pre-commit-config.yaml` as
-pre-commit hooks — check that file for the current enforced set before
-assuming a check is mandatory in CI.
+`[tool.mypy]`; Prettier (`interfaces/`, `api/`) in `.prettierrc.json`. The
+enforced set is `.pre-commit-config.yaml` — check it before assuming a check
+is mandatory in CI. After editing a file, `python3 scripts/format_file.py
+<path>` formats it to the standard (Claude Code runs it for you).
+
+## Branches: main is PR-only
+
+Never commit, merge or push to `main`; open a pull request. Branch names:
+`NNN-slug` (Spec Kit feature) or `<type>/<slug>`. Spec work under
+`.specify/specs/<feature>/` goes on that feature's branch. The git hooks
+(`scripts/install_hooks.sh`) and a GitHub ruleset enforce this; rules in
+`scripts/check_branch_policy.py`. Do not bypass them with `--no-verify`.
 
 ## `agents/` vs `AGENTS.md` — do not confuse these
 
