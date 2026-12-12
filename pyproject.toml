@@ -97,7 +97,19 @@ line-length = 100
 # level, which corrupts approved plan artifacts.
 # src/kroker_api/ is generated from the contract (scripts/contracts/codegen.py,
 # spec 027 R-02) in the generator's own layout; it stays under mypy (`files`).
-extend-exclude = ["benchmarks/cases", "docs/superpowers", "src/kroker_api"]
+# .specify/extensions/** and .specify/scripts/** are vendored from spec-kit
+# (github/spec-kit); `specify extension update` / `integration upgrade`
+# overwrite them with upstream content, so repo lint rules would be reverted
+# on every update. force-exclude makes the exclusions apply to the
+# explicitly-passed filenames the pre-commit ruff hooks hand to ruff.
+extend-exclude = [
+  "benchmarks/cases",
+  "docs/superpowers",
+  "src/kroker_api",
+  ".specify/extensions",
+  ".specify/scripts",
+]
+force-exclude = true
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
