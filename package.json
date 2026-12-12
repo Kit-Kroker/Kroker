@@ -1,5 +1,12 @@
 {
   "name": "kroker-interfaces",
   "private": true,
-  "workspaces": ["interfaces/ui", "interfaces/dashboard/frontend", "api"]
+  "workspaces": [
+    "interfaces/ui",
+    "interfaces/dashboard/frontend",
+    "api"
+  ],
+  "devDependencies": {
+    "prettier": "3.10.2"
+  }
 }

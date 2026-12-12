@@ -1,3 +1,9 @@
+# `scripts/install_hooks.sh` installs every stage below plus the raw pre-push
+# hook (scripts/git-hooks/pre-push). Plain `pre-commit install` installs these
+# types too, but not pre-push.
+default_install_hook_types: [pre-commit, pre-merge-commit, commit-msg]
+default_stages: [pre-commit]
+
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.16.5
@@ -33,14 +39,44 @@ repos:
     hooks:
       - id: check-file-size
         name: file-size ratchet (1000 lines)
-        entry: python scripts/check_file_size.py
+        entry: python3 scripts/check_file_size.py
         language: system
         pass_filenames: true
       # 016 rule 1: no private store content in a commit. Skips with a
       # note when no store is configured on the machine.
       - id: check-private-leak
         name: private-store leak guard
-        entry: python scripts/check_private_leak.py --staged
+        entry: python3 scripts/check_private_leak.py --staged
         language: system
         pass_filenames: false
         always_run: true
+
+      # main is PR-only: no commit or merge commit while main is checked out.
+      # The push side is scripts/git-hooks/pre-push; the GitHub ruleset is the
+      # backstop for anyone who skips hooks.
+      - id: protect-main
+        name: branch policy - main is PR-only
+        entry: python3 scripts/check_branch_policy.py protect-main
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit, pre-merge-commit]
+      # The branch says what it carries; spec work lands on its feature branch.
+      - id: feature-branch
+        name: branch policy - feature matches branch
+        entry: python3 scripts/check_branch_policy.py branch
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: commit-msg-type
+        name: branch policy - conventional subject fits the branch
+        entry: python3 scripts/check_branch_policy.py commit-msg
+        language: system
+        stages: [commit-msg]
+      # Prettier for the TS/Vue code under interfaces/ and api/; generated
+      # clients are in .prettierignore. Python is ruff-format above.
+      - id: prettier
+        name: prettier (interfaces/, api/)
+        entry: node_modules/.bin/prettier --write --ignore-unknown --log-level warn
+        language: system
+        files: ^(interfaces|api)/.*\.(ts|tsx|js|jsx|mjs|cjs|vue|css|html|json)$

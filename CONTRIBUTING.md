@@ -20,7 +20,8 @@ are welcome; review happens as time allows, with no response-time promise.
 
 ```bash
 uv sync --frozen --extra dev      # or: pip install -e ".[dev]"
-pre-commit install
+npm ci                            # Prettier and the frontend toolchains
+scripts/install_hooks.sh          # git hooks; once per clone, worktrees share them
 ```
 
 Python 3.13 is the version CI and the image run. `git` must be on `PATH`.
@@ -43,8 +44,36 @@ Plain `pytest` runs the fast tier only. The opt-in tiers (`slow`,
 described in `AGENTS.md`; run the ones your change can affect. Frontend
 checks go through `python scripts/check_ui.py`, never `npm` directly.
 
-The pre-commit hooks run ruff, mypy over `src/`, and the file-size check
-(1000 lines per file, no waivers).
+The pre-commit hooks run ruff (fix + format), Prettier over the code in
+`interfaces/` and `api/` (generated clients excluded), mypy over `src/`,
+and the file-size check (1000 lines per file, no waivers).
+
+Agents also format each file right after they edit it, all through one
+script, `scripts/format_file.py`:
+
+| Harness | Wiring |
+|---|---|
+| Claude Code | `.claude/settings.json` (PostToolUse) |
+| Antigravity (CLI, IDE) | `.agents/hooks.json` (PostToolUse; runs from `.agents/`) |
+| opencode | `.opencode/opencode.jsonc` (`formatter`) |
+| oh-my-pi | `.omp/extensions/format-on-edit.ts` (`tool_result`) |
+
+A harness without such a hook still gets formatted at commit time.
+
+## Branches
+
+`main` changes only through a merged pull request. The hooks refuse a
+commit or merge commit on `main` and any push to it; a GitHub ruleset
+refuses the same for anyone without hooks. Name the branch for what it
+carries:
+
+- `NNN-slug` for a Spec Kit feature (`027-p7-console`);
+- `<type>/<slug>` otherwise (`fix/flaky-import`, `docs/p7-gate`).
+
+A commit that touches `.specify/specs/<feature>/` must be on that
+feature's branch (`<feature>` or `<type>/<feature>`). On a `<type>/`
+branch, `feat`/`fix`/`perf` commits must fit it: no `feat` on a `docs/` or
+`fix/` branch. `scripts/check_branch_policy.py` holds the rules.
 
 ## Changes that need extra care
 
@@ -67,8 +96,9 @@ The pre-commit hooks run ruff, mypy over `src/`, and the file-size check
 - One logical change per pull request, with tests for the behaviour it
   changes.
 - Commit subjects follow the pattern already in the history:
-  `type(scope): summary`, with `feat`, `fix`, `docs`, `test`, `chore` or
-  `refactor` as the type. Say why in the body when the diff does not.
+  `type(scope): summary`, with `feat`, `fix`, `perf`, `refactor`, `docs`,
+  `test`, `build`, `ci`, `chore`, `style` or `revert` as the type (the
+  commit-msg hook checks it). Say why in the body when the diff does not.
 - Add a line to the `Unreleased` section of [`CHANGELOG.md`](CHANGELOG.md)
   for anything a user of the pipeline would notice.
 

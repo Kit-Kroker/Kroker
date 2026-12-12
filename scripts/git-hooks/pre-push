@@ -1,0 +1,5 @@
+#!/bin/sh
+# Refuses pushes that update or delete main (see scripts/check_branch_policy.py).
+# Installed by scripts/install_hooks.sh; git passes the pushed refs on stdin.
+root=$(git rev-parse --show-toplevel) || exit 1
+exec python3 "$root/scripts/check_branch_policy.py" pre-push

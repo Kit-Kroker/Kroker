@@ -1,0 +1,13 @@
+# Prettier formats interfaces/ and api/ code only (scripts/format_file.py and
+# the pre-commit hook scope it); everything below stays byte-stable.
+node_modules/
+dist/
+dist-ds/
+build/
+site/
+test-results/
+playwright-report/
+coverage/
+# generated from the frozen contracts (scripts/contracts/codegen.py)
+**/generated/
+package-lock.json

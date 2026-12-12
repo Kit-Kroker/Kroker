@@ -1,0 +1,16 @@
+{
+  "kroker-format-on-edit": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ../scripts/format_file.py --hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}
