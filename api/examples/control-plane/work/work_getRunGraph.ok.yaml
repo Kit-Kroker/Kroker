@@ -1,4 +1,5 @@
 summary: A chain run's graph, two nodes on the active path
+x-kroker-scenario: AS-RUN-04
 value:
   run_id: feature-billing-rate-limit
   graph_sha: '3f7a1c9e2b8d4a6f0c1e2b3a4d5f6e7a8b9c0d1e'

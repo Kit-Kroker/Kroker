@@ -1,4 +1,5 @@
 summary: A chain run in flight, at plan
+x-kroker-scenario: AS-RUN-01
 value:
   id: feature-billing-rate-limit
   project:

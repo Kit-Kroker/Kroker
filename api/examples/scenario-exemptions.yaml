@@ -28,3 +28,150 @@ exemptions:
       The CI scenario: it passes when the contract gates fail a change that
       breaks a contract rule, so its evidence is these gates running in CI
       (scripts/check_contracts.py), not an API response.
+  - id: AS-CLI-02
+    reason: >-
+      Offline CLI startup behaviour when no server is running (fails with a
+      message to start the stack; no serverless path): there is no HTTP server
+      or API response to exemplify.
+  - id: AS-EXIT1-08
+    reason: >-
+      Multi-call CLI end-to-end flow (start, list, answer with Pat's personal
+      access token producing the same records through the API): proven across
+      already-exemplified operations (work_startRun, decisions_listDecisions,
+      decisions_answerDecision) and CLI integration tests, not a single API
+      response.
+  - id: AS-EXIT4-03
+    reason: >-
+      Runtime sandbox verification and principal-attribution invariant (evidence
+      posted via the board.evidence gateway tool is verified in a Kroker sandbox
+      against the session's branch and marked Verified/Rejected by the Kroker
+      principal, never by the session): proven by workflow and sandbox
+      verification tests, not a single OpenAPI HTTP response.
+  - id: AS-EXIT4-06
+    reason: >-
+      Determinism regression over the chain replay corpus and benchmark records
+      being byte-identical before and after swarm mode lands: proven by the
+      engine replay suite, not an HTTP API response.
+  - id: AS-FAC-07
+    reason: >-
+      Runtime workflow execution non-interference invariant (a published shadow
+      step records verdicts without altering routes, blocking, opening
+      decisions, or posting externally): proven by workflow execution tests, not
+      a distinct HTTP API response.
+  - id: AS-FAC-08
+    reason: >-
+      Multi-run version-pinning invariant when a shadow step goes live and is
+      published (later runs route on its verdict while earlier in-flight runs
+      keep their pinned version): proven across already-exemplified publish/live
+      operations (factory_publishPipeline, factory_setPipelineLive) and workflow
+      runtime tests, not a single API response.
+  - id: AS-GW-02
+    reason: >-
+      Agent-gateway tool-invocation refusal when a live builder session calls an
+      out-of-role tool (e.g. lab.compare, board.create_task) or asks to change
+      role: governed by MCP gateway tool contracts (role_locked under
+      api/agent-gateway/tools/ and roles.yaml), not an OpenAPI HTTP response.
+  - id: AS-GW-06
+    reason: >-
+      CI table-safety invariant proving no tool of any role in the gateway role
+      table writes a system-zone object: proven by scripts/contracts/agent_roles.py
+      and tests/contracts/test_agent_roles.py, not an HTTP API response.
+  - id: AS-GW-07
+    reason: >-
+      Runtime gateway enforcement invariant that an internal Kroker harness
+      session acts through the gateway with a locked role and the same quotas as
+      an external session: proven by gateway integration tests, not a distinct
+      OpenAPI HTTP response.
+  - id: AS-GW-08
+    reason: >-
+      Runtime agent-gateway interception and escalation lifecycle (a risky
+      action opens agent.risky_action for the mapped role and waits; no answer
+      denies): proven by gateway runtime tests; the resulting denied decision
+      card is already exemplified by decisions_getDecision.risky-action-denied.yaml
+      (AS-DEC-11).
+  - id: AS-HOME-02
+    reason: >-
+      Client-side UI navigation and form-prefill behaviour (pressing Enter in
+      Home with the run pill on Swarm opens New work item pre-filled without
+      starting a run): no API request or response occurs until Start swarm.
+  - id: AS-HYB-01
+    reason: >-
+      Split-plane deployment end-to-end chain run proving data-plane components
+      connect outbound only with no control-plane-to-data-plane connection:
+      proven on the split deployment (FR-EXIT-002), not by an API response.
+  - id: AS-HYB-02
+    reason: >-
+      Split-plane deployment end-to-end swarm run reaching the merge gate as in
+      User Story 4: proven by split-plane deployment orchestration tests, not a
+      single API response.
+  - id: AS-HYB-03
+    reason: >-
+      Control-plane persistence and encryption-at-rest scan after both runs
+      (no class-A fields stored; every class-B field encrypted with the
+      customer-held key): proven by database schema and content scans, not an
+      HTTP API response.
+  - id: AS-ID-06
+    reason: >-
+      Deployment-profile onboarding flow (starting an install with the bundled
+      identity-provider profile so users can be invited by email and sign in
+      with local accounts via the same sign-in flow, P7-OQ-3): proven across
+      deployment configuration and multi-step OIDC sign-in tests over already-
+      exemplified identity endpoints, not a distinct API response.
+  - id: AS-ID-16
+    reason: >-
+      Community-install 404 Not Found for an Enterprise-capability operation:
+      zero Enterprise x-kroker-capability operations are frozen in P7
+      (plan.md:92, F-T47-3), so there is no frozen Enterprise endpoint to
+      exemplify; the 404 contract rule is enforced structurally by
+      api/redocly/rules/capability-404.js and api/control-plane/components/responses.yaml.
+  - id: AS-ID-19
+    reason: >-
+      Repository build and packaging isolation check (deleting the Enterprise
+      directory from the source tree still passes the core test suite): proven
+      in CI, not by an HTTP API response.
+  - id: AS-PAR-01
+    reason: >-
+      Legacy dashboard cutover parity (every current route has a parity
+      operation, existing e2e passes against the new services, and the old
+      server is removed): proven by scripts/contracts/parity.py and the
+      end-to-end cutover suite, not a single API response.
+  - id: AS-SH-01
+    reason: >-
+      Cross-surface UI project-scope filter (switching the sidebar project to
+      Billing scopes chat list, Work, Inbox, Artifacts, Brain, Metrics, and both
+      sidebar badges to Billing only; All projects shows both): a client-side
+      filter coordinating multiple already-exemplified list operations, not a
+      single API response.
+  - id: AS-SH-02
+    reason: >-
+      Client-side chat-list grouping and sorting (Today with you badge first,
+      closed under Earlier, pinned under Pinned, empty Pinned prompt): a UI
+      presentation rule, not a distinct API response.
+  - id: AS-SH-03
+    reason: >-
+      Client-side command-palette keyboard interaction (Mod+K runs Open Inbox;
+      Esc closes without action): pure UI behaviour with no API response.
+  - id: AS-SWM-03
+    reason: >-
+      Runtime anti-tamper verification policy (evidence whose diff edits a
+      criterion's performance fixture is not deterministically verified and
+      opens Checks could not decide): proven by swarm verifier tests; the opened
+      card itself is exemplified by decisions_getDecision.swarm-checks_undecided.yaml
+      (AS-EXIT4-04).
+  - id: AS-SWM-05
+    reason: >-
+      Negative workflow state-machine invariant (a swarm running in shadow mode
+      does not reach the merge gate even after every criterion is verified):
+      proven by swarm runtime tests, not a distinct HTTP API response.
+  - id: AS-SWM-06
+    reason: >-
+      Runtime wall-clock bound accounting invariant across human-wait pauses
+      (a 3h wait on Checks could not decide does not exhaust a 2h wall-clock
+      bound): proven by Temporal workflow timing tests, not an HTTP API response.
+  - id: AS-SWM-08
+    reason: >-
+      Runtime cross-family review independence policy (an external reviewer
+      session with a declared, unverified model family has its review recorded
+      but not counted as an independent review): governed by family_verified and
+      self_review gateway/swarm rules (api/agent-gateway/README.md), not a
+      single HTTP API response.

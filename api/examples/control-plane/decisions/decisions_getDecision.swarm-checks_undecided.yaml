@@ -1,4 +1,5 @@
 summary: 'Checks could not decide: a swarm.checks_undecided card'
+x-kroker-scenario: AS-EXIT4-04
 value:
   id: dec_01j8k2m3n4.swarm-checks_undecided
   version: 1

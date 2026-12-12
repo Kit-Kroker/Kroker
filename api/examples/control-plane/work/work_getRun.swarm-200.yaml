@@ -1,4 +1,5 @@
 summary: A swarm run at the merge gate, waiting on Tess
+x-kroker-scenario: AS-EXIT4-05
 value:
   id: feature-search-dark-launch
   project:

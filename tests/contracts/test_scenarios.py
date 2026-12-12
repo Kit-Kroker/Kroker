@@ -231,7 +231,37 @@ def test_the_real_repository_is_clean_except_for_coverage_gaps():
 
     exemptions, load_findings = load_exemptions(sc.EXEMPTIONS_FILE)
     assert load_findings == []
-    assert [e.id for e in exemptions] == ["AS-PLT-*", "AS-HYB-05", "AS-HYB-06", "AS-PAR-02"]
+    assert [e.id for e in exemptions] == [
+        "AS-PLT-*",
+        "AS-HYB-05",
+        "AS-HYB-06",
+        "AS-PAR-02",
+        "AS-CLI-02",
+        "AS-EXIT1-08",
+        "AS-EXIT4-03",
+        "AS-EXIT4-06",
+        "AS-FAC-07",
+        "AS-FAC-08",
+        "AS-GW-02",
+        "AS-GW-06",
+        "AS-GW-07",
+        "AS-GW-08",
+        "AS-HOME-02",
+        "AS-HYB-01",
+        "AS-HYB-02",
+        "AS-HYB-03",
+        "AS-ID-06",
+        "AS-ID-16",
+        "AS-ID-19",
+        "AS-PAR-01",
+        "AS-SH-01",
+        "AS-SH-02",
+        "AS-SH-03",
+        "AS-SWM-03",
+        "AS-SWM-05",
+        "AS-SWM-06",
+        "AS-SWM-08",
+    ]
 
     findings = check_scenarios(sc.SPEC_DIR, sc.EXAMPLES_ROOT, sc.EXEMPTIONS_FILE)
     assert all(f.path is None for f in findings), [str(f) for f in findings if f.path]

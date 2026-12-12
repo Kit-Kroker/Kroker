@@ -6,14 +6,22 @@ value:
   state: live
   revoked_at: null
   model_family: claude
-  family_verified: true
+  family_verified: false
   on_behalf_of:
     type: person
     id: usr_dana
   on_behalf_of_active: true
   current_permissions:
     - project.read
-    - work.edit
+    - work.pull
+    - brain.write
   tools:
-    - git_diff
-    - work_update
+    - board.claim
+    - board.evidence
+    - board.read
+    - board.release
+    - brain.read
+    - brain.write
+    - repo.write
+    - sandbox.run
+    - tests.run

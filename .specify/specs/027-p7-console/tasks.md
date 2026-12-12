@@ -156,7 +156,7 @@ Verify for each: `cc --only lint,bundle,examples,scenarios,permissions`.
 
 ## Phase 8: Freeze
 
-- [ ] T072 [CT] Fill every remaining response-class and scenario gap reported by `cc --only examples,scenarios`; every exemption in `api/examples/scenario-exemptions.yaml` has a reason. Verify: `cc --only examples,scenarios`.
+- [x] T072 [CT] Fill every remaining response-class and scenario gap reported by `cc --only examples,scenarios`; every exemption in `api/examples/scenario-exemptions.yaml` has a reason. Verify: `cc --only examples,scenarios`.
 - [ ] T073 [CT] Declare OpenAPI `links` for the stateful chains (projects → members; runs start → get → steer/cancel; chat thread → message → card confirm; pipeline draft → measure → publish; automation create → go-live; connection create → bindings) and run the schemathesis self-test on the real set. Verify: `pytest -m contract tests/schemathesis -q`.
 - [ ] T074 [INF] Generate (the orchestrator commits): `python scripts/contracts/codegen.py python ts msw`; `src/kroker_api/` and `interfaces/dashboard/frontend/src/api/generated/` ready for the orchestrator to commit. Verify: `cc --only codegen && npm -w interfaces/dashboard/frontend test -- src/api/generated && mypy src`.
 - [ ] T075 [CT] Contract-review closure: in `contract-review.md` add an "Outcome" column naming the task and file that closed each CR-01…CR-25. Verify: `python -c "import re,sys;t=open('.specify/specs/027-p7-console/contract-review.md').read();rows=re.findall(r'^\| CR-\d\d .*$',t,re.M);sys.exit(0 if len(rows)==25 and all(r.rstrip().split('|')[-2].strip() for r in rows) else 1)"`.

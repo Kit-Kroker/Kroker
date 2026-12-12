@@ -1,4 +1,5 @@
 summary: 'Question: a clarify card'
+x-kroker-scenario: AS-EXIT1-05
 value:
   id: dec_01j8k2m3n4.clarify
   version: 1

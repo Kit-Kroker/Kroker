@@ -11,7 +11,7 @@ value:
   state: revoked
   revoked_at: '2026-12-11T16:32:00Z'
   model_family: claude
-  family_verified: true
+  family_verified: false
   on_behalf_of:
     type: person
     id: usr_dana
