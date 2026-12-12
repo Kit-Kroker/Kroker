@@ -137,3 +137,54 @@ def test_forwarded_timeout_sits_after_the_npm_separator(monkeypatch):
             f"step {label!r} passes {flags[0]!r} before the bare -- separator; "
             "npm consumes it there and vitest keeps its 5000 ms default"
         )
+
+
+def _run_main_capturing_calls(monkeypatch) -> dict[str, list[str]]:
+    calls: dict[str, list[str]] = {}
+    labels = [label for label, _ in STEPS]
+    idx = 0
+
+    def _record(argv, *a, **k):
+        nonlocal idx
+        calls[labels[idx]] = list(argv)
+        idx += 1
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr("scripts.check_ui.shutil.which", lambda _: "/usr/bin/npm")
+    monkeypatch.setattr("scripts.check_ui.subprocess.run", _record)
+    assert main([]) == 0
+    return calls
+
+
+def test_playwright_browser_skips_with_deps_on_non_root_linux_when_cached_or_noninteractive(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setattr("scripts.check_ui.sys.platform", "linux")
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.setattr("scripts.check_ui.os.geteuid", lambda: 1000, raising=False)
+    (tmp_path / "chromium-1243").mkdir()
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(tmp_path))
+
+    calls = _run_main_capturing_calls(monkeypatch)
+    pw_cmd = calls["playwright-browser"]
+    assert pw_cmd == ["/usr/bin/npm", "exec", "--", "playwright", "install", "chromium"]
+
+
+def test_playwright_browser_keeps_with_deps_in_ci(monkeypatch, tmp_path):
+    monkeypatch.setattr("scripts.check_ui.sys.platform", "linux")
+    monkeypatch.setenv("CI", "true")
+    monkeypatch.setattr("scripts.check_ui.os.geteuid", lambda: 1000, raising=False)
+    (tmp_path / "chromium-1243").mkdir()
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(tmp_path))
+
+    calls = _run_main_capturing_calls(monkeypatch)
+    pw_cmd = calls["playwright-browser"]
+    assert pw_cmd == [
+        "/usr/bin/npm",
+        "exec",
+        "--",
+        "playwright",
+        "install",
+        "--with-deps",
+        "chromium",
+    ]

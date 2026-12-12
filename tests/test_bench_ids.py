@@ -89,10 +89,10 @@ def test_injected_now_means_time_time_and_environment_are_never_read(
         def __contains__(self, key: object) -> bool:
             raise AssertionError(f"environment read: {key!r}")
 
-    monkeypatch.setattr(time, "time", no_clock)
-    monkeypatch.setattr(os, "environ", NoEnv())
-
-    wid = make("case-a", _frozen)
+    with monkeypatch.context() as mp:
+        mp.setattr(time, "time", no_clock)
+        mp.setattr(os, "environ", NoEnv())
+        wid = make("case-a", _frozen)
 
     assert _pattern("case-a").fullmatch(wid), wid
 

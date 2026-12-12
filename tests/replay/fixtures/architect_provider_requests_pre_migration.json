@@ -50,7 +50,9 @@
     },
     {
      "conversation_id": "01a0f4ab-043a-7478-96a6-41e080702e9f",
+     "failed_attempts": null,
      "finish_reason": null,
+     "history_digest": null,
      "kind": "response",
      "metadata": null,
      "model_name": "test",
@@ -79,14 +81,17 @@
       "audio_seconds": 0.0,
       "cache_audio_read_tokens": 0,
       "cache_read_tokens": 0,
+      "cache_write_1h_tokens": 0,
       "cache_write_tokens": 0,
       "cost": null,
       "details": {},
       "input_audio_tokens": 0,
       "input_tokens": 55,
       "output_audio_tokens": 0,
+      "output_reasoning_tokens": 0,
       "output_tokens": 5
-     }
+     },
+     "workspace_ref": null
     },
     {
      "conversation_id": "01a0f4ab-043a-7478-96a6-41e080702e9f",
@@ -109,6 +114,7 @@
        "metadata": null,
        "outcome": "success",
        "part_kind": "tool-return",
+       "retry": null,
        "timestamp": "2026-09-30T23:34:03.962383Z",
        "tool_call_id": "pyd_ai_tool_call_id__research",
        "tool_kind": null,

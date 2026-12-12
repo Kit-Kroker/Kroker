@@ -89,6 +89,28 @@ STEPS: tuple[tuple[str, list[str]], ...] = (
 )
 
 
+def _playwright_chromium_present() -> bool:
+    """True when Playwright's browser cache already holds a Chromium install."""
+    raw = os.environ.get("PLAYWRIGHT_BROWSERS_PATH")
+    cache = Path(raw) if raw else Path.home() / ".cache" / "ms-playwright"
+    return cache.is_dir() and any(cache.glob("chromium*"))
+
+
+def _skip_playwright_deps() -> bool:
+    """Skip `--with-deps` (non-interactive sudo) on non-root Linux outside CI
+    when stdin is non-interactive or Chromium is already installed."""
+    if sys.platform != "linux" or os.environ.get("CI"):
+        return False
+    geteuid = getattr(os, "geteuid", None)
+    if geteuid is None or geteuid() == 0:
+        return False
+    try:
+        interactive = bool(sys.stdin is not None and sys.stdin.isatty())
+    except ValueError:
+        interactive = False
+    return (not interactive) or _playwright_chromium_present()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args(argv)
@@ -112,7 +134,9 @@ def main(argv: list[str] | None = None) -> int:
     failed: list[str] = []
     for label, args in STEPS:
         print(f"=== ui: {label} ===", flush=True)
-        cmd = [npm, *args[1:]] if args[0] == "npm" else args
+        cmd = [npm, *args[1:]] if args[0] == "npm" else list(args)
+        if label == "playwright-browser" and "--with-deps" in cmd and _skip_playwright_deps():
+            cmd = [token for token in cmd if token != "--with-deps"]
         if subprocess.run(cmd).returncode != 0:
             failed.append(label)
 
