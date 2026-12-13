@@ -1,0 +1,22 @@
+# 027 T111 (stage BE-1): the dynamic configuration of the pinned Temporal server
+# (temporalio/server:1.32.3), mounted read-only by docker-compose.prod.yml.
+#
+# The server re-reads this file every 60 s (dynamicConfigClient.pollInterval), so a change here
+# needs no restart. It is checked by `temporal-server validate-dynamic-config`, which refuses a
+# key the server does not know or a value of the wrong type.
+#
+# Each key holds a list; a later entry may add `constraints:` (namespace, taskQueueName) to
+# override the earlier ones for that scope alone.
+
+# Postgres keeps workflow ids and task-queue names in VARCHAR(255) columns, where the server's
+# own default is 1000: without this limit an id of 256 characters is accepted and then fails on
+# write. 255 is what Temporal's own SQL configurations set.
+limit.maxIDLength:
+  - value: 255
+
+# Deliberately absent:
+#   - system.forceSearchAttributesCacheRefreshOnRead. It would make a freshly registered search
+#     attribute usable at once, and Temporal marks it "should not be turned on in production":
+#     every read then costs a database query.
+#   - matching.useNewMatcher, matching.enableFairness, matching.enableMigration. T204 turns the
+#     three on; until then the server is first in, first out.

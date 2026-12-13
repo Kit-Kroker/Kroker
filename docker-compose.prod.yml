@@ -1,0 +1,162 @@
+# 027 T111 (stage BE-1): the production stack, first its Temporal on Postgres.
+#
+# This file and docker-compose.yml are two stacks, not two layers of one: `name` keeps them
+# apart even when both are started from one checkout. Merged into the dev project, this file's
+# `temporal` would inherit the dev server's command, its published ports and its local database.
+#
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# Nothing here has a default credential. With a password unset the file still validates
+# (`config -q`), and the service that needs it then refuses to start, naming the variable:
+#   POSTGRES_PASSWORD            the Postgres superuser's password, set once at first start
+#   TEMPORAL_POSTGRES_USER       the login Temporal's schema and server use. Until T113 creates
+#                                a login per service it is the superuser, and a role has one
+#                                password: the same as POSTGRES_PASSWORD
+#   TEMPORAL_POSTGRES_PASSWORD   that login's password
+#
+# Five services start in a chain, and each waits for the one before it:
+#   postgres            -> healthy
+#   temporal-schema     -> the schema in two databases, then exits (one-shot)
+#   temporal            -> healthy
+#   temporal-namespace  -> the namespace, then exits (one-shot)
+#   temporal-setup      -> the 13 search attributes, then exits (one-shot)
+#
+# T113 adds the control and data stores' services, the object store, the workers and TLS between
+# services; T114 the edge proxy. Nothing is published until then: no service here has `ports`.
+name: kroker-prod
+
+services:
+  postgres:
+    # The same pin as tests/data_model. It holds Temporal's two databases, which this stack's
+    # temporal-schema creates when they are missing and T104's migration job may create first,
+    # with the Hindsight database. T113 adds the services of the control and data stores.
+    image: postgres:16.16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+    networks: [kroker-internal]
+
+  temporal-schema:
+    # One-shot, and safe to repeat, so every `up` runs it: a new server image brings its schema
+    # versions with it. With TEMPORAL_SKIP_CREATE_DB=1 the login may not create databases and the
+    # two are expected to exist (T104 creates them); by default it creates a missing one.
+    # temporalio/admin-tools:1.32.3 is temporalio/server:1.32.3's own release: temporal-sql-tool,
+    # the temporal CLI and that server's schema directory.
+    image: temporalio/admin-tools:1.32.3
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ['/bin/sh', '/deploy/temporal/setup.sh', 'schema']
+    volumes:
+      - ./deploy/temporal/setup.sh:/deploy/temporal/setup.sh:ro
+    environment:
+      SQL_HOST: postgres
+      SQL_PORT: '5432'
+      SQL_PLUGIN: postgres12_pgx
+      SQL_USER: ${TEMPORAL_POSTGRES_USER}
+      SQL_PASSWORD: ${TEMPORAL_POSTGRES_PASSWORD}
+      TEMPORAL_DB: ${TEMPORAL_DB:-temporal}
+      TEMPORAL_VISIBILITY_DB: ${TEMPORAL_VISIBILITY_DB:-temporal_visibility}
+      TEMPORAL_SKIP_CREATE_DB: ${TEMPORAL_SKIP_CREATE_DB:-0}
+      TEMPORAL_SETUP_TIMEOUT: ${TEMPORAL_SETUP_TIMEOUT:-60}
+    restart: 'no'
+    networks: [kroker-internal]
+
+  temporal:
+    # Pinned to the 1.32 line's patch release (2026-12-07: security fixes, pgx 5.13.0, Alpine
+    # packages). `docker pull` resolved the tag on 2026-12-13 to
+    # sha256:58396de462cc6bba5fc9590412ca1a1e7a112f2a1ae048b1db93b0ca5d8aa3a3; admin-tools above
+    # to sha256:3543f8b37ea077e2a220e56644ddb87024ad1b4311d217de57faed0b49ef40d5.
+    #
+    # The server builds its configuration from these variables (config_template_embedded.yaml in
+    # the server's repository). Visibility is the second Postgres database, not Elasticsearch:
+    # that is what makes the run read model's 13 search attributes a list-and-count query.
+    # DB_PORT is passed as text because the template prints it into "host:port".
+    image: temporalio/server:1.32.3
+    depends_on:
+      postgres:
+        condition: service_healthy
+      temporal-schema:
+        condition: service_completed_successfully
+    volumes:
+      - ./deploy/temporal/dynamicconfig.yaml:/etc/temporal/config/dynamicconfig.yaml:ro
+    environment:
+      DB: postgres12_pgx
+      DB_PORT: '5432'
+      POSTGRES_SEEDS: postgres
+      POSTGRES_USER: ${TEMPORAL_POSTGRES_USER}
+      POSTGRES_PWD: ${TEMPORAL_POSTGRES_PASSWORD}
+      DBNAME: ${TEMPORAL_DB:-temporal}
+      VISIBILITY_DBNAME: ${TEMPORAL_VISIBILITY_DB:-temporal_visibility}
+      ENABLE_ES: 'false'
+      DYNAMIC_CONFIG_FILE_PATH: /etc/temporal/config/dynamicconfig.yaml
+      BIND_ON_IP: '0.0.0.0'
+    healthcheck:
+      # The image has wget and no curl. 7243 is the frontend's HTTP port.
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:7243/api/v1/cluster-info']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+    # On `stop` and on an upgrade's restart the server has time to finish what it is writing.
+    stop_grace_period: 120s
+    restart: unless-stopped
+    networks: [kroker-internal]
+
+  temporal-namespace:
+    # One-shot: the namespace with its retention (TEMPORAL_RETENTION, 90 days by default), then a
+    # wait until the cluster answers for it. Repeated on every `up`; an existing namespace is
+    # left as it is.
+    image: temporalio/admin-tools:1.32.3
+    depends_on:
+      temporal:
+        condition: service_healthy
+    entrypoint: ['/bin/sh', '/deploy/temporal/setup.sh', 'namespace']
+    volumes:
+      - ./deploy/temporal/setup.sh:/deploy/temporal/setup.sh:ro
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
+      TEMPORAL_RETENTION: ${TEMPORAL_RETENTION:-90d}
+      TEMPORAL_SETUP_TIMEOUT: ${TEMPORAL_SETUP_TIMEOUT:-60}
+    restart: 'no'
+    networks: [kroker-internal]
+
+  temporal-setup:
+    # One-shot: the 13 search attributes of sdlc.contracts.search_attributes, read from the
+    # registry in the kroker image and written nowhere else. It needs no model key, no harness
+    # CLI and no login: only the server's address. It reads the registry from the installed
+    # package, so the image must be built from a tree that has src/sdlc/contracts.
+    image: ghcr.io/kit-kroker/kroker-worker:${KROKER_IMAGE_TAG:-latest}
+    build:
+      context: .
+      target: runtime
+    depends_on:
+      temporal:
+        condition: service_healthy
+      temporal-namespace:
+        condition: service_completed_successfully
+    entrypoint: ['python', '/deploy/temporal/register_search_attributes.py']
+    volumes:
+      - ./deploy/temporal/register_search_attributes.py:/deploy/temporal/register_search_attributes.py:ro
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
+      TEMPORAL_SETUP_TIMEOUT: ${TEMPORAL_SETUP_TIMEOUT:-60}
+    restart: 'no'
+    networks: [kroker-internal]
+
+volumes:
+  postgres-data:
+
+networks:
+  kroker-internal:
