@@ -34,6 +34,7 @@ import trustZoneFrame from '../src/components/trust_zone_frame/trust_zone_frame.
 import modeChip from '../src/components/mode_chip/mode_chip.profiles'
 import quotaBar from '../src/components/quota_bar/quota_bar.profiles'
 import diffView from '../src/components/diff_view/diff_view.profiles'
+import consoleSidebar from '../src/components/console_sidebar/console_sidebar.profiles'
 
 export const REGISTRY: ProfileSet[] = [
   // primitives first: the showcase reads top-down from foundations to screens
@@ -72,4 +73,5 @@ export const REGISTRY: ProfileSet[] = [
   modeChip,
   quotaBar,
   diffView,
+  consoleSidebar,
 ]

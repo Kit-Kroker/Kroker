@@ -52,3 +52,9 @@ export type { RunMode } from './components/mode_chip/ModeChip.vue'
 export { default as QuotaBar } from './components/quota_bar/QuotaBar.vue'
 export { default as DiffView } from './components/diff_view/DiffView.vue'
 export type { DiffLine, DiffLineKind } from './components/diff_view/DiffView.vue'
+export { default as ConsoleSidebar } from './components/console_sidebar/ConsoleSidebar.vue'
+export type {
+  SidebarProject,
+  SidebarNavItem,
+  SidebarChatItem,
+} from './components/console_sidebar/ConsoleSidebar.vue'
