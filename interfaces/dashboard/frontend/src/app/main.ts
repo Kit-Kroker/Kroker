@@ -5,4 +5,12 @@ import { router } from './router'
 import '@kroker/ui/tokens/tokens.css'
 import './theme.css'
 
-createApp(App).use(createPinia()).use(router).mount('#app')
+async function bootstrap(): Promise<void> {
+  if (import.meta.env.VITE_API === 'msw') {
+    const { startMswBrowser } = await import('../api/msw.browser')
+    await startMswBrowser()
+  }
+  createApp(App).use(createPinia()).use(router).mount('#app')
+}
+
+void bootstrap()
