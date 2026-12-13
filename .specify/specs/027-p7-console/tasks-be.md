@@ -116,9 +116,9 @@ survives the loss of any one container mid-run, keeps no state on a local disk, 
   - Files: `src/sdlc/capability/store.py`, `src/sdlc/dispositions/store.py`, `src/sdlc/calibration/store.py`, `tests/platform/test_ledger_backends.py`
   - After: T102, T105
   - Verify: `pytest tests/test_capability_store.py tests/test_dispositions_store.py tests/test_calibration_run.py tests/platform/test_ledger_backends.py -q && pytest -m docker tests/platform/test_ledger_backends.py -q`
-- [ ] T108 [P] [BE] [US1] **S3 artifact store** behind the `ArtifactStore` protocol, with a `get` that every reader uses in place of `ref_to_path`; the six buckets of `zones.md` are created by `deploy/minio/init.sh`, each with its own policy.
-  - Files: `src/sdlc/artifacts/{store,read,capture,retention}.py`, `src/sdlc/artifacts/s3.py`, `deploy/minio/init.sh`, `tests/platform/test_artifact_backends.py`, `pyproject.toml`, `uv.lock`
-  - Verify: `pytest tests/test_artifact_store.py tests/test_read_committed_bytes.py tests/test_session_retention.py tests/platform/test_artifact_backends.py -q && pytest -m docker tests/platform/test_artifact_backends.py -q`
+- [ ] T108 [P] [BE] [US1] **S3 artifact store** behind the `ArtifactStore` protocol, with a `get` that every reader uses in place of `ref_to_path`; the six buckets of `zones.md` are created on RustFS 1.0.7 (SeaweedFS 4.57 fallback) by `deploy/rustfs/init.sh`, each with its own policy.
+  - Files: `src/sdlc/artifacts/{store,read,capture,retention}.py`, `src/sdlc/artifacts/s3.py`, `deploy/rustfs/init.sh`, `tests/platform/test_artifact_backends.py`, `tests/platform/test_artifact_s3_docker.py`, `pyproject.toml`, `uv.lock`
+  - Verify: `pytest tests/test_artifact_store.py tests/test_read_committed_bytes.py tests/test_session_retention.py tests/platform/test_artifact_backends.py -q && pytest -m docker tests/platform/test_artifact_s3_docker.py -q`
 - [ ] T109 [BE] [US1] **Remaining local-disk state to the object store**: memo cache, run exports, benchmark records. Content and file names stay byte-identical; only the backend moves.
   - Files: `src/sdlc/memoization/cache.py`, `src/sdlc/observability/export.py`, `src/sdlc/runs_paths.py`, `src/sdlc/benchmarks/`, `tests/platform/test_runs_backend.py`
   - After: T108
@@ -134,7 +134,7 @@ survives the loss of any one container mid-run, keeps no state on a local disk, 
   - Files: `src/sdlc/pools.py`, `src/sdlc/worker.py`, the light call sites under `src/sdlc/{workflows,stages}/`, `docs/data-model/queues.md` (anchors only), `tests/test_pools_light.py`
   - After: T103
   - Verify: `pytest tests/test_pools.py tests/test_pools_light.py tests/test_pools_call_sites.py tests/contracts/test_queue_map.py -q && pytest tests/replay -m "temporal or not temporal" -q`
-- [ ] T113 [BE] [US1] **Compose `prod` profile**: Postgres, MinIO, Temporal, Hindsight on Postgres (not its local data directory), the migrate job and the workers with per-service credentials, healthchecks, restart policies and mutual TLS between services; certificates from `deploy/pki/issue.sh`. The test: no service mounts a local path as a store, and no two services share a login. `docker-compose.yml` stays the `dev` profile.
+- [ ] T113 [BE] [US1] **Compose `prod` profile**: Postgres, RustFS 1.0.7, Temporal, Hindsight on Postgres (not its local data directory), the migrate job and the workers with per-service credentials, healthchecks, restart policies and mutual TLS between services; certificates from `deploy/pki/issue.sh`. The test: no service mounts a local path as a store, and no two services share a login. `docker-compose.yml` stays the `dev` profile.
   - Files: `docker-compose.prod.yml`, `deploy/pki/issue.sh`, `.env.prod.example`, `Dockerfile`, `tests/platform/test_compose_prod.py`
   - After: T104, T108, T111
   - Verify: `docker compose -f docker-compose.prod.yml config -q && pytest tests/platform/test_compose_prod.py -q`
@@ -241,7 +241,7 @@ complete while one host is lost, and an agent inside a sandbox can reach nothing
   - After: T209, T213, T214
   - Verify: `pytest tests/sandbox/test_environment.py tests/test_env_allowlist.py -q && pytest -m docker tests/sandbox/test_environment.py -q`
 - [ ] T216 [BE] [US4] **Close the system zone** (FR-PLT-012, FR-PLT-034; AS-PLT-07, AS-PLT-09): a custom Temporal authorizer, built into the pinned server image, maps each client certificate to the namespaces, calls and task queues it may use; only orchestrator workers may schedule on `kroker-eval` and `kroker-hidden`. Bucket policies and networks keep sandboxes out of `lab-cases` and `lab-hidden`.
-  - Files: `deploy/temporal/authorizer/`, `docker-compose.prod.yml`, `deploy/minio/policies/`, `tests/platform/test_system_zone_closed.py`
+  - Files: `deploy/temporal/authorizer/`, `docker-compose.prod.yml`, `deploy/rustfs/policies/`, `tests/platform/test_system_zone_closed.py`
   - After: T113, T203
   - Verify: `pytest -m docker tests/platform/test_system_zone_closed.py -q`
 - [ ] T217 [BE] [US1] **Harness workers on two hosts** (FR-PLT-033; AS-PLT-02, AS-PLT-03): an overlay that adds a second sandbox host with its own cap and no other configuration; five runs spread over both; losing one host loses no run.

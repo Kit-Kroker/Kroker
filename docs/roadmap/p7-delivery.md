@@ -125,7 +125,7 @@ Bottom-up, so each layer stands on a finished one:
 
 | # | Stage | Content (decision §19) |
 |---|---|---|
-| BE-1 | Platform | Postgres control and data DBs with zone schemas and roles, MinIO and payload offload, Temporal on Postgres with advanced visibility, compose `prod`, edge proxy and TLS, backup and restore (M2) |
+| BE-1 | Platform | Postgres control and data DBs with zone schemas and roles, RustFS 1.0.7 object store (SeaweedFS 4.57 fallback) and payload offload, Temporal on Postgres with advanced visibility, compose `prod`, edge proxy and TLS, backup and restore (M2) |
 | BE-2 | Execution | `SandboxRuntime` tiers, sandbox per code task, eight queues with drain, harness on two hosts, checkpoints, `SecretsBackend`, system-zone closure (M3) |
 | BE-3 | Engine quality | Q1 calibration cold start, Q2 collector verdict, Q3 memory benefit (engine track); Q3 closes before the Recall screen is integrated |
 | BE-4 | API services | `kroker_server`, `kroker_gateway` on dmr; identity, sessions, PATs, permission matrix, audit (M1); port of today's routes and deletion of FastAPI (M0) |
