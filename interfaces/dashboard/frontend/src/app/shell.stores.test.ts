@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
 vi.mock('../api/client', () => {
-  const fakeRuns = [{ id: 'r1', status: 'blocked' }, { id: 'r2', status: 'running' }]
+  const fakeRuns = [
+    { id: 'r1', status: 'blocked' },
+    { id: 'r2', status: 'running' },
+  ]
   const api = {
     listRuns: vi.fn(async () => fakeRuns),
     listInbox: vi.fn(async () => [{ id: 'q1', type: 'clarify' }]),
@@ -11,7 +14,10 @@ vi.mock('../api/client', () => {
       items: [{ id: 'q1', runId: 'r1', type: 'clarify' }],
       unreadable: [],
     })),
-    startRun: vi.fn(async (input: { title: string }) => ({ id: 'feature-new', title: input.title })),
+    startRun: vi.fn(async (input: { title: string }) => ({
+      id: 'feature-new',
+      title: input.title,
+    })),
   }
   return { api }
 })
@@ -39,14 +45,23 @@ describe('inbox store', () => {
 })
 
 describe('ui store', () => {
-  beforeEach(() => { vi.useFakeTimers() })
-  afterEach(() => { vi.useRealTimers() })
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
-  it('toasts appear and auto-dismiss', () => {
+  it('toasts appear and auto-dismiss per FR-X-012 durations', () => {
     const ui = useUiStore()
-    ui.toast('hi')
-    expect(ui.toasts).toHaveLength(1)
-    vi.advanceTimersByTime(4000)
+    ui.toast('saved', 'done')
+    ui.toast('failed', 'failed')
+    expect(ui.toasts).toHaveLength(2)
+    vi.advanceTimersByTime(2799)
+    expect(ui.toasts).toHaveLength(2)
+    vi.advanceTimersByTime(1)
+    expect(ui.toasts.map((t) => t.msg)).toEqual(['failed'])
+    vi.advanceTimersByTime(2400)
     expect(ui.toasts).toHaveLength(0)
   })
 

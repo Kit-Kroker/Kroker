@@ -1,0 +1,294 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  CommandPalette,
+  ConsoleSidebar,
+  type SidebarChatItem,
+  type SidebarNavItem,
+  type SidebarProject,
+} from '@kroker/ui'
+import { decodeClassB } from '../shared/classB'
+import { useAuthStore } from './auth.store'
+import { useCapabilitiesStore } from './capabilities.store'
+import { useEventsStore } from './events.store'
+import { p7CommandsOf } from './p7Commands'
+import { useShellStore } from './shell.store'
+import SignInView from './SignInView.vue'
+import Toasts from './shell/Toasts.vue'
+import { useUiStore } from './ui.store'
+
+const auth = useAuthStore()
+const caps = useCapabilitiesStore()
+const events = useEventsStore()
+const shell = useShellStore()
+const ui = useUiStore()
+const route = useRoute()
+const router = useRouter()
+
+const paletteOpen = ref(false)
+let stopHintSub: (() => void) | null = null
+let stopReconnectSub: (() => void) | null = null
+
+const sidebarProjects = computed<SidebarProject[]>(() =>
+  auth.projects.map((entry) => ({
+    id: entry.project.id,
+    name: entry.project.name,
+    description: entry.description,
+    colour: entry.project.colour,
+  })),
+)
+
+const navItems = computed<SidebarNavItem[]>(() => [
+  {
+    id: 'inbox',
+    label: 'Inbox',
+    to: '/inbox',
+    badge: shell.inboxForMeCount,
+    active: route.path.startsWith('/inbox'),
+  },
+  {
+    id: 'work',
+    label: 'Work',
+    to: '/work',
+    badge: shell.workInFlightCount,
+    active: route.path.startsWith('/work') || route.path.startsWith('/runs'),
+  },
+  {
+    id: 'artifacts',
+    label: 'Artifacts',
+    to: '/artifacts',
+    active: route.path.startsWith('/artifacts'),
+  },
+  {
+    id: 'brain',
+    label: 'Brain',
+    to: '/brain',
+    active: route.path.startsWith('/brain'),
+  },
+  {
+    id: 'factory',
+    label: 'Factory',
+    to: '/factory',
+    active:
+      route.path.startsWith('/factory') ||
+      route.path.startsWith('/graphs') ||
+      route.path.startsWith('/compare') ||
+      route.path.startsWith('/interfaces'),
+  },
+  {
+    id: 'lab',
+    label: 'Lab',
+    to: '/lab',
+    indented: true,
+    active: route.path.startsWith('/lab'),
+  },
+  {
+    id: 'automations',
+    label: 'Automations',
+    to: '/automations',
+    active: route.path.startsWith('/automations'),
+  },
+  {
+    id: 'metrics',
+    label: 'Metrics',
+    to: '/metrics',
+    active: route.path.startsWith('/metrics'),
+  },
+])
+
+const pinnedSet = computed(() => new Set(auth.preferences?.pinned_threads ?? []))
+
+const sidebarChats = computed<SidebarChatItem[]>(() =>
+  shell.threads.map((thread) => ({
+    id: thread.id,
+    title: decodeClassB(thread.title ?? 'Untitled chat'),
+    status: thread.run_id ? 'running' : 'queued',
+    pinned: thread.pinned || pinnedSet.value.has(thread.id),
+    needsYou: false,
+    closed: false,
+    tooltip: `${thread.visibility} · ${thread.last_message_at ?? thread.created_at}`,
+    active: route.path === `/chat/${thread.id}`,
+  })),
+)
+
+const theme = computed<'dark' | 'light'>(() => auth.preferences?.theme ?? 'dark')
+
+const commands = computed(() =>
+  p7CommandsOf({
+    inboxCount: shell.inboxForMeCount,
+    canStartWork: auth.canStartWork,
+    canJudge: auth.canJudge,
+    liveSwarmIds: shell.liveSwarmIds,
+  }),
+)
+
+watch(
+  theme,
+  (val) => {
+    if (val === 'light') document.documentElement.dataset.theme = 'light'
+    else delete document.documentElement.dataset.theme
+  },
+  { immediate: true },
+)
+
+async function refreshShell(): Promise<void> {
+  await shell.refresh(auth.visibleProjectIds, auth.selectedProjectId)
+}
+
+function selectProject(projectId: string | null): void {
+  auth.selectProject(projectId)
+  void refreshShell()
+}
+
+function navigateItem(item: SidebarNavItem): void {
+  void router.push(item.to)
+}
+
+function openSettings(section = 'members'): void {
+  void router.push(`/settings/${section}`)
+}
+
+async function toggleTheme(): Promise<void> {
+  const next = theme.value === 'dark' ? 'light' : 'dark'
+  const ok = await auth.updatePreferences({ theme: next })
+  ui.toast(
+    ok ? `Theme switched to ${next} · saved for your account` : 'Could not save theme',
+    ok ? 'done' : 'failed',
+  )
+}
+
+function runCommand(id: string): void {
+  paletteOpen.value = false
+  if (id === 'open-inbox') void router.push('/inbox')
+  else if (id === 'home') void router.push('/home')
+  else if (id === 'open-work') void router.push('/work')
+  else if (id === 'open-chat') void router.push('/chat')
+  else if (id === 'open-brain' || id === 'brain-quarantine') void router.push('/brain')
+  else if (id === 'open-lab' || id === 'lab-health') void router.push('/lab')
+  else if (id === 'approve-finalists') void router.push('/inbox')
+  else if (id === 'connected-agents' || id === 'factory') void router.push('/factory')
+  else if (id === 'open-automations') void router.push('/automations')
+  else if (id === 'artifacts') void router.push('/artifacts')
+  else if (id === 'metrics') void router.push('/metrics')
+  else if (id === 'project-settings') openSettings('members')
+  else if (id === 'where-data-lives') openSettings('data')
+  else if (id === 'connect-agent') openSettings('my-agents')
+  else if (id === 'compare') void router.push('/compare')
+  else if (id === 'interfaces') void router.push('/interfaces')
+  else if (id.startsWith('open-swarm-')) void router.push(`/runs/${id.slice('open-swarm-'.length)}`)
+  else if (id === 'new-work-item' || id === 'start-swarm') void router.push('/work')
+}
+
+function onKeydown(e: KeyboardEvent): void {
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+    e.preventDefault()
+    paletteOpen.value = !paletteOpen.value
+  } else if ((e.metaKey || e.ctrlKey) && (e.key === 'j' || e.key === 'J')) {
+    e.preventDefault()
+    void router.push('/chat')
+  } else if (e.key === 'Escape') {
+    paletteOpen.value = false
+  }
+}
+
+onMounted(async () => {
+  window.addEventListener('keydown', onKeydown)
+  await auth.loadMe()
+  if (auth.isAuthenticated) {
+    await Promise.all([caps.load(), refreshShell()])
+    events.connect()
+    stopHintSub = events.onHint((hint) => {
+      void shell.handleHint(hint, auth.visibleProjectIds, auth.selectedProjectId)
+    })
+    stopReconnectSub = events.onReconnect(() => {
+      void refreshShell()
+    })
+  }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
+  stopHintSub?.()
+  stopReconnectSub?.()
+  events.disconnect()
+})
+</script>
+
+<template>
+  <SignInView v-if="auth.status === 'unauthenticated'" />
+  <div
+    v-else-if="auth.status === 'loading' || auth.status === 'idle'"
+    class="p7-loading"
+    data-testid="p7-loading"
+  >
+    Loading console…
+  </div>
+  <div v-else-if="auth.status === 'error'" class="p7-error" data-testid="p7-error">
+    {{ auth.error ?? 'Failed to load console' }}
+  </div>
+  <div v-else class="p7-shell" data-testid="p7-shell">
+    <ConsoleSidebar
+      :projects="sidebarProjects"
+      :selected-project-id="auth.selectedProjectId"
+      :can-create-project="auth.canCreateProject"
+      :nav-items="navItems"
+      :agents-online="shell.agentsOnlineCount"
+      :chats="sidebarChats"
+      :theme="theme"
+      :settings-label="caps.instanceSettingsLabel"
+      @select-project="selectProject"
+      @open-project-settings="openSettings('members')"
+      @new-project="openSettings('members')"
+      @new-chat="router.push('/home')"
+      @navigate="navigateItem"
+      @open-connected-agents="router.push('/factory')"
+      @select-chat="(id) => router.push(`/chat/${id}`)"
+      @open-settings="openSettings('members')"
+      @toggle-theme="toggleTheme"
+    />
+    <main class="p7-main">
+      <RouterView />
+    </main>
+    <Toasts />
+    <CommandPalette
+      :open="paletteOpen"
+      :commands="commands"
+      @run="runCommand"
+      @close="paletteOpen = false"
+    />
+  </div>
+</template>
+
+<style scoped>
+.p7-shell {
+  height: 100vh;
+  display: flex;
+  background: var(--ground-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  overflow: hidden;
+}
+
+.p7-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.p7-loading,
+.p7-error {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ground-shell);
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+}
+
+.p7-error {
+  color: var(--status-failed);
+}
+</style>

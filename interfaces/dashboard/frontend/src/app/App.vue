@@ -8,8 +8,9 @@ import { useCatalogStore } from '../shared/catalog.store'
 import { usePrefsStore } from './prefs.store'
 import { money } from '../shared/format'
 import { commandsOf } from './commands'
-import { api } from '../api/client'
+import { API_MODE, api } from '../api/client'
 import AppHeader from './shell/AppHeader.vue'
+import P7Shell from './P7Shell.vue'
 import Toasts from './shell/Toasts.vue'
 import StartRunModal from './shell/StartRunModal.vue'
 import FooterBar from '@kroker/ui/components/footer_bar/FooterBar.vue'
@@ -23,6 +24,7 @@ const catalog = useCatalogStore()
 const prefs = usePrefsStore()
 const router = useRouter()
 const route = useRoute()
+const useP7Shell = API_MODE !== 'mock'
 let pollId: ReturnType<typeof setInterval> | null = null
 
 // 018 T063: the shipped graphs the palette's Design commands target.
@@ -96,10 +98,25 @@ function runCommand(id: string): void {
 // The four session toggles (data-model §5), labels shared with the
 // library's toggle_menu 'session' profile.
 const toggles = computed(() => [
-  { id: 'payloads', label: 'Payloads', desc: 'show edge payloads on the canvas', on: prefs.payloadsEverywhere },
-  { id: 'terminals', label: 'Terminals', desc: 'mark terminal stages on the canvas', on: prefs.terminalsEverywhere },
+  {
+    id: 'payloads',
+    label: 'Payloads',
+    desc: 'show edge payloads on the canvas',
+    on: prefs.payloadsEverywhere,
+  },
+  {
+    id: 'terminals',
+    label: 'Terminals',
+    desc: 'mark terminal stages on the canvas',
+    on: prefs.terminalsEverywhere,
+  },
   { id: 'grid', label: 'Grid', desc: 'show the dot grid behind the canvas', on: prefs.grid },
-  { id: 'theme', label: 'Light theme', desc: 'light surfaces, same tokens', on: prefs.theme === 'light' },
+  {
+    id: 'theme',
+    label: 'Light theme',
+    desc: 'light surfaces, same tokens',
+    on: prefs.theme === 'light',
+  },
 ])
 
 function onToggle(id: string): void {
@@ -137,6 +154,7 @@ const footerTotal = computed(() => {
 watch(
   () => prefs.theme,
   (theme) => {
+    if (useP7Shell) return
     if (theme === 'light') document.documentElement.dataset.theme = 'light'
     else delete document.documentElement.dataset.theme
   },
@@ -144,6 +162,7 @@ watch(
 )
 
 onMounted(() => {
+  if (useP7Shell) return
   window.addEventListener('keydown', onKeydown)
   // T5: a failed first read must not stop the poll. Every store owns its
   // error state (catalog.load, inbox.refresh, and fleet.refresh never
@@ -154,10 +173,13 @@ onMounted(() => {
   void fleetSummary.refresh()
   void inbox.refresh()
   // 018 T063: the shipped graph names for the palette's Design commands.
-  void api.getShippedGraphs().then((s) => {
-    shippedGraphs.value = s.graphs.map((g) => ({ name: g.name, sha: g.sha }))
-    graphNames.value = s.graphs.map((g) => g.name)
-  }).catch(() => {})
+  void api
+    .getShippedGraphs()
+    .then((s) => {
+      shippedGraphs.value = s.graphs.map((g) => ({ name: g.name, sha: g.sha }))
+      graphNames.value = s.graphs.map((g) => g.name)
+    })
+    .catch(() => {})
   pollId = setInterval(() => {
     if (document.visibilityState === 'visible') {
       void fleet.refresh()
@@ -174,13 +196,19 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="console">
+  <P7Shell v-if="useP7Shell" />
+  <div v-else class="console">
     <AppHeader @search="openPalette" @menu="menuOpen = !menuOpen" />
     <RouterView />
     <Toasts />
     <StartRunModal />
     <FooterBar :left="footerTotal" right="⌘K commands" />
-    <CommandPalette :open="paletteOpen" :commands="commands" @run="runCommand" @close="paletteOpen = false" />
+    <CommandPalette
+      :open="paletteOpen"
+      :commands="commands"
+      @run="runCommand"
+      @close="paletteOpen = false"
+    />
     <div v-if="menuOpen" class="menu-layer">
       <div class="menu-catch" data-testid="menu-catch" @click="menuOpen = false" />
       <div class="menu-panel">

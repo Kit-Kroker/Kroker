@@ -18,14 +18,14 @@ export const useUiStore = defineStore('ui', () => {
   const startBudget = ref('')
   let next = 1
 
-  // 018 R-10: a status kind, not a colour — Toasts.vue maps it to the
-  // theme token.
+  // 018 R-10 / P7 FR-X-012: success/info last 2.8 s, error toasts 5.2 s.
   function toast(msg: string, kind: ToastKind = 'done') {
     const id = next++
+    const duration = kind === 'failed' ? 5200 : 2800
     toasts.value.push({ id, msg, kind })
     setTimeout(() => {
       toasts.value = toasts.value.filter((t) => t.id !== id)
-    }, 3800)
+    }, duration)
   }
 
   function openStart() {
@@ -41,5 +41,16 @@ export const useUiStore = defineStore('ui', () => {
     startBudget.value = ''
   }
 
-  return { toasts, startOpen, startTitle, startRepo, startMode, startBudget, toast, openStart, closeStart, resetStartForm }
+  return {
+    toasts,
+    startOpen,
+    startTitle,
+    startRepo,
+    startMode,
+    startBudget,
+    toast,
+    openStart,
+    closeStart,
+    resetStartForm,
+  }
 })

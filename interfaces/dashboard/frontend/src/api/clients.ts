@@ -59,19 +59,34 @@ export interface KrokerClients {
   dataPlane: Client<DataPlanePaths>
 }
 
+function resolveBaseUrl(basePath: string): string {
+  if (
+    typeof window !== 'undefined' &&
+    window.location?.origin &&
+    window.location.origin !== 'null' &&
+    basePath.startsWith('/')
+  ) {
+    return `${window.location.origin}${basePath}`
+  }
+  return basePath
+}
+
 export function createKrokerClients(options: KrokerClientsOptions = {}): KrokerClients {
   const getCsrf = options.getCsrfToken ?? getCsrfTokenFromCookie
   const getGateway = options.getGatewayToken ?? getGatewayToken
   const getExample = options.exampleHeader
 
+  const resolvedFetch: ClientOptions['fetch'] =
+    options.fetch ?? ((input) => globalThis.fetch(input))
+
   const controlPlane = createControlPlaneClient({
-    baseUrl: options.controlBaseUrl ?? CONTROL_PLANE_BASE_URL,
-    ...(options.fetch ? { fetch: options.fetch } : {}),
+    baseUrl: options.controlBaseUrl ?? resolveBaseUrl(CONTROL_PLANE_BASE_URL),
+    fetch: resolvedFetch,
   })
 
   const dataPlane = createDataPlaneClient({
-    baseUrl: options.dataBaseUrl ?? DATA_PLANE_BASE_URL,
-    ...(options.fetch ? { fetch: options.fetch } : {}),
+    baseUrl: options.dataBaseUrl ?? resolveBaseUrl(DATA_PLANE_BASE_URL),
+    fetch: resolvedFetch,
   })
 
   const controlMiddleware: Middleware = {

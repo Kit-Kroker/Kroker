@@ -7,6 +7,9 @@ import GraphsView from '../features/graphs/GraphsView.vue'
 import DesignView from '../features/graphs/DesignView.vue'
 import CompareView from '../features/compare/CompareView.vue'
 import InterfacesView from '../features/interfaces/InterfacesView.vue'
+import SettingsView from '../features/settings/SettingsView.vue'
+import PlaceholderView from '../features/placeholder/PlaceholderView.vue'
+import SignInView from './SignInView.vue'
 import { api } from '../api/client'
 
 export const router = createRouter({
@@ -68,6 +71,62 @@ export const router = createRouter({
       name: 'run-board',
       component: BoardTab,
       props: (r) => ({ runId: r.params.id as string, back: true }),
+    },
+    { path: '/signin', name: 'signin', component: SignInView },
+    { path: '/settings/:section?', name: 'settings', component: SettingsView },
+    {
+      path: '/home',
+      name: 'home',
+      component: PlaceholderView,
+      props: { title: 'Home', stage: 'FE-3' },
+    },
+    {
+      path: '/work',
+      name: 'work',
+      component: PlaceholderView,
+      props: { title: 'Work', stage: 'FE-3' },
+    },
+    {
+      path: '/chat/:id?',
+      name: 'chat',
+      component: PlaceholderView,
+      props: { title: 'Chat', stage: 'FE-4' },
+    },
+    {
+      path: '/artifacts',
+      name: 'artifacts',
+      component: PlaceholderView,
+      props: { title: 'Artifacts', stage: 'FE-4' },
+    },
+    {
+      path: '/brain',
+      name: 'brain',
+      component: PlaceholderView,
+      props: { title: 'Brain', stage: 'FE-5' },
+    },
+    {
+      path: '/factory',
+      name: 'factory',
+      component: PlaceholderView,
+      props: { title: 'Factory', stage: 'FE-5 / FE-6' },
+    },
+    {
+      path: '/lab',
+      name: 'lab',
+      component: PlaceholderView,
+      props: { title: 'Lab', stage: 'FE-6' },
+    },
+    {
+      path: '/automations',
+      name: 'automations',
+      component: PlaceholderView,
+      props: { title: 'Automations', stage: 'FE-6' },
+    },
+    {
+      path: '/metrics',
+      name: 'metrics',
+      component: PlaceholderView,
+      props: { title: 'Metrics', stage: 'FE-6' },
     },
   ],
 })
