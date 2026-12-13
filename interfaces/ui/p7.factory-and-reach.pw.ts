@@ -81,4 +81,32 @@ test.describe('P7 v14 Factory and reach (MSW)', () => {
     await page.getByTestId('period-7d').click()
     await expect(page.getByTestId('period-7d')).toHaveClass(/is-active/)
   })
+
+  test('renders secondary views (/graphs, /graphs/:sha, /compare, /interfaces) with zero page errors', async ({
+    page,
+  }) => {
+    const errors: string[] = []
+    page.on('pageerror', (err) => errors.push(err.message))
+
+    await page.goto(`${BASE}/#/graphs`)
+    await expect(page.getByTestId('graphs-view')).toBeVisible()
+    await expect(page.getByTestId('catalog-name')).toContainText('standard')
+
+    await page.goto(
+      `${BASE}/#/graphs/sha256:497efd86fd91928395e879ff72f3d9f4d6228eacbc6a8040168d2d2d58ab8360`,
+    )
+    await expect(page.getByTestId('design-view')).toBeVisible()
+    await expect(page.getByTestId('design-palette')).toContainText('Planned · not shipped')
+    await expect(page.getByTestId('validation-panel')).toBeVisible()
+
+    await page.goto(`${BASE}/#/compare`)
+    await expect(page.getByTestId('compare-view')).toBeVisible()
+    await expect(page.getByTestId('cmp-arms-table')).toContainText('standard')
+
+    await page.goto(`${BASE}/#/interfaces`)
+    await expect(page.getByTestId('if-view')).toBeVisible()
+    await expect(page.getByTestId('if-superseded-notice')).toContainText('harnesses')
+
+    expect(errors).toEqual([])
+  })
 })

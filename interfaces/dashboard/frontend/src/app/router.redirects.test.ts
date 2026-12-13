@@ -1,44 +1,12 @@
-// 018 T063: the /graphs redirects (router rules; the pin lives here in
-// app/ because features/ may not import the router — the boundary test
-// holds for tests too).
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { flushPromises } from '@vue/test-utils'
-import preCode from '../api/__fixtures__/graph/scenarios/pre_code.json'
-import shippedFixture from '../api/__fixtures__/read/graphs-shipped.json'
-import type { GraphWire } from '../api/graph-types'
-
-const api = vi.hoisted(() => ({
-  getRunGraph: vi.fn(),
-}))
-vi.mock('../api/client', () => ({ api, API_MODE: 'mock' as const }))
-
+import { describe, it, expect } from 'vitest'
 import { router } from './router'
 
-const PRE = preCode.parse as { ok: true; graph: GraphWire; sha: string }
-const DEFAULT_SHA = '2bfa5ac58df5454c6dff6a84e77a4b7d3950f49cc4e44187f2ad79505dc952e6'
+const SAMPLE_SHA = 'sha256:497efd86fd91928395e879ff72f3d9f4d6228eacbc6a8040168d2d2d58ab8360'
 
-const loadRun = (sha: string | null) => {
-  api.getRunGraph.mockResolvedValue({ kind: 'graph', sha, graph: PRE.graph, back_edges: [] })
-}
-
-beforeEach(() => {
-  vi.resetAllMocks()
-  // The shell reads the shipped graphs on mount; the redirect test does not
-  // care, but the mock must answer if asked.
-  loadRun(DEFAULT_SHA)
-  void shippedFixture
-})
-
-describe('the /graphs redirects (T063 router rules)', () => {
-  it('/graphs?sha=X lands on /graphs/X; /graphs?from=run:ID loads the run copy at its sha', async () => {
-    await router.push(`/graphs?sha=${DEFAULT_SHA}`)
+describe('the /graphs redirects', () => {
+  it('/graphs?sha=X redirects to /graphs/X', async () => {
+    await router.push(`/graphs?sha=${SAMPLE_SHA}`)
     await router.isReady()
-    expect(router.currentRoute.value.path).toBe(`/graphs/${DEFAULT_SHA}`)
-
-    loadRun(DEFAULT_SHA)
-    await router.push('/graphs?from=run:r1')
-    await flushPromises()
-    expect(router.currentRoute.value.path).toBe(`/graphs/${DEFAULT_SHA}`)
-    expect(api.getRunGraph).toHaveBeenCalledWith('r1')
+    expect(router.currentRoute.value.path).toBe(`/graphs/${SAMPLE_SHA}`)
   })
 })

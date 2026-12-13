@@ -15,18 +15,32 @@ beforeAll(() => {
   } as unknown as typeof ResizeObserver
   globalThis.DataTransfer ??= class {
     private data = new Map<string, string>()
-    setData(format: string, data: string) { this.data.set(format, data) }
-    getData(format: string) { return this.data.get(format) ?? '' }
+    setData(format: string, data: string) {
+      this.data.set(format, data)
+    }
+    getData(format: string) {
+      return this.data.get(format) ?? ''
+    }
   } as unknown as typeof DataTransfer
 })
 
 const node = (key: string, extra: Partial<CanvasNode> = {}): CanvasNode => ({
-  key, title: key, ports: [], issueCount: 0, position: { x: 0, y: 0 }, ...extra,
+  key,
+  title: key,
+  ports: [],
+  issueCount: 0,
+  position: { x: 0, y: 0 },
+  ...extra,
 })
 
 describe('GraphCanvas', () => {
-  it('fails rendering on an unknown status', () => {  // clause: GRAPH_CANVAS-4
-    expect(() => mount(GraphCanvas, { props: { nodes: [node('a', { status: 'sideways' as never })], edges: [] } })).toThrow(/sideways/)
+  it('fails rendering on an unknown status', () => {
+    // clause: GRAPH_CANVAS-4
+    expect(() =>
+      mount(GraphCanvas, {
+        props: { nodes: [node('a', { status: 'sideways' as never })], edges: [] },
+      }),
+    ).toThrow(/sideways/)
   })
 
   // --- canvas run-mode wiring (E75-OQ-1, bug canvas-run-mode): skipped and
@@ -38,8 +52,13 @@ describe('GraphCanvas', () => {
 
   const VueFlowStub = {
     name: 'VueFlow',
-    setup: (_p: unknown, { slots }: { slots: Record<string, ((args: { id: string }) => unknown) | undefined> }) =>
-      () => slots['node-kroker']?.({ id: 'a' }),
+    setup:
+      (
+        _p: unknown,
+        { slots }: { slots: Record<string, ((args: { id: string }) => unknown) | undefined> },
+      ) =>
+      () =>
+        slots['node-kroker']?.({ id: 'a' }),
   }
   const mountStatus = (status: string) => {
     let w: ReturnType<typeof mount> | undefined
@@ -52,24 +71,30 @@ describe('GraphCanvas', () => {
     return w!
   }
 
-  it('renders a skipped node with its stable class, not the GRAPH_CANVAS-4 throw', () => {  // clause: GRAPH_CANVAS-4
+  it('renders a skipped node with its stable class, not the GRAPH_CANVAS-4 throw', () => {
+    // clause: GRAPH_CANVAS-4
     expect(mountStatus('skipped').find('.cmp-graph-node-skipped').exists()).toBe(true)
   })
 
-  it('renders a cancelled node with its stable class, not the GRAPH_CANVAS-4 throw', () => {  // clause: GRAPH_CANVAS-4
+  it('renders a cancelled node with its stable class, not the GRAPH_CANVAS-4 throw', () => {
+    // clause: GRAPH_CANVAS-4
     expect(mountStatus('cancelled').find('.cmp-graph-node-cancelled').exists()).toBe(true)
   })
 
-  it('emits no remove in run mode and removes the selection in edit mode', async () => {  // clause: GRAPH_CANVAS-5
+  it('emits no remove in run mode and removes the selection in edit mode', async () => {
+    // clause: GRAPH_CANVAS-5
     const ro = mount(GraphCanvas, { props: { nodes: [node('a')], edges: [], selectedKey: 'a' } })
     await ro.find('[data-testid="graph-canvas"]').trigger('keydown', { key: 'Delete' })
     expect(ro.emitted('remove')).toBeUndefined()
-    const rw = mount(GraphCanvas, { props: { nodes: [node('a')], edges: [], selectedKey: 'a', editable: true } })
+    const rw = mount(GraphCanvas, {
+      props: { nodes: [node('a')], edges: [], selectedKey: 'a', editable: true },
+    })
     await rw.find('[data-testid="graph-canvas"]').trigger('keydown', { key: 'Delete' })
     expect(rw.emitted('remove')).toEqual([[{ kind: 'node', key: 'a' }]])
   })
 
-  it('a fenced drop in edit mode emits connect-refused with the port refs; the fence still decides', async () => {  // clause: GRAPH_CANVAS-6
+  it('a fenced drop in edit mode emits connect-refused with the port refs; the fence still decides', async () => {
+    // clause: GRAPH_CANVAS-6
     const conn = { source: 'a', sourceHandle: 'out:spec', target: 'b', targetHandle: 'in:plan' }
     const w = mount(GraphCanvas, {
       props: { nodes: [node('a'), node('b')], edges: [], editable: true, connectable: () => false },
@@ -91,55 +116,74 @@ describe('GraphCanvas', () => {
     expect(ro.emitted('connect-refused')).toBeUndefined()
   })
 
-  it('lays out an unpositioned node and emits its finite position only when editable', () => {  // clause: GRAPH_CANVAS-8
-    const rw = mount(GraphCanvas, { props: { nodes: [node('a', { position: undefined })], edges: [], editable: true } })
+  it('lays out an unpositioned node and emits its finite position only when editable', () => {
+    // clause: GRAPH_CANVAS-8
+    const rw = mount(GraphCanvas, {
+      props: { nodes: [node('a', { position: undefined })], edges: [], editable: true },
+    })
     const moves = rw.emitted('move') as [{ key: string; x: number; y: number }][]
     expect(moves).toHaveLength(1)
     expect(Number.isFinite(moves[0][0].x) && Number.isFinite(moves[0][0].y)).toBe(true)
-    const ro = mount(GraphCanvas, { props: { nodes: [node('a', { position: undefined })], edges: [] } })
+    const ro = mount(GraphCanvas, {
+      props: { nodes: [node('a', { position: undefined })], edges: [] },
+    })
     expect(ro.emitted('move')).toBeUndefined()
   })
 
   // --- chaos: contract corners the happy paths above leave open ----------
 
-  it('an empty canvas mounts silently: no moves, no layout failure', () => {  // clause: GRAPH_CANVAS-8
+  it('an empty canvas mounts silently: no moves, no layout failure', () => {
+    // clause: GRAPH_CANVAS-8
     const w = mount(GraphCanvas, { props: { nodes: [], edges: [], editable: true } })
     expect(w.emitted('move')).toBeUndefined()
     expect(w.emitted('layout-failed')).toBeUndefined()
   })
 
-  it('Delete with no selection removes nothing; an edge key removes as an edge', async () => {  // clause: GRAPH_CANVAS-5
+  it('Delete with no selection removes nothing; an edge key removes as an edge', async () => {
+    // clause: GRAPH_CANVAS-5
     const w = mount(GraphCanvas, { props: { nodes: [node('a')], edges: [], editable: true } })
     await w.find('[data-testid="graph-canvas"]').trigger('keydown', { key: 'Delete' })
     expect(w.emitted('remove')).toBeUndefined()
-    const we = mount(GraphCanvas, { props: { nodes: [node('a')], edges: [], editable: true, selectedKey: 'e1' } })
+    const we = mount(GraphCanvas, {
+      props: { nodes: [node('a')], edges: [], editable: true, selectedKey: 'e1' },
+    })
     await we.find('[data-testid="graph-canvas"]').trigger('keydown', { key: 'Delete' })
     expect(we.emitted('remove')).toEqual([[{ kind: 'edge', key: 'e1' }]])
   })
 
-  it('tidyRequest re-lays out every node once per distinct request', async () => {  // clause: GRAPH_CANVAS-8
-    const w = mount(GraphCanvas, { props: { nodes: [node('a'), node('b')], edges: [], editable: true } })
-    expect(w.emitted('move')).toBeUndefined()  // fully positioned: the auto-layout watch stays quiet
+  it('tidyRequest re-lays out every node once per distinct request', async () => {
+    // clause: GRAPH_CANVAS-8
+    const w = mount(GraphCanvas, {
+      props: { nodes: [node('a'), node('b')], edges: [], editable: true },
+    })
+    expect(w.emitted('move')).toBeUndefined() // fully positioned: the auto-layout watch stays quiet
     await w.setProps({ tidyRequest: 1 })
     const moves = w.emitted('move') as [{ key: string; x: number; y: number }][]
     expect(moves.map((m) => m[0].key).sort()).toEqual(['a', 'b'])
     for (const m of moves) expect(Number.isFinite(m[0].x) && Number.isFinite(m[0].y)).toBe(true)
-    await w.setProps({ tidyRequest: 1 })  // the same request again: no re-fire
+    await w.setProps({ tidyRequest: 1 }) // the same request again: no re-fire
     expect((w.emitted('move') as unknown[]).length).toBe(moves.length)
   })
 
-  it('drop-type fires in edit mode only, for palette payloads only, canvas-relative', async () => {  // clause: GRAPH_CANVAS-5
+  it('drop-type fires in edit mode only, for palette payloads only, canvas-relative', async () => {
+    // clause: GRAPH_CANVAS-5
     const payload = new DataTransfer()
     payload.setData('application/x-kroker-node-type', 'architect')
     const w = mount(GraphCanvas, { props: { nodes: [node('a')], edges: [], editable: true } })
-    await w.find('[data-testid="graph-canvas"]').trigger('drop', { dataTransfer: payload, clientX: 210, clientY: 120 })
+    await w
+      .find('[data-testid="graph-canvas"]')
+      .trigger('drop', { dataTransfer: payload, clientX: 210, clientY: 120 })
     // node-centred (NODE_WIDTH/2, half a node tall) and canvas-relative, not viewport-absolute
     expect(w.emitted('drop-type')).toEqual([[{ type: 'architect', x: 115, y: 100 }]])
     const ro = mount(GraphCanvas, { props: { nodes: [node('a')], edges: [] } })
-    await ro.find('[data-testid="graph-canvas"]').trigger('drop', { dataTransfer: payload, clientX: 210, clientY: 120 })
+    await ro
+      .find('[data-testid="graph-canvas"]')
+      .trigger('drop', { dataTransfer: payload, clientX: 210, clientY: 120 })
     expect(ro.emitted('drop-type')).toBeUndefined()
     const foreign = mount(GraphCanvas, { props: { nodes: [node('a')], edges: [], editable: true } })
-    await foreign.find('[data-testid="graph-canvas"]').trigger('drop', { dataTransfer: new DataTransfer(), clientX: 10, clientY: 10 })
+    await foreign
+      .find('[data-testid="graph-canvas"]')
+      .trigger('drop', { dataTransfer: new DataTransfer(), clientX: 10, clientY: 10 })
     expect(foreign.emitted('drop-type')).toBeUndefined()
   })
 })
@@ -157,13 +201,16 @@ describe('GraphCanvas v5 sinks and edge labels (018 T021 RED)', () => {
   const VueFlowEdgesStub = {
     name: 'VueFlowEdgesStub',
     props: { edges: { type: Array, default: () => [] } },
-    setup: (
-      p: Record<string, unknown>,
-      { slots }: { slots: Record<string, ((args: Record<string, unknown>) => unknown) | undefined> },
-    ) =>
+    setup:
+      (
+        p: Record<string, unknown>,
+        {
+          slots,
+        }: { slots: Record<string, ((args: Record<string, unknown>) => unknown) | undefined> },
+      ) =>
       () => [
         slots['node-kroker']?.({ id: 'a' }),
-        ...(((p.edges as Array<Record<string, unknown>> | undefined) ?? []).map((e) =>
+        ...((p.edges as Array<Record<string, unknown>> | undefined) ?? []).map((e) =>
           (e.type === 'backward' ? slots['edge-backward'] : slots['edge-forward'])?.({
             ...e,
             sourceX: 0,
@@ -171,7 +218,7 @@ describe('GraphCanvas v5 sinks and edge labels (018 T021 RED)', () => {
             targetX: 120,
             targetY: 80,
           }),
-        )),
+        ),
       ],
   }
 
@@ -190,23 +237,35 @@ describe('GraphCanvas v5 sinks and edge labels (018 T021 RED)', () => {
       global: { stubs: { VueFlow: VueFlowEdgesStub } },
     })
 
-  it("renders a lit sink's outcome and sub, and the same texts unlit without the lit class", () => {  // clause: GRAPH_CANVAS-10
+  it("renders a lit sink's outcome and sub, and the same texts unlit without the lit class", () => {
+    // clause: GRAPH_CANVAS-10
     const lit = mountV5({
-      nodes: [node('a', { kind: 'sink', sink: { outcome: 'failed', lit: true, sub: 'failed:quarantined-tasks' } })],
+      nodes: [
+        node('a', {
+          kind: 'sink',
+          sink: { outcome: 'failed', lit: true, sub: 'failed:quarantined-tasks' },
+        }),
+      ],
     })
     expect(lit.find('[data-testid="sink-outcome"]').text()).toBe('failed')
     expect(lit.find('[data-testid="sink-sub"]').text()).toBe('failed:quarantined-tasks')
     expect(lit.find('[data-testid="graph-node"]').classes()).toContain('cmp-graph-sink-lit')
 
     const unlit = mountV5({
-      nodes: [node('a', { kind: 'sink', sink: { outcome: 'failed', lit: false, sub: 'failed:quarantined-tasks' } })],
+      nodes: [
+        node('a', {
+          kind: 'sink',
+          sink: { outcome: 'failed', lit: false, sub: 'failed:quarantined-tasks' },
+        }),
+      ],
     })
     expect(unlit.find('[data-testid="sink-outcome"]').text()).toBe('failed')
     expect(unlit.find('[data-testid="sink-sub"]').text()).toBe('failed:quarantined-tasks')
     expect(unlit.find('[data-testid="graph-node"]').classes()).not.toContain('cmp-graph-sink-lit')
   })
 
-  it('renders an edge payload when showPayloads is on, the edge is selected, or the edge is backward — and never otherwise', () => {  // clause: GRAPH_CANVAS-11
+  it('renders an edge payload when showPayloads is on, the edge is selected, or the edge is backward — and never otherwise', () => {
+    // clause: GRAPH_CANVAS-11
     const shown = mountV5({ edges: [edge('e1', { payload: 'plan.json' })], showPayloads: true })
     expect(shown.find('[data-testid="edge-payload"]').text()).toBe('plan.json')
 
@@ -220,7 +279,8 @@ describe('GraphCanvas v5 sinks and edge labels (018 T021 RED)', () => {
     expect(hidden.find('[data-testid="edge-payload"]').exists()).toBe(false)
   })
 
-  it('renders an edge note on the edge, and no note element without one', () => {  // clause: GRAPH_CANVAS-12
+  it('renders an edge note on the edge, and no note element without one', () => {
+    // clause: GRAPH_CANVAS-12
     const noted = mountV5({ edges: [edge('e1', { note: 'next revise escalates the run' })] })
     expect(noted.find('[data-testid="edge-note"]').text()).toBe('next revise escalates the run')
 
@@ -228,16 +288,22 @@ describe('GraphCanvas v5 sinks and edge labels (018 T021 RED)', () => {
     expect(bare.find('[data-testid="edge-note"]').exists()).toBe(false)
   })
 
-  it('toggles the dot-grid class on the canvas with the grid prop', () => {  // clause: GRAPH_CANVAS-13
+  it('toggles the dot-grid class on the canvas with the grid prop', () => {
+    // clause: GRAPH_CANVAS-13
     const gridded = mountV5({ grid: true })
-    expect(gridded.find('[data-testid="graph-canvas"]').classes()).toContain('cmp-graph-canvas--grid')
+    expect(gridded.find('[data-testid="graph-canvas"]').classes()).toContain(
+      'cmp-graph-canvas--grid',
+    )
     const plain = mountV5({})
-    expect(plain.find('[data-testid="graph-canvas"]').classes()).not.toContain('cmp-graph-canvas--grid')
+    expect(plain.find('[data-testid="graph-canvas"]').classes()).not.toContain(
+      'cmp-graph-canvas--grid',
+    )
   })
 
   // --- chaos (018 T021 RED) ------------------------------------------------
 
-  it('a sink with an empty-string sub renders sink-sub present and EMPTY, never undefined', () => {  // clause: GRAPH_CANVAS-10
+  it('a sink with an empty-string sub renders sink-sub present and EMPTY, never undefined', () => {
+    // clause: GRAPH_CANVAS-10
     const w = mountV5({
       nodes: [node('a', { kind: 'sink', sink: { outcome: 'failed', lit: true, sub: '' } })],
     })
@@ -246,19 +312,22 @@ describe('GraphCanvas v5 sinks and edge labels (018 T021 RED)', () => {
     expect(sub.text()).toBe('')
   })
 
-  it('a plain node (no sink, no kind) renders no sink elements or lit class even when done', () => {  // clause: GRAPH_CANVAS-10
+  it('a plain node (no sink, no kind) renders no sink elements or lit class even when done', () => {
+    // clause: GRAPH_CANVAS-10
     const w = mountV5({ nodes: [node('a', { status: 'done' as never })] })
     expect(w.find('[data-testid="sink-outcome"]').exists()).toBe(false)
     expect(w.find('[data-testid="sink-sub"]').exists()).toBe(false)
     expect(w.find('[data-testid="graph-node"]').classes()).not.toContain('cmp-graph-sink-lit')
   })
 
-  it('showPayloads true does not fabricate a payload for an edge without one', () => {  // clause: GRAPH_CANVAS-11
+  it('showPayloads true does not fabricate a payload for an edge without one', () => {
+    // clause: GRAPH_CANVAS-11
     const w = mountV5({ edges: [edge('e1')], showPayloads: true })
     expect(w.find('[data-testid="edge-payload"]').exists()).toBe(false)
   })
 
-  it('backward shows its payload regardless of selection and toggles; deselection hides a selection-shown forward payload', () => {  // clause: GRAPH_CANVAS-11
+  it('backward shows its payload regardless of selection and toggles; deselection hides a selection-shown forward payload', () => {
+    // clause: GRAPH_CANVAS-11
     // backward beats everything: shown with no selection and showPayloads false.
     const backward = mountV5({
       edges: [edge('e1', { payload: 'plan.json', backward: true })],
@@ -274,16 +343,42 @@ describe('GraphCanvas v5 sinks and edge labels (018 T021 RED)', () => {
     expect(deselected.find('[data-testid="edge-payload"]').exists()).toBe(false)
   })
 
-  it('a note on a backward edge renders without selection or the payloads toggle', () => {  // clause: GRAPH_CANVAS-12
-    const w = mountV5({ edges: [edge('e1', { note: 'next revise escalates the run', backward: true })] })
+  it('a note on a backward edge renders without selection or the payloads toggle', () => {
+    // clause: GRAPH_CANVAS-12
+    const w = mountV5({
+      edges: [edge('e1', { note: 'next revise escalates the run', backward: true })],
+    })
     expect(w.find('[data-testid="edge-note"]').text()).toBe('next revise escalates the run')
   })
 
-  it('explicit grid false and explicit showPayloads false behave exactly like unset', () => {  // clause: GRAPH_CANVAS-13
+  it('explicit grid false and explicit showPayloads false behave exactly like unset', () => {
+    // clause: GRAPH_CANVAS-13
     const ungridded = mountV5({ grid: false })
-    expect(ungridded.find('[data-testid="graph-canvas"]').classes()).not.toContain('cmp-graph-canvas--grid')
+    expect(ungridded.find('[data-testid="graph-canvas"]').classes()).not.toContain(
+      'cmp-graph-canvas--grid',
+    )
 
-    const explicitOff = mountV5({ edges: [edge('e1', { payload: 'plan.json' })], showPayloads: false })
+    const explicitOff = mountV5({
+      edges: [edge('e1', { payload: 'plan.json' })],
+      showPayloads: false,
+    })
     expect(explicitOff.find('[data-testid="edge-payload"]').exists()).toBe(false)
+  })
+
+  it('decoration updates preserve node and edge structure across status changes', async () => {
+    // clause: GRAPH_CANVAS-9
+    const w = mountV5({
+      nodes: [node('a', { status: 'running' }), node('b', { status: 'idle' })],
+      edges: [edge('e1', { from: 'a', to: 'b' })],
+    })
+    expect(w.find('[data-testid="graph-node"]').classes()).toContain('cmp-graph-node-running')
+    expect(w.findAll('[data-testid="graph-edge"]')).toHaveLength(1)
+
+    await w.setProps({
+      nodes: [node('a', { status: 'done' }), node('b', { status: 'running' })],
+      edges: [edge('e1', { from: 'a', to: 'b' })],
+    })
+    expect(w.find('[data-testid="graph-node"]').classes()).toContain('cmp-graph-node-done')
+    expect(w.findAll('[data-testid="graph-edge"]')).toHaveLength(1)
   })
 })

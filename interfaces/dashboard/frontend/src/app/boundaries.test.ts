@@ -69,10 +69,7 @@ function banned(fromRel: string, toRel: string): boolean {
   return false
 }
 
-export function violations(
-  files: { path: string; text: string }[],
-  root: string,
-): string[] {
+export function violations(files: { path: string; text: string }[], root: string): string[] {
   const found: string[] = []
   for (const file of files) {
     const fileRel = relOf(file.path, root)
@@ -122,18 +119,14 @@ describe('boundary scanner', () => {
   })
 
   it('flags features importing an app module that is not a *.store.ts', () => {
-    const planted = [
-      plant('features/x/x.ts', "import RunPage from '../../app/RunPage.vue'"),
-    ]
+    const planted = [plant('features/x/x.ts', "import RunPage from '../../app/RunPage.vue'")]
     const found = violations(planted, ROOT)
     expect(found.length).toBeGreaterThan(0)
     expect(found.join('\n').replaceAll('\\', '/')).toContain('features/x/x.ts')
   })
 
   it('allows features to import the app shell stores (app/*.store.ts only)', () => {
-    const planted = [
-      plant('features/x/x.ts', "import { useUiStore } from '../../app/ui.store.ts'"),
-    ]
+    const planted = [plant('features/x/x.ts', "import { useUiStore } from '../../app/ui.store.ts'")]
     expect(violations(planted, ROOT)).toEqual([])
   })
 
@@ -165,7 +158,10 @@ describe('boundary scanner', () => {
 
   it('extracts specifiers from multi-line imports', () => {
     const planted = [
-      plant('shared/format.ts', "import {\n  toStageDots,\n} from '../features/stageStrip.adapter'\n"),
+      plant(
+        'shared/format.ts',
+        "import {\n  toStageDots,\n} from '../features/stageStrip.adapter'\n",
+      ),
     ]
     const found = violations(planted, ROOT)
     expect(found.length).toBeGreaterThan(0)
@@ -322,7 +318,10 @@ describe('boundary scanner edge cases', () => {
   })
 
   it('follows side-effect import specifiers', () => {
-    flagged([plant('features/run/RunView.vue', "import '../board/thing.css'")], 'features/run/RunView.vue')
+    flagged(
+      [plant('features/run/RunView.vue', "import '../board/thing.css'")],
+      'features/run/RunView.vue',
+    )
   })
 
   it('resolves ../ chains beyond one hop (deep file reaching another screen)', () => {
@@ -350,27 +349,24 @@ describe('boundary scanner edge cases', () => {
   })
 })
 
-// T003 (RED): the app-shell move (R-6 rows for main.ts, App.vue, router.ts,
-// theme.css, shell wrappers, the two shell stores). Every assertion below
-// fails until the move lands -- the targets do not exist yet, index.html
-// still boots /src/main.ts, and the pre-move files are still in place.
-describe('app shell layout (T003)', () => {
+describe('app shell layout (P7)', () => {
   const srcRoot = join(__dirname, '..')
 
-  it('has every app-shell file in its T003 home (R-6 table)', () => {
+  it('has every active app-shell file in app/', () => {
     const targets = [
       'app/main.ts',
       'app/App.vue',
-      'app/App.test.ts',
+      'app/P7Shell.vue',
+      'app/P7Shell.test.ts',
+      'app/FactoryPage.vue',
+      'app/SignInView.vue',
       'app/router.ts',
       'app/theme.css',
       'app/ui.store.ts',
-      'app/inbox.store.ts',
-      'app/shell.stores.test.ts',
-      'app/shell/AppHeader.vue',
-      'app/shell/AppHeader.test.ts',
-      'app/shell/StartRunModal.vue',
-      'app/shell/StartRunModal.test.ts',
+      'app/auth.store.ts',
+      'app/capabilities.store.ts',
+      'app/events.store.ts',
+      'app/shell.store.ts',
       'app/shell/Toasts.vue',
       'app/shell/Toasts.test.ts',
     ]
@@ -391,11 +387,9 @@ describe('app shell layout (T003)', () => {
   })
 })
 
-// T003 (GREEN guard): every relative specifier in the whole dashboard src
-// tree -- imports AND vi.mock strings AND dynamic imports AND globs --
-// must resolve to a real file on disk. Green today, and it is what keeps
-// every later move (T004-T006) honest: a single stale path left behind by
-// a git mv shows up here as a miss.
+// Every relative specifier in the whole dashboard src tree -- imports AND
+// vi.mock strings AND dynamic imports AND globs -- must resolve to a real
+// file on disk.
 describe('import resolution (T003)', () => {
   it('every relative specifier in the src tree resolves to a file on disk', () => {
     const srcRoot = join(__dirname, '..')
@@ -449,93 +443,63 @@ describe('import resolution (T003)', () => {
   })
 })
 
-// T004 (RED): the shared-layer move (R-6 rows for the cross-screen stores,
-// the graph-canvas adapter, format/stageState, and the toStageDots split
-// out of the fleet adapter). The target pins and absence pins fail until
-// the move lands; the composables pins are HOLD pins -- status.ts and
-// composables.test.ts move in T005, not now, and an over-eager move that
-// takes them early must fail here.
-describe('shared layer layout (T004)', () => {
+describe('shared layer layout (P7)', () => {
   const srcRoot = join(__dirname, '..')
 
-  it('has every shared-layer file in its T004 home (R-6 table)', () => {
+  it('has active shared-layer modules in shared/', () => {
     const targets = [
-      'shared/catalog.store.ts',
-      'shared/fleet.store.ts',
-      'shared/fleet.store.test.ts',
-      'shared/graphCanvas.adapter.ts',
-      'shared/graphCanvas.adapter.test.ts',
+      'shared/classB.ts',
+      'shared/classB.test.ts',
+      'shared/openEnum.ts',
+      'shared/openEnum.test.ts',
+      'shared/shortcuts.ts',
+      'shared/shortcuts.test.ts',
+      'shared/P7DecisionCard.vue',
+      'shared/P7DecisionCard.test.ts',
+      'shared/RecallPanel.vue',
+      'shared/RecallPanel.test.ts',
       'shared/format.ts',
       'shared/format.test.ts',
-      // 018 T049 (S6): the stage strip retired — stageState and
-      // stageStrip.adapter are deleted, not moved.
     ]
     const missing = targets.filter((rel) => !existsSync(join(srcRoot, rel)))
     expect(missing).toEqual([])
   })
 
-  it('leaves no shared-layer source at the pre-move locations', () => {
-    const stale = [
-      'stores/catalog.ts',
-      'stores/fleet.ts',
-      'stores/stores.test.ts',
-      'adapters/graph.ts',
-      'adapters/graph.test.ts',
-      'composables/format.ts',
-      'composables/stageState.ts',
-    ].filter((rel) => existsSync(join(srcRoot, rel)))
-    expect(stale).toEqual([])
-  })
-
-  it('composables/status.ts and composables.test.ts moved with T005 (hold pin retired)', () => {
-    // T004 held these in place; T005 moved them to features/fleet. The pin
-    // now asserts the move completed rather than pinning the interim state.
-    expect(existsSync(join(srcRoot, 'composables/status.ts'))).toBe(false)
-    expect(existsSync(join(srcRoot, 'composables/composables.test.ts'))).toBe(false)
+  it('shared/format exports the money helpers', async () => {
+    const m = await import('../shared/format')
+    for (const name of ['money', 'budgetPct', 'budgetColor'] as const) {
+      expect(typeof m[name]).toBe('function')
+    }
   })
 })
 
-// T005 (RED): the screen-folder move (R-6 screen rows; FR-001 one folder
-// per screen, FR-002 naming, FR-003 the verified-import-graph placement --
-// statusMetaOf is fleet-local). Absence pins retire the pre-restructure
-// directories; the still-present pins hold adapters/inbox.ts and the
-// constants pair for T006 -- deleting them in T005 is an over-move.
-describe('screen folders layout (T005)', () => {
+describe('screen folders layout (P7)', () => {
   const srcRoot = join(__dirname, '..')
 
-  it('has every screen file in its features/<screen> home (R-6 table)', () => {
+  it('has every active screen in features/<screen>', () => {
     const targets = [
-      // fleet
-      'features/fleet/FleetView.vue',
-      'features/fleet/FleetTable.vue',
-      'features/fleet/FleetTable.test.ts',
-      'features/fleet/fleet.adapter.ts',
-      'features/fleet/fleet.adapter.test.ts',
-      'features/fleet/status.ts',
-      'features/fleet/status.test.ts',
-      // run
-      'features/run/RunView.vue',
-      'features/run/RunView.test.ts',
-      'features/run/runGraph.store.ts',
-      'features/run/runGraph.store.test.ts',
-      // graphs (018 T063: DesignView replaces GraphEditorView; the
-      // schema-form coverage test is deleted with S15)
-      'features/graphs/DesignView.vue',
-      'features/graphs/DesignView.test.ts',
+      'features/home/HomeView.vue',
+      'features/inbox/P7InboxView.vue',
+      'features/work/WorkView.vue',
+      'features/chat/ChatView.vue',
+      'features/run/P7RunView.vue',
+      'features/run/SwarmRunView.vue',
+      'features/artifacts/ArtifactsView.vue',
+      'features/brain/BrainView.vue',
+      'features/agents/ConnectedAgentsView.vue',
+      'features/factory/FactoryView.vue',
+      'features/lab/LabView.vue',
+      'features/automations/AutomationsView.vue',
+      'features/metrics/MetricsView.vue',
+      'features/settings/SettingsView.vue',
       'features/graphs/GraphsView.vue',
       'features/graphs/GraphsView.test.ts',
-      'features/graphs/GraphInspector.vue',
-      'features/graphs/GraphInspector.test.ts',
-      'features/graphs/graphEditor.store.ts',
-      'features/graphs/graphEditor.store.test.ts',
-      'features/graphs/graphEdits.ts',
-      'features/graphs/graphEdits.test.ts',
-      // inbox
-      'features/inbox/InboxView.vue',
-      // board: the .gitkeep hold pin retired in T029 when the first real
-      // board files landed (FR-001's empty-ready phase ended there)
-      'features/board/board.api.ts',
-      'features/board/board.api.test.ts',
+      'features/graphs/DesignView.vue',
+      'features/graphs/DesignView.test.ts',
+      'features/compare/CompareView.vue',
+      'features/compare/CompareView.test.ts',
+      'features/interfaces/InterfacesView.vue',
+      'features/interfaces/InterfacesView.test.ts',
     ]
     const missing = targets.filter((rel) => !existsSync(join(srcRoot, rel)))
     expect(missing).toEqual([])
@@ -548,118 +512,55 @@ describe('screen folders layout (T005)', () => {
     expect(stale).toEqual([])
   })
 
-  it('the T006 deletions landed (hold pin retired)', () => {
-    // T005 held the trio in place; T006 deleted them (FR-007a). The pin
-    // now asserts the deletion completed rather than the interim state.
-    expect(existsSync(join(srcRoot, 'adapters/inbox.ts'))).toBe(false)
-    expect(existsSync(join(srcRoot, 'constants.ts'))).toBe(false)
-    expect(existsSync(join(srcRoot, 'constants.test.ts'))).toBe(false)
-  })
-})
-
-// T004 (RED, shape pins): the layout pins above prove the files moved;
-// these prove the SPLIT moved the right exports -- something a file-layout
-// check cannot express. Real dynamic imports of real modules (legal in a
-// test file). All six fail today: shared/ does not exist yet, and
-// adapters/fleet.ts still exports toStageDots.
-describe('shared split shape (T004)', () => {
-  // 018 T049 (S6): the stageStrip.adapter and stageState export pins were
-  // deleted with the modules — the strip retired. Their absence is pinned
-  // by the layout test above (the files must not exist).
-
-  it('the fleet adapter keeps toFleetRow and no longer exports toStageDots', async () => {
-    // T004 pinned the remnant at adapters/fleet; T005 moved it to the
-    // fleet screen folder, so the invariant follows the module.
-    const m = await import('../features/fleet/fleet.adapter')
-    expect((m as Record<string, unknown>).toStageDots).toBeUndefined()
-    expect(typeof m.toFleetRow).toBe('function')
-  })
-
-  it('shared/fleet.store exports useFleetStore and stores/fleet is gone', async () => {
-    const m = await import('../shared/fleet.store')
-    expect(typeof m.useFleetStore).toBe('function')
-    // Vite resolves literal dynamic imports statically, so the gone-module
-    // pin must stay opaque to the transformer and throw at runtime.
-    const gone = '../stores/fleet'
-    await expect(import(/* @vite-ignore */ gone)).rejects.toThrow()
-  })
-
-  it('shared/graphCanvas.adapter exports the canvas mappers', async () => {
-    const m = await import('../shared/graphCanvas.adapter')
-    for (const name of ['toCanvas', 'nodeKeys', 'edgeKeys', 'locLabel', 'locWithin'] as const) {
-      expect(typeof m[name]).toBe('function')
-    }
-  })
-
-  it('shared/format exports the money helpers', async () => {
-    const m = await import('../shared/format')
-    for (const name of ['money', 'budgetPct', 'budgetColor'] as const) {
-      expect(typeof m[name]).toBe('function')
-    }
-  })
-})
-
-// T005 (RED, shape pins): the screen-folder move in module terms. The
-// gone-module pins use @vite-ignore runtime variables -- a literal dynamic
-// import is resolved statically by the transformer, and once the module is
-// deleted that is a load error, not a rejection. All its fail today:
-// features/ holds only board/.gitkeep, and the router still resolves the
-// views from ../views/.
-describe('screen module shape (T005)', () => {
-  it('features/fleet/fleet.adapter exports toFleetRow and not toStageDots', async () => {
-    const m = await import('../features/fleet/fleet.adapter')
-    expect(typeof m.toFleetRow).toBe('function')
-    expect((m as Record<string, unknown>).toStageDots).toBeUndefined()
-  })
-
-  it('features/fleet/status exports statusMetaOf', async () => {
-    const m = await import('../features/fleet/status')
-    expect(typeof m.statusMetaOf).toBe('function')
-  })
-
-  it('features/run/runGraph.store exports useRunGraphStore', async () => {
-    const m = await import('../features/run/runGraph.store')
-    expect(typeof m.useRunGraphStore).toBe('function')
-  })
-
-  it('features/graphs/graphEditor.store exports useGraphEditorStore', async () => {
-    const m = await import('../features/graphs/graphEditor.store')
-    expect(typeof m.useGraphEditorStore).toBe('function')
-  })
-
-  it('features/graphs/graphEdits exports the edit helpers', async () => {
-    const m = await import('../features/graphs/graphEdits')
-    for (const name of ['addNode', 'connect', 'removeElement', 'freshId'] as const) {
-      expect(typeof m[name]).toBe('function')
-    }
-  })
-
-  it('the pre-move screen modules are gone', async () => {
-    const gone = [
-      '../adapters/fleet',
-      '../composables/status',
-      '../stores/runGraph',
-      '../stores/graphEditor',
-    ]
-    for (const spec of gone) {
-      await expect(import(/* @vite-ignore */ spec)).rejects.toThrow()
-    }
-  })
-
-  it('the router imports every view from features/', () => {
+  it('the router imports every view from features/ or app/', () => {
     const router = readFileSync(join(__dirname, 'router.ts'), 'utf8')
     for (const spec of [
-      '../features/fleet/FleetView.vue',
-      '../features/inbox/InboxView.vue',
-      // R-13 since T039: the run route composes through app/RunPage.vue,
-      // which fills RunView's #board slot -- the pin follows the route.
-      './RunPage.vue',
+      '../features/home/HomeView.vue',
+      '../features/inbox/P7InboxView.vue',
+      '../features/run/P7RunView.vue',
+      './FactoryPage.vue',
       '../features/graphs/GraphsView.vue',
       '../features/graphs/DesignView.vue',
     ]) {
       expect(router).toContain(spec)
     }
     expect(router).not.toContain('../views/')
+  })
+})
+
+describe('FE-7 retirement gate', () => {
+  const srcRoot = join(__dirname, '..')
+
+  it('deletes legacy api/mock, hand-written types, and old mappers/clients', () => {
+    const retired = [
+      'api/mock',
+      'api/__fixtures__',
+      'api/types.ts',
+      'api/graph-types.ts',
+      'api/read-types.ts',
+      'api/client.ts',
+      'api/http.ts',
+      'api/http-graph.ts',
+      'api/http-read.ts',
+      'api/poll.ts',
+      'api/errors.ts',
+    ].filter((rel) => existsSync(join(srcRoot, rel)))
+    expect(retired).toEqual([])
+  })
+
+  it('leaves zero imports of hand-written API types or legacy client/mock modules', () => {
+    const SELF = norm(resolve(__dirname, 'boundaries.test.ts'))
+    const files = getFiles(srcRoot).filter((f) => norm(f) !== SELF)
+    const bannedPattern =
+      /['"][^'"]*api\/(types|graph-types|read-types|mock|client|http|http-graph|http-read|poll|errors)(\.ts)?['"]/
+    const offenders: string[] = []
+    for (const f of files) {
+      const text = readFileSync(f, 'utf8')
+      if (bannedPattern.test(text)) {
+        offenders.push(relOf(f, srcRoot) ?? f)
+      }
+    }
+    expect(offenders).toEqual([])
   })
 })
 
