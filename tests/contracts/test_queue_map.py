@@ -78,11 +78,20 @@ def _anchors(cell: str) -> list[tuple[str, int]]:
     return [(path, int(line)) for path, line in re.findall(r"`([^`]+):(\d+)`", cell)]
 
 
-def _scan(text: str) -> tuple[list[str], list[str], list[tuple[str, str, list[list[str]]]]]:
-    """The H1 texts, the H2 texts, and each table as (its H2, its header line, its rows)."""
+def _is_separator(line: str) -> bool:
+    """A separator row: pipes, dashes, colons and spaces alone, a dash at least."""
+    stripped = line.strip()
+    return "-" in stripped and set(stripped) <= set("|-: ")
+
+
+def _scan(text: str) -> tuple[list[str], list[str], list[tuple[str, str, str, list[list[str]]]]]:
+    """The H1 texts, the H2 texts, and each table as (its H2, its header, its separator, its rows).
+
+    The separator is the block's second line, or the empty string when the block is one line.
+    """
     h1: list[str] = []
     h2: list[str] = []
-    tables: list[tuple[str, str, list[list[str]]]] = []
+    tables: list[tuple[str, str, str, list[list[str]]]] = []
     section = ""
     fenced = False
     block: list[str] = []
@@ -92,7 +101,8 @@ def _scan(text: str) -> tuple[list[str], list[str], list[tuple[str, str, list[li
             block.append(stripped)
             continue
         if block:
-            tables.append((section, block[0], [_cells(row) for row in block[2:]]))
+            separator = block[1] if len(block) > 1 else ""
+            tables.append((section, block[0], separator, [_cells(row) for row in block[2:]]))
             block = []
         if stripped.startswith("```"):
             fenced = not fenced
@@ -162,7 +172,8 @@ def read_map(path: Path = MAP) -> dict[str, Any]:
     The keys are `classes`, `activities` and `planned`; each is a list of rows, a row the list of
     its cells, the header row not among them. The key `text` holds the file's text. It raises
     `AssertionError`, naming `path`, when the file is absent or D7's shape fails: one H1, the
-    three tables under their sections with their header rows exact, and no other table.
+    three tables under their sections with their header rows exact and a separator row under
+    each, and no other table.
     """
     if not path.is_file():
         raise AssertionError(f"{path}: the map is absent")
@@ -171,7 +182,7 @@ def read_map(path: Path = MAP) -> dict[str, Any]:
     if len(h1) != 1:
         raise AssertionError(f"{path}: {len(h1)} H1 headings, D7 gives one")
     parsed: dict[str, Any] = {"text": text, "h1": h1, "h2": h2}
-    for section, header, rows in tables:
+    for section, header, separator, rows in tables:
         key = _SECTIONS.get(section)
         if key is None:
             raise AssertionError(f"{path}: a table under {section!r}; D7 gives three sections")
@@ -179,6 +190,8 @@ def read_map(path: Path = MAP) -> dict[str, Any]:
             raise AssertionError(
                 f"{path}: the {key} header is {header!r}, D7 gives {_HEADERS[key]!r}"
             )
+        if not _is_separator(separator):
+            raise AssertionError(f"{path}: the {key} table has no separator row under its header")
         if key in parsed:
             raise AssertionError(f"{path}: more than one table under {section!r}")
         parsed[key] = rows
@@ -193,7 +206,7 @@ def _zone_rows() -> dict[str, list[str]]:
     if not ZONES.is_file():
         raise AssertionError(f"{ZONES}: absent")
     _, _, tables = _scan(ZONES.read_text(encoding="utf-8"))
-    found = [rows for _, header, rows in tables if header == _ZONE_HEADER]
+    found = [rows for _, header, _, rows in tables if header == _ZONE_HEADER]
     if len(found) != 1:
         raise AssertionError(f"{ZONES}: {len(found)} queue tables, expected one")
     return {_name(row[0]): row for row in found[0]}
@@ -485,13 +498,15 @@ def h15(parsed: dict[str, Any], defns: dict[str, list[tuple[str, int]]]) -> list
 
 
 def h16(parsed: dict[str, Any], defns: dict[str, list[tuple[str, int]]]) -> list[str]:
-    """D7, D9: the planned table names no live key and no defn; its anchor resolves."""
+    """D7, D9: the planned table names no live key and no defn; its anchor resolves.
+
+    An empty table, its heading, header and separator kept, refuses nothing: a planned row
+    leaves for the live table when its activity is built (T103).
+    """
     planned = parsed["planned"]
     live_keys = {_name(_at(row, 0)) for row in parsed["activities"]}
     zones = _zone_rows()
     failures: list[str] = []
-    if not planned:
-        failures.append("the planned table holds no rows")
     for row in planned:
         if len(row) != 4:
             failures.append(f"planned row has {len(row)} cells, expected 4")
@@ -649,6 +664,25 @@ def test_h16_the_planned_table_names_a_name_no_defn_carries() -> None:
     parsed = read_map()
     defns = activity_defns()
     assert h16(parsed, defns) == []
+
+
+# H16 — an empty planned table, its heading and header kept, refuses nothing (T103).
+def test_h16_an_empty_planned_table_with_its_heading_and_header_is_accepted(tmp_path: Path) -> None:
+    text = MAP.read_text(encoding="utf-8")
+    planned_row = "| `publish_event` | kroker-light |"
+    assert text.count(planned_row) == 1
+    copy = tmp_path / "queues.md"
+    copy.write_text(
+        "".join(
+            line for line in text.splitlines(keepends=True) if not line.startswith(planned_row)
+        ),
+        encoding="utf-8",
+    )
+    assert "## Planned activities" in copy.read_text(encoding="utf-8")
+    assert "| Activity | Class | Named at | Status |" in copy.read_text(encoding="utf-8")
+    parsed = read_map(copy)
+    assert parsed["planned"] == []
+    assert h16(parsed, activity_defns()) == []
 
 
 # H17 — D2: the file holds none of the future or undecided register (will, soon, TODO, TBD, ...).
