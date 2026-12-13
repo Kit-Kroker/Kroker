@@ -21,8 +21,9 @@
 #   temporal-namespace  -> the namespace, then exits (one-shot)
 #   temporal-setup      -> the 13 search attributes, then exits (one-shot)
 #
-# T113 adds the control and data stores' services, the object store, the workers and TLS between
-# services; T114 the edge proxy. Nothing is published until then: no service here has `ports`.
+# T114 adds the TLS edge proxy (`edge`, Caddy 2.11.9-alpine), publishing ports 80 and 443 on
+# `${KROKER_EDGE_BIND:-127.0.0.1}`. T113 adds the control and data stores' services, the object
+# store, the workers and mTLS between services. Postgres and Temporal publish no host ports.
 name: kroker-prod
 
 services:
@@ -155,8 +156,42 @@ services:
     restart: 'no'
     networks: [kroker-internal]
 
+  edge:
+    # 027 T114 (stage BE-1): pinned Caddy edge proxy terminating TLS for one origin (SPA,
+    # /api/v1, /ingest/v1, /data/v1, /agent-gateway) and redirecting plain HTTP to HTTPS.
+    # `docker pull` resolved `caddy:2.11.9-alpine` on 2026-12-13 to
+    # sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0.
+    #
+    # Upstreams (`kroker-server`, `kroker-gateway`, `kroker-agent-gateway`) land in BE-4/BE-6;
+    # until then no `depends_on` is declared on them so `docker compose config` stays valid.
+    image: caddy:2.11.9-alpine
+    ports:
+      - '${KROKER_EDGE_BIND:-127.0.0.1}:${KROKER_HTTP_PORT:-80}:80'
+      - '${KROKER_EDGE_BIND:-127.0.0.1}:${KROKER_HTTPS_PORT:-443}:443'
+    volumes:
+      - ./deploy/edge/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    environment:
+      KROKER_EDGE_SITE: ${KROKER_EDGE_SITE:-localhost}
+      KROKER_EDGE_TLS: ${KROKER_EDGE_TLS:-internal}
+      KROKER_SERVER_UPSTREAM: ${KROKER_SERVER_UPSTREAM:-kroker-server:8000}
+      KROKER_INGEST_UPSTREAM: ${KROKER_INGEST_UPSTREAM:-kroker-server:8000}
+      KROKER_GATEWAY_UPSTREAM: ${KROKER_GATEWAY_UPSTREAM:-kroker-gateway:8001}
+      KROKER_AGENT_GATEWAY_UPSTREAM: ${KROKER_AGENT_GATEWAY_UPSTREAM:-kroker-agent-gateway:8002}
+      KROKER_SPA_UPSTREAM: ${KROKER_SPA_UPSTREAM:-kroker-server:8000}
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2020/healthz']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks: [kroker-internal]
+
 volumes:
   postgres-data:
+  caddy-data:
+  caddy-config:
 
 networks:
   kroker-internal:

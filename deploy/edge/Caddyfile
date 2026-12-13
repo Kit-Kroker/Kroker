@@ -1,0 +1,112 @@
+# 027 T114 (stage BE-1): Edge proxy with TLS (Caddy 2.11.9, pinned in docker-compose.prod.yml).
+#
+# One HTTPS origin for all five Kroker surfaces, with paths preserved on every route:
+#   /api/v1, /api/v1/*                -> control-plane API (SSE on /api/v1/events)
+#   /ingest/v1, /ingest/v1/*          -> ingest API (same container in P7; own env for split)
+#   /data/v1, /data/v1/*              -> data-plane gateway (SSE on live harness sessions)
+#   /agent-gateway, /agent-gateway/*  -> agent gateway (MCP streamable HTTP; apart from operator MCP)
+#   /* (fallback)                     -> Console SPA static bundle (served by kroker-server)
+#
+# Security posture:
+# - Admin API disabled (`admin off`); healthcheck bound strictly to loopback 127.0.0.1:2020.
+# - Automatic Host-echo HTTP redirects disabled; port 80 redirects only the configured site
+#   to HTTPS (308, preserving path and query) and refuses any other Host with 421.
+# - `strict_sni_host on` refuses TLS SNI / HTTP Host mismatches with 421.
+# - TLS floor fixed at 1.2..1.3 (`KROKER_EDGE_TLS` accepts `internal`, an ACME email, or
+#   `"/path/cert.pem /path/key.pem"` for T113 PKI certificates).
+# - Raw path-traversal segments (`..`, `%2e%2e`, `.%2e`, `%2e.` bounded by `/`, `\`, `%2f`, `%5c`)
+#   in the request URI path (before `?`) are refused with 400 before reaching any upstream.
+# - Internal service probes (`/healthz`, `/readyz`) are answered 404 at the edge (CR-P3-02(b));
+#   each service answers them on its own port inside `kroker-internal`.
+{
+	admin off
+	auto_https disable_redirects
+	servers {
+		strict_sni_host on
+	}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+}
+
+# Loopback-only edge liveness probe for the container healthcheck; never published or reachable
+# from sibling containers on `kroker-internal`.
+http://127.0.0.1:2020 {
+	bind 127.0.0.1
+	handle /healthz {
+		respond 200
+	}
+	handle {
+		respond 404
+	}
+}
+
+# Plain HTTP redirects only the configured site to HTTPS (no HSTS on HTTP, no Host-echo redirect).
+http://{$KROKER_EDGE_SITE:localhost} {
+	redir https://{$KROKER_EDGE_SITE:localhost}{uri} 308
+}
+
+http:// {
+	respond 421
+}
+
+https://{$KROKER_EDGE_SITE:localhost} {
+	tls {$KROKER_EDGE_TLS:internal} {
+		protocols tls1.2 tls1.3
+	}
+
+	import security_headers
+
+	handle_errors {
+		import security_headers
+	}
+
+	# Match against raw `orig_uri` (up to `?`) because `orig_uri.path` is percent-decoded.
+	@traversal expression `{http.request.orig_uri}.matches('(?i)^[^?]*(/|\\\\|%2f|%5c)(\\.\\.|%2e%2e|\\.%2e|%2e\\.)($|/|\\\\|%2f|%5c|\\?)')`
+	handle @traversal {
+		respond 400
+	}
+
+	@probes path /healthz /healthz/* /readyz /readyz/*
+	handle @probes {
+		respond 404
+	}
+
+	@api path /api/v1 /api/v1/*
+	handle @api {
+		reverse_proxy {$KROKER_SERVER_UPSTREAM:kroker-server:8000} {
+			flush_interval -1
+		}
+	}
+
+	@ingest path /ingest/v1 /ingest/v1/*
+	handle @ingest {
+		reverse_proxy {$KROKER_INGEST_UPSTREAM:kroker-server:8000}
+	}
+
+	@data path /data/v1 /data/v1/*
+	handle @data {
+		reverse_proxy {$KROKER_GATEWAY_UPSTREAM:kroker-gateway:8001} {
+			flush_interval -1
+		}
+	}
+
+	@agent_gateway path /agent-gateway /agent-gateway/*
+	handle @agent_gateway {
+		reverse_proxy {$KROKER_AGENT_GATEWAY_UPSTREAM:kroker-agent-gateway:8002} {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy {$KROKER_SPA_UPSTREAM:kroker-server:8000}
+	}
+}
