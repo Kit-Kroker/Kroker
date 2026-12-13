@@ -40,5 +40,15 @@ export default defineConfig({
       env: { VITE_API: 'mock' },
       timeout: 240_000,
     },
+    {
+      // P7 MSW app tier (p7.*.pw.ts): assembled v14 console backed by MSW
+      // generated handlers from api-v1.0.0.
+      command:
+        'npm run build --workspace sdlc-dashboard -- --outDir dist-msw && npm run preview --workspace sdlc-dashboard -- --outDir dist-msw --port 4175 --strictPort',
+      url: 'http://localhost:4175',
+      reuseExistingServer: !process.env.CI,
+      env: { VITE_API: 'msw' },
+      timeout: 240_000,
+    },
   ],
 })

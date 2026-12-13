@@ -1,6 +1,9 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import FleetView from '../features/fleet/FleetView.vue'
 import InboxView from '../features/inbox/InboxView.vue'
+import P7InboxView from '../features/inbox/P7InboxView.vue'
+import HomeView from '../features/home/HomeView.vue'
+import WorkView from '../features/work/WorkView.vue'
 import RunPage from './RunPage.vue'
 import BoardTab from '../features/board/BoardTab.vue'
 import GraphsView from '../features/graphs/GraphsView.vue'
@@ -10,13 +13,13 @@ import InterfacesView from '../features/interfaces/InterfacesView.vue'
 import SettingsView from '../features/settings/SettingsView.vue'
 import PlaceholderView from '../features/placeholder/PlaceholderView.vue'
 import SignInView from './SignInView.vue'
-import { api } from '../api/client'
+import { API_MODE, api } from '../api/client'
 
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    { path: '/', name: 'fleet', component: FleetView },
-    { path: '/inbox', name: 'inbox', component: InboxView },
+    { path: '/', name: 'fleet', component: API_MODE === 'mock' ? FleetView : HomeView },
+    { path: '/inbox', name: 'inbox', component: API_MODE === 'mock' ? InboxView : P7InboxView },
     // 018 T072 (S10): /compare is the v5 benchmark view (arms × graphs +
     // the rework heatmap).
     { path: '/compare', name: 'compare', component: CompareView },
@@ -77,14 +80,12 @@ export const router = createRouter({
     {
       path: '/home',
       name: 'home',
-      component: PlaceholderView,
-      props: { title: 'Home', stage: 'FE-3' },
+      component: HomeView,
     },
     {
       path: '/work',
       name: 'work',
-      component: PlaceholderView,
-      props: { title: 'Work', stage: 'FE-3' },
+      component: WorkView,
     },
     {
       path: '/chat/:id?',

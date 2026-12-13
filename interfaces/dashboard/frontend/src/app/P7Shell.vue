@@ -16,6 +16,7 @@ import { p7CommandsOf } from './p7Commands'
 import { useShellStore } from './shell.store'
 import SignInView from './SignInView.vue'
 import Toasts from './shell/Toasts.vue'
+import NewWorkModal from '../features/work/NewWorkModal.vue'
 import { useUiStore } from './ui.store'
 
 const auth = useAuthStore()
@@ -177,7 +178,13 @@ function runCommand(id: string): void {
   else if (id === 'compare') void router.push('/compare')
   else if (id === 'interfaces') void router.push('/interfaces')
   else if (id.startsWith('open-swarm-')) void router.push(`/runs/${id.slice('open-swarm-'.length)}`)
-  else if (id === 'new-work-item' || id === 'start-swarm') void router.push('/work')
+  else if (id === 'new-work-item') ui.openNewWork({ mode: 'chain' })
+  else if (id === 'start-swarm') ui.openNewWork({ mode: 'swarm' })
+}
+
+function onRunCreated(): void {
+  void refreshShell()
+  void router.push('/work')
 }
 
 function onKeydown(e: KeyboardEvent): void {
@@ -251,6 +258,7 @@ onUnmounted(() => {
       <RouterView />
     </main>
     <Toasts />
+    <NewWorkModal @created="onRunCreated" />
     <CommandPalette
       :open="paletteOpen"
       :commands="commands"

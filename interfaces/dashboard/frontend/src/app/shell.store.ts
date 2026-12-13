@@ -13,8 +13,18 @@ export const useShellStore = defineStore('shell', () => {
   const agentsOnlineCount = ref(0)
   const liveSwarmIds = ref<string[]>([])
   const threads = ref<Thread[]>([])
+  const workVersion = ref(0)
+  const decisionVersion = ref(0)
   const loading = ref(false)
   const error = ref<string | null>(null)
+
+  function notifyWorkChanged(): void {
+    workVersion.value += 1
+  }
+
+  function notifyDecisionsChanged(): void {
+    decisionVersion.value += 1
+  }
 
   async function refresh(
     projectIds: string[],
@@ -77,6 +87,15 @@ export const useShellStore = defineStore('shell', () => {
   ): Promise<boolean> {
     if (selectedProjectId && hint.project_id !== selectedProjectId) return false
     if (!projectIds.includes(hint.project_id)) return false
+    if (
+      hint.type === 'run.started' ||
+      hint.type === 'run.outcome_changed' ||
+      hint.type === 'swarm.counters_changed'
+    ) {
+      notifyWorkChanged()
+    } else if (hint.type === 'decision.opened' || hint.type === 'decision.closed') {
+      notifyDecisionsChanged()
+    }
     await refresh(projectIds, selectedProjectId, client)
     return true
   }
@@ -87,8 +106,12 @@ export const useShellStore = defineStore('shell', () => {
     agentsOnlineCount,
     liveSwarmIds,
     threads,
+    workVersion,
+    decisionVersion,
     loading,
     error,
+    notifyWorkChanged,
+    notifyDecisionsChanged,
     refresh,
     handleHint,
   }

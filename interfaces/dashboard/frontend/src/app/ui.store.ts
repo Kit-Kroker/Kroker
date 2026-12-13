@@ -16,6 +16,9 @@ export const useUiStore = defineStore('ui', () => {
   // 011 US2: the start form's budget text ('' = none); the shell converts
   // on submit, the library modal validates.
   const startBudget = ref('')
+  const newWorkOpen = ref(false)
+  const newWorkMode = ref<'chain' | 'swarm'>('chain')
+  const newWorkGoal = ref('')
   let next = 1
 
   // 018 R-10 / P7 FR-X-012: success/info last 2.8 s, error toasts 5.2 s.
@@ -41,6 +44,16 @@ export const useUiStore = defineStore('ui', () => {
     startBudget.value = ''
   }
 
+  function openNewWork(opts?: { mode?: 'chain' | 'swarm'; goal?: string }) {
+    newWorkMode.value = opts?.mode ?? 'chain'
+    newWorkGoal.value = opts?.goal ?? ''
+    newWorkOpen.value = true
+  }
+
+  function closeNewWork() {
+    newWorkOpen.value = false
+  }
+
   return {
     toasts,
     startOpen,
@@ -48,9 +61,14 @@ export const useUiStore = defineStore('ui', () => {
     startRepo,
     startMode,
     startBudget,
+    newWorkOpen,
+    newWorkMode,
+    newWorkGoal,
     toast,
     openStart,
     closeStart,
     resetStartForm,
+    openNewWork,
+    closeNewWork,
   }
 })
