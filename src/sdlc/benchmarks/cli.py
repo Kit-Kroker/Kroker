@@ -145,11 +145,23 @@ def dispatch_score(
 ) -> str:
     """Read every evidence store for one selector and write the full score
     directory. Seconds, no Temporal client, no worker."""
+    from .. import runs_paths
     from .evidence import load_evidence
-    from .score import default_out_dir, load_config_weights, parse_weights, write_score
+    from .score import (
+        default_out_dir,
+        load_config_weights,
+        parse_weights,
+        write_score,
+        write_score_to_s3,
+    )
 
     ev = load_evidence(bench=bench, case=case, all_=all_, root=root)
     w = parse_weights(weights) if weights else load_config_weights()
+    if out is None and root is None:
+        store = runs_paths.s3_runs_store()
+        if store is not None:
+            prefix = f"{runs_paths.BENCHMARKS_PREFIX}/{ev.selector}/score"
+            return "\n".join(write_score_to_s3(ev, prefix, w, store))
     out_dir = Path(out) if out else default_out_dir(ev.selector, root)
     written = write_score(ev, out_dir, w)
     return "\n".join(str(p) for p in written)
@@ -602,8 +614,7 @@ def dispatch_smoke(
     from .corpus import smoke_case
     from .matrix import expand_matrix
     from .paths import cases_dir
-    from .report import _read_all
-    from .report import _root as benchmarks_root
+    from .report import _read_all, list_record_files
 
     root_path = Path(cases_root) if cases_root else cases_dir()
     spec = smoke_case(root_path)
@@ -623,8 +634,7 @@ def dispatch_smoke(
     bench_run_id = extract_bench_run_id(raw_result)
 
     records = _read_all(bench_run_id, None)
-    bench_path = Path(benchmarks_root()) / bench_run_id
-    record_files = sorted(bench_path.rglob("*.jsonl")) if bench_path.is_dir() else []
+    record_files = list_record_files(bench_run_id)
 
     n_cells = len(expand_matrix(spec))
     commit = records[0].kroker_commit if (records and records[0].kroker_commit) else "unknown"

@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .. import runs_paths
 from ..core.models import GateOutcome, RunSummary
+from .export import iter_s3_single_segment_summaries
 
 
 class DecisionLogRow(BaseModel):
@@ -81,17 +82,33 @@ def decisions_from_exports(
     summary order within a run. Filters are conjunctive exact matches.
     `limit` keeps the most recent N rows (the tail of that order).
     """
-    base = root if root is not None else runs_paths.export_root()
     records: list[DecisionLogRow] = []
-    for path in sorted(Path(base).glob("*/summary.json")):
-        try:
-            summary = RunSummary.model_validate_json(path.read_text(encoding="utf-8"))
-        # UnicodeDecodeError (a ValueError) is the truncated-write shape a
-        # crashed run leaves -- skipped like any malformed summary, never
-        # fatal to the sweep.
-        except (OSError, ValidationError, UnicodeDecodeError):
-            continue
-        records.extend(_rows_from_summary(summary))
+    if root is None:
+        store = runs_paths.s3_runs_store()
+        if store is not None:
+            for _run_label, raw in iter_s3_single_segment_summaries(store):
+                try:
+                    summary = RunSummary.model_validate_json(raw.decode("utf-8"))
+                except (ValidationError, UnicodeDecodeError):
+                    continue
+                records.extend(_rows_from_summary(summary))
+        else:
+            for path in sorted(Path(runs_paths.export_root()).glob("*/summary.json")):
+                try:
+                    summary = RunSummary.model_validate_json(path.read_text(encoding="utf-8"))
+                # UnicodeDecodeError (a ValueError) is the truncated-write shape a
+                # crashed run leaves -- skipped like any malformed summary, never
+                # fatal to the sweep.
+                except (OSError, ValidationError, UnicodeDecodeError):
+                    continue
+                records.extend(_rows_from_summary(summary))
+    else:
+        for path in sorted(Path(root).glob("*/summary.json")):
+            try:
+                summary = RunSummary.model_validate_json(path.read_text(encoding="utf-8"))
+            except (OSError, ValidationError, UnicodeDecodeError):
+                continue
+            records.extend(_rows_from_summary(summary))
     if run is not None:
         records = [r for r in records if r.run_id == run]
     if gate is not None:

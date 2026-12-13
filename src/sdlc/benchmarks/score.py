@@ -11,6 +11,7 @@ from pathlib import Path
 
 import yaml
 
+from .. import runs_paths
 from .evidence import Evidence
 from .models import RUBRIC_JUDGES, CompositeWeights
 
@@ -90,10 +91,12 @@ def judge_mix_notes(records) -> list[str]:
     ]
 
 
-def write_score(ev: Evidence, out_dir: Path, weights: CompositeWeights) -> list[Path]:
-    """Write every grid the evidence supports (contract 11.1: report.md,
-    grid.*, heatmap.*, gate-oracle.*, sc-rollup.*, and per case the waste,
-    agreement, task and error matrices). Returns the paths written."""
+def render_score_files(ev: Evidence, weights: CompositeWeights) -> list[tuple[str, str]]:
+    """Render every grid the evidence supports as ``(relative_posix_path, utf8_text)`` pairs.
+
+    Pure w.r.t. output storage (writes neither local disk nor S3), so ``write_score``
+    and ``write_score_to_s3`` emit byte-identical files under identical names.
+    """
     from .calibration import load_calibration_reports, render_calibration_html
     from .gate_oracle import (
         build_gate_oracle,
@@ -101,7 +104,9 @@ def write_score(ev: Evidence, out_dir: Path, weights: CompositeWeights) -> list[
         render_gate_oracle_json,
     )
     from .grid import build_grid, render_grid_html, render_grid_json
-    from .report import aggregate, render_markdown, resolve_language_map, write_heatmap
+    from .heatmap import build_layers, render_heatmap_json
+    from .heatmap_render import render_heatmap_html
+    from .report import aggregate, render_markdown, resolve_language_map
     from .runs import build_runs, composite_shown
     from .sc_rollup import (
         build_sc_rollup,
@@ -110,9 +115,7 @@ def write_score(ev: Evidence, out_dir: Path, weights: CompositeWeights) -> list[
         render_sc_rollup_markdown,
     )
 
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    written: list[Path] = []
+    files: list[tuple[str, str]] = []
     # contract 8 item 8 order: weights line, judge-mix notes, evidence notes
     # (the composite lines are rendered by render_markdown ahead of these).
     notes = judge_mix_notes(ev.records) + list(ev.notes)
@@ -127,28 +130,31 @@ def write_score(ev: Evidence, out_dir: Path, weights: CompositeWeights) -> list[
         notes.insert(0, "weights not used: no composite shown")
 
     lang = resolve_language_map(sorted({r.case_id for r in ev.records}))
-    html_p, json_p = write_heatmap(runs, out_dir, lang, render_calibration_html(calibration))
-    written += [html_p, json_p]
+    hm = build_layers(runs, lang)
+    files.extend(
+        [
+            ("heatmap.html", render_heatmap_html(hm, render_calibration_html(calibration))),
+            ("heatmap.json", render_heatmap_json(hm)),
+        ]
+    )
 
     grid = build_grid(runs)
-    for name, text in (
-        ("grid.html", render_grid_html(grid)),
-        ("grid.json", render_grid_json(grid)),
-    ):
-        p = out_dir / name
-        p.write_text(text, encoding="utf-8")
-        written.append(p)
+    files.extend(
+        [
+            ("grid.html", render_grid_html(grid)),
+            ("grid.json", render_grid_json(grid)),
+        ]
+    )
 
     gate_oracle = build_gate_oracle(runs)
-    for name, text in (
-        ("gate-oracle.html", render_gate_oracle_html(gate_oracle)),
-        ("gate-oracle.json", render_gate_oracle_json(gate_oracle)),
-    ):
-        p = out_dir / name
-        p.write_text(text, encoding="utf-8")
-        written.append(p)
+    files.extend(
+        [
+            ("gate-oracle.html", render_gate_oracle_html(gate_oracle)),
+            ("gate-oracle.json", render_gate_oracle_json(gate_oracle)),
+        ]
+    )
 
-    written += _write_case_matrices(ev, out_dir, notes, runs=runs)
+    files.extend(_render_case_matrices(ev, notes, runs=runs))
 
     rollup = build_sc_rollup(
         ev.summaries,
@@ -158,13 +164,12 @@ def write_score(ev: Evidence, out_dir: Path, weights: CompositeWeights) -> list[
         roots=ev.roots,
         excluded_smoke=ev.excluded_smoke,
     )
-    for name, text in (
-        ("sc-rollup.html", render_sc_rollup_html(rollup)),
-        ("sc-rollup.json", render_sc_rollup_json(rollup)),
-    ):
-        p = out_dir / name
-        p.write_text(text, encoding="utf-8")
-        written.append(p)
+    files.extend(
+        [
+            ("sc-rollup.html", render_sc_rollup_html(rollup)),
+            ("sc-rollup.json", render_sc_rollup_json(rollup)),
+        ]
+    )
 
     md = render_markdown(
         summaries,
@@ -176,13 +181,38 @@ def write_score(ev: Evidence, out_dir: Path, weights: CompositeWeights) -> list[
         notes=notes,
         records=ev.records,
     )
-    report_p = out_dir / "report.md"
-    report_p.write_text(md, encoding="utf-8")
-    written.append(report_p)
+    files.append(("report.md", md))
+    return files
+
+
+def write_score(ev: Evidence, out_dir: Path, weights: CompositeWeights) -> list[Path]:
+    """Write every grid the evidence supports (contract 11.1: report.md,
+    grid.*, heatmap.*, gate-oracle.*, sc-rollup.*, and per case the waste,
+    agreement, task and error matrices). Returns the paths written."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    for rel, text in render_score_files(ev, weights):
+        p = out_dir / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+        written.append(p)
     return written
 
 
-def _write_case_matrices(ev: Evidence, out_dir: Path, notes: list[str], runs=None) -> list[Path]:
+def write_score_to_s3(
+    ev: Evidence, prefix: str, weights: CompositeWeights, store: runs_paths.S3RunsStore
+) -> list[str]:
+    """Write the rendered score bundle to S3 under ``prefix``, byte-identical to ``write_score``."""
+    clean = prefix.rstrip("/")
+    uris: list[str] = []
+    for rel, text in render_score_files(ev, weights):
+        key = f"{clean}/{rel}" if clean else rel
+        uris.append(store.put_bytes(key, text.encode("utf-8")))
+    return uris
+
+
+def _render_case_matrices(ev: Evidence, notes: list[str], runs=None) -> list[tuple[str, str]]:
     """Per-case grids. The waste matrix takes no tasks.yaml dependency and
     is written for every case; the task and error matrices need the suite
     and are skipped with a note when it is absent (today dispatch_history
@@ -197,11 +227,10 @@ def _write_case_matrices(ev: Evidence, out_dir: Path, notes: list[str], runs=Non
     from .tasks import load_task_suite
     from .waste_matrix import build_waste_matrix, render_waste_matrix_html, render_waste_matrix_json
 
-    written: list[Path] = []
+    files: list[tuple[str, str]] = []
     cases = sorted({r.case_id for r in ev.records})
     for case_id in cases:
-        d = out_dir if len(cases) == 1 else out_dir / case_id
-        d.mkdir(parents=True, exist_ok=True)
+        sub = "" if len(cases) == 1 else f"{case_id}/"
 
         try:
             suite = load_task_suite(case_id)
@@ -212,13 +241,12 @@ def _write_case_matrices(ev: Evidence, out_dir: Path, notes: list[str], runs=Non
             suite = None
 
         wm = build_waste_matrix(case_id, ev.records, suite)
-        for name, text in (
-            ("waste-matrix.html", render_waste_matrix_html(wm)),
-            ("waste-matrix.json", render_waste_matrix_json(wm)),
-        ):
-            p = d / name
-            p.write_text(text, encoding="utf-8")
-            written.append(p)
+        files.extend(
+            [
+                (f"{sub}waste-matrix.html", render_waste_matrix_html(wm)),
+                (f"{sub}waste-matrix.json", render_waste_matrix_json(wm)),
+            ]
+        )
         if not wm.cells:
             notes.append(
                 f"case {case_id}: no harness waste recorded "
@@ -226,13 +254,12 @@ def _write_case_matrices(ev: Evidence, out_dir: Path, notes: list[str], runs=Non
             )
 
         am = build_agreement_matrix(case_id, ev.records, suite)
-        for name, text in (
-            ("agreement-matrix.html", render_agreement_matrix_html(am)),
-            ("agreement-matrix.json", render_agreement_matrix_json(am)),
-        ):
-            p = d / name
-            p.write_text(text, encoding="utf-8")
-            written.append(p)
+        files.extend(
+            [
+                (f"{sub}agreement-matrix.html", render_agreement_matrix_html(am)),
+                (f"{sub}agreement-matrix.json", render_agreement_matrix_json(am)),
+            ]
+        )
 
         from .root_cause import (
             build_root_cause,
@@ -249,13 +276,12 @@ def _write_case_matrices(ev: Evidence, out_dir: Path, notes: list[str], runs=Non
 
         labels = load_labels(case_id, suite=suite, records=ev.records)
         rcm = build_root_cause(case_id, case_runs, ev.records, suite=suite, labels=labels)
-        for name, text in (
-            ("root-cause.html", render_root_cause_html(rcm)),
-            ("root-cause.json", render_root_cause_json(rcm)),
-        ):
-            p = d / name
-            p.write_text(text, encoding="utf-8")
-            written.append(p)
+        files.extend(
+            [
+                (f"{sub}root-cause.html", render_root_cause_html(rcm)),
+                (f"{sub}root-cause.json", render_root_cause_json(rcm)),
+            ]
+        )
 
         if suite is None:
             if not any(f"case {case_id}: malformed" in n for n in notes):
@@ -264,13 +290,12 @@ def _write_case_matrices(ev: Evidence, out_dir: Path, notes: list[str], runs=Non
 
         tm = build_task_matrix(case_id, ev.records, suite)
         em = build_error_matrix(case_id, ev.records, suite)
-        for name, text in (
-            ("task-matrix.html", render_task_matrix_html(tm)),
-            ("task-matrix.json", render_task_matrix_json(tm)),
-            ("error-matrix.html", render_error_matrix_html(em)),
-            ("error-matrix.json", render_error_matrix_json(em)),
-        ):
-            p = d / name
-            p.write_text(text, encoding="utf-8")
-            written.append(p)
-    return written
+        files.extend(
+            [
+                (f"{sub}task-matrix.html", render_task_matrix_html(tm)),
+                (f"{sub}task-matrix.json", render_task_matrix_json(tm)),
+                (f"{sub}error-matrix.html", render_error_matrix_html(em)),
+                (f"{sub}error-matrix.json", render_error_matrix_json(em)),
+            ]
+        )
+    return files

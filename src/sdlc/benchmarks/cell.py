@@ -11,6 +11,7 @@ cell-scope record per cell.
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal, cast
@@ -69,7 +70,9 @@ async def summarize_cell(
     partial lines are skipped by the store's reader, never raised.
     The rule itself lives in `models.cell_progress` (013, research R-2):
     one body serves the 012 writer and the 013 reader."""
-    records = RecordStore(bench_run_id=bench_run_id, cell_id=cell_id).read_all()
+    records = await asyncio.to_thread(
+        RecordStore(bench_run_id=bench_run_id, cell_id=cell_id).read_all
+    )
     last_stage, code_finished = cell_progress(records)
     stage_reach = stage_reach_from(records, final_stage)
     case_id = cell_id.split("#", 1)[0]
