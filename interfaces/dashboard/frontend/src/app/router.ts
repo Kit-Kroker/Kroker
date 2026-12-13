@@ -7,6 +7,8 @@ import WorkView from '../features/work/WorkView.vue'
 import ChatView from '../features/chat/ChatView.vue'
 import P7RunView from '../features/run/P7RunView.vue'
 import ArtifactsView from '../features/artifacts/ArtifactsView.vue'
+import BrainView from '../features/brain/BrainView.vue'
+import ConnectedAgentsView from '../features/agents/ConnectedAgentsView.vue'
 import RunPage from './RunPage.vue'
 import BoardTab from '../features/board/BoardTab.vue'
 import GraphsView from '../features/graphs/GraphsView.vue'
@@ -103,14 +105,12 @@ export const router = createRouter({
     {
       path: '/brain',
       name: 'brain',
-      component: PlaceholderView,
-      props: { title: 'Brain', stage: 'FE-5' },
+      component: BrainView,
     },
     {
       path: '/factory',
       name: 'factory',
-      component: PlaceholderView,
-      props: { title: 'Factory', stage: 'FE-5 / FE-6' },
+      component: ConnectedAgentsView,
     },
     {
       path: '/lab',

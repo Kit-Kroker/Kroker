@@ -12,6 +12,7 @@ import RecallPanel from '../../shared/RecallPanel.vue'
 import { decodeClassB } from '../../shared/classB'
 import P7RunBoardTab from './P7RunBoardTab.vue'
 import P7RunLiveSession from './P7RunLiveSession.vue'
+import SwarmRunView from './SwarmRunView.vue'
 
 type Run = components['schemas']['Run']
 type RunGraph = components['schemas']['RunGraph']
@@ -430,6 +431,13 @@ watch(
   <section class="run-view" data-testid="p7-run-view">
     <p v-if="loading && !run" class="run-state">Loading run…</p>
     <p v-else-if="error" class="run-state run-error" data-testid="run-error">{{ error }}</p>
+
+    <SwarmRunView
+      v-else-if="run && run.mode === 'swarm'"
+      :run="run"
+      :decisions="decisions"
+      @refresh="loadRun"
+    />
 
     <template v-else-if="run">
       <header class="run-header" data-testid="run-header">

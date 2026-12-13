@@ -8,12 +8,22 @@ import { useAuthStore } from '../../app/auth.store'
 import { useCapabilitiesStore } from '../../app/capabilities.store'
 import { useUiStore } from '../../app/ui.store'
 import { resolveOpenEnum } from '../../shared/openEnum'
+import SettingsBrainSpaces from './SettingsBrainSpaces.vue'
 import SettingsMyAgents from './SettingsMyAgents.vue'
 import SettingsPeople from './SettingsPeople.vue'
+import SettingsQuotas from './SettingsQuotas.vue'
 import SettingsWhereDataLives from './SettingsWhereDataLives.vue'
 
 type SectionId =
-  'members' | 'deciders' | 'people' | 'data' | 'organization' | 'preferences' | 'my-agents'
+  | 'members'
+  | 'deciders'
+  | 'quotas'
+  | 'brain-spaces'
+  | 'people'
+  | 'data'
+  | 'organization'
+  | 'preferences'
+  | 'my-agents'
 
 const ROLE_LABELS = {
   owner: 'Owner',
@@ -36,6 +46,8 @@ const activeSection = computed<SectionId>(() => {
   if (
     s === 'members' ||
     s === 'deciders' ||
+    s === 'quotas' ||
+    s === 'brain-spaces' ||
     s === 'people' ||
     s === 'data' ||
     s === 'organization' ||
@@ -183,6 +195,24 @@ onMounted(() => {
         >
           Who decides
         </button>
+        <button
+          type="button"
+          class="nav-btn"
+          :class="{ 'is-active': activeSection === 'quotas' }"
+          data-testid="nav-quotas"
+          @click="selectSection('quotas')"
+        >
+          Quotas
+        </button>
+        <button
+          type="button"
+          class="nav-btn"
+          :class="{ 'is-active': activeSection === 'brain-spaces' }"
+          data-testid="nav-brain-spaces"
+          @click="selectSection('brain-spaces')"
+        >
+          Agent access · Brain spaces
+        </button>
       </div>
 
       <div class="nav-group">
@@ -272,6 +302,18 @@ onMounted(() => {
           </tbody>
         </table>
       </template>
+
+      <SettingsQuotas
+        v-else-if="activeSection === 'quotas'"
+        :project-id="activeProjectId"
+        :can-edit="auth.canJudge && auth.canStartWork"
+      />
+
+      <SettingsBrainSpaces
+        v-else-if="activeSection === 'brain-spaces'"
+        :project-id="activeProjectId"
+        :can-edit="auth.canJudge && auth.canStartWork"
+      />
 
       <SettingsPeople
         v-else-if="activeSection === 'people'"
