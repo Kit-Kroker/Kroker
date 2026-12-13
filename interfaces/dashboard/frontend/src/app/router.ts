@@ -4,6 +4,9 @@ import InboxView from '../features/inbox/InboxView.vue'
 import P7InboxView from '../features/inbox/P7InboxView.vue'
 import HomeView from '../features/home/HomeView.vue'
 import WorkView from '../features/work/WorkView.vue'
+import ChatView from '../features/chat/ChatView.vue'
+import P7RunView from '../features/run/P7RunView.vue'
+import ArtifactsView from '../features/artifacts/ArtifactsView.vue'
 import RunPage from './RunPage.vue'
 import BoardTab from '../features/board/BoardTab.vue'
 import GraphsView from '../features/graphs/GraphsView.vue'
@@ -28,9 +31,9 @@ export const router = createRouter({
     {
       path: '/runs/:id',
       name: 'run',
-      // R-13: the route component is the composition-only RunPage, which
-      // fills RunView's #board slot with the board tab.
-      component: RunPage,
+      // R-13: the route component is the composition-only RunPage under mock,
+      // and P7RunView under the P7 v14 console.
+      component: API_MODE === 'mock' ? RunPage : P7RunView,
       // R-4: the active tab travels as ?tab= and the rail section as ?rail=;
       // delivered as props only when the query carries a string. Replace,
       // never push, on switches.
@@ -90,14 +93,12 @@ export const router = createRouter({
     {
       path: '/chat/:id?',
       name: 'chat',
-      component: PlaceholderView,
-      props: { title: 'Chat', stage: 'FE-4' },
+      component: ChatView,
     },
     {
       path: '/artifacts',
       name: 'artifacts',
-      component: PlaceholderView,
-      props: { title: 'Artifacts', stage: 'FE-4' },
+      component: ArtifactsView,
     },
     {
       path: '/brain',

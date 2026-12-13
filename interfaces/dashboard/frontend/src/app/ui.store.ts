@@ -19,6 +19,8 @@ export const useUiStore = defineStore('ui', () => {
   const newWorkOpen = ref(false)
   const newWorkMode = ref<'chain' | 'swarm'>('chain')
   const newWorkGoal = ref('')
+  const chatDockOpen = ref(false)
+  const chatDockThreadId = ref<string | null>(null)
   let next = 1
 
   // 018 R-10 / P7 FR-X-012: success/info last 2.8 s, error toasts 5.2 s.
@@ -54,6 +56,23 @@ export const useUiStore = defineStore('ui', () => {
     newWorkOpen.value = false
   }
 
+  function openChatDock(threadId?: string | null) {
+    if (threadId !== undefined) chatDockThreadId.value = threadId
+    chatDockOpen.value = true
+  }
+
+  function closeChatDock() {
+    chatDockOpen.value = false
+  }
+
+  function toggleChatDock(threadId?: string | null) {
+    if (chatDockOpen.value) {
+      closeChatDock()
+    } else {
+      openChatDock(threadId)
+    }
+  }
+
   return {
     toasts,
     startOpen,
@@ -64,11 +83,16 @@ export const useUiStore = defineStore('ui', () => {
     newWorkOpen,
     newWorkMode,
     newWorkGoal,
+    chatDockOpen,
+    chatDockThreadId,
     toast,
     openStart,
     closeStart,
     resetStartForm,
     openNewWork,
     closeNewWork,
+    openChatDock,
+    closeChatDock,
+    toggleChatDock,
   }
 })

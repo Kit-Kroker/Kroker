@@ -54,5 +54,6 @@ playwright-report/
 !tests/contracts/fixtures/**/runs/
 !tests/contracts/fixtures/**/artifacts/
 !api/data-plane/components/schemas/artifacts/
+!interfaces/dashboard/frontend/src/features/artifacts/
 # the pinned oasdiff release that scripts/contracts/oasdiff.py downloads and checks
 /.cache/oasdiff/

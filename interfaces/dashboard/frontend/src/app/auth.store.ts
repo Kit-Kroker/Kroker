@@ -1,6 +1,10 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { controlPlane as defaultControlPlane, setGatewayToken } from '../api/clients'
+import {
+  controlPlane as defaultControlPlane,
+  getGatewayToken,
+  setGatewayToken,
+} from '../api/clients'
 import type { components } from '../api/generated/control-plane/schema'
 
 export type Me = components['schemas']['Me']
@@ -144,6 +148,14 @@ export const useAuthStore = defineStore('auth', () => {
     return data.access_token
   }
 
+  async function ensureGatewayToken(
+    client: ControlPlaneClient = defaultControlPlane,
+  ): Promise<string | null> {
+    const existing = getGatewayToken()
+    if (existing) return existing
+    return mintGatewayToken(client)
+  }
+
   return {
     status,
     me,
@@ -166,5 +178,6 @@ export const useAuthStore = defineStore('auth', () => {
     updatePreferences,
     logout,
     mintGatewayToken,
+    ensureGatewayToken,
   }
 })

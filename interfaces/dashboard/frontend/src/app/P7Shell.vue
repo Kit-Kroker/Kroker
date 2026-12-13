@@ -17,6 +17,7 @@ import { useShellStore } from './shell.store'
 import SignInView from './SignInView.vue'
 import Toasts from './shell/Toasts.vue'
 import NewWorkModal from '../features/work/NewWorkModal.vue'
+import ChatDock from '../features/chat/ChatDock.vue'
 import { useUiStore } from './ui.store'
 
 const auth = useAuthStore()
@@ -193,9 +194,10 @@ function onKeydown(e: KeyboardEvent): void {
     paletteOpen.value = !paletteOpen.value
   } else if ((e.metaKey || e.ctrlKey) && (e.key === 'j' || e.key === 'J')) {
     e.preventDefault()
-    void router.push('/chat')
+    ui.toggleChatDock(shell.threads[0]?.id ?? null)
   } else if (e.key === 'Escape') {
     paletteOpen.value = false
+    ui.closeChatDock()
   }
 }
 
@@ -259,6 +261,7 @@ onUnmounted(() => {
     </main>
     <Toasts />
     <NewWorkModal @created="onRunCreated" />
+    <ChatDock />
     <CommandPalette
       :open="paletteOpen"
       :commands="commands"

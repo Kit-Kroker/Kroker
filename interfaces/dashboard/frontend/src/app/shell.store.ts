@@ -15,6 +15,7 @@ export const useShellStore = defineStore('shell', () => {
   const threads = ref<Thread[]>([])
   const workVersion = ref(0)
   const decisionVersion = ref(0)
+  const chatVersion = ref(0)
   const loading = ref(false)
   const error = ref<string | null>(null)
 
@@ -24,6 +25,10 @@ export const useShellStore = defineStore('shell', () => {
 
   function notifyDecisionsChanged(): void {
     decisionVersion.value += 1
+  }
+
+  function notifyChatChanged(): void {
+    chatVersion.value += 1
   }
 
   async function refresh(
@@ -95,6 +100,8 @@ export const useShellStore = defineStore('shell', () => {
       notifyWorkChanged()
     } else if (hint.type === 'decision.opened' || hint.type === 'decision.closed') {
       notifyDecisionsChanged()
+    } else if (hint.type === 'message.posted' || hint.type === 'card.proposed') {
+      notifyChatChanged()
     }
     await refresh(projectIds, selectedProjectId, client)
     return true
@@ -108,10 +115,12 @@ export const useShellStore = defineStore('shell', () => {
     threads,
     workVersion,
     decisionVersion,
+    chatVersion,
     loading,
     error,
     notifyWorkChanged,
     notifyDecisionsChanged,
+    notifyChatChanged,
     refresh,
     handleHint,
   }
