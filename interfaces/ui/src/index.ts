@@ -40,3 +40,15 @@ export { default as Heatmap } from './components/heatmap/Heatmap.vue'
 export type { HeatCell } from './components/heatmap/Heatmap.vue'
 export { default as CheckMatrix } from './components/check_matrix/CheckMatrix.vue'
 export type { CellState, MatrixCell } from './components/check_matrix/CheckMatrix.vue'
+export { default as PrincipalAvatar } from './components/principal_avatar/PrincipalAvatar.vue'
+export type {
+  PrincipalKind,
+  PrincipalAvatarSize,
+} from './components/principal_avatar/PrincipalAvatar.vue'
+export { default as TrustZoneFrame } from './components/trust_zone_frame/TrustZoneFrame.vue'
+export type { TrustZone } from './components/trust_zone_frame/TrustZoneFrame.vue'
+export { default as ModeChip } from './components/mode_chip/ModeChip.vue'
+export type { RunMode } from './components/mode_chip/ModeChip.vue'
+export { default as QuotaBar } from './components/quota_bar/QuotaBar.vue'
+export { default as DiffView } from './components/diff_view/DiffView.vue'
+export type { DiffLine, DiffLineKind } from './components/diff_view/DiffView.vue'

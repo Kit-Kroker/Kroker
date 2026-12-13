@@ -29,6 +29,11 @@ import stepList from '../src/components/step_list/step_list.profiles'
 import kanban from '../src/components/kanban/kanban.profiles'
 import heatmap from '../src/components/heatmap/heatmap.profiles'
 import checkMatrix from '../src/components/check_matrix/check_matrix.profiles'
+import principalAvatar from '../src/components/principal_avatar/principal_avatar.profiles'
+import trustZoneFrame from '../src/components/trust_zone_frame/trust_zone_frame.profiles'
+import modeChip from '../src/components/mode_chip/mode_chip.profiles'
+import quotaBar from '../src/components/quota_bar/quota_bar.profiles'
+import diffView from '../src/components/diff_view/diff_view.profiles'
 
 export const REGISTRY: ProfileSet[] = [
   // primitives first: the showcase reads top-down from foundations to screens
@@ -62,4 +67,9 @@ export const REGISTRY: ProfileSet[] = [
   kanban,
   heatmap,
   checkMatrix,
+  principalAvatar,
+  trustZoneFrame,
+  modeChip,
+  quotaBar,
+  diffView,
 ]
