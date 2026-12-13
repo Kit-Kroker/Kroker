@@ -8,7 +8,7 @@ import ChatView from '../features/chat/ChatView.vue'
 import P7RunView from '../features/run/P7RunView.vue'
 import ArtifactsView from '../features/artifacts/ArtifactsView.vue'
 import BrainView from '../features/brain/BrainView.vue'
-import ConnectedAgentsView from '../features/agents/ConnectedAgentsView.vue'
+import FactoryPage from './FactoryPage.vue'
 import RunPage from './RunPage.vue'
 import BoardTab from '../features/board/BoardTab.vue'
 import GraphsView from '../features/graphs/GraphsView.vue'
@@ -16,7 +16,9 @@ import DesignView from '../features/graphs/DesignView.vue'
 import CompareView from '../features/compare/CompareView.vue'
 import InterfacesView from '../features/interfaces/InterfacesView.vue'
 import SettingsView from '../features/settings/SettingsView.vue'
-import PlaceholderView from '../features/placeholder/PlaceholderView.vue'
+import LabView from '../features/lab/LabView.vue'
+import AutomationsView from '../features/automations/AutomationsView.vue'
+import MetricsView from '../features/metrics/MetricsView.vue'
 import SignInView from './SignInView.vue'
 import { API_MODE, api } from '../api/client'
 
@@ -110,25 +112,22 @@ export const router = createRouter({
     {
       path: '/factory',
       name: 'factory',
-      component: ConnectedAgentsView,
+      component: FactoryPage,
     },
     {
       path: '/lab',
       name: 'lab',
-      component: PlaceholderView,
-      props: { title: 'Lab', stage: 'FE-6' },
+      component: LabView,
     },
     {
       path: '/automations',
       name: 'automations',
-      component: PlaceholderView,
-      props: { title: 'Automations', stage: 'FE-6' },
+      component: AutomationsView,
     },
     {
       path: '/metrics',
       name: 'metrics',
-      component: PlaceholderView,
-      props: { title: 'Metrics', stage: 'FE-6' },
+      component: MetricsView,
     },
   ],
 })

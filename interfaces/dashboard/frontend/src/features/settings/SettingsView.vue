@@ -9,9 +9,14 @@ import { useCapabilitiesStore } from '../../app/capabilities.store'
 import { useUiStore } from '../../app/ui.store'
 import { resolveOpenEnum } from '../../shared/openEnum'
 import SettingsBrainSpaces from './SettingsBrainSpaces.vue'
+import SettingsBudgets from './SettingsBudgets.vue'
+import SettingsConnectedResources from './SettingsConnectedResources.vue'
+import SettingsIntegrations from './SettingsIntegrations.vue'
+import SettingsModelsKeys from './SettingsModelsKeys.vue'
 import SettingsMyAgents from './SettingsMyAgents.vue'
 import SettingsPeople from './SettingsPeople.vue'
 import SettingsQuotas from './SettingsQuotas.vue'
+import SettingsToolAccess from './SettingsToolAccess.vue'
 import SettingsWhereDataLives from './SettingsWhereDataLives.vue'
 
 type SectionId =
@@ -19,7 +24,12 @@ type SectionId =
   | 'deciders'
   | 'quotas'
   | 'brain-spaces'
+  | 'connected-resources'
+  | 'tool-access'
   | 'people'
+  | 'integrations'
+  | 'models-keys'
+  | 'budgets'
   | 'data'
   | 'organization'
   | 'preferences'
@@ -48,7 +58,12 @@ const activeSection = computed<SectionId>(() => {
     s === 'deciders' ||
     s === 'quotas' ||
     s === 'brain-spaces' ||
+    s === 'connected-resources' ||
+    s === 'tool-access' ||
     s === 'people' ||
+    s === 'integrations' ||
+    s === 'models-keys' ||
+    s === 'budgets' ||
     s === 'data' ||
     s === 'organization' ||
     s === 'preferences' ||
@@ -213,6 +228,24 @@ onMounted(() => {
         >
           Agent access · Brain spaces
         </button>
+        <button
+          type="button"
+          class="nav-btn"
+          :class="{ 'is-active': activeSection === 'connected-resources' }"
+          data-testid="nav-connected-resources"
+          @click="selectSection('connected-resources')"
+        >
+          Connected resources
+        </button>
+        <button
+          type="button"
+          class="nav-btn"
+          :class="{ 'is-active': activeSection === 'tool-access' }"
+          data-testid="nav-tool-access"
+          @click="selectSection('tool-access')"
+        >
+          Tool access &amp; routing
+        </button>
       </div>
 
       <div class="nav-group">
@@ -227,6 +260,33 @@ onMounted(() => {
           @click="selectSection('people')"
         >
           People
+        </button>
+        <button
+          type="button"
+          class="nav-btn"
+          :class="{ 'is-active': activeSection === 'integrations' }"
+          data-testid="nav-integrations"
+          @click="selectSection('integrations')"
+        >
+          Integrations
+        </button>
+        <button
+          type="button"
+          class="nav-btn"
+          :class="{ 'is-active': activeSection === 'models-keys' }"
+          data-testid="nav-models-keys"
+          @click="selectSection('models-keys')"
+        >
+          Models &amp; keys
+        </button>
+        <button
+          type="button"
+          class="nav-btn"
+          :class="{ 'is-active': activeSection === 'budgets' }"
+          data-testid="nav-budgets"
+          @click="selectSection('budgets')"
+        >
+          Budgets
         </button>
         <button
           type="button"
@@ -315,11 +375,38 @@ onMounted(() => {
         :can-edit="auth.canJudge && auth.canStartWork"
       />
 
+      <SettingsConnectedResources
+        v-else-if="activeSection === 'connected-resources'"
+        :project-id="activeProjectId"
+        :can-edit="auth.canJudge && auth.canStartWork"
+      />
+
+      <SettingsToolAccess
+        v-else-if="activeSection === 'tool-access'"
+        :project-id="activeProjectId"
+        :can-edit="auth.canJudge && auth.canStartWork"
+      />
+
       <SettingsPeople
         v-else-if="activeSection === 'people'"
         :people="people"
         :loading="loading"
         :error="error"
+      />
+
+      <SettingsIntegrations
+        v-else-if="activeSection === 'integrations'"
+        :can-manage="auth.canJudge && auth.isCompanyOwner"
+      />
+
+      <SettingsModelsKeys
+        v-else-if="activeSection === 'models-keys'"
+        :can-manage="auth.canJudge && auth.isCompanyOwner"
+      />
+
+      <SettingsBudgets
+        v-else-if="activeSection === 'budgets'"
+        :can-manage="auth.canJudge && auth.isCompanyOwner"
       />
 
       <SettingsWhereDataLives
