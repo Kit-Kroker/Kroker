@@ -24,7 +24,8 @@ docs/superpowers/*
 !docs/superpowers/plans/
 !docs/superpowers/reviews/
 # generated benchmark/analysis artifacts (E-83 review note)
-artifacts/
+# anchored: src/sdlc/artifacts/ is real code (T108), not generated output
+/artifacts/
 # npm workspace root
 node_modules/
 interfaces/ui/dist-ds/

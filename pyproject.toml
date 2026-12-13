@@ -34,6 +34,10 @@ dependencies = [
     # measured by the worker at run end — runtime deps, not dev extras.
     "ast-grep-py==0.50.0",
     "radon==6.0.1",
+    # 027 T108: the S3 backend of the artifact store (sdlc/artifacts/s3.py) speaks the
+    # generic S3 API through the reference client, so any S3-compatible server can stand
+    # behind it. Pinned exactly, and imported by that module alone.
+    "boto3==1.44.23",
 ]
 
 [tool.setuptools.packages.find]

@@ -126,10 +126,10 @@ One row per registered name, 100 rows, in byte order.
 | `load_blueprint` | `src/sdlc/assessment/activities.py:781` | kroker-light | design: docs/adr.md:103 |
 | `load_case_assets` | `src/sdlc/benchmarks/judge.py:329` | kroker-light | design: docs/adr.md:103 |
 | `load_crew` | `src/sdlc/crew/activities.py:503` | kroker-light | design: docs/adr.md:103 |
-| `load_diff` | `src/sdlc/artifacts/read.py:69` | kroker-light | design: docs/adr.md:103 |
+| `load_diff` | `src/sdlc/artifacts/read.py:84` | kroker-light | design: docs/adr.md:103 |
 | `load_dispositions` | `src/sdlc/assessment/activities.py:918` | kroker-light | design: docs/adr.md:103 |
 | `load_drift_globs` | `src/sdlc/stages/code/activities.py:124` | kroker-light | design: docs/adr.md:103 |
-| `load_session` | `src/sdlc/artifacts/read.py:50` | kroker-light | design: docs/adr.md:103 |
+| `load_session` | `src/sdlc/artifacts/read.py:65` | kroker-light | design: docs/adr.md:103 |
 | `measure_code_axis` | `src/sdlc/benchmarks/axis.py:199` | kroker-sandbox | built: src/sdlc/pools.py:61 |
 | `measure_coverage` | `src/sdlc/stages/merge/activities.py:37`, `src/sdlc/demo/fakes.py:208` | kroker-sandbox | built: src/sdlc/pools.py:73 |
 | `merge_into_integration` | `src/sdlc/vcs/integration.py:97`, `src/sdlc/demo/fakes.py:203` | kroker-sandbox | built: src/sdlc/pools.py:52 |
