@@ -1,7 +1,7 @@
 """P7 import contracts (T027): the tests of `.importlinter`, which `lint-imports` reads.
 
-The file holds four contracts: one live, three staged as commented blocks until
-their source packages exist. Every test reads the real file through
+The file holds five contracts: four live, one staged as a commented block until
+its source package exists. Every test reads the real file through
 `config_text()`; the copy in `make_copy` is built from the same contracts, with
 one import planted, so each forbidden module is shown to be caught.
 """
@@ -30,6 +30,7 @@ FORBIDDEN = {
         "sdlc.stages",
         "sdlc.harness",
     ],
+    "kroker-migrate-does-not-import-app-code": ["sdlc", "kroker_api", "django"],
     "control-plane-does-not-import-content-modules": [
         "sdlc.artifacts",
         "sdlc.memory",
@@ -41,6 +42,7 @@ SOURCES = {
     "kroker-api-does-not-import-sdlc": "kroker_api",
     "sdlc-does-not-import-kroker-api": "sdlc",
     "sdlc-contracts-does-not-import-engine-runtime": "sdlc.contracts",
+    "kroker-migrate-does-not-import-app-code": "kroker_migrate",
     "control-plane-does-not-import-content-modules": "kroker_server",
 }
 
@@ -218,12 +220,12 @@ def test_h03_external_packages_are_included_while_a_forbidden_top_is_not_a_root(
         assert session_options()["include_external_packages"] == "True"
 
 
-def test_h04_the_four_contracts_have_the_four_ids_and_different_names():
+def test_h04_the_five_contracts_have_the_five_ids_and_different_names():
     contracts = all_contracts()
     assert set(contracts) == set(FORBIDDEN)
     names = [contract["name"] for contract in contracts.values()]
     assert all(isinstance(name, str) and name and name.strip() == name for name in names)
-    assert len(set(names)) == 4
+    assert len(set(names)) == 5
 
 
 def test_h05_a_contract_is_live_exactly_when_its_source_package_exists():
@@ -375,9 +377,10 @@ import shutil
 
 import pytest
 
-# The ids of I05-I08, in that order; and every (contract, forbidden module) pair. Both are
-# built from the constant: a read of the file at collection would raise while it is missing.
-I05, I06, I07, _I08 = FORBIDDEN
+# The ids of I05-I08 (the four live contracts, in that order) and _I09 (the staged one); and every
+# (contract, forbidden module) pair. Both are built from the constant: a read of the file at
+# collection would raise while it is missing.
+I05, I06, I07, I08, _I09 = FORBIDDEN
 CASES = [(cid, module) for cid, modules in FORBIDDEN.items() for module in modules]
 
 
@@ -396,7 +399,7 @@ def test_c01_each_forbidden_import_breaks_its_contract_and_no_other(tmp_path, ci
     assert sum(x.endswith(("KEPT", "BROKEN")) for x in lines) == len(FORBIDDEN), result.stdout
 
 
-def test_c02_a_copy_with_nothing_planted_keeps_all_four_contracts(tmp_path):
+def test_c02_a_copy_with_nothing_planted_keeps_all_five_contracts(tmp_path):
     contracts = all_contracts()
     result = run_lint(make_copy(tmp_path))
     assert result.returncode == 0, result.stdout + result.stderr

@@ -20,6 +20,7 @@
 root_packages =
     sdlc
     kroker_api
+    kroker_migrate
 include_external_packages = True
 
 [importlinter:contract:sdlc-does-not-import-kroker-api]
@@ -54,6 +55,19 @@ forbidden_modules =
     sdlc.workflows
     sdlc.stages
     sdlc.harness
+
+# Enabled in T104 (BE-1) with src/kroker_migrate: the migration job is psycopg only - no engine
+# (sdlc), no generated API, no Django. Django arrives in BE-4; the tool tolerates its absence
+# (test_h17), and a planted import of it is still caught.
+[importlinter:contract:kroker-migrate-does-not-import-app-code]
+name = kroker_migrate does not import sdlc, kroker_api or django
+type = forbidden
+source_modules =
+    kroker_migrate
+forbidden_modules =
+    sdlc
+    kroker_api
+    django
 
 # Staged: enabled in BE-4 when kroker_server exists (FR-PLT-005; concept 12: the plane rule
 # of 6.2 and class A of 6.3). Also add kroker_server to root_packages.

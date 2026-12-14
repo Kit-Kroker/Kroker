@@ -43,6 +43,10 @@ dependencies = [
     "opentelemetry-api==1.44.0",
     "opentelemetry-sdk==1.44.0",
     "opentelemetry-exporter-otlp-proto-http==1.44.0",
+    # 027 T104: the migration job (src/kroker_migrate) speaks Postgres through psycopg
+    # alone - no engine, no Django - and nothing else imports it. The binary extra ships
+    # libpq, so the image needs no build tools. Pinned exactly, like the clients above.
+    "psycopg[binary]==3.3.10",
 ]
 
 [tool.setuptools.packages.find]
@@ -56,8 +60,10 @@ where = ["src"]
 # **/*.yml is the pinned verbosity ruleset (benchmarks/rules/verbosity,
 # D-C): axis.py globs *.yml at call time and its own comment warned the
 # pattern had to be here before a frozen wheel could carry the rules.
+# kroker_migrate: the numbered SQL of versions/<database>/ is all the job applies.
 [tool.setuptools.package-data]
 sdlc = ["**/*.yaml", "**/*.yml", "**/*.md"]
+kroker_migrate = ["**/*.sql"]
 
 [project.optional-dependencies]
 dev = [
