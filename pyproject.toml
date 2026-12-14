@@ -143,7 +143,10 @@ pythonpath = [".", "src"]
 # `docker`, `prompt_eval`, `crew` and `mcp` are opt-in the same way (daemon,
 # tokens, a real coding CLI, a built binary); `contract` runs schemathesis
 # against the bundled contract (tests/schemathesis).
-addopts = "-q -m 'not slow and not temporal and not docker and not prompt_eval and not crew and not mcp and not contract'"
+# --basetemp moves the temp tree off /tmp: a tmpfs of 1M inodes cannot hold pytest's keep-3
+# (a full tier is ~470k inodes a run). It is one fixed directory, deleted at the start of every
+# session: run one pytest session at a time per machine or container.
+addopts = "-q --basetemp=/var/tmp/p7-tier -m 'not slow and not temporal and not docker and not prompt_eval and not crew and not mcp and not contract'"
 markers = [
     "slow: builds a venv or otherwise takes >10s",
     "temporal: spawns an ephemeral Temporal dev-server via WorkflowEnvironment",
