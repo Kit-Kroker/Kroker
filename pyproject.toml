@@ -38,6 +38,11 @@ dependencies = [
     # generic S3 API through the reference client, so any S3-compatible server can stand
     # behind it. Pinned exactly, and imported by that module alone.
     "boto3==1.44.23",
+    # 027 T115: core OpenTelemetry tracing and OTLP/HTTP export (FR-PLT-019);
+    # promoted from the optional logfire extra at the exact locked versions.
+    "opentelemetry-api==1.44.0",
+    "opentelemetry-sdk==1.44.0",
+    "opentelemetry-exporter-otlp-proto-http==1.44.0",
 ]
 
 [tool.setuptools.packages.find]

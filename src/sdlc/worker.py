@@ -20,11 +20,6 @@ from dotenv import load_dotenv
 
 load_dotenv()  # read .env in CWD — shell-neutral, works on any OS
 
-logging.basicConfig(
-    level=os.environ.get("LOG_LEVEL", "INFO"),
-    format="%(asctime)s %(levelname)s %(name)s %(message)s",
-)
-
 from pydantic_ai.durable_exec.temporal import TemporalDurability
 from temporalio.client import Client
 from temporalio.worker import Worker
@@ -98,6 +93,17 @@ from .memory.activities import (
 )
 from .notify.activities import notify
 from .observability.activities import export_run_artifacts
+from .observability.logging import (
+    configure_logging,
+    resolve_log_format,
+    resolve_log_level,
+)
+from .observability.tracing import (
+    build_worker_runtime,
+    configure_tracing,
+    resolve_metrics_bind,
+    temporal_interceptors,
+)
 from .pools import (
     HARNESS_ACTIVITIES,
     LIGHT_ACTIVITIES,
@@ -410,13 +416,18 @@ def _build_workers(
 
 
 async def main() -> None:
-    # 024 T009 / 027 T112: pool and light queue validation run first, before
-    # anything connects — every refusal exits here (worker-boot G-2).
+    # 024 T009 / 027 T112 / 027 T115: pool, light-queue, and observability env
+    # validation run first, before anything connects or opens a socket (worker-boot G-2).
     try:
         plan = boot_plan_from_env()
         light_queue = resolve_light_queue()
+        log_format = resolve_log_format()
+        log_level = resolve_log_level()
+        metrics_bind = resolve_metrics_bind()
     except ValueError as exc:
         raise SystemExit(str(exc)) from None
+
+    configure_logging(level=log_level, log_format=log_format)
 
     # Fail closed: a registry that violates the ADR-6 family-inequality
     # invariant must never boot a worker (FR-204/US-5).
@@ -438,10 +449,26 @@ async def main() -> None:
     if configure_logfire():
         logging.getLogger(__name__).info("logfire instrumentation enabled")
 
+    # 027 T115 (FR-PLT-019): configure OTel tracing after Logfire so an active
+    # Logfire provider is preserved as the exporter while gaining correlation attrs.
+    configure_tracing(service_name="kroker-worker")
+
+    try:
+        runtime = build_worker_runtime(metrics_bind)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None
+
+    connect_kwargs: dict[str, Any] = {
+        "data_converter": sdlc_data_converter,
+        "plugins": [SdlcPydanticAIPlugin()],
+        "interceptors": temporal_interceptors(),
+    }
+    if runtime is not None:
+        connect_kwargs["runtime"] = runtime
+
     client = await Client.connect(
         os.environ.get("TEMPORAL_HOST", "localhost:7233"),
-        data_converter=sdlc_data_converter,
-        plugins=[SdlcPydanticAIPlugin()],
+        **connect_kwargs,
     )
 
     workers = _build_workers(client, plan, light_queue=light_queue)
