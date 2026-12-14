@@ -228,9 +228,18 @@ CREATE TABLE proposal (
     now jsonb, -- class:B
     proposed jsonb, -- class:B
     why text, -- class:B
+    definition_change text NOT NULL, -- class:C
+    metrics jsonb NOT NULL DEFAULT '[]', -- class:C
+    applied_version text, -- class:C
+    dismissed_by text, -- class:D
+    dismissed_at timestamptz, -- class:D
     PRIMARY KEY (company_id, id),
     FOREIGN KEY (company_id, project) REFERENCES project (company_id, id),
-    FOREIGN KEY (company_id, definition) REFERENCES definition (company_id, id)
+    FOREIGN KEY (company_id, definition) REFERENCES definition (company_id, id),
+    FOREIGN KEY (company_id, applied_version) REFERENCES definition_version (company_id, id),
+    FOREIGN KEY (company_id, dismissed_by) REFERENCES person (company_id, id),
+    CONSTRAINT proposal_applied CHECK ((state = 'applied') = (applied_version IS NOT NULL)),
+    CONSTRAINT proposal_dismissed CHECK ((state = 'dismissed') = (dismissed_by IS NOT NULL))
 );
 
 -- an automation starts in shadow (FR-AUT-001).
@@ -429,4 +438,36 @@ CREATE TABLE data_plane_heartbeat (
     version text NOT NULL, -- class:D
     health jsonb NOT NULL, -- class:D
     PRIMARY KEY (company_id, at)
+);
+
+-- a person's sign-in session (FR-ID-001, AS-ID-04): the cookie's value is stored as its hash
+-- alone, as a pat's is. A session is live while its row stands unrevoked, so a logout or a
+-- revocation takes effect at once, on every replica. The CSRF token of every unsafe write is
+-- checked against csrf_hash.
+CREATE TABLE sign_in_session (
+    company_id text NOT NULL, -- class:D
+    token_hash text NOT NULL, -- class:D
+    person text NOT NULL, -- class:D
+    csrf_hash text NOT NULL, -- class:D
+    created_at timestamptz NOT NULL, -- class:D
+    expires_at timestamptz NOT NULL, -- class:D
+    revoked_at timestamptz, -- class:D
+    last_seen_at timestamptz, -- class:D
+    PRIMARY KEY (company_id, token_hash),
+    FOREIGN KEY (company_id, person) REFERENCES person (company_id, id)
+);
+CREATE INDEX sign_in_session_person_idx ON sign_in_session (company_id, person);
+
+-- a sign-in begun and not yet finished (identity_startLogin to identity_completeLogin): the
+-- PKCE verifier and the nonce the callback checks, keyed by the state's hash. Single use and
+-- short lived: the service's check.
+CREATE TABLE sign_in_request (
+    company_id text NOT NULL, -- class:D
+    state_hash text NOT NULL, -- class:D
+    code_verifier text NOT NULL, -- class:D
+    nonce text NOT NULL, -- class:D
+    return_to text, -- class:D
+    created_at timestamptz NOT NULL, -- class:D
+    expires_at timestamptz NOT NULL, -- class:D
+    PRIMARY KEY (company_id, state_hash)
 );

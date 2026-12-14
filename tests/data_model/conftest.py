@@ -23,15 +23,15 @@ IMAGE = "postgres:16.16"
 FILES = ("control.sql", "data.sql", "roles.sql")
 DDL_DIR = Path(__file__).resolve().parents[2] / "docs" / "data-model"
 TRIES = 30
-# Per ordinary table of the four schemas, one line: ``<schema>.<table> <p1,p2>`` - and psql's ``-A``
+# Per ordinary table of the five schemas, one line: ``<schema>.<table> <p1,p2>`` - and psql's ``-A``
 # keeps the trailing space of a table the role holds no privilege on.
 MATRIX = (
     "select n.nspname || '.' || c.relname || ' ' || coalesce((select string_agg(p, ',' order by p)"
     " from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'"
     "]) as p"
     " where has_table_privilege('<role>', c.oid, p)), '')"
-    " from pg_class c join pg_namespace n on n.oid = c.relnamespace"
-    " where c.relkind = 'r' and n.nspname in ('public','agent','system','secrets') order by 1"
+    " from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r'"
+    " and n.nspname in ('public','agent','system','secrets','gateway') order by 1"
 )
 
 
@@ -102,7 +102,7 @@ class Pg:
         return column
 
     def matrix(self, role: str) -> dict[str, set[str]]:
-        """Every ordinary table of the four schemas with the privileges the role holds on it."""
+        """Every ordinary table of the five schemas with the privileges the role holds on it."""
         asked = _run(self._container, "-c", MATRIX.replace("<role>", role))
         assert asked.code == 0, asked.err
         held: dict[str, set[str]] = {}

@@ -32,7 +32,7 @@ invariants. Every control-store row carries `company_id`.
 | definition_version | C | ver_ id, definition, scope (instance\|project), content_sha, body (content-addressed), saved_by, created_at | immutable |
 | definition_draft | C | definition, scope, base_version, changes, etag | ≤1 per definition and scope (FR-FAC-001) |
 | live_pointer | C | definition, scope, version, moved_by, moved_at | (FR-FAC-005/006) |
-| proposal | B (now, proposed, why), C (state, verdict) | prp_ id, project, definition, measurement_run_id?, state | one change per proposal (FR-DEC-042) |
+| proposal | B (now, proposed, why), C (state, verdict), D (dismissed_by, dismissed_at) | prp_ id, project, definition, definition_change, measurement_run_id?, state | one change per proposal (FR-DEC-042); applied exactly when `applied_version` is set, dismissed exactly when `dismissed_by` is (FR-DEC-043) |
 | automation | B (name), C (trigger, action, run_as, budget_owner, mode shadow\|live, enabled) | aut_ id, project | starts shadow (FR-AUT-001) |
 | connection | C | con_ id, kind, scopes, egress_host, secret_ref, status, connected_by | owners connect (FR-CON-001) |
 | binding | C | project, connection, resource | leads bind |
@@ -48,16 +48,18 @@ invariants. Every control-store row carries `company_id`.
 | event_hint | D | seq, project, type, run_id, ids, at | short retention window (FR-RT-003) |
 | idempotency_key | D | key, principal, operation, body_hash, response_ref | reuse with another body → 409 |
 | data_plane_heartbeat | D | at, version, health | (FR-ID-061) |
+| sign_in_session | D | token_hash, person, csrf_hash, expires_at, revoked_at | hash only, as a pat's; a session is live while its row stands unrevoked, so a logout or a revocation takes effect at once (FR-ID-001, AS-ID-04) |
+| sign_in_request | D | state_hash, code_verifier, nonce, expires_at | the sign-in's PKCE transaction, one row per state: single use and short lived (FR-ID-001) |
 
 No class-A column exists in this store (FR-PLT-001; AS-HYB-03).
 
 ## Data store (data plane, `docs/data-model/data.sql`)
 
-### Schema `agent` — agent zone (writers: `kroker_agent` via the agent gateway; `kroker_gateway` for people's Brain writes)
+### Schema `agent` — agent zone (writers: `kroker_agent` via the agent gateway; `kroker_gateway` for people's Brain writes and the two person board writes; `kroker_system` for the workflow's board rows; `kroker_harness` for session events)
 
 | Table | Class | Invariants |
 |---|---|---|
-| board_task | A | task graph (today's board, ADR-21) |
+| board_task | A | task graph (today's board, ADR-21); `id` is `<project>:<plan_version>:<task>` - the project's id, the plan's version and the engine's task id verbatim - so one key serves every project |
 | task_claim | A | one live claim per task; fencing value monotonic; lease_expires_at (FR-SWM-006/007, FR-GW-007) |
 | task_evidence | A | names claim, fencing value, commit; refused if the fence is stale |
 | task_advisory_status | A | "Agent says: done/working" |
@@ -83,12 +85,33 @@ No class-A column exists in this store (FR-PLT-001; AS-HYB-03).
 | lab_flag | A | audit flags (from heuristics, or accepted auditor proposals) |
 | lab_case_set | A | dev / validation metadata and bucket refs; hidden: counts and refresh date only |
 | lab_rules_version | A | versioned rules document (Owner draft → publish) |
+| task_state | A | the chain's task on today's six states: the live `status` and the `authoritative_status` apart (ADR-21); `row_version` is the compare-and-swap's; the workflow alone writes it |
+| board_artifact | A | a project's typed artifact: the pointer a CURRENT version moves (ADR-21) |
+| board_artifact_version | A | one row per published version; (project, key, n) unique; `supersedes` names the version a CURRENT one replaced |
+| board_event | A | one row per status move and per published version, with its authority (`authoritative` \| `observational`); the workflow's board activities alone write it |
+| chain_evidence | A | the chain's evidence: a run's report about one attempt, with no claim and no commit, so not `agent.task_evidence` |
+| capability_registry | A | one registry per project; `next_ordinal` counts from one (E-47a) |
+| capability_identity | A | one identity per bounded context and project: its status, fingerprint and lineage |
+| capability_event | A | the events that moved an identity |
+| finding_disposition_registry | A | one registry per project |
+| finding_disposition | A | a person's decision that a finding stands: disposition, approver, reason, time |
+| finding_disposition_event | A | the events that moved a disposition |
+| gate_calibration | A | one point per gate decision: gate, bucket, confidence and outcome label, by run |
 
 ### Schema `secrets` (writer: `kroker_secrets`)
 
 | Table | Class | Invariants |
 |---|---|---|
 | secret | A | name (`company/<n>` \| `project/<id>/<n>`), envelope-encrypted value, set_by, set_at (FR-PLT-040) |
+
+### Schema `gateway` (writer: `kroker_gateway`)
+
+The gateway's own operational rows, in neither zone: they are not customer content and not a
+zone's object, and only the gateway reads or writes them.
+
+| Table | Class | Invariants |
+|---|---|---|
+| idempotency_key | D | the data plane's idempotency ledger: (principal, operation, key) is the key; reuse with another body, or on another path, → 409; a row expires at `expires_at` |
 
 ## Object store buckets
 
@@ -107,9 +130,10 @@ No class-A column exists in this store (FR-PLT-001; AS-HYB-03).
 |---|---|---|
 | kroker_control | control | all control tables; `audit_entry` INSERT/SELECT only |
 | kroker_agent | data | SELECT/INSERT/UPDATE on `agent` (except `brain_read_log` INSERT only); **no** INSERT/UPDATE/DELETE on `system` or `secrets` |
-| kroker_gateway | data | SELECT on `agent` and `system`; INSERT/UPDATE on `agent.brain_*` (people's writes) |
-| kroker_system | data | all on `system`; SELECT on `agent`; UPDATE on `agent.task_claim` (lease expiry, revoke) |
+| kroker_gateway | data | SELECT on `agent` and `system`; INSERT/UPDATE on `agent.brain_*` (people's Brain writes); INSERT/UPDATE on `agent.task_claim` and UPDATE on `agent.board_task` (the two person board writes); all on `gateway` (its idempotency ledger); never a write on `system` |
+| kroker_system | data | all on `system`; SELECT on `agent`; INSERT/UPDATE on `agent.task_claim` (the chain's claims, lease expiry, revoke); INSERT/UPDATE on `agent.board_task` (the board writes of `kroker-light`) |
 | kroker_secrets | data | `secrets` only |
+| kroker_harness | data | INSERT on `agent.session_event` alone: the sandbox workers' role |
 
 Grant invariants are tested (`tests/data_model/`, `docker` marker): AS-PLT-08.
 
