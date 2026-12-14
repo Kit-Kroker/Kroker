@@ -199,6 +199,7 @@ class MaintenanceWorkflow(GateHost):
                 advisory_source=cfg.advisory_source,
                 gates=triage_gates(GateSettings(), gating=False),
                 harness_queue=cfg.harness_queue,
+                light_queue=cfg.light_queue,
             ),
             id=f"maint-{cfg.project}-c{self._state.cycle}-triage",
         )

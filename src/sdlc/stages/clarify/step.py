@@ -21,6 +21,7 @@ from temporalio.common import RetryPolicy
 # the marker the sandbox re-imports them isolated, duplicating classes
 # pydantic then rejects (first post-B0 brownfield run, DS12).
 with workflow.unsafe.imports_passed_through():
+    from ... import pools
     from ...agents.loader import model_id
     from ...benchmarks.models import BenchmarkOutcome
     from ...benchmarks.record_builder import stage_record
@@ -105,6 +106,7 @@ async def _clarify_fanout(
     mode: ProjectMode,
     cap: int,
     repo_path: str | None = None,
+    light_queue: str | None = None,
 ) -> ClarifiedRequirements:
     """The E-85 clarify orchestration: route, fan out, merge."""
     route = (await run_role(route_agent, route_prompt)).output
@@ -149,8 +151,13 @@ async def _clarify_fanout(
             exists = await workflow.execute_activity(
                 paths_exist,
                 args=[repo_path, sorted(tokens)],
-                start_to_close_timeout=timedelta(minutes=1),
-                retry_policy=RetryPolicy(maximum_attempts=1),
+                **pools.on_light(
+                    {
+                        "start_to_close_timeout": timedelta(minutes=1),
+                        "retry_policy": RetryPolicy(maximum_attempts=1),
+                    },
+                    light_queue,
+                ),
             )
             missing_paths = frozenset(p for p, ok in exists.items() if not ok)
 
@@ -264,6 +271,7 @@ async def step(
             mode=idea.mode,
             cap=cfg.clarify_question_cap,
             repo_path=repo_path,
+            light_queue=cfg.light_queue,
         )
 
     _clarify_key_extra = _clarify_memo_extra(cfg, codebase_map)

@@ -46,7 +46,7 @@ with workflow.unsafe.imports_passed_through():
         ToolGrant,
     )
     from ..pending import GateContext
-    from ..pools import validate_harness_queue_name
+    from ..pools import validate_harness_queue_name, validate_light_queue_name
     from .gates import GateHost
 
 EXIT_OK = 0
@@ -96,6 +96,9 @@ class CrewTaskInput(BaseModel):
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(
         default=None, exclude_if=lambda v: v is None
     )
+    light_queue: Annotated[str | None, AfterValidator(validate_light_queue_name)] = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     # E-88 §6: the gate is hosted HERE, so the child needs the same three
     # fields GateHost reads. GateSettings exists precisely so a gate host
     # need not take the whole PipelineConfig.
@@ -137,6 +140,7 @@ class CrewTaskWorkflow(GateHost):
 
     @workflow.run
     async def run(self, inp: CrewTaskInput) -> CrewRunResult:
+        self._set_light_queue(inp.light_queue)
         parent = workflow.info().parent
         self._parent_run_id = parent.workflow_id if parent else None
         deadline = workflow.now() + timedelta(seconds=inp.wall_clock_s)

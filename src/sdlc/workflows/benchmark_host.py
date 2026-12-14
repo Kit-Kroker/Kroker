@@ -13,6 +13,7 @@ from temporalio import workflow
 from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
+    from .. import pools
     from ..benchmarks.judge import (
         JudgeInput,
         _build_judge_input,
@@ -122,7 +123,9 @@ class BenchmarkHost:
         )
         if not self._benchmarking(cfg):
             return
-        await workflow.execute_activity(record_benchmark, record, **RECORD_ACT)
+        await workflow.execute_activity(
+            record_benchmark, record, **pools.on_light(RECORD_ACT, cfg.light_queue)
+        )
 
     async def _judge(
         self, cfg: PipelineConfig, artifact_json: str, stage: str, author_model: str

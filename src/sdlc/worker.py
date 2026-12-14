@@ -100,9 +100,12 @@ from .notify.activities import notify
 from .observability.activities import export_run_artifacts
 from .pools import (
     HARNESS_ACTIVITIES,
+    LIGHT_ACTIVITIES,
+    LIGHT_QUEUE_DEFAULT,
     PoolBootPlan,
     boot_plan_from_env,
     pool_identity,
+    resolve_light_queue,
 )
 from .pricing import price_usage
 from .stages import STAGE_MODULES
@@ -293,6 +296,20 @@ def harness_activities() -> list[Callable[..., Any]]:
     ]
 
 
+def light_activities() -> list[Callable[..., Any]]:
+    """The registered activities in the ``kroker-light`` class (027 T112).
+
+    The ``LIGHT_ACTIVITIES`` subset of ``get_worker_activities()``,
+    order preserved (61 activities; subset of ``core_activities()`` so
+    ``ai-sdlc`` keeps draining pre-split workflows).
+    """
+    return [
+        act
+        for act in get_worker_activities()
+        if getattr(act, "__temporal_activity_definition").name in LIGHT_ACTIVITIES
+    ]
+
+
 def graph_boot_problems() -> list[str]:
     """E-72 D2 / E-74 D14: the registry self-check plus handler coverage, at boot."""
     from .graph.node_types import NODE_TYPES, check_node_types
@@ -321,7 +338,11 @@ _ALL_WORKFLOWS = [
 ]
 
 
-def _build_workers(client: Client, plan: PoolBootPlan) -> list[Worker]:
+def _build_workers(
+    client: Client,
+    plan: PoolBootPlan,
+    light_queue: str | None = LIGHT_QUEUE_DEFAULT,
+) -> list[Worker]:
     """Construct the plan's Worker(s); main runs them, the boot tests
     construct through here.
 
@@ -352,11 +373,25 @@ def _build_workers(client: Client, plan: PoolBootPlan) -> list[Worker]:
         )
         cap_part = f", cap={plan.cap}" if plan.cap is not None else ""
         print(f"worker running on task queue {plan.queue!r} (pool=harness{cap_part})")
+    if plan.core_worker and light_queue:
+        # 027 T112: worker-core polls kroker-light alongside ai-sdlc (activity-only, uncapped).
+        workers.append(
+            Worker(
+                client,
+                task_queue=light_queue,
+                workflows=[],
+                activities=light_activities(),
+                identity=pool_identity("light"),
+                activity_executor=executor,
+            )
+        )
+        print(f"worker running on task queue {light_queue!r} (pool=light)")
     if plan.core_worker:
         single = plan.queue is None
         # Single pool is today, exactly (G-1): same activities, same line,
         # no identity key. `all`+queue keeps everything on core (pre-024
-        # clients may send harness work unrouted); `core` is core-only.
+        # clients may send harness work unrouted); `core` is core-only
+        # (including light activities for drain of pre-split workflows).
         acts = get_worker_activities() if single or plan.harness_worker else core_activities()
         id_kwargs: dict[str, Any] = {} if single else {"identity": pool_identity("core")}
         workers.append(
@@ -375,10 +410,11 @@ def _build_workers(client: Client, plan: PoolBootPlan) -> list[Worker]:
 
 
 async def main() -> None:
-    # 024 T009: the pool plan comes first, before anything connects —
-    # every refuse row of the R5 truth table exits here (worker-boot G-2).
+    # 024 T009 / 027 T112: pool and light queue validation run first, before
+    # anything connects — every refusal exits here (worker-boot G-2).
     try:
         plan = boot_plan_from_env()
+        light_queue = resolve_light_queue()
     except ValueError as exc:
         raise SystemExit(str(exc)) from None
 
@@ -408,7 +444,7 @@ async def main() -> None:
         plugins=[SdlcPydanticAIPlugin()],
     )
 
-    workers = _build_workers(client, plan)
+    workers = _build_workers(client, plan, light_queue=light_queue)
 
     # A-terminal backstop: sweeps run dirs whose workflow is gone and has
     # been untouched past the grace period (killed/crashed runs — the

@@ -37,12 +37,17 @@ async def start_graph_run(
     # a function-level import on purpose: sdlc.graph's module-level import
     # pin (tests/graph/test_graph_purity.py) keeps workflow modules free of
     # Temporal code at import time, and this path only ever runs client-side.
-    from ..pools import require_harness_poller, resolve_harness_queue
+    from ..pools import require_harness_poller, resolve_harness_queue, resolve_light_queue
 
     q = resolve_harness_queue()
+    light_q = resolve_light_queue()
     if q:
         await require_harness_poller(client, q)
         run_input.cfg.harness_queue = q
+    if light_q and not task_queue.startswith("kroker-demo-"):
+        cfg = getattr(run_input, "cfg", None)
+        if cfg is not None and hasattr(cfg, "light_queue") and cfg.light_queue is None:
+            cfg.light_queue = light_q
     try:
         st.put(run_input.graph)  # identity + layout (E-77), never `latest`
     except Exception:  # noqa: BLE001 -- a storage hiccup must not block a run; §6.2 backfills

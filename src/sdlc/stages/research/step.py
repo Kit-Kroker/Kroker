@@ -19,6 +19,7 @@ from temporalio.common import RetryPolicy
 # the marker the sandbox re-imports them isolated, duplicating classes
 # pydantic then rejects (first post-B0 brownfield run, DS12).
 with workflow.unsafe.imports_passed_through():
+    from ... import pools
     from ...benchmarks.models import BenchmarkOutcome
     from ...benchmarks.record_builder import stage_record
     from ...core.context import StageContext
@@ -192,7 +193,7 @@ async def _fold_research_usage(
                 cache_read_tokens=usage.cache_read_tokens,
                 cache_write_tokens=usage.cache_write_tokens,
             ),
-            **PRICE_ACT,
+            **pools.on_light(PRICE_ACT, cfg.light_queue),
         )
     except Exception:
         usd = None
@@ -232,7 +233,7 @@ async def _fold_dead_attempts(
     dead_usages: list[RoleUsage] = await _exec_activity(
         read_dead_attempt_usage,
         run_id,
-        **READ_LEDGER_ACT,
+        **pools.on_light(READ_LEDGER_ACT, cfg.light_queue),
     )
     for du in dead_usages:
         await _fold_research_usage(ctx, cfg, du, research_spend, calls=du.calls)
@@ -351,7 +352,9 @@ async def step(
     verified_brief, violations = (
         brief,
         await workflow.execute_activity(
-            verify_brief_activity, args=[brief, run_id_val], **VERIFY_ACT
+            verify_brief_activity,
+            args=[brief, run_id_val],
+            **pools.on_light(VERIFY_ACT, cfg.light_queue),
         ),
     )
     if violations:
@@ -416,7 +419,9 @@ async def step(
         verified_brief, violations = (
             brief,
             await workflow.execute_activity(
-                verify_brief_activity, args=[brief, run_id_val], **VERIFY_ACT
+                verify_brief_activity,
+                args=[brief, run_id_val],
+                **pools.on_light(VERIFY_ACT, cfg.light_queue),
             ),
         )
         if violations:

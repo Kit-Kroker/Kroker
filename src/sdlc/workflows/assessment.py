@@ -26,6 +26,7 @@ from temporalio import workflow
 from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
+    from .. import pools
     from ..agents.roles import OUTPUT_RETRIES, PROMPT_SHAS, STAGE_MODELS, t_discover, t_risk
     from ..assessment.activities import (
         AssessRiskInput,
@@ -100,7 +101,7 @@ with workflow.unsafe.imports_passed_through():
     from ..measurement import CollectionState, Measurement
     from ..memoization.cache import NO_PROPOSER
     from ..pending import GateContext
-    from ..pools import validate_harness_queue_name
+    from ..pools import validate_harness_queue_name, validate_light_queue_name
     from ..triage.admission import admits
     from ..triage.models import RepoTriage
     from .fanout import run_or_degrade
@@ -157,6 +158,9 @@ class AssessmentInput(BaseModel):
     propose_risk: bool = True
     # 024 R1: routing value, omitted from payloads when None (exclude_if).
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    light_queue: Annotated[str | None, AfterValidator(validate_light_queue_name)] = Field(
         default=None, exclude_if=lambda v: v is None
     )
 
@@ -383,6 +387,7 @@ class AssessmentWorkflow(GateHost):
                     advisory_source=inp.advisory_source,
                     gates=inp.gates,
                     harness_queue=inp.harness_queue,
+                    light_queue=inp.light_queue,
                 ),
                 id=f"{workflow.info().workflow_id}-triage",
                 task_queue=workflow.info().task_queue,
@@ -405,7 +410,7 @@ class AssessmentWorkflow(GateHost):
         """Phase 2 (E-46). The fan-out moved to workflows/scanning.py with
         E-84, so the pipeline's brownfield context stage runs the identical
         thirteen signals over the identical memo (E-84 D1)."""
-        return await scan_tree(inp.repo_dir, triage.commit_sha, triage)
+        return await scan_tree(inp.repo_dir, triage.commit_sha, triage, light_queue=inp.light_queue)
 
     async def _discover(
         self, inp: AssessmentInput, triage: RepoTriage, scan_out: ScanOutcome
@@ -434,7 +439,7 @@ class AssessmentWorkflow(GateHost):
                     tree_hash=scan_out.tree_hash,
                     scan=scan_out.scan,
                 ),
-                **DISCOVER_ACT,
+                **pools.on_light(DISCOVER_ACT, inp.light_queue),
             )
         except Exception as e:  # noqa: BLE001
             return no_discover(f"discover_context failed: {type(e).__name__}: {e}"[:300])
@@ -457,7 +462,12 @@ class AssessmentWorkflow(GateHost):
         def _memo_miss() -> CapabilityMap | None:
             return None
 
-        hit = await run_or_degrade(discover_memo_load, memo_key, DISCOVER_ACT, fallback=_memo_miss)
+        hit = await run_or_degrade(
+            discover_memo_load,
+            memo_key,
+            pools.on_light(DISCOVER_ACT, inp.light_queue),
+            fallback=_memo_miss,
+        )
         if hit is not None:
             return DiscoverOutcome(
                 result=PhaseResult(phase=PhaseId.DISCOVER, collected=hit.collected), map=hit
@@ -498,7 +508,7 @@ class AssessmentWorkflow(GateHost):
                 VerifyRefsInput(
                     repo_dir=inp.repo_dir, commit_sha=triage.commit_sha, proposal=proposal
                 ),
-                DISCOVER_ACT,
+                pools.on_light(DISCOVER_ACT, inp.light_queue),
                 fallback=_verify_miss,
             )
             if verification is None:
@@ -534,7 +544,7 @@ class AssessmentWorkflow(GateHost):
                         for c in applied.locked
                     ],
                 ),
-                **LOCK_ACT,
+                **pools.on_light(LOCK_ACT, inp.light_queue),
             )
         except Exception as e:  # noqa: BLE001
             # E-47a's fail-closed rule (DD9): proceeding produces a complete,
@@ -547,7 +557,7 @@ class AssessmentWorkflow(GateHost):
             blueprint = await run_or_degrade(
                 load_blueprint,
                 BlueprintInput(capabilities=list(caps)),
-                DISCOVER_ACT,
+                pools.on_light(DISCOVER_ACT, inp.light_queue),
                 fallback=lambda: not_compared("load_blueprint did not run to completion"),
             )
             finalized = await run_or_degrade(
@@ -560,7 +570,7 @@ class AssessmentWorkflow(GateHost):
                     schema_collected=schema_collected(scan_out.scan),
                     contract_collected=contract_collected(scan_out.scan),
                 ),
-                DISCOVER_ACT,
+                pools.on_light(DISCOVER_ACT, inp.light_queue),
                 fallback=lambda: no_finalize("discover_finalize did not run to completion"),
             )
             capability_map = build_map(
@@ -585,7 +595,7 @@ class AssessmentWorkflow(GateHost):
             DiscoverMemoStoreInput(
                 key=memo_key, registry_version=lock.registry_version, out=capability_map
             ),
-            DISCOVER_ACT,
+            pools.on_light(DISCOVER_ACT, inp.light_queue),
             fallback=lambda: False,
         )
         return DiscoverOutcome(
@@ -631,14 +641,19 @@ class AssessmentWorkflow(GateHost):
         def _risk_memo_miss() -> UnifiedRiskMap | None:
             return None
 
-        hit = await run_or_degrade(risk_memo_load, memo_key, ASSESS_ACT, fallback=_risk_memo_miss)
+        hit = await run_or_degrade(
+            risk_memo_load,
+            memo_key,
+            pools.on_light(ASSESS_ACT, inp.light_queue),
+            fallback=_risk_memo_miss,
+        )
         if hit is not None:
             return self._assessed(hit)
 
         baseline = await run_or_degrade(
             assess_risk,
             AssessRiskInput(capability_map=discover.map, collected_categories=collected),
-            ASSESS_ACT,
+            pools.on_light(ASSESS_ACT, inp.light_queue),
             fallback=lambda: no_risk("assess_risk activity failed"),
         )
         if baseline.collected.state is not CollectionState.MEASURED:
@@ -651,7 +666,7 @@ class AssessmentWorkflow(GateHost):
         await run_or_degrade(
             risk_memo_store,
             RiskMemoStoreInput(key=memo_key, out=final),
-            ASSESS_ACT,
+            pools.on_light(ASSESS_ACT, inp.light_queue),
             fallback=lambda: False,
         )
         return self._assessed(final)
@@ -727,7 +742,7 @@ class AssessmentWorkflow(GateHost):
             VerifyRiskRefsInput(
                 repo_dir=inp.repo_dir, commit_sha=triage.commit_sha, proposal=proposal
             ),
-            ASSESS_ACT,
+            pools.on_light(ASSESS_ACT, inp.light_queue),
             fallback=_risk_verify_miss,
         )
         if verification is None:
@@ -776,7 +791,7 @@ class AssessmentWorkflow(GateHost):
         dispositions = await run_or_degrade(
             load_dispositions,
             LoadDispositionsInput(project=inp.project_key),
-            ASSESS_ACT,
+            pools.on_light(ASSESS_ACT, inp.light_queue),
             fallback=lambda: (),
         )
         report = evaluate(assess_out.risk, discover_out.map, dispositions)
@@ -864,6 +879,7 @@ class AssessmentWorkflow(GateHost):
 
     @workflow.run
     async def run(self, inp: AssessmentInput) -> Assessment:
+        self._set_light_queue(inp.light_queue)
         init = await self._init(inp)
         if init.triage is None:
             # The child failed; admission was never consulted, and an

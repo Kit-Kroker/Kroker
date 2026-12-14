@@ -7,7 +7,8 @@ under `tmp_path`, and first shows that the rows it names refuse nothing on the u
 tree's file is only read. C26 offers an absent path. C30-C39 bound T103's empty planned table:
 each first shows that a copy with no planned row, heading and header kept, is read and passes h01,
 then breaks one thing of that copy. C40-C43 drop one table's separator row and expect read_map()
-to refuse the copy. The reader, the walk and the referees `h01`-`h17` are the first file's.
+to refuse the copy. C44-C47 (T112) move or drop a kroker-light row. The reader, the walk and the
+referees `h01`-`h18` are the first file's.
 """
 
 import re
@@ -42,6 +43,7 @@ from tests.contracts.test_queue_map import (
     h15,
     h16,
     h17,
+    h18,
     read_map,
 )
 
@@ -577,3 +579,31 @@ def test_c43_a_classes_table_without_a_separator_is_refused(tmp_path: Path) -> N
     lines = _tree_text().splitlines()
     assert _rows(lines, _CLASSES), "premise: C43: the classes table holds no row"
     _unseparated(tmp_path, "classes", lines)
+
+
+# C44 — a kroker-light row leaves for another class: LIGHT_ACTIVITIES still names it.
+def test_c44_a_light_row_moved_to_kroker_llm_is_refused(tmp_path: Path) -> None:
+    text = _tree_text()
+    claimed = _set(text, _LIVE, "notify", {2: "kroker-llm", 3: "design: docs/adr.md:104"})
+    _refused(tmp_path, "C44 notify classed kroker-llm", text, claimed, h18)
+
+
+# C45 — a row joins kroker-light that LIGHT_ACTIVITIES does not name.
+def test_c45_a_memory_row_moved_to_kroker_light_is_refused(tmp_path: Path) -> None:
+    text = _tree_text()
+    claimed = _set(text, _LIVE, "retain", {2: "kroker-light", 3: "design: docs/adr.md:103"})
+    _refused(tmp_path, "C45 retain classed kroker-light", text, claimed, h18)
+
+
+# C46 — a kroker-light row dropped: h07 misses the defn, h18 the name.
+def test_c46_a_dropped_light_row_is_refused(tmp_path: Path) -> None:
+    text = _tree_text()
+    claimed = _drop(text, _LIVE, "cache_get")
+    _refused(tmp_path, "C46 the cache_get row dropped", text, claimed, h07, h18)
+
+
+# C47 — a harness row moved to kroker-light: h15 loses a sandbox key, h18 gains a light one.
+def test_c47_a_sandbox_row_moved_to_kroker_light_is_refused(tmp_path: Path) -> None:
+    text = _tree_text()
+    claimed = _set(text, _LIVE, "run_lint", {2: "kroker-light"})
+    _refused(tmp_path, "C47 run_lint classed kroker-light", text, claimed, h15, h18)

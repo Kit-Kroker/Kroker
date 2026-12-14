@@ -24,7 +24,7 @@ with workflow.unsafe.imports_passed_through():
     from ..core.models import (
         DeployConfig,
     )
-    from ..pools import validate_harness_queue_name
+    from ..pools import validate_harness_queue_name, validate_light_queue_name
     from ..stages.deploy.activities import (
         DeployActivityInput,
         RollbackInput,
@@ -74,6 +74,9 @@ class DeploymentInput(BaseModel):
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(
         default=None, exclude_if=lambda v: v is None
     )
+    light_queue: Annotated[str | None, AfterValidator(validate_light_queue_name)] = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
 
 
 def needs_rollback(results: list[SmokeCheckResult]) -> bool:
@@ -91,7 +94,9 @@ class DeploymentWorkflow:
         # BEFORE anything changes, so a rollback target exists even if apply
         # blows up. None means first-ever deploy: nothing to restore.
         previous = (
-            await workflow.execute_activity(deploy_current_version, act_in, **VERSION_ACT)
+            await workflow.execute_activity(
+                deploy_current_version, act_in, **pools.on_light(VERSION_ACT, inp.light_queue)
+            )
         ).version
 
         def _report(**over: Any) -> DeployReport:

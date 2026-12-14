@@ -3,7 +3,7 @@
 This file pins `docs/data-model/queues.md` (T043, R-17, ADR-9's amendment): every activity
 definition under `src/` has exactly one of the eight queue classes of `zones.md`, counted once
 by its registered name; the evaluator classes hold Lab activities only (`src/sdlc/lab/`); and
-P7's one named activity that no defn carries is marked `planned`. H01-H17 are written by
+P7's one named activity that no defn carries is marked `planned`. H01-H18 are written by
 qa-happy (T043): each reads the map through `read_map()` and the walk through `activity_defns()`.
 The refusals (C01-C29) are written by qa-chaos in `test_queue_map_chaos.py`, each on a
 copy of the map under `tmp_path`. The walk is the standard library's `ast`; the one import is
@@ -540,6 +540,27 @@ def h16(parsed: dict[str, Any], defns: dict[str, list[tuple[str, int]]]) -> list
     return failures
 
 
+def h18(parsed: dict[str, Any], defns: dict[str, list[tuple[str, int]]]) -> list[str]:
+    """T112: LIGHT_ACTIVITIES equals the kroker-light rows, is non-empty, and misses HARNESS."""
+    from sdlc.pools import HARNESS_ACTIVITIES, LIGHT_ACTIVITIES
+
+    live = parsed["activities"]
+    light_rows = {_name(_at(row, 0)) for row in live if _at(row, 2) == "kroker-light"}
+    light = set(LIGHT_ACTIVITIES)
+    failures: list[str] = []
+    if not light:
+        failures.append("LIGHT_ACTIVITIES is empty")
+    if light != light_rows:
+        failures.append(
+            f"LIGHT_ACTIVITIES holds {sorted(light - light_rows)} beyond the kroker-light rows; "
+            f"the rows hold {sorted(light_rows - light)} beyond it"
+        )
+    overlap = light & set(HARNESS_ACTIVITIES)
+    if overlap:
+        failures.append(f"LIGHT_ACTIVITIES and HARNESS_ACTIVITIES share {sorted(overlap)}")
+    return failures
+
+
 def h17(parsed: dict[str, Any], defns: dict[str, list[tuple[str, int]]]) -> list[str]:
     """D2: the file holds none of the future or undecided register (will, soon, TODO, ...)."""
     lines = parsed["text"].splitlines()
@@ -690,3 +711,10 @@ def test_h17_the_file_holds_no_future_or_undecided_register() -> None:
     parsed = read_map()
     defns = activity_defns()
     assert h17(parsed, defns) == []
+
+
+# H18 — T112: LIGHT_ACTIVITIES equals the kroker-light rows of the map, disjoint from harness.
+def test_h18_light_activities_equal_the_light_rows_and_miss_harness() -> None:
+    parsed = read_map()
+    defns = activity_defns()
+    assert h18(parsed, defns) == []

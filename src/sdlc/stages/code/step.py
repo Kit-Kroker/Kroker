@@ -258,6 +258,7 @@ async def _execute_coding_task(
                 gate_settings=cfg.gate_settings(),
                 max_tool_escalations=cfg.max_tool_escalations,
                 harness_queue=cfg.harness_queue,
+                light_queue=cfg.light_queue,
             ),
             id=f"{_workflow_id()}-crew-{task_id}-{attempt}",
             execution_timeout=timedelta(seconds=crew_layout.limits.wall_clock_s + 600),
@@ -371,7 +372,9 @@ async def _run_handoff(
         from ...harness.session import session_text_from_jsonl
 
         loaded = await workflow.execute_activity(
-            load_session, LoadSessionInput(ref=run.session_ref), **ACT
+            load_session,
+            LoadSessionInput(ref=run.session_ref),
+            **pools.on_light(ACT, cfg.light_queue),
         )
         model = resolve_role_model(cfg, "handoff")
         spend = RoleUsage(role="handoff", model=model)
@@ -488,7 +491,7 @@ async def step(
                     lead_harness=role_cfg.lead_harness,
                     lead_model=role_cfg.model,
                 ),
-                **FS_ACT,
+                **pools.on_light(FS_ACT, cfg.light_queue),
             )
             crew_layout, crew_roles, crew_protocol = (crew.layout, crew.roles, crew.protocol)
 
@@ -656,7 +659,7 @@ async def step(
             policy_globs = await workflow.execute_activity(
                 load_drift_globs,
                 DriftGlobsInput(policy_path=cfg.containment.policy_path),
-                **ACT,
+                **pools.on_light(ACT, cfg.light_queue),
             )
             report_only = list(policy_globs.fence)
             drift = await workflow.execute_activity(
@@ -706,7 +709,9 @@ async def step(
         art = as_code_artifact(art)
         run.diff_ref = art.patch_ref
         patch = (
-            await workflow.execute_activity(load_diff, LoadDiffInput(ref=art.patch_ref), **ACT)
+            await workflow.execute_activity(
+                load_diff, LoadDiffInput(ref=art.patch_ref), **pools.on_light(ACT, cfg.light_queue)
+            )
             if art.patch_ref
             else None
         )

@@ -12,11 +12,13 @@ from datetime import timedelta
 from temporalio import workflow
 from temporalio.common import RetryPolicy
 
-from ...context.classify import classify
-from ...core.context import StageContext
-from ...core.models import IdeaBrief, PipelineConfig
-from ...observability.trace import RunEventKind
-from ..context.activities import RepoProbeInput, classify_repo
+with workflow.unsafe.imports_passed_through():
+    from ... import pools
+    from ...context.classify import classify
+    from ...core.context import StageContext
+    from ...core.models import IdeaBrief, PipelineConfig
+    from ...observability.trace import RunEventKind
+    from ..context.activities import RepoProbeInput, classify_repo
 
 _INTAKE_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(minutes=2),
@@ -41,7 +43,7 @@ async def step(
     observed = await workflow.execute_activity(
         classify_repo,
         RepoProbeInput(repo_dir=target_repo, base_branch=idea.base_branch),
-        **_INTAKE_ACT,
+        **pools.on_light(_INTAKE_ACT, cfg.light_queue),
     )
     verdict = classify(observed, idea.mode)
     if verdict.warning:
