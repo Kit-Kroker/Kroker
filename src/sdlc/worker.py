@@ -117,6 +117,7 @@ from .pools import (
 )
 from .pricing import price_usage
 from .stages import STAGE_MODULES
+from .storage.payload_offload import check_payload_offload_config
 from .task_queue import TASK_QUEUE  # noqa: F401 -- re-export
 from .triage.activities import (
     triage_baseline,
@@ -431,6 +432,8 @@ async def main() -> None:
         check_board_config()
         # 027 T107: the three ledgers' backend, and for postgres the DSN of the same role.
         check_ledger_config()
+        # 027 T110: the payload offload's backend, and for s3 its five variables.
+        check_payload_offload_config()
     except ValueError as exc:
         raise SystemExit(str(exc)) from None
 

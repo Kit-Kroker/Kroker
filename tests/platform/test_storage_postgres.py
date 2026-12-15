@@ -492,22 +492,30 @@ def _runs_at_import(tree: ast.Module) -> Iterator[ast.AST]:
     yield from walk(tree.body)
 
 
+# The Postgres access: its modules import the standard library and their drivers, nothing else.
+# Every module of the package runs nothing at import and reaches no package above its own. 027
+# T110 put the payload offload here (it needs temporalio, and boto3 when asked); its own imports
+# are pinned by tests/platform/test_payload_offload.py.
+POSTGRES_ACCESS = frozenset({"__init__.py", "postgres.py"})
+
+
 def test_c07_storage_imports_only_the_stdlib_and_its_drivers_and_runs_nothing_at_import():
     files = sorted((REPO_ROOT / "src/sdlc/storage").glob("*.py"))
-    assert {p.name for p in files} >= {"__init__.py", "postgres.py"}, [p.name for p in files]
+    assert {p.name for p in files} >= POSTGRES_ACCESS, [p.name for p in files]
     allowed = set(sys.stdlib_module_names) | {"psycopg", "psycopg_pool"}
     problems = []
     for path in files:
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        postgres_access = path.name in POSTGRES_ACCESS
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 problems += [
                     f"{path.name}:{node.lineno} imports {alias.name}"
                     for alias in node.names
-                    if alias.name.split(".")[0] not in allowed
+                    if postgres_access and alias.name.split(".")[0] not in allowed
                 ]
             elif isinstance(node, ast.ImportFrom) and node.level == 0:
-                if (node.module or "").split(".")[0] not in allowed:
+                if postgres_access and (node.module or "").split(".")[0] not in allowed:
                     problems.append(f"{path.name}:{node.lineno} imports {node.module}")
             elif isinstance(node, ast.ImportFrom) and node.level > 1:
                 problems.append(f"{path.name}:{node.lineno} reaches above its package")
