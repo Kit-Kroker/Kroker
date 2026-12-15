@@ -47,6 +47,9 @@ dependencies = [
     # alone - no engine, no Django - and nothing else imports it. The binary extra ships
     # libpq, so the image needs no build tools. Pinned exactly, like the clients above.
     "psycopg[binary]==3.3.10",
+    # 027 T105: the connection pools of the data stores (sdlc/storage/postgres.py), one per
+    # database role. A separate distribution from psycopg; pinned exactly like it.
+    "psycopg-pool==3.3.4",
 ]
 
 [tool.setuptools.packages.find]
