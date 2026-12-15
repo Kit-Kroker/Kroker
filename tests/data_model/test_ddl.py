@@ -1,6 +1,7 @@
 """The DDL of `docs/data-model/` on the pinned Postgres image, and the grants it holds.
 
-The three files (`control.sql`, `data.sql`, `roles.sql`) are applied to `postgres:16.16` in one
+The three files (`control.sql`, `data.sql`, `roles.sql`) are applied to
+`pgvector/pgvector:1.0.0-pg16` in one
 pass, and the grants are asserted on what the database then holds, not on the text of the files:
 `kroker_agent` writes no table of `system`, `secrets` or `gateway`; `kroker_gateway` writes
 the `agent.brain_*` tables, the two person board writes and its own ledger; `audit_entry` is
@@ -21,7 +22,7 @@ pytestmark = [
     pytest.mark.skipif(shutil.which("docker") is None, reason="docker not on PATH"),
 ]
 
-IMAGE = "postgres:16.16"
+IMAGE = "pgvector/pgvector:1.0.0-pg16"  # PostgreSQL 16.16 with pgvector: 027 T113's pin
 PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
 ALL = frozenset(PRIVILEGES)
 
@@ -93,7 +94,9 @@ def test_h01_the_three_files_apply_in_one_pass(pg):
 
 
 def test_h02_the_image_is_the_pin_and_the_server_is_16_16(pg):
-    # H02 — the pin, postgres:16.16; the server's number is 160016 (D4, M1, M14; Amendment 4).
+    # H02 — the pin, pgvector/pgvector:1.0.0-pg16 (PostgreSQL 16.16 with pgvector, the image of
+    # the prod compose file since 027 T113); the server's number is 160016 (D4, M1, M14;
+    # Amendment 4).
     assert pg.image == IMAGE
     probe = pg.sql("show server_version_num")
     assert allowed(probe), probe.err

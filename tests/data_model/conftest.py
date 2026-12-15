@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-IMAGE = "postgres:16.16"
+IMAGE = "pgvector/pgvector:1.0.0-pg16"  # PostgreSQL 16.16 with pgvector: 027 T113's pin
 FILES = ("control.sql", "data.sql", "roles.sql")
 DDL_DIR = Path(__file__).resolve().parents[2] / "docs" / "data-model"
 TRIES = 30

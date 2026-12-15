@@ -294,6 +294,7 @@ async def _run_matrix(
     from temporalio.client import Client
 
     from ..converter import sdlc_data_converter
+    from ..temporal_tls import tls_from_env
 
     spec = load_case_spec(case_path)
     # 012 (contract §1.3): a registered rubric or veto file that is missing
@@ -353,7 +354,9 @@ async def _run_matrix(
     if gate_policy is not None:
         spec = spec.model_copy(update={"gate_policy": GatePolicy(gate_policy)})
     client = await Client.connect(
-        os.environ.get("TEMPORAL_HOST", "localhost:7233"), data_converter=sdlc_data_converter
+        os.environ.get("TEMPORAL_HOST", "localhost:7233"),
+        data_converter=sdlc_data_converter,
+        tls=tls_from_env(),
     )
     from ..pools import require_harness_poller, resolve_harness_queue, resolve_light_queue
     from ..worker import TASK_QUEUE

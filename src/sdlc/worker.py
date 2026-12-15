@@ -25,6 +25,8 @@ from temporalio.client import Client
 from temporalio.worker import Worker
 
 from sdlc.converter import sdlc_data_converter
+from sdlc.profile import check_prod_stores
+from sdlc.temporal_tls import tls_from_env
 
 from .agents.loader import load_registry, validate_registry
 from .agents.payload_guard import has_payload_guard
@@ -422,6 +424,9 @@ async def main() -> None:
     # 024 T009 / 027 T112 / 027 T115 / 027 T106: pool, light-queue, observability and board env
     # validation run first, before anything connects or opens a socket (worker-boot G-2).
     try:
+        # 027 T113: under the prod profile every store is a service. First, before any switch
+        # is read: a worker booted with a local store refuses here.
+        check_prod_stores()
         plan = boot_plan_from_env()
         light_queue = resolve_light_queue()
         log_format = resolve_log_format()
@@ -429,9 +434,14 @@ async def main() -> None:
         metrics_bind = resolve_metrics_bind()
         # 027 T106: the board's backend, and for postgres the DSN of its role. The pools are
         # built closed here, so the first board activity is the first connection (G-2 holds).
-        check_board_config()
         # 027 T107: the three ledgers' backend, and for postgres the DSN of the same role.
-        check_ledger_config()
+        # Both are asked for by the worker that registers their activities, the core pool's. A
+        # harness-only worker registers the 28 harness activities and the janitor, and none of
+        # them opens the board or a ledger: it holds no database login and is asked for none
+        # (027 T113, the prod stack's worker-harness).
+        if plan.core_worker:
+            check_board_config()
+            check_ledger_config()
         # 027 T110: the payload offload's backend, and for s3 its five variables.
         check_payload_offload_config()
     except ValueError as exc:
@@ -451,7 +461,8 @@ async def main() -> None:
     if graph_problems:
         raise SystemExit("graph registry unhealthy: " + "; ".join(graph_problems))
     # E-24 (via E-35): warn — not fail — on harness CLI version drift.
-    # The boot checks above run in every pool mode (worker-boot G-1).
+    # These boot checks run in every pool mode (worker-boot G-1). The two store checks, above,
+    # run only in a worker that registers the core pool.
     check_harness_versions()
 
     from .observability.logfire_setup import configure as configure_logfire
@@ -479,6 +490,7 @@ async def main() -> None:
     client = await Client.connect(
         os.environ.get("TEMPORAL_HOST", "localhost:7233"),
         **connect_kwargs,
+        tls=tls_from_env(),
     )
 
     workers = _build_workers(client, plan, light_queue=light_queue)

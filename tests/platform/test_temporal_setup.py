@@ -2,7 +2,7 @@
 
 Contract: /tmp/opencode/be1-executor/t111/contract.txt (S1-S5). H01-H11 are fast and unmarked.
 DH01-DH08 carry the ``docker`` marker and skip without Docker. Every container is removed with
-``docker rm -f -v``: ``postgres:16.16`` declares an anonymous data volume.
+``docker rm -f -v``: ``pgvector/pgvector:1.0.0-pg16`` declares an anonymous data volume.
 """
 
 import asyncio
@@ -38,7 +38,7 @@ COMPOSE_PROD = ROOT / "docker-compose.prod.yml"
 DEPLOY = ROOT / "deploy" / "temporal"
 DYNAMIC_CONFIG, SETUP_SCRIPT = DEPLOY / "dynamicconfig.yaml", DEPLOY / "setup.sh"
 REGISTER_SCRIPT = DEPLOY / "register_search_attributes.py"
-PG_IMAGE = "postgres:16.16"
+PG_IMAGE = "pgvector/pgvector:1.0.0-pg16"  # PostgreSQL 16.16 with pgvector: 027 T113's pin
 SERVER_IMAGE = "temporalio/server:1.32.3"
 ADMIN_IMAGE = "temporalio/admin-tools:1.32.3"
 SERVICES = ("postgres", "temporal-schema", "temporal", "temporal-namespace", "temporal-setup")

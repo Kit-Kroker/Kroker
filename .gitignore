@@ -5,6 +5,8 @@ __pycache__/
 runs/
 .superpowers/
 .env
+# the real prod environment of docker-compose.prod.yml; the template is .env.prod.example
+.env.prod
 # per-machine compose additions (host bind mounts); the committed template is
 # docker-compose.override.example.yml
 docker-compose.override.yml

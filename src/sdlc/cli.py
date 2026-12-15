@@ -54,6 +54,7 @@ from .pools import (
     resolve_harness_queue,
     resolve_light_queue,
 )
+from .temporal_tls import tls_from_env
 
 # The worker and the workflows are imported inside main(), after `doctor` has
 # been dispatched: importing them builds the agent registry, which fails
@@ -535,6 +536,7 @@ async def main() -> None:
         client = await Client.connect(
             os.environ.get("TEMPORAL_HOST", "localhost:7233"),
             data_converter=sdlc_data_converter,
+            tls=tls_from_env(),
         )
 
     if args.cmd == "maintain":

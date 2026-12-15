@@ -14,6 +14,11 @@
 # required, one per role: KROKER_LOGIN_PASSWORD_CONTROL, KROKER_LOGIN_PASSWORD_AGENT,
 #   KROKER_LOGIN_PASSWORD_GATEWAY, KROKER_LOGIN_PASSWORD_SYSTEM,
 #   KROKER_LOGIN_PASSWORD_SECRETS, KROKER_LOGIN_PASSWORD_HARNESS
+# optional (027 T113): KROKER_LOGIN_PASSWORD_TEMPORAL, KROKER_LOGIN_PASSWORD_HINDSIGHT. With the
+#   first set the script also creates temporal_login, a member of no role, and makes it the owner
+#   of TEMPORAL_DB and TEMPORAL_VISIBILITY_DB; with the second, hindsight_login and the owner of
+#   HINDSIGHT_DB. Those databases must exist (the migration job creates them). Without the two
+#   the script does exactly what it did before.
 #
 # The script holds no credential and prints none. SQL_PASSWORD reaches psql through the
 # environment only, the six passwords through psql's standard input, and nothing secret is ever
@@ -83,6 +88,12 @@ else
 fi
 KROKER_CONTROL_DB=${KROKER_CONTROL_DB:-kroker_control}
 matches KROKER_CONTROL_DB "$KROKER_CONTROL_DB" '[A-Za-z_][A-Za-z0-9_]{0,62}'
+TEMPORAL_DB=${TEMPORAL_DB:-temporal}
+matches TEMPORAL_DB "$TEMPORAL_DB" '[A-Za-z_][A-Za-z0-9_]{0,62}'
+TEMPORAL_VISIBILITY_DB=${TEMPORAL_VISIBILITY_DB:-temporal_visibility}
+matches TEMPORAL_VISIBILITY_DB "$TEMPORAL_VISIBILITY_DB" '[A-Za-z_][A-Za-z0-9_]{0,62}'
+HINDSIGHT_DB=${HINDSIGHT_DB:-hindsight}
+matches HINDSIGHT_DB "$HINDSIGHT_DB" '[A-Za-z_][A-Za-z0-9_]{0,62}'
 
 # the six roles and, after each, the suffix of its password variable, in the order of roles.sql
 PAIRS="kroker_control CONTROL kroker_agent AGENT kroker_gateway GATEWAY kroker_system SYSTEM kroker_secrets SECRETS kroker_harness HARNESS"
@@ -108,7 +119,7 @@ done
 
 # redact: standard input to standard output with every one of the seven secrets struck out
 redact() {
-  awk -v names="SQL_PASSWORD KROKER_LOGIN_PASSWORD_CONTROL KROKER_LOGIN_PASSWORD_AGENT KROKER_LOGIN_PASSWORD_GATEWAY KROKER_LOGIN_PASSWORD_SYSTEM KROKER_LOGIN_PASSWORD_SECRETS KROKER_LOGIN_PASSWORD_HARNESS" '
+  awk -v names="SQL_PASSWORD KROKER_LOGIN_PASSWORD_CONTROL KROKER_LOGIN_PASSWORD_AGENT KROKER_LOGIN_PASSWORD_GATEWAY KROKER_LOGIN_PASSWORD_SYSTEM KROKER_LOGIN_PASSWORD_SECRETS KROKER_LOGIN_PASSWORD_HARNESS KROKER_LOGIN_PASSWORD_TEMPORAL KROKER_LOGIN_PASSWORD_HINDSIGHT" '
     BEGIN { count = split(names, list, " ") }
     {
       line = $0
@@ -183,3 +194,90 @@ if [ "$lines" -ne 6 ] || [ "$good" -ne 6 ]; then
   exit 1
 fi
 printf 'logins: 6 logins are in place, each a member of exactly one role\n'
+
+# --- the two logins that are no role's member (027 T113), each only when its password is set ---
+
+# service_password SUFFIX: true with the value of KROKER_LOGIN_PASSWORD_<SUFFIX> when it is set,
+# checked like a role's password and left in login_password_value; false when it is not set, so nothing
+# is done for that login.
+service_password() {
+  eval "login_password_value=\${KROKER_LOGIN_PASSWORD_$1-}"
+  [ -n "$login_password_value" ] || return 1
+  one_line "KROKER_LOGIN_PASSWORD_$1" "$login_password_value"
+  case "$login_password_value" in
+    *\'* | *\\* | *\$*) die "KROKER_LOGIN_PASSWORD_$1 must not contain a single quote, a backslash or a dollar sign" ;;
+  esac
+  return 0
+}
+
+# create LOGIN: one DO block, which does nothing for a login that exists. The password is quoted
+# inside the block, as the role logins' are, and is never an argument.
+create() {
+  printf 'DO %s BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s) THEN CREATE ROLE %s LOGIN PASSWORD %s; END IF; END %s;' \
+    "$do" "'$1'" "$1" "'$login_password_value'" "$do"
+}
+
+# own DATABASE LOGIN: the database belongs to the login, when the database exists
+own() {
+  printf 'DO %s BEGIN IF EXISTS (SELECT 1 FROM pg_database WHERE datname = %s) THEN ALTER DATABASE %s OWNER TO %s; END IF; END %s;' \
+    "$do" "'$1'" "$1" "$2" "$do"
+}
+
+do='$do$'
+# what was asked for: each login only when its password is set, and each checked on its own
+WANT_TEMPORAL=0
+WANT_HINDSIGHT=0
+SERVICE_BODY=""
+if service_password TEMPORAL; then
+  WANT_TEMPORAL=1
+  SERVICE_BODY="$SERVICE_BODY
+$(create temporal_login)
+$(own "$TEMPORAL_DB" temporal_login)
+$(own "$TEMPORAL_VISIBILITY_DB" temporal_login)"
+fi
+if service_password HINDSIGHT; then
+  WANT_HINDSIGHT=1
+  SERVICE_BODY="$SERVICE_BODY
+$(create hindsight_login)
+$(own "$HINDSIGHT_DB" hindsight_login)"
+fi
+[ -n "$SERVICE_BODY" ] || exit 0
+
+# One transaction, behind the same guard as the role logins: no password reaches the server log.
+GUARD="DO \$do\$ BEGIN PERFORM set_config('log_statement', 'none', true); PERFORM set_config('log_min_duration_statement', '-1', true); EXCEPTION WHEN insufficient_privilege THEN NULL; END \$do\$;"
+printf '%s\n' "$GUARD" "$SERVICE_BODY" |
+  { printf 'BEGIN;\n'; cat; printf 'COMMIT;\n'; } |
+  PGPASSWORD="$SQL_PASSWORD" PGCLIENTENCODING=UTF8 "$PSQL" -X -q -At -v ON_ERROR_STOP=1 \
+    -h "$SQL_HOST" -p "$SQL_PORT" -U "$SQL_USER" -d "$KROKER_CONTROL_DB" >"$WORK_DIR/out" 2>&1 ||
+  fail "psql failed: the service logins are not in place"
+
+# then the verdict, one row per service login: <login>|<the databases it owns>. A login that
+# owns none cannot create a schema in it (Temporal) or the tables it needs (Hindsight). Only a
+# login that was asked for is required: each is optional on its own (027 T113, reviewer gate).
+SERVICE="$WORK_DIR/service.sql"
+printf '%s\n' \
+  "SELECT r.rolname || '|' || (SELECT count(*) FROM pg_database d WHERE d.datdba = r.oid)" \
+  "FROM pg_roles r WHERE r.rolname IN ('temporal_login', 'hindsight_login') ORDER BY 1;" >"$SERVICE"
+PGPASSWORD="$SQL_PASSWORD" PGCLIENTENCODING=UTF8 "$PSQL" -X -q -At -v ON_ERROR_STOP=1 \
+  -h "$SQL_HOST" -p "$SQL_PORT" -U "$SQL_USER" -d "$KROKER_CONTROL_DB" -f "$SERVICE" \
+  >"$WORK_DIR/out" 2>&1 || fail "psql failed: the service logins cannot be read back"
+MISSING=""
+if [ "$WANT_TEMPORAL" -eq 1 ] && ! grep -q '^temporal_login|[1-9][0-9]*$' "$WORK_DIR/out"; then
+  MISSING="$MISSING temporal_login"
+fi
+if [ "$WANT_HINDSIGHT" -eq 1 ] && ! grep -q '^hindsight_login|[1-9][0-9]*$' "$WORK_DIR/out"; then
+  MISSING="$MISSING hindsight_login"
+fi
+if [ -n "$MISSING" ]; then
+  printf 'logins.sh: a service login is missing or owns no database:%s\n' "$MISSING" >&2
+  cat "$WORK_DIR/out" >&2
+  exit 1
+fi
+printf 'logins: %s\n' "$(tr '\n' ' ' <"$WORK_DIR/out" | sed 's/ *$//')"
+if [ "$WANT_TEMPORAL" -eq 1 ] && [ "$WANT_HINDSIGHT" -eq 1 ]; then
+  printf 'logins: temporal_login and hindsight_login are in place, each the owner of its database(s)\n'
+elif [ "$WANT_TEMPORAL" -eq 1 ]; then
+  printf 'logins: temporal_login is in place, the owner of its database(s)\n'
+else
+  printf 'logins: hindsight_login is in place, the owner of its database(s)\n'
+fi

@@ -456,3 +456,57 @@ def test_boot_checks_still_run_in_every_mode(
 
     assert rec.built == [], "a failed boot check must not leave a Worker built"
     assert rec.janitors == []
+
+
+# ----------------------------- 6. the store checks follow the pool that uses them (027 T113)
+#
+# A harness-only worker registers the 28 harness activities and the janitor, and none of them
+# opens the board or a ledger (their import closure constructs no store). So under the prod
+# profile, where both stores are Postgres, it boots without KROKER_DATA_DSN_SYSTEM: the prod
+# stack's worker-harness carries none, and asking for it there killed that pool at boot (found
+# by the reviewer gate of T113). A worker with the core pool is still asked for it.
+
+PROD_STORES = {
+    "KROKER_PROFILE": "prod",
+    "SDLC_BOARD_BACKEND": "postgres",
+    "SDLC_LEDGER_BACKEND": "postgres",
+    "SDLC_ARTIFACT_BACKEND": "s3",
+    "SDLC_S3_ENDPOINT": "https://rustfs:9000",
+    "SDLC_S3_BUCKET": "artifacts",
+    "SDLC_S3_PAYLOAD_BUCKET": "payloads",
+    "SDLC_S3_ACCESS_KEY": "kroker_worker_harness",
+    "SDLC_S3_SECRET_KEY": "secret123",
+}
+
+
+def test_harness_only_boots_under_prod_stores_without_the_system_dsn(
+    rec: Recorder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for key, value in PROD_STORES.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("KROKER_DATA_DSN_SYSTEM", raising=False)
+    monkeypatch.setenv(ENV_POOL, "harness")
+    monkeypatch.setenv(ENV_QUEUE, Q)
+
+    built, janitors = _run_to_steady_state(rec, 1)
+
+    assert len(rec.connects) == 1, "the harness pool did not reach Client.connect"
+    assert len(built) == 1 and built[0]["task_queue"] == Q
+    assert janitors == 1
+
+
+@pytest.mark.parametrize(("pool", "queue"), [("all", None), ("all", Q), ("core", Q)])
+def test_a_core_pool_still_refuses_prod_stores_without_the_system_dsn(
+    rec: Recorder, monkeypatch: pytest.MonkeyPatch, pool: str, queue: str | None
+) -> None:
+    for key, value in PROD_STORES.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("KROKER_DATA_DSN_SYSTEM", raising=False)
+    monkeypatch.setenv(ENV_POOL, pool)
+    if queue is not None:
+        monkeypatch.setenv(ENV_QUEUE, queue)
+
+    with pytest.raises(SystemExit) as excinfo:
+        _run_to_steady_state(rec, 1)
+    assert "KROKER_DATA_DSN_SYSTEM" in str(excinfo.value.code)
+    assert rec.connects == [] and rec.built == []
