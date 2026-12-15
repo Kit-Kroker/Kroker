@@ -72,6 +72,7 @@ from .board.activities import (
     set_task_authoritative,
     sync_plan_tasks,
 )
+from .board.store import check_board_config
 from .calibration.activities import calibration_verdict, record_calibration_samples
 from .crew.activities import (
     checkpoint_round,
@@ -416,7 +417,7 @@ def _build_workers(
 
 
 async def main() -> None:
-    # 024 T009 / 027 T112 / 027 T115: pool, light-queue, and observability env
+    # 024 T009 / 027 T112 / 027 T115 / 027 T106: pool, light-queue, observability and board env
     # validation run first, before anything connects or opens a socket (worker-boot G-2).
     try:
         plan = boot_plan_from_env()
@@ -424,6 +425,9 @@ async def main() -> None:
         log_format = resolve_log_format()
         log_level = resolve_log_level()
         metrics_bind = resolve_metrics_bind()
+        # 027 T106: the board's backend, and for postgres the DSN of its role. The pools are
+        # built closed here, so the first board activity is the first connection (G-2 holds).
+        check_board_config()
     except ValueError as exc:
         raise SystemExit(str(exc)) from None
 

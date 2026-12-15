@@ -1,10 +1,14 @@
 # src/sdlc/board/store.py
 """BoardStore: the single enforcement point for board state.
 
-All board-state SQL lives here — artifacts, tasks, events. Both writers reach
-the board through this class — the workflow via board/activities.py
-(in-process), agents via board/api.py — so there is exactly one place that can
-move a status.
+Both writers reach the board through this class — the workflow via
+board/activities.py (in-process), agents via board/api.py — so there is exactly
+one place that can move a status. Since 027 T106 the class is a facade over two
+backends, chosen by SDLC_BOARD_BACKEND at construction: ``dev`` is SQLite, this
+file's SqliteBoard, whose SQL lives here (artifacts, tasks, events);
+``postgres`` is the data store, sdlc/board/postgres.py, with the same methods
+and the same behaviour. A caller chooses nothing: every caller builds
+``BoardStore()`` with no argument.
 
 Blobs go to the claim-check store (immutable, sha256-addressed); this class
 owns only the mutable graph. Ordering inside a publish is: write the blob,
@@ -21,7 +25,9 @@ from __future__ import annotations
 import hashlib
 import os
 import sqlite3
+from collections.abc import Mapping
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from ..artifacts.store import LocalFileStore
 from ..core.models import (
@@ -41,6 +47,9 @@ from .models import (
 )
 from .schema import apply_schema, connect, db_path
 from .transitions import check_task_transition
+
+if TYPE_CHECKING:
+    from .postgres import PostgresBoard
 
 
 class BoardError(Exception):
@@ -66,7 +75,9 @@ def _now() -> str:
 EVIDENCE_KINDS = frozenset({"qa", "review", "deep_review"})
 
 
-class BoardStore:
+class SqliteBoard:
+    """The ``dev`` backend: the mutable graph in one SQLite file (schema.py)."""
+
     def __init__(
         self, db: str | os.PathLike | None = None, blobs: LocalFileStore | None = None
     ) -> None:
@@ -513,3 +524,188 @@ class _Tx:
         else:
             self._conn.execute("ROLLBACK")
         return False
+
+
+# ---- the switch (027 T106) -------------------------------------------------------
+
+
+BACKEND_ENV = "SDLC_BOARD_BACKEND"
+DEV = "dev"
+POSTGRES = "postgres"
+
+
+class BoardConfigError(ValueError):
+    """The environment names no backend this program knows, or mixes the two."""
+
+
+def board_backend(environ: Mapping[str, str] | None = None) -> str:
+    """``dev`` (SQLite) unless SDLC_BOARD_BACKEND says ``postgres``; anything else is refused."""
+    source = os.environ if environ is None else environ
+    value = source.get(BACKEND_ENV, "").strip()
+    if not value or value == DEV:
+        return DEV
+    if value == POSTGRES:
+        return POSTGRES
+    raise BoardConfigError(
+        f"{BACKEND_ENV}={value!r} is not a backend this program knows: {DEV} or {POSTGRES}"
+    )
+
+
+def check_board_config(environ: Mapping[str, str] | None = None) -> None:
+    """What a worker calls at boot: the backend's name and, for postgres, the DSN of the board's
+    role. The pools are built closed or a ValueError names the variable; nothing connects."""
+    if board_backend(environ) == POSTGRES:
+        from .postgres import check_config
+
+        check_config(environ)
+
+
+class BoardStore:
+    """The board, on the backend the environment names.
+
+    ``SDLC_BOARD_BACKEND`` unset or ``dev`` is SQLite (SqliteBoard, this file); ``postgres`` is
+    the data store (sdlc.board.postgres.PostgresBoard). The two raise the same four exceptions
+    and return the same models.
+    """
+
+    def __init__(
+        self, db: str | os.PathLike | None = None, blobs: LocalFileStore | None = None
+    ) -> None:
+        self._backend: SqliteBoard | PostgresBoard
+        if board_backend() == DEV:
+            self._backend = SqliteBoard(db, blobs)
+            return
+        if db is not None:
+            raise BoardConfigError("db= names a SQLite file: the postgres backend reads its DSN")
+        from .postgres import PostgresBoard
+
+        self._backend = PostgresBoard(blobs)
+
+    @property
+    def backend(self) -> str:
+        return DEV if isinstance(self._backend, SqliteBoard) else POSTGRES
+
+    @property
+    def _conn(self) -> sqlite3.Connection:
+        """The SQLite connection of the dev backend (the capability store shares its file)."""
+        if not isinstance(self._backend, SqliteBoard):
+            raise BoardConfigError("the postgres backend holds no SQLite connection")
+        return self._backend._conn
+
+    def close(self) -> None:
+        self._backend.close()
+
+    def ensure_project(self, key: str, repo: str = "") -> None:
+        self._backend.ensure_project(key, repo)
+
+    def list_projects(self) -> list[tuple[str, str]]:
+        return self._backend.list_projects()
+
+    def get_project(self, project: str) -> tuple[str, str]:
+        return self._backend.get_project(project)
+
+    def list_artifacts(self, project: str) -> list[BoardArtifact]:
+        return self._backend.list_artifacts(project)
+
+    def publish_artifact_version(
+        self,
+        project: str,
+        key: str,
+        run_id: str,
+        content: bytes,
+        *,
+        status: ArtifactStatus = ArtifactStatus.CURRENT,
+        actor: str,
+    ) -> tuple[ArtifactRef, int]:
+        return self._backend.publish_artifact_version(
+            project, key, run_id, content, status=status, actor=actor
+        )
+
+    def get_artifact(self, project: str, key: str) -> BoardArtifact:
+        return self._backend.get_artifact(project, key)
+
+    def list_versions(self, project: str, key: str) -> list[ArtifactVersion]:
+        return self._backend.list_versions(project, key)
+
+    def get_version(self, project: str, version_id: int) -> ArtifactVersion:
+        return self._backend.get_version(project, version_id)
+
+    def list_events(
+        self, project: str, since: int = 0, subject: str | None = None
+    ) -> list[BoardEvent]:
+        return self._backend.list_events(project, since, subject)
+
+    def sync_plan_tasks(
+        self, project: str, plan_version: int, run_id: str, tasks: list[DevTask], *, actor: str
+    ) -> int:
+        return self._backend.sync_plan_tasks(project, plan_version, run_id, tasks, actor=actor)
+
+    def get_task(self, project: str, plan_version: int, task_id: str) -> BoardTask:
+        return self._backend.get_task(project, plan_version, task_id)
+
+    def list_tasks(
+        self,
+        project: str,
+        plan_version: int,
+        *,
+        status: TaskStatus | None = None,
+        run_id: str | None = None,
+    ) -> list[BoardTask]:
+        return self._backend.list_tasks(project, plan_version, status=status, run_id=run_id)
+
+    def set_task_authoritative(
+        self,
+        project: str,
+        plan_version: int,
+        task_id: str,
+        status: TaskStatus,
+        *,
+        actor: str,
+        fix_attempts: int | None = None,
+        error: str | None = None,
+        branch: str | None = None,
+    ) -> BoardTask:
+        return self._backend.set_task_authoritative(
+            project,
+            plan_version,
+            task_id,
+            status,
+            actor=actor,
+            fix_attempts=fix_attempts,
+            error=error,
+            branch=branch,
+        )
+
+    def set_task_observational(
+        self,
+        project: str,
+        plan_version: int,
+        task_id: str,
+        status: TaskStatus,
+        *,
+        actor: str,
+        expect_row_version: int,
+        detail: str = "",
+    ) -> BoardTask:
+        return self._backend.set_task_observational(
+            project,
+            plan_version,
+            task_id,
+            status,
+            actor=actor,
+            expect_row_version=expect_row_version,
+            detail=detail,
+        )
+
+    def attach_task_evidence(
+        self, project: str, plan_version: int, task_id: str, run_id: str, kind: str, content: bytes
+    ) -> ArtifactRef:
+        return self._backend.attach_task_evidence(
+            project, plan_version, task_id, run_id, kind, content
+        )
+
+    def list_evidence(self, project: str, plan_version: int, task_id: str) -> list[TaskEvidence]:
+        return self._backend.list_evidence(project, plan_version, task_id)
+
+    def stats(self, project: str) -> BoardStats:
+        return self._backend.stats(project)
