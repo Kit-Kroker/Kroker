@@ -231,12 +231,9 @@ def test_correction_reason_is_recorded_in_the_event(store):
             target_bc_id="BC-002",
         ),
     )
-    detail = store._conn.execute(
-        "SELECT detail FROM capability_event WHERE bc_id = ? "
-        "AND operation = ? ORDER BY id DESC LIMIT 1",
-        ("BC-001", "merge"),
-    ).fetchone()[0]
-    assert "THE HUMAN JUSTIFICATION" in detail
+    # Read through the store's own surface (027 T107): the events of the identity,
+    # oldest first, each one's detail -- the last is the merge this correction wrote.
+    assert "THE HUMAN JUSTIFICATION" in store.events("p", "BC-001")[-1]
 
 
 # --- review #5: a self-merge is a no-op that lies about success ----------

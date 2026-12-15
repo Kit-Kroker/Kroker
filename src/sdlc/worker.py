@@ -74,6 +74,7 @@ from .board.activities import (
 )
 from .board.store import check_board_config
 from .calibration.activities import calibration_verdict, record_calibration_samples
+from .capability.store import check_ledger_config
 from .crew.activities import (
     checkpoint_round,
     load_crew,
@@ -428,6 +429,8 @@ async def main() -> None:
         # 027 T106: the board's backend, and for postgres the DSN of its role. The pools are
         # built closed here, so the first board activity is the first connection (G-2 holds).
         check_board_config()
+        # 027 T107: the three ledgers' backend, and for postgres the DSN of the same role.
+        check_ledger_config()
     except ValueError as exc:
         raise SystemExit(str(exc)) from None
 
