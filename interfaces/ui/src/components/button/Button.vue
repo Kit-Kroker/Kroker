@@ -1,6 +1,6 @@
 <script setup lang="ts">
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
-export type ButtonSize = 'md' | 'sm'
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'pill' | 'send'
+export type ButtonSize = 'sm' | 'md' | 'lg'
 
 const props = withDefaults(
   defineProps<{
@@ -40,21 +40,26 @@ function onClick(ev: MouseEvent) {
   justify-content: center;
   gap: var(--space-2);
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
   font-family: var(--font-sans);
   font-weight: 500;
   line-height: 1.3;
   white-space: nowrap;
   cursor: pointer;
 }
+.cmp-button-sm {
+  padding: 4px 10px;
+  border-radius: var(--radius-6);
+  font-size: var(--text-xs);
+}
 .cmp-button-md {
-  padding: 7px 14px;
+  padding: 6px 13px;
+  border-radius: var(--radius-7);
   font-size: var(--text-md);
 }
-.cmp-button-sm {
-  padding: 3px 10px;
-  font-size: var(--text-sm);
-  border-radius: var(--radius-sm);
+.cmp-button-lg {
+  padding: 9px 16px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-13-5);
 }
 .cmp-button-primary {
   background: var(--ink-primary);
@@ -66,7 +71,7 @@ function onClick(ev: MouseEvent) {
   border-color: var(--ink-secondary);
 }
 .cmp-button-secondary {
-  background: var(--ground-raised);
+  background: transparent;
   border-color: var(--line-strong);
   color: var(--ink-primary);
 }
@@ -89,9 +94,39 @@ function onClick(ev: MouseEvent) {
 .cmp-button-danger:hover:not(:disabled) {
   background: var(--status-failed-tint);
 }
+/* pill and send have one shape each, whatever the size. */
+.cmp-button.cmp-button-pill {
+  padding: 5px 11px;
+  border-color: var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--ground-shell);
+  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+}
+.cmp-button.cmp-button-pill:hover:not(:disabled) {
+  border-color: var(--ink-muted);
+}
+.cmp-button.cmp-button-send {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-round);
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1;
+}
 .cmp-button:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
+  opacity: 0.45;
+}
+.cmp-button.cmp-button-send:disabled {
+  background: var(--line-strong);
+  color: var(--ink-muted);
+  opacity: 1;
 }
 .cmp-button.is-busy {
   cursor: progress;

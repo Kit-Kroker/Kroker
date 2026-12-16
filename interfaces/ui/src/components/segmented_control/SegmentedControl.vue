@@ -37,16 +37,16 @@ function pick(value: string) {
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-9);
   background: var(--ground-raised);
 }
 .segment {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 12px;
+  padding: 6px 12px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-6);
   background: transparent;
   color: var(--ink-secondary);
   font-family: var(--font-sans);

@@ -28,3 +28,18 @@ test('error state is announced and replaces the hint', async ({ page }) => {
   await expect(page.locator(`${at('error')} [role="alert"]`)).toHaveCount(1)
   await expect(page.locator(`${at('error')} [data-testid="field-hint"]`)).toHaveCount(0)
 })
+
+test('the label reads in secondary ink', async ({ page }) => {
+  // clause: FIELD-5
+  await page.goto('/')
+  const label = await page.locator(`${at('with-hint')} .label`).evaluate((el) => {
+    const s = getComputedStyle(el)
+    const probe = document.createElement('div')
+    probe.style.color = 'var(--ink-secondary)'
+    el.appendChild(probe)
+    const wanted = getComputedStyle(probe).color
+    probe.remove()
+    return { colour: s.color, wanted }
+  })
+  expect(label.colour, 'label colour must resolve --ink-secondary').toBe(label.wanted)
+})

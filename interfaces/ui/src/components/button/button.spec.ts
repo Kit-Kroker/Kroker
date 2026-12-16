@@ -40,4 +40,18 @@ describe('Button', () => {
     expect(mount(Button).attributes('type')).toBe('button')
     expect(mount(Button, { props: { type: 'submit' } }).attributes('type')).toBe('submit')
   })
+
+  it('pill, send and lg carry their classes; send names itself and renders its slot', () => {
+    // clause: BUTTON-1
+    // clause: BUTTON-4
+    expect(mount(Button, { props: { variant: 'pill' } }).classes()).toContain('cmp-button-pill')
+    expect(mount(Button, { props: { size: 'lg' } }).classes()).toContain('cmp-button-lg')
+    const send = mount(Button, {
+      props: { variant: 'send', 'aria-label': 'Send message' },
+      slots: { default: '↑' },
+    })
+    expect(send.classes()).toContain('cmp-button-send')
+    expect(send.attributes('aria-label')).toBe('Send message')
+    expect(send.text()).toBe('↑')
+  })
 })

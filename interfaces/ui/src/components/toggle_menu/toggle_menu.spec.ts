@@ -27,6 +27,16 @@ describe('ToggleMenu', () => {
     expect(items[1].text()).toContain('show the dot grid behind the canvas')
   })
 
+  it('items carry menuitemcheckbox semantics with their checked state', () => {
+    // clause: TOGGLE_MENU-4
+    const w = mountMenu()
+    const items = rows(w)
+    expect(items[0].attributes('role')).toBe('menuitemcheckbox')
+    expect(items[0].attributes('aria-checked')).toBe('true')
+    expect(items[1].attributes('role')).toBe('menuitemcheckbox')
+    expect(items[1].attributes('aria-checked')).toBe('false')
+  })
+
   it('shows a check only on items that are on', () => {
     // clause: TOGGLE_MENU-2
     const w = mountMenu()

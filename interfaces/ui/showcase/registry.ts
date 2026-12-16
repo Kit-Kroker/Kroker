@@ -12,6 +12,7 @@ import surface from '../src/components/surface/surface.profiles'
 import tag from '../src/components/tag/tag.profiles'
 import filterChip from '../src/components/filter_chip/filter_chip.profiles'
 import field from '../src/components/field/field.profiles'
+import toggleSwitch from '../src/components/toggle_switch/toggle_switch.profiles'
 import decisionCard from '../src/components/decision_card/decision_card.profiles'
 import checkRow from '../src/components/check_row/check_row.profiles'
 import appHeader from '../src/components/app_header/app_header.profiles'
@@ -44,6 +45,7 @@ export const REGISTRY: ProfileSet[] = [
   tag,
   filterChip,
   field,
+  toggleSwitch,
   decisionCard,
   statusPip,
   statusTag,

@@ -11,12 +11,12 @@ withDefaults(defineProps<{ tone?: TagTone; mono?: boolean }>(), { tone: 'neutral
 .cmp-tag {
   display: inline-flex;
   align-items: center;
-  padding: 1px 7px;
+  padding: 1px 6px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  font-weight: 500;
+  font-size: var(--text-10-5);
+  font-weight: 400;
   line-height: 1.5;
   white-space: nowrap;
   color: var(--ink-secondary);
@@ -28,8 +28,5 @@ withDefaults(defineProps<{ tone?: TagTone; mono?: boolean }>(), { tone: 'neutral
 }
 .cmp-tag.is-mono {
   font-family: var(--font-mono);
-  font-size: 10px;
-  padding: 1px 5px;
-  border-color: var(--line);
 }
 </style>

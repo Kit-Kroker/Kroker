@@ -37,6 +37,30 @@ export default defineProfiles({
       slots: { default: 'Use suggestion' },
     },
     {
+      name: 'large',
+      summary: 'The large size for hero actions.',
+      props: { variant: 'primary', size: 'lg' },
+      slots: { default: 'Start the run' },
+    },
+    {
+      name: 'pill',
+      summary: 'Starter chip: line-strong pill on the shell ground.',
+      props: { variant: 'pill' },
+      slots: { default: 'Add a criterion' },
+    },
+    {
+      name: 'send',
+      summary: 'Round composer send icon button with an accessible name.',
+      props: { variant: 'send', 'aria-label': 'Send message' },
+      slots: { default: '↑' },
+    },
+    {
+      name: 'send-disabled',
+      summary: 'Empty composer: the send face in muted ink at full opacity.',
+      props: { variant: 'send', disabled: true, 'aria-label': 'Send message' },
+      slots: { default: '↑' },
+    },
+    {
       name: 'disabled',
       summary: 'Locked: native disabled, dimmed.',
       props: { variant: 'primary', disabled: true },

@@ -88,9 +88,8 @@ function onInput(e: Event) {
 }
 .label {
   font-family: var(--font-sans);
-  font-size: var(--text-md);
-  font-weight: 500;
-  color: var(--ink-primary);
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
 }
 .req {
   color: var(--ink-muted);
@@ -101,7 +100,7 @@ function onInput(e: Event) {
 .control {
   width: 100%;
   box-sizing: border-box;
-  padding: 10px 12px;
+  padding: 9px 11px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
   background: var(--ground-canvas);
@@ -110,6 +109,10 @@ function onInput(e: Event) {
   font-size: var(--text-md);
   line-height: 1.5;
   resize: vertical;
+}
+input.control {
+  padding: 7px 10px;
+  border-radius: var(--radius-7);
 }
 .control::placeholder {
   color: var(--ink-muted);

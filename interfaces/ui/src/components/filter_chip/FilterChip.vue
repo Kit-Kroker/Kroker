@@ -33,8 +33,8 @@ function press() {
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-14);
   background: transparent;
   color: var(--ink-secondary);
   font-family: var(--font-sans);
@@ -45,13 +45,13 @@ function press() {
   color: var(--ink-primary);
 }
 .cmp-filter-chip.is-selected {
-  background: var(--ground-raised);
-  border-color: var(--line-strong);
-  color: var(--ink-primary);
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: var(--ink-inverse);
 }
 .cmp-filter-chip:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
+  opacity: 0.45;
 }
 .cmp-filter-chip:focus-visible {
   outline: 2px solid var(--ink-secondary);
@@ -60,6 +60,6 @@ function press() {
 .count {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  color: var(--ink-muted);
+  opacity: 0.7;
 }
 </style>

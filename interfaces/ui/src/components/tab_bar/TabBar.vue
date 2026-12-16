@@ -28,7 +28,7 @@ function pick(t: TabItem) {
       :data-testid="`tab-${t.id}`"
       @click="pick(t)"
     >
-      {{ t.label }}<span v-if="t.count" class="badge" data-testid="tab-count">{{ t.count }}</span>
+      {{ t.label }}<span v-if="t.count" class="count" data-testid="tab-count">{{ t.count }}</span>
     </button>
   </nav>
 </template>
@@ -37,23 +37,22 @@ function pick(t: TabItem) {
 .cmp-tab-bar {
   display: flex;
   align-items: flex-end;
-  gap: var(--space-1);
-  padding: 0 20px;
-  background: var(--ground-shell);
+  gap: 22px;
+  background: transparent;
   border-bottom: 1px solid var(--line);
 }
 .tab {
   display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 10px 12px 9px;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 0 10px;
   border: none;
   border-bottom: 2px solid transparent;
   background: none;
   color: var(--ink-secondary);
   font-family: var(--font-sans);
-  font-size: var(--text-md);
-  font-weight: 500;
+  font-size: var(--text-14);
+  font-weight: 400;
   cursor: pointer;
 }
 .tab:hover:not(:disabled) {
@@ -62,6 +61,7 @@ function pick(t: TabItem) {
 .tab-active {
   color: var(--ink-primary);
   border-bottom-color: var(--ink-primary);
+  font-weight: 600;
   cursor: default;
 }
 .tab:disabled {
@@ -72,16 +72,10 @@ function pick(t: TabItem) {
   outline: 2px solid var(--ink-secondary);
   outline-offset: -2px;
 }
-.badge {
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: var(--status-waiting);
-  color: var(--ink-inverse);
+.count {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  font-weight: 600;
-  line-height: 18px;
-  text-align: center;
+  font-weight: 400;
+  color: var(--ink-muted);
 }
 </style>
