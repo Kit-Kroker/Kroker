@@ -26,29 +26,32 @@ function stepOf(cell: HeatCell): number {
   <div class="cmp-heatmap" data-testid="heatmap">
     <div class="grid" :style="{ '--cols': columns.length }">
       <span class="corner" />
-      <span
-        v-for="c in columns"
-        :key="c"
-        class="col"
-        data-testid="heat-column"
-      >{{ c }}</span>
+      <span v-for="c in columns" :key="c" class="col" data-testid="heat-column">{{ c }}</span>
       <div v-for="row in rows" :key="row.name" class="row" data-testid="heat-row">
         <span class="row-name">{{ row.name }}</span>
         <span
           v-for="(cell, i) in row.cells"
           :key="i"
           class="cell"
-          :class="[`heat-scale-${cell.state === 'blank' ? 0 : stepOf(cell)}`, { 'low-n': cell.state === 'low_n' }]"
+          :class="[
+            `heat-scale-${cell.state === 'blank' ? 0 : stepOf(cell)}`,
+            { 'low-n': cell.state === 'low_n' },
+          ]"
           data-testid="heat-cell"
-          :title="cell.state === 'blank' ? '' : `${cell.state === 'low_n' ? 'low n · ' : ''}n=${cell.n}`"
-        >{{ cell.state === 'value' && cell.value !== null ? cell.value.toFixed(2) : '' }}</span>
+          :title="
+            cell.state === 'blank' ? '' : `${cell.state === 'low_n' ? 'low n · ' : ''}n=${cell.n}`
+          "
+          >{{ cell.state === 'value' && cell.value !== null ? cell.value.toFixed(2) : '' }}</span
+        >
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.cmp-heatmap { overflow-x: auto; }
+.cmp-heatmap {
+  overflow-x: auto;
+}
 .grid {
   display: grid;
   grid-template-columns: minmax(220px, 1fr) repeat(var(--cols), minmax(52px, 1fr));
@@ -56,10 +59,14 @@ function stepOf(cell: HeatCell): number {
   font-size: 11.5px;
 }
 .col {
-  font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-muted);
-  padding: 3px 6px; letter-spacing: 0.04em;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  padding: 3px 6px;
+  letter-spacing: 0.04em;
 }
-.corner { }
+.corner {
+}
 .row {
   display: grid;
   grid-column: 1 / -1;
@@ -67,20 +74,42 @@ function stepOf(cell: HeatCell): number {
   gap: 2px;
 }
 .row-name {
-  font-family: var(--font-mono); font-size: 11px; color: var(--ink-secondary);
-  padding: 4px 8px 4px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-secondary);
+  padding: 4px 8px 4px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cell {
-  font-family: var(--font-mono); font-size: 11px;
-  padding: 4px 6px; border-radius: 4px; text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  text-align: center;
   color: var(--ink-secondary);
   border: 1px solid var(--line);
 }
 /* The token scale: five steps over the heat token, muted for low n. */
-.cell.heat-scale-1 { background: color-mix(in srgb, var(--status-waiting) 12%, transparent); }
-.cell.heat-scale-2 { background: color-mix(in srgb, var(--status-waiting) 26%, transparent); }
-.cell.heat-scale-3 { background: color-mix(in srgb, var(--status-waiting) 42%, transparent); }
-.cell.heat-scale-4 { background: color-mix(in srgb, var(--status-waiting) 60%, transparent); }
-.cell.heat-scale-5 { background: color-mix(in srgb, var(--status-waiting) 80%, transparent); color: var(--ink-primary); }
-.cell.heat-scale-0 { background: transparent; border-style: dashed; }
+.cell.heat-scale-1 {
+  background: color-mix(in srgb, var(--status-waiting) 12%, transparent);
+}
+.cell.heat-scale-2 {
+  background: color-mix(in srgb, var(--status-waiting) 26%, transparent);
+}
+.cell.heat-scale-3 {
+  background: color-mix(in srgb, var(--status-waiting) 42%, transparent);
+}
+.cell.heat-scale-4 {
+  background: color-mix(in srgb, var(--status-waiting) 60%, transparent);
+}
+.cell.heat-scale-5 {
+  background: color-mix(in srgb, var(--status-waiting) 80%, transparent);
+  color: var(--ink-primary);
+}
+.cell.heat-scale-0 {
+  background: transparent;
+  border-style: dashed;
+}
 </style>

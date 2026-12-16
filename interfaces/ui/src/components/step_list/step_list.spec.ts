@@ -14,7 +14,8 @@ const STEPS: Array<{ name: string; ref: string; status: CanvasStatus; meta: stri
 ]
 
 describe('StepList', () => {
-  it('renders one read-only row per step with name, ref and a status pip', () => {  // clause: STEP_LIST-1
+  it('renders one read-only row per step with name, ref and a status pip', () => {
+    // clause: STEP_LIST-1
     const w = mount(StepList, { props: { steps: STEPS } })
     const rows = w.findAll('[data-testid="step-row"]')
     expect(rows).toHaveLength(3)
@@ -30,7 +31,8 @@ describe('StepList', () => {
     )
   })
 
-  it('carries no interactive control, and an empty list renders nothing', () => {  // clause: STEP_LIST-2
+  it('carries no interactive control, and an empty list renders nothing', () => {
+    // clause: STEP_LIST-2
     const w = mount(StepList, { props: { steps: STEPS } })
     expect(w.findAll('button')).toHaveLength(0)
     expect(w.find('a').exists()).toBe(false)
@@ -41,7 +43,8 @@ describe('StepList', () => {
 })
 
 describe('StepList (chaos, 018 T023 RED)', () => {
-  it('a step with empty meta renders its row with name and ref and no undefined or null text', () => {  // clause: STEP_LIST-1
+  it('a step with empty meta renders its row with name and ref and no undefined or null text', () => {
+    // clause: STEP_LIST-1
     const w = mount(StepList, {
       props: { steps: [{ name: 'verify', ref: 'v9', status: 'done' as CanvasStatus, meta: '' }] },
     })
@@ -53,7 +56,8 @@ describe('StepList (chaos, 018 T023 RED)', () => {
     expect(rows[0].text()).not.toContain('null')
   })
 
-  it('renders one row per every CanvasStatus value, each pip carrying its status string', () => {  // clause: STEP_LIST-1
+  it('renders one row per every CanvasStatus value, each pip carrying its status string', () => {
+    // clause: STEP_LIST-1
     const statuses = [
       'idle',
       'running',
@@ -81,7 +85,8 @@ describe('StepList (chaos, 018 T023 RED)', () => {
     })
   })
 
-  it('renders no input, select or textarea anywhere', () => {  // clause: STEP_LIST-2
+  it('renders no input, select or textarea anywhere', () => {
+    // clause: STEP_LIST-2
     const w = mount(StepList, { props: { steps: STEPS } })
     expect(w.findAll('input')).toHaveLength(0)
     expect(w.findAll('select')).toHaveLength(0)

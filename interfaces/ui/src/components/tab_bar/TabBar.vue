@@ -34,11 +34,54 @@ function pick(t: TabItem) {
 </template>
 
 <style scoped>
-.cmp-tab-bar { display: flex; align-items: flex-end; gap: var(--space-1); padding: 0 20px; background: var(--ground-shell); border-bottom: 1px solid var(--line); }
-.tab { display: inline-flex; align-items: center; gap: var(--space-2); padding: 10px 12px 9px; border: none; border-bottom: 2px solid transparent; background: none; color: var(--ink-secondary); font-family: var(--font-sans); font-size: var(--text-md); font-weight: 500; cursor: pointer; }
-.tab:hover:not(:disabled) { color: var(--ink-primary); }
-.tab-active { color: var(--ink-primary); border-bottom-color: var(--ink-primary); cursor: default; }
-.tab:disabled { color: var(--ink-muted); cursor: not-allowed; }
-.tab:focus-visible { outline: 2px solid var(--ink-secondary); outline-offset: -2px; }
-.badge { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--status-waiting); color: var(--ink-inverse); font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 600; line-height: 18px; text-align: center; }
+.cmp-tab-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+  padding: 0 20px;
+  background: var(--ground-shell);
+  border-bottom: 1px solid var(--line);
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 10px 12px 9px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  font-weight: 500;
+  cursor: pointer;
+}
+.tab:hover:not(:disabled) {
+  color: var(--ink-primary);
+}
+.tab-active {
+  color: var(--ink-primary);
+  border-bottom-color: var(--ink-primary);
+  cursor: default;
+}
+.tab:disabled {
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+.tab:focus-visible {
+  outline: 2px solid var(--ink-secondary);
+  outline-offset: -2px;
+}
+.badge {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--status-waiting);
+  color: var(--ink-inverse);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
 </style>

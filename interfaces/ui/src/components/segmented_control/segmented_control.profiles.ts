@@ -9,7 +9,14 @@ export default defineProfiles({
     {
       name: 'mode',
       summary: 'Two-way mode switch, as in the pipeline header.',
-      props: { label: 'Mode', modelValue: 'observe', options: [{ value: 'observe', label: 'Observe' }, { value: 'design', label: 'Design' }] },
+      props: {
+        label: 'Mode',
+        modelValue: 'observe',
+        options: [
+          { value: 'observe', label: 'Observe' },
+          { value: 'design', label: 'Design' },
+        ],
+      },
     },
     {
       name: 'with-counts',
@@ -17,7 +24,11 @@ export default defineProfiles({
       props: {
         label: 'Board view',
         modelValue: 'tasks',
-        options: [{ value: 'tasks', label: 'Tasks', count: 11 }, { value: 'artifacts', label: 'Artifacts', count: 3 }, { value: 'events', label: 'Events', count: 0 }],
+        options: [
+          { value: 'tasks', label: 'Tasks', count: 11 },
+          { value: 'artifacts', label: 'Artifacts', count: 3 },
+          { value: 'events', label: 'Events', count: 0 },
+        ],
       },
     },
   ],

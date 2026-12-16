@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 
-test('renders every command with label and hint, and filters by label', async ({ page }) => {  // clause: COMMAND_PALETTE-2
+test('renders every command with label and hint, and filters by label', async ({ page }) => {
+  // clause: COMMAND_PALETTE-2
   await page.goto('/')
   const at = '#showcase-command_palette-open'
   const cmds = page.locator(`${at} [data-testid="palette-command"]`)
@@ -12,7 +13,10 @@ test('renders every command with label and hint, and filters by label', async ({
   await expect(cmds.first()).toContainText('Open Inbox')
 })
 
-test('keyboard drives the palette: arrows move the highlight and clamp at the ends', async ({ page }) => {  // clause: COMMAND_PALETTE-4
+test('keyboard drives the palette: arrows move the highlight and clamp at the ends', async ({
+  page,
+}) => {
+  // clause: COMMAND_PALETTE-4
   await page.goto('/')
   const at = '#showcase-command_palette-open'
   const cmds = page.locator(`${at} [data-testid="palette-command"]`)
@@ -26,7 +30,8 @@ test('keyboard drives the palette: arrows move the highlight and clamp at the en
   await expect(cmds.nth(2)).toHaveAttribute('aria-selected', 'true')
 })
 
-test('the closed palette renders nothing at all', async ({ page }) => {  // clause: COMMAND_PALETTE-1
+test('the closed palette renders nothing at all', async ({ page }) => {
+  // clause: COMMAND_PALETTE-1
   await page.goto('/')
   const at = '#showcase-command_palette-closed'
   await expect(page.locator(`${at} [data-testid="palette-backdrop"]`)).toHaveCount(0)

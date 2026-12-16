@@ -17,7 +17,13 @@ export default defineProfiles({
             status: 'in_progress',
             count: 2,
             cards: [
-              { id: 'task:T07#1', title: 'Fix the retry loop', tag: 'T07', tagKind: 'in_progress', meta: 'fix attempts: 3' },
+              {
+                id: 'task:T07#1',
+                title: 'Fix the retry loop',
+                tag: 'T07',
+                tagKind: 'in_progress',
+                meta: 'fix attempts: 3',
+              },
               { id: 'task:T09#1', tag: 'T09', tagKind: 'in_progress', meta: 'fix attempts: 1' },
             ],
           },
@@ -26,7 +32,9 @@ export default defineProfiles({
             title: 'Blocked',
             status: 'blocked',
             count: 1,
-            cards: [{ id: 'task:T12#1', title: 'Rate limit', tag: 'T12', tagKind: 'blocked', meta: 'r2' }],
+            cards: [
+              { id: 'task:T12#1', title: 'Rate limit', tag: 'T12', tagKind: 'blocked', meta: 'r2' },
+            ],
           },
           { id: 'done', title: 'Done', status: 'done', count: 0, cards: [] },
         ],
@@ -43,7 +51,15 @@ export default defineProfiles({
             title: 'Quarantined',
             status: 'quarantined',
             count: 1,
-            cards: [{ id: 'task:T15#1', title: 'Tests fail on retry', tag: 'T15', tagKind: 'quarantined', meta: 'r1' }],
+            cards: [
+              {
+                id: 'task:T15#1',
+                title: 'Tests fail on retry',
+                tag: 'T15',
+                tagKind: 'quarantined',
+                meta: 'r1',
+              },
+            ],
           },
           {
             id: 'failed',

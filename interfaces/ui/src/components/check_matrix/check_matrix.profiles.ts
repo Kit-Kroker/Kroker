@@ -96,7 +96,12 @@ export default defineProfiles({
       props: {
         columns: [{ key: 'layers', name: 'Layers', ref: 'harness declarations' }],
         rows: [
-          { harness: 'opencode', sub: 'opencode run', planned: false, cells: [{ state: 'yes', text: 'native' }] },
+          {
+            harness: 'opencode',
+            sub: 'opencode run',
+            planned: false,
+            cells: [{ state: 'yes', text: 'native' }],
+          },
         ],
         facts: [],
       },

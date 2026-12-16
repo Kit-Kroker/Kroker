@@ -66,7 +66,12 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div v-if="open" data-testid="palette-backdrop" class="cmp-command-palette backdrop" @click="emit('close')">
+  <div
+    v-if="open"
+    data-testid="palette-backdrop"
+    class="cmp-command-palette backdrop"
+    @click="emit('close')"
+  >
     <div class="card" @click.stop>
       <input
         data-testid="palette-input"

@@ -2,7 +2,8 @@ import { test, expect } from '@playwright/test'
 
 const at = (profile: string) => `#showcase-node_palette-${profile}`
 
-test('stages render before gates, one item per type', async ({ page }) => {  // clause: NODE_PALETTE-1
+test('stages render before gates, one item per type', async ({ page }) => {
+  // clause: NODE_PALETTE-1
   await page.goto('/')
   const items = page.locator(`${at('seed')} [data-testid="palette-item"]`)
   await expect(items).toHaveCount(9)
@@ -11,7 +12,11 @@ test('stages render before gates, one item per type', async ({ page }) => {  // 
   await expect(page.locator(`${at('empty')} [data-testid="palette-empty"]`)).toBeVisible()
 })
 
-test('items are draggable buttons', async ({ page }) => {  // clause: NODE_PALETTE-2
+test('items are draggable buttons', async ({ page }) => {
+  // clause: NODE_PALETTE-2
   await page.goto('/')
-  await expect(page.locator(`${at('seed')} [data-type="gate.plan"]`)).toHaveAttribute('draggable', 'true')
+  await expect(page.locator(`${at('seed')} [data-type="gate.plan"]`)).toHaveAttribute(
+    'draggable',
+    'true',
+  )
 })

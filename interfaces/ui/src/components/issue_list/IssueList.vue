@@ -25,7 +25,9 @@ const emit = defineEmits<{ (e: 'focus', key: string): void }>()
         :class="`cmp-issue-${item.severity}`"
         data-testid="issue"
       >
-        <button v-if="item.focusKey" class="target" @click="emit('focus', item.focusKey)">{{ item.targetLabel }}</button>
+        <button v-if="item.focusKey" class="target" @click="emit('focus', item.focusKey)">
+          {{ item.targetLabel }}
+        </button>
         <span v-else class="target graph">{{ item.targetLabel }}</span>
         <span class="message">{{ item.message }}</span>
       </li>
@@ -34,13 +36,48 @@ const emit = defineEmits<{ (e: 'focus', key: string): void }>()
 </template>
 
 <style scoped>
-.cmp-issue-list { padding: 8px 10px; background: var(--ground-2); border-top: 1px solid var(--line); font-size: 12px; overflow: auto; }
-.none { margin: 0; color: var(--ink-subtle); }
-ul { margin: 0; padding: 0; list-style: none; }
-.issue { display: flex; gap: 8px; padding: 2px 0; color: var(--ink-secondary); }
-.target { background: none; border: none; padding: 0; color: var(--link); font-family: var(--font-mono); font-size: 11px; cursor: pointer; }
-.target.graph { color: var(--ink-faint); cursor: default; }
-.cmp-issue-error .message { color: var(--status-failed); }
-.cmp-issue-warning .message { color: var(--status-blocked); }
-.cmp-issue-not_executable .message { color: var(--status-quarantined); }
+.cmp-issue-list {
+  padding: 8px 10px;
+  background: var(--ground-2);
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  overflow: auto;
+}
+.none {
+  margin: 0;
+  color: var(--ink-subtle);
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.issue {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0;
+  color: var(--ink-secondary);
+}
+.target {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--link);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+.target.graph {
+  color: var(--ink-faint);
+  cursor: default;
+}
+.cmp-issue-error .message {
+  color: var(--status-failed);
+}
+.cmp-issue-warning .message {
+  color: var(--status-blocked);
+}
+.cmp-issue-not_executable .message {
+  color: var(--status-quarantined);
+}
 </style>

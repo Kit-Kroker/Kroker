@@ -47,7 +47,9 @@ const emit = defineEmits<{ (e: 'act', id: string, text: string): void }>()
 const draft = ref(props.text?.value ?? '')
 watch(
   () => props.text,
-  (t) => { draft.value = t?.value ?? '' },
+  (t) => {
+    draft.value = t?.value ?? ''
+  },
 )
 
 function gated(a: CardAction): boolean {
@@ -77,7 +79,9 @@ function act(a: CardAction): void {
       </div>
     </dl>
     <label v-if="text" class="text-block">
-      <span class="text-label">{{ text.label }}<span v-if="text.required" class="req"> · required</span></span>
+      <span class="text-label"
+        >{{ text.label }}<span v-if="text.required" class="req"> · required</span></span
+      >
       <textarea
         class="text"
         data-testid="card-text"
@@ -95,7 +99,9 @@ function act(a: CardAction): void {
           data-testid="card-action"
           :disabled="disabled(a)"
           @click="act(a)"
-        >{{ a.label }}</button>
+        >
+          {{ a.label }}
+        </button>
         <span class="action-title" data-testid="action-title">{{ a.title }}</span>
       </div>
     </div>
@@ -118,37 +124,125 @@ function act(a: CardAction): void {
   font-size: 12.5px;
   color: var(--ink-secondary);
 }
-.head { display: flex; align-items: center; gap: 8px; }
-.kicker { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; color: var(--ink-subtle); }
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink-subtle);
+}
 .schema {
-  font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-tertiary);
-  border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-tertiary);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 6px;
 }
-.title { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink-primary); }
-.where { margin: 0; font-family: var(--font-mono); font-size: 11px; color: var(--ink-subtle); }
-.fields { margin: 0; display: flex; flex-direction: column; gap: 2px; }
-.field { display: flex; justify-content: space-between; gap: 10px; }
-.field .k { color: var(--ink-subtle); }
-.field .v { margin: 0; color: var(--ink-tertiary); }
-.field .v.mono { font-family: var(--font-mono); font-size: 11px; }
-.text-block { display: flex; flex-direction: column; gap: 4px; }
-.text-label { font-size: 11px; color: var(--ink-subtle); }
-.req { color: var(--status-waiting); }
+.title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+.where {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-subtle);
+}
+.fields {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.field {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.field .k {
+  color: var(--ink-subtle);
+}
+.field .v {
+  margin: 0;
+  color: var(--ink-tertiary);
+}
+.field .v.mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.text-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.text-label {
+  font-size: 11px;
+  color: var(--ink-subtle);
+}
+.req {
+  color: var(--status-waiting);
+}
 .text {
-  font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-primary);
-  background: var(--ground-3); border: 1px solid var(--line); border-radius: 4px;
-  padding: 6px 8px; min-height: 56px; resize: vertical;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-primary);
+  background: var(--ground-3);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 6px 8px;
+  min-height: 56px;
+  resize: vertical;
 }
-.actions { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
-.action { display: flex; align-items: baseline; gap: 8px; }
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.action {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
 .btn {
-  cursor: pointer; font-family: var(--font-sans); font-size: 12px;
-  padding: 6px 12px; border-radius: 4px;
-  background: var(--ground-3); color: var(--ink-primary); border: 1px solid var(--line-strong);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: var(--ground-3);
+  color: var(--ink-primary);
+  border: 1px solid var(--line-strong);
 }
-.btn.is-primary { border-color: var(--accent); }
-.btn.is-danger { color: var(--status-failed); border-color: var(--status-failed); }
-.btn:disabled { cursor: not-allowed; color: var(--ink-subtle); border-color: var(--line); }
-.action-title { font-size: 11px; color: var(--ink-subtle); }
-.foot { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-subtle); border-top: 1px solid var(--line); padding-top: 6px; }
+.btn.is-primary {
+  border-color: var(--accent);
+}
+.btn.is-danger {
+  color: var(--status-failed);
+  border-color: var(--status-failed);
+}
+.btn:disabled {
+  cursor: not-allowed;
+  color: var(--ink-subtle);
+  border-color: var(--line);
+}
+.action-title {
+  font-size: 11px;
+  color: var(--ink-subtle);
+}
+.foot {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-subtle);
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
 </style>

@@ -3,12 +3,21 @@ import { backwardPath, gridPositions, isFinitePoint, layoutGraph, nodeHeight } f
 import type { CanvasEdge, CanvasNode } from './types'
 
 const node = (key: string, position?: { x: number; y: number }): CanvasNode => ({
-  key, title: key, issueCount: 0, position,
-  ports: [{ name: 'in', side: 'in', kind: 'signal', label: 'in', optional: false },
-          { name: 'out', side: 'out', kind: 'signal', label: 'out', optional: false }],
+  key,
+  title: key,
+  issueCount: 0,
+  position,
+  ports: [
+    { name: 'in', side: 'in', kind: 'signal', label: 'in', optional: false },
+    { name: 'out', side: 'out', kind: 'signal', label: 'out', optional: false },
+  ],
 })
 const edge = (from: string, to: string, key = `${from}>${to}`): CanvasEdge => ({
-  key, from: { node: from, port: 'out' }, to: { node: to, port: 'in' }, backward: false, issueCount: 0,
+  key,
+  from: { node: from, port: 'out' },
+  to: { node: to, port: 'in' },
+  backward: false,
+  issueCount: 0,
 })
 
 describe('layoutGraph', () => {
@@ -16,7 +25,9 @@ describe('layoutGraph', () => {
     const nodes = [node('a', { x: 5, y: 5 }), node('b')]
     const r = layoutGraph(nodes, [edge('a', 'b')])
     expect(Object.keys(r.positions)).toEqual(['b'])
-    expect(Object.keys(layoutGraph(nodes, [edge('a', 'b')], { all: true }).positions).sort()).toEqual(['a', 'b'])
+    expect(
+      Object.keys(layoutGraph(nodes, [edge('a', 'b')], { all: true }).positions).sort(),
+    ).toEqual(['a', 'b'])
   })
 
   it('ranks left to right along edges', () => {
@@ -39,13 +50,15 @@ describe('layoutGraph', () => {
     expect(r.positions.a.x).toBeLessThan(r.positions.c.x)
   })
 
-  it('never invents a node for a dangling edge', () => {  // clause: GRAPH_CANVAS-8
+  it('never invents a node for a dangling edge', () => {
+    // clause: GRAPH_CANVAS-8
     const r = layoutGraph([node('intake')], [edge('intake', 'ghost')])
     expect(r.failed).toBeNull()
     expect(Object.keys(r.positions)).toEqual(['intake'])
   })
 
-  it('emits only finite coordinates', () => {  // clause: GRAPH_CANVAS-8
+  it('emits only finite coordinates', () => {
+    // clause: GRAPH_CANVAS-8
     const r = layoutGraph([node('a'), node('b', { x: NaN, y: 0 })], [])
     expect(Object.values(r.positions).every(isFinitePoint)).toBe(true)
     expect(Object.keys(r.positions).sort()).toEqual(['a', 'b'])
@@ -57,7 +70,10 @@ describe('helpers', () => {
     expect(nodeHeight(node('a'))).toBe(62)
   })
   it('grids nodes when layout fails', () => {
-    expect(gridPositions([node('a'), node('b'), node('c'), node('d')]).d).toEqual({ x: 250, y: 140 })
+    expect(gridPositions([node('a'), node('b'), node('c'), node('d')]).d).toEqual({
+      x: 250,
+      y: 140,
+    })
   })
   it('dips a backward path below both endpoints', () => {
     const [path, , labelY] = backwardPath(400, 50, 100, 60)

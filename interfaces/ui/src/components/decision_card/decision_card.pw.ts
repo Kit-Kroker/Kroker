@@ -6,7 +6,8 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
-test('kicker, schema chip, title, where, fields and foot render', async ({ page }) => {  // clause: DECISION_CARD-1
+test('kicker, schema chip, title, where, fields and foot render', async ({ page }) => {
+  // clause: DECISION_CARD-1
   const card = page.locator(`${at('gate')}`)
   await expect(card.locator('[data-testid="card-kicker"]')).toHaveText('architecture r1')
   await expect(card.locator('[data-testid="card-schema"]')).toHaveText('gate')
@@ -16,14 +17,18 @@ test('kicker, schema chip, title, where, fields and foot render', async ({ page 
   await expect(card.locator('[data-testid="card-foot"]')).not.toBeEmpty()
 })
 
-test('the text area exists only with text; the gated action follows the input', async ({ page }) => {  // clause: DECISION_CARD-2
+test('the text area exists only with text; the gated action follows the input', async ({
+  page,
+}) => {
+  // clause: DECISION_CARD-2
   await expect(page.locator(`${at('gate')} [data-testid="card-text"]`)).toHaveCount(0)
   const card = page.locator(`${at('clarify')}`)
   await expect(card.locator('[data-testid="card-text"]')).toBeVisible()
   await expect(card.locator('[data-testid="card-text"]')).toHaveAttribute('aria-label', 'Answer')
 })
 
-test('consequence titles render as visible text; needsText gates the button', async ({ page }) => {  // clause: DECISION_CARD-3
+test('consequence titles render as visible text; needsText gates the button', async ({ page }) => {
+  // clause: DECISION_CARD-3
   const card = page.locator(`${at('clarify')}`)
   const titles = card.locator('[data-testid="action-title"]')
   await expect(titles.filter({ hasText: 'send the suggested answer' })).toBeVisible()

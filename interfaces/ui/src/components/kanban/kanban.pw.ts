@@ -6,7 +6,8 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
-test('one column per entry with title and count, cards with id, tag and meta', async ({ page }) => {  // clause: KANBAN-1
+test('one column per entry with title and count, cards with id, tag and meta', async ({ page }) => {
+  // clause: KANBAN-1
   const board = page.locator(at('run-board'))
   const columns = board.locator('[data-testid="kanban-column"]')
   await expect(columns).toHaveCount(3)
@@ -20,7 +21,10 @@ test('one column per entry with title and count, cards with id, tag and meta', a
   await expect(cards.nth(0)).toContainText('fix attempts: 3')
 })
 
-test('the tag carries its wire-status kind as a class; a bare card never says undefined', async ({ page }) => {  // clause: KANBAN-2
+test('the tag carries its wire-status kind as a class; a bare card never says undefined', async ({
+  page,
+}) => {
+  // clause: KANBAN-2
   const board = page.locator(at('run-board'))
   await expect(board.locator('[data-testid="kanban-tag"]').first()).toHaveClass(/in_progress/)
   const bare = board.locator('[data-testid="kanban-card"]').nth(1)
@@ -31,8 +35,11 @@ test('the tag carries its wire-status kind as a class; a bare card never says un
   await expect(sparse.locator('[data-testid="kanban-tag"]').nth(1)).toHaveClass(/failed/)
 })
 
-test('the link renders only when one is given', async ({ page }) => {  // clause: KANBAN-3
+test('the link renders only when one is given', async ({ page }) => {
+  // clause: KANBAN-3
   await expect(page.locator(`${at('run-board')} [data-testid="kanban-link"]`)).toHaveCount(1)
-  await expect(page.locator(`${at('run-board')} [data-testid="kanban-link"]`)).toHaveText('Open full Agent Board →')
+  await expect(page.locator(`${at('run-board')} [data-testid="kanban-link"]`)).toHaveText(
+    'Open full Agent Board →',
+  )
   await expect(page.locator(`${at('sparse')} [data-testid="kanban-link"]`)).toHaveCount(0)
 })

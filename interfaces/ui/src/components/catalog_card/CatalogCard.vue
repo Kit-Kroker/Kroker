@@ -43,28 +43,76 @@ defineEmits<{ act: [] }>()
 
 <style scoped>
 .cmp-catalog-card {
-  display: flex; flex-direction: column; gap: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 12px 14px;
   background: var(--ground-1);
   min-width: 220px;
 }
-.kicker { margin: 0; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em; color: var(--ink-muted); }
-.name { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink-primary); }
-.mono { font-family: var(--font-mono); }
-.sha { margin: 0; font-size: 10.5px; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; }
-.description { margin: 0; font-size: 12px; color: var(--ink-secondary); }
-.when { margin: 0; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-muted); }
-.counts { display: flex; gap: 12px; margin-top: 2px; }
-.count { font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); }
-.count .n { color: var(--ink-primary); }
-.action {
-  align-self: flex-start; margin-top: 6px;
-  border: 1px solid var(--line-strong); border-radius: 6px;
-  background: var(--ground-raised); color: var(--ink-primary);
-  font-family: var(--font-mono); font-size: 11.5px;
-  padding: 4px 10px; cursor: pointer;
+.kicker {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
 }
-.action:hover { border-color: var(--link); color: var(--link); }
+.name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+.mono {
+  font-family: var(--font-mono);
+}
+.sha {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.description {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+.when {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+.counts {
+  display: flex;
+  gap: 12px;
+  margin-top: 2px;
+}
+.count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.count .n {
+  color: var(--ink-primary);
+}
+.action {
+  align-self: flex-start;
+  margin-top: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--ground-raised);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.action:hover {
+  border-color: var(--link);
+  color: var(--link);
+}
 </style>

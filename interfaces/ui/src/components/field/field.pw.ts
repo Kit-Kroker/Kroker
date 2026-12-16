@@ -2,7 +2,8 @@ import { test, expect } from '@playwright/test'
 
 const at = (profile: string) => `#showcase-field-${profile}`
 
-test('label click focuses the control', async ({ page }) => {  // clause: FIELD-1
+test('label click focuses the control', async ({ page }) => {
+  // clause: FIELD-1
   await page.goto('/')
   // The showcase also renders start_run_modal's and command_palette's open
   // profiles, whose fixed backdrop intercepts pointer events across the
@@ -17,9 +18,13 @@ test('label click focuses the control', async ({ page }) => {  // clause: FIELD-
   await expect(page.locator(`${at('with-hint')} [data-testid="field-control"]`)).toBeFocused()
 })
 
-test('error state is announced and replaces the hint', async ({ page }) => {  // clause: FIELD-2
+test('error state is announced and replaces the hint', async ({ page }) => {
+  // clause: FIELD-2
   await page.goto('/')
-  await expect(page.locator(`${at('error')} [data-testid="field-control"]`)).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.locator(`${at('error')} [data-testid="field-control"]`)).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  )
   await expect(page.locator(`${at('error')} [role="alert"]`)).toHaveCount(1)
   await expect(page.locator(`${at('error')} [data-testid="field-hint"]`)).toHaveCount(0)
 })

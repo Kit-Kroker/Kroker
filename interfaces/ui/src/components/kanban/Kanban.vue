@@ -55,55 +55,130 @@ defineProps<{ columns: KanbanColumn[]; link?: { label: string; to: string } }>()
 </template>
 
 <style scoped>
-.cmp-kanban { display: flex; flex-direction: column; gap: 10px; }
-.columns { display: flex; gap: 10px; align-items: stretch; overflow-x: auto; }
+.cmp-kanban {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.columns {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  overflow-x: auto;
+}
 .column {
-  flex: 1 1 180px; min-width: 170px;
-  display: flex; flex-direction: column; gap: 6px;
+  flex: 1 1 180px;
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 8px 10px 10px;
   background: var(--ground-1);
 }
 .col-head {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
-  border-bottom: 1px solid var(--line); padding-bottom: 6px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
 }
-.col-title { font-size: 12px; font-weight: 600; color: var(--ink-primary); }
+.col-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
 .col-count {
-  font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
 }
-.cards { display: flex; flex-direction: column; gap: 6px; }
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 .card {
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 6px 8px;
   background: var(--ground-raised);
-  display: flex; flex-direction: column; gap: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
-.card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.card-id { font-family: var(--font-mono); font-size: 11px; color: var(--ink-primary); }
+.card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.card-id {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-primary);
+}
 .tag {
-  font-family: var(--font-mono); font-size: 10px;
-  padding: 1px 6px; border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
   border: 1px solid var(--line-strong);
   color: var(--ink-secondary);
 }
-.card-title { margin: 0; font-size: 12px; color: var(--ink-primary); }
-.card-meta { margin: 0; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-muted); }
-.col-empty { margin: 2px 0; font-family: var(--font-mono); font-size: 11px; color: var(--ink-whisper); }
+.card-title {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-primary);
+}
+.card-meta {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+.col-empty {
+  margin: 2px 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-whisper);
+}
 .link {
   align-self: flex-start;
-  color: var(--link); text-decoration: none;
-  font-family: var(--font-mono); font-size: 11.5px;
+  color: var(--link);
+  text-decoration: none;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
 }
-.link:hover { text-decoration: underline; }
+.link:hover {
+  text-decoration: underline;
+}
 
 /* The wire status vocabulary (V7) maps onto the status tokens. */
-.tag.pending { color: var(--status-pending); border-color: var(--status-pending); }
-.tag.in_progress { color: var(--status-running); border-color: var(--status-running); }
-.tag.done { color: var(--status-done); border-color: var(--status-done); }
-.tag.failed { color: var(--status-failed); border-color: var(--status-failed); }
-.tag.blocked { color: var(--status-blocked); border-color: var(--status-blocked); }
-.tag.quarantined { color: var(--status-quarantined); border-color: var(--status-quarantined); }
+.tag.pending {
+  color: var(--status-pending);
+  border-color: var(--status-pending);
+}
+.tag.in_progress {
+  color: var(--status-running);
+  border-color: var(--status-running);
+}
+.tag.done {
+  color: var(--status-done);
+  border-color: var(--status-done);
+}
+.tag.failed {
+  color: var(--status-failed);
+  border-color: var(--status-failed);
+}
+.tag.blocked {
+  color: var(--status-blocked);
+  border-color: var(--status-blocked);
+}
+.tag.quarantined {
+  color: var(--status-quarantined);
+  border-color: var(--status-quarantined);
+}
 </style>

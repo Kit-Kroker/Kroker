@@ -45,7 +45,10 @@ export default defineProfiles({
       props: {
         columns: ['code'],
         rows: [
-          { name: 'opencode × zai-coding-plan/glm-5.3', cells: [{ state: 'low_n', value: 0.75, n: 2 }] },
+          {
+            name: 'opencode × zai-coding-plan/glm-5.3',
+            cells: [{ state: 'low_n', value: 0.75, n: 2 }],
+          },
         ],
       },
     },

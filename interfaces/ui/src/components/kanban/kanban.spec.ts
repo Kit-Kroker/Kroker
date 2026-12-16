@@ -27,7 +27,13 @@ const COLUMNS = [
     count: 2,
     cards: [
       card(),
-      card({ id: 'task:T09#1', title: undefined, tag: 'T09', tagKind: 'in_progress', meta: 'fix attempts: 1' }),
+      card({
+        id: 'task:T09#1',
+        title: undefined,
+        tag: 'T09',
+        tagKind: 'in_progress',
+        meta: 'fix attempts: 1',
+      }),
     ],
   },
   {
@@ -35,7 +41,9 @@ const COLUMNS = [
     title: 'Blocked',
     status: 'blocked',
     count: 1,
-    cards: [card({ id: 'task:T12#1', title: 'Rate limit', tag: 'T12', tagKind: 'blocked', meta: 'r2' })],
+    cards: [
+      card({ id: 'task:T12#1', title: 'Rate limit', tag: 'T12', tagKind: 'blocked', meta: 'r2' }),
+    ],
   },
   {
     id: 'done',
@@ -53,7 +61,8 @@ const mountKanban = (props: Record<string, unknown> = {}) =>
   })
 
 describe('Kanban', () => {
-  it('renders one column per entry with its title and count', () => {  // clause: KANBAN-1
+  it('renders one column per entry with its title and count', () => {
+    // clause: KANBAN-1
     const w = mountKanban()
     const columns = w.findAll('[data-testid="kanban-column"]')
     expect(columns).toHaveLength(3)
@@ -65,7 +74,8 @@ describe('Kanban', () => {
     expect(columns[2].text()).toContain('0')
   })
 
-  it('renders each card of its column with id, title, tag and meta', () => {  // clause: KANBAN-2
+  it('renders each card of its column with id, title, tag and meta', () => {
+    // clause: KANBAN-2
     const w = mountKanban()
     const cards = w.findAll('[data-testid="kanban-card"]')
     expect(cards).toHaveLength(3)
@@ -78,7 +88,8 @@ describe('Kanban', () => {
     expect(first.find('[data-testid="kanban-tag"]').classes().join(' ')).toContain('in_progress')
   })
 
-  it('a card without a title renders its id, tag and meta and never the string undefined', () => {  // clause: KANBAN-2
+  it('a card without a title renders its id, tag and meta and never the string undefined', () => {
+    // clause: KANBAN-2
     const w = mountKanban()
     const bare = w.findAll('[data-testid="kanban-card"]')[1]
     expect(bare.text()).toContain('task:T09#1')
@@ -86,18 +97,22 @@ describe('Kanban', () => {
     expect(bare.text()).not.toContain('undefined')
   })
 
-  it('renders the link only when one is given', () => {  // clause: KANBAN-3
+  it('renders the link only when one is given', () => {
+    // clause: KANBAN-3
     const without = mountKanban()
     expect(without.find('[data-testid="kanban-link"]').exists()).toBe(false)
 
-    const withLink = mountKanban({ link: { label: 'Open full Agent Board →', to: '/runs/r1/board' } })
+    const withLink = mountKanban({
+      link: { label: 'Open full Agent Board →', to: '/runs/r1/board' },
+    })
     const link = withLink.find('[data-testid="kanban-link"]')
     expect(link.exists()).toBe(true)
     expect(link.text()).toBe('Open full Agent Board →')
     expect(withLink.findComponent(RouterLinkStub).props('to')).toBe('/runs/r1/board')
   })
 
-  it('an empty columns array renders no column and no card, without throwing', () => {  // clause: KANBAN-1
+  it('an empty columns array renders no column and no card, without throwing', () => {
+    // clause: KANBAN-1
     const w = mountKanban({ columns: [] })
     expect(w.findAll('[data-testid="kanban-column"]')).toHaveLength(0)
     expect(w.findAll('[data-testid="kanban-card"]')).toHaveLength(0)

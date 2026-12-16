@@ -52,10 +52,18 @@ defineProps<{
   animation: fc-toast 0.18s ease-out;
 }
 /* 018 R-10: kinds map to status tokens; done is the .toast default. */
-.cmp-toast-running { border-left-color: var(--status-running); }
-.cmp-toast-waiting { border-left-color: var(--status-waiting); }
-.cmp-toast-failed { border-left-color: var(--status-failed); }
-.cmp-toast-idle { border-left-color: var(--status-idle); }
+.cmp-toast-running {
+  border-left-color: var(--status-running);
+}
+.cmp-toast-waiting {
+  border-left-color: var(--status-waiting);
+}
+.cmp-toast-failed {
+  border-left-color: var(--status-failed);
+}
+.cmp-toast-idle {
+  border-left-color: var(--status-idle);
+}
 @keyframes fc-toast {
   from {
     transform: translateY(8px);

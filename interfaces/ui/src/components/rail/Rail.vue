@@ -48,7 +48,9 @@ const emit = defineEmits<{
   <aside class="cmp-rail" data-testid="rail">
     <div class="head">
       <div class="title" data-testid="rail-title">{{ head.title }}</div>
-      <div class="state" :class="`is-${head.stateKind}`" data-testid="rail-state">{{ head.state }}</div>
+      <div class="state" :class="`is-${head.stateKind}`" data-testid="rail-state">
+        {{ head.state }}
+      </div>
       <div class="rows" data-testid="rail-rows">
         <div v-for="r in head.rows" :key="r.k" class="row" data-testid="rail-row">
           <span class="k">{{ r.k }}</span>
@@ -59,7 +61,10 @@ const emit = defineEmits<{
         <!-- Only a null limit is "off"; a numeric limit (even 0) draws the bar. -->
         <div v-if="head.budget.limit === null" class="off">off</div>
         <div v-else class="bar" data-testid="rail-budget-bar">
-          <div class="fill" :style="{ width: `${Math.min(100, Math.max(0, head.budget.pct ?? 0))}%` }" />
+          <div
+            class="fill"
+            :style="{ width: `${Math.min(100, Math.max(0, head.budget.pct ?? 0))}%` }"
+          />
         </div>
         <span class="spent">{{ head.budget.spent }}</span>
         <span class="note">{{ head.budget.note }}</span>
@@ -110,29 +115,133 @@ const emit = defineEmits<{
   font-size: 12.5px;
   color: var(--ink-secondary);
 }
-.head { display: flex; flex-direction: column; gap: 6px; }
-.title { font-weight: 600; color: var(--ink-primary); }
-.state { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; color: var(--ink-tertiary); }
-.state.is-failed { color: var(--status-failed); }
-.state.is-waiting { color: var(--status-waiting); }
-.state.is-done { color: var(--status-done); }
-.rows { display: flex; flex-direction: column; gap: 2px; }
-.row { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 11px; }
-.row .k { color: var(--ink-subtle); }
-.row .v { color: var(--ink-tertiary); }
-.budget { display: flex; flex-direction: column; gap: 3px; border-top: 1px solid var(--line); padding-top: 8px; }
-.budget .off { font-family: var(--font-mono); font-size: 11px; color: var(--ink-subtle); }
-.budget .bar { height: 4px; border-radius: 2px; background: var(--ground-4); overflow: hidden; }
-.budget .bar .fill { height: 100%; background: var(--accent); }
-.budget .spent { font-family: var(--font-mono); font-size: 11px; color: var(--ink-primary); }
-.budget .note { font-size: 10.5px; color: var(--ink-subtle); }
-.head-note { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 11px; color: var(--ink-subtle); }
-.calls { display: flex; flex-direction: column; gap: 6px; }
-.call { cursor: pointer; text-align: left; padding: 7px 10px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--ground-3); color: var(--ink-primary); font-family: var(--font-sans); font-size: 12px; }
-.call.is-primary { border-color: var(--accent); }
-.call.is-danger { color: var(--status-failed); border-color: var(--status-failed); }
-.tabs { display: flex; gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; }
-.tab { cursor: pointer; padding: 5px 10px; border: none; border-radius: 4px; background: none; color: var(--ink-subtle); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; }
-.tab.is-active { background: var(--ground-4); color: var(--ink-primary); }
-.section { border-top: 1px solid var(--line); padding-top: 8px; }
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.title {
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+.state {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--ink-tertiary);
+}
+.state.is-failed {
+  color: var(--status-failed);
+}
+.state.is-waiting {
+  color: var(--status-waiting);
+}
+.state.is-done {
+  color: var(--status-done);
+}
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.row .k {
+  color: var(--ink-subtle);
+}
+.row .v {
+  color: var(--ink-tertiary);
+}
+.budget {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.budget .off {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-subtle);
+}
+.budget .bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ground-4);
+  overflow: hidden;
+}
+.budget .bar .fill {
+  height: 100%;
+  background: var(--accent);
+}
+.budget .spent {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-primary);
+}
+.budget .note {
+  font-size: 10.5px;
+  color: var(--ink-subtle);
+}
+.head-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  font-size: 11px;
+  color: var(--ink-subtle);
+}
+.calls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.call {
+  cursor: pointer;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--line-strong);
+  background: var(--ground-3);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+.call.is-primary {
+  border-color: var(--accent);
+}
+.call.is-danger {
+  color: var(--status-failed);
+  border-color: var(--status-failed);
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.tab {
+  cursor: pointer;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink-subtle);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+.tab.is-active {
+  background: var(--ground-4);
+  color: var(--ink-primary);
+}
+.section {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
 </style>

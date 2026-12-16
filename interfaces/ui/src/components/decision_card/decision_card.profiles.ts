@@ -20,8 +20,19 @@ export default defineProfiles({
         ],
         actions: [
           { id: 'approve', label: 'Approve', title: 'grant this increment', variant: 'default' },
-          { id: 'revise', label: 'Revise', title: 'send the plan back to the architect', variant: 'primary', needsText: true },
-          { id: 'reject', label: 'Reject', title: 'end the round with a rejection', variant: 'danger' },
+          {
+            id: 'revise',
+            label: 'Revise',
+            title: 'send the plan back to the architect',
+            variant: 'primary',
+            needsText: true,
+          },
+          {
+            id: 'reject',
+            label: 'Reject',
+            title: 'end the round with a rejection',
+            variant: 'danger',
+          },
         ],
         foot: 'decided by policy (soft)',
       },
@@ -37,8 +48,19 @@ export default defineProfiles({
         fields: [{ k: 'Suggestion', v: 'Auth0 (high confidence)' }],
         text: { label: 'Answer', hint: 'one line, plain text', value: '', required: true },
         actions: [
-          { id: 'accept', label: 'Accept suggestion', title: 'send the suggested answer', variant: 'default' },
-          { id: 'answer', label: 'Send answer', title: 'send the typed answer', variant: 'primary', needsText: true },
+          {
+            id: 'accept',
+            label: 'Accept suggestion',
+            title: 'send the suggested answer',
+            variant: 'default',
+          },
+          {
+            id: 'answer',
+            label: 'Send answer',
+            title: 'send the typed answer',
+            variant: 'primary',
+            needsText: true,
+          },
         ],
         foot: 'the run waits on this answer',
       },

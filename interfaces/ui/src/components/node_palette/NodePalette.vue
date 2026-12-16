@@ -7,7 +7,9 @@ export interface PaletteItem {
   stage: string | null
 }
 
-const props = withDefaults(defineProps<{ items: PaletteItem[]; disabled?: boolean }>(), { disabled: false })
+const props = withDefaults(defineProps<{ items: PaletteItem[]; disabled?: boolean }>(), {
+  disabled: false,
+})
 const emit = defineEmits<{ (e: 'pick', type: string): void }>()
 
 // Supplied order within each kind (the catalog serves types sorted).
@@ -54,11 +56,50 @@ function onPick(type: string) {
 </template>
 
 <style scoped>
-.cmp-node-palette { display: flex; flex-direction: column; gap: 10px; padding: 10px; width: 180px; background: var(--ground-2); border-right: 1px solid var(--line); overflow: auto; }
-.empty { color: var(--ink-subtle); font-size: 12px; }
-.group { margin: 0 0 4px; color: var(--ink-faint); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; }
-.item { display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin-bottom: 4px; padding: 4px 6px; background: var(--ground-3); border: 1px solid var(--line); border-radius: 4px; color: var(--ink-secondary); cursor: grab; }
-.item:disabled { cursor: not-allowed; color: var(--ink-whisper); }
-.type { font-family: var(--font-mono); font-size: 12px; }
-.stage { color: var(--ink-subtle); font-size: 10px; }
+.cmp-node-palette {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  width: 180px;
+  background: var(--ground-2);
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+.empty {
+  color: var(--ink-subtle);
+  font-size: 12px;
+}
+.group {
+  margin: 0 0 4px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 4px 6px;
+  background: var(--ground-3);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink-secondary);
+  cursor: grab;
+}
+.item:disabled {
+  cursor: not-allowed;
+  color: var(--ink-whisper);
+}
+.type {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.stage {
+  color: var(--ink-subtle);
+  font-size: 10px;
+}
 </style>
