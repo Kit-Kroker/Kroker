@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import Toasts from './Toasts.vue'
-import type { ToastItem } from './Toasts.vue'
+import type { ToastItem, ToastKind } from './Toasts.vue'
 
 describe('Toasts', () => {
   it('renders every supplied toast in order', () => {
@@ -28,6 +28,28 @@ describe('Toasts', () => {
     // clause: TOASTS-2
     const w = mount(Toasts, { props: { toasts: [{ id: '1', msg: 'One' }] } })
     expect(w.find('.cmp-toasts').classes()).toContain('cmp-toasts--bottom-centre')
+  })
+
+  it('a failed toast alerts; every other kind reports as status', () => {
+    // clause: TOASTS-3
+    const kinds: Array<[ToastKind, string]> = [
+      ['failed', 'alert'],
+      ['done', 'status'],
+      ['running', 'status'],
+      ['waiting', 'status'],
+      ['idle', 'status'],
+    ]
+    for (const [kind, role] of kinds) {
+      const w = mount(Toasts, {
+        props: { toasts: [{ id: '1', msg: 'x', kind }] },
+      })
+      expect(
+        w.find('[data-testid="toast"]').attributes('role'),
+        `${kind} must carry role=${role}`,
+      ).toBe(role)
+    }
+    const plain = mount(Toasts, { props: { toasts: [{ id: '1', msg: 'x' }] } })
+    expect(plain.find('[data-testid="toast"]').attributes('role')).toBe('status')
   })
 
   it('takes its colour from kind, not a colour prop', () => {

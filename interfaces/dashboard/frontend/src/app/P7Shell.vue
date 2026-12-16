@@ -14,6 +14,7 @@ import { useEventsStore } from './events.store'
 import { p7CommandsOf } from './p7Commands'
 import { useShellStore } from './shell.store'
 import SignInView from './SignInView.vue'
+import GateScreen from './GateScreen.vue'
 import Toasts from './shell/Toasts.vue'
 import NewWorkModal from '../features/work/NewWorkModal.vue'
 import ChatDock from '../features/chat/ChatDock.vue'
@@ -231,16 +232,16 @@ onUnmounted(() => {
 
 <template>
   <SignInView v-if="auth.status === 'unauthenticated'" />
-  <div
+  <GateScreen
     v-else-if="auth.status === 'loading' || auth.status === 'idle'"
-    class="p7-loading"
     data-testid="p7-loading"
+    role="status"
   >
-    Loading console…
-  </div>
-  <div v-else-if="auth.status === 'error'" class="p7-error" data-testid="p7-error">
-    {{ auth.error ?? 'Failed to load console' }}
-  </div>
+    <p class="p7-gate-note">Loading console…</p>
+  </GateScreen>
+  <GateScreen v-else-if="auth.status === 'error'" failed data-testid="p7-error" role="alert">
+    <p class="p7-gate-error">{{ auth.error ?? 'Failed to load console' }}</p>
+  </GateScreen>
   <div v-else class="p7-shell" data-testid="p7-shell">
     <ConsoleSidebar
       :projects="sidebarProjects"
@@ -295,18 +296,14 @@ onUnmounted(() => {
   overflow-y: auto;
 }
 
-.p7-loading,
-.p7-error {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--ground-shell);
-  color: var(--ink-secondary);
-  font-family: var(--font-sans);
+.p7-gate-error {
+  margin: 0;
+  font-size: var(--text-md);
 }
 
-.p7-error {
-  color: var(--status-failed);
+.p7-gate-note {
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--ink-muted);
 }
 </style>

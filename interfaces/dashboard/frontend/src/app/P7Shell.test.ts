@@ -225,4 +225,39 @@ describe('P7Shell', () => {
 
     w.unmount()
   })
+
+  it('shows the loading console while identity is pending', async () => {
+    // never resolves: the shell stays in its loading state
+    server.use(http.get('*/api/v1/me', () => new Promise(() => {})))
+    const w = mount(P7Shell, { global: { plugins: [router] } })
+    await flushPromises()
+    const loading = w.find('[data-testid="p7-loading"]')
+    expect(loading.exists()).toBe(true)
+    expect(loading.attributes('role')).toBe('status')
+    expect(loading.text()).toContain('Loading console…')
+    w.unmount()
+  })
+
+  it('shows the error screen with role alert when identity fails', async () => {
+    server.use(
+      http.get('*/api/v1/me', () =>
+        HttpResponse.json(
+          {
+            type: 'about:blank',
+            title: 'Internal Server Error',
+            status: 500,
+            code: 'internal_error',
+          },
+          { status: 500 },
+        ),
+      ),
+    )
+    const w = mount(P7Shell, { global: { plugins: [router] } })
+    await flushPromises()
+    const err = w.find('[data-testid="p7-error"]')
+    expect(err.exists()).toBe(true)
+    expect(err.attributes('role')).toBe('alert')
+    expect(err.text()).not.toBe('')
+    w.unmount()
+  })
 })
