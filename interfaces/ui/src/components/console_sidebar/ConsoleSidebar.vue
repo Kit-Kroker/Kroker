@@ -16,6 +16,9 @@ export interface SidebarNavItem {
   badge?: number
   indented?: boolean
   active?: boolean
+  glyph?: string
+  /** The badge counts what waits on the caller: shown in the waiting colour. */
+  waiting?: boolean
 }
 
 export interface SidebarChatItem {
@@ -34,6 +37,8 @@ export interface SidebarChatItem {
 const props = withDefaults(
   defineProps<{
     workspaceName?: string
+    companyName?: string
+    newChatActive?: boolean
     projects: SidebarProject[]
     selectedProjectId: string | null
     canCreateProject?: boolean
@@ -45,6 +50,7 @@ const props = withDefaults(
   }>(),
   {
     workspaceName: 'Kroker',
+    companyName: undefined,
     canCreateProject: false,
     settingsLabel: 'Settings',
   },
@@ -69,10 +75,8 @@ const activeProject = computed(
   () => props.projects.find((p) => p.id === props.selectedProjectId) ?? null,
 )
 
-const switcherTitle = computed(() =>
-  activeProject.value
-    ? `${props.workspaceName} · ${activeProject.value.name}`
-    : `${props.workspaceName} · All projects`,
+const workspaceLine = computed(() =>
+  props.companyName ? `${props.workspaceName} · ${props.companyName}` : props.workspaceName,
 )
 
 const filteredChats = computed(() => {
@@ -96,6 +100,16 @@ const earlierChats = computed(() =>
 )
 
 // 'chat' is a thread with no run: a hollow dot, not an unknown status.
+const chatGroups = computed(() =>
+  [
+    { id: 'pinned', label: 'Pinned', chats: pinnedChats.value },
+    { id: 'today', label: 'Today', chats: todayChats.value },
+    { id: 'earlier', label: 'Earlier', chats: earlierChats.value },
+  ].filter(
+    (group) => group.chats.length > 0 || (group.id === 'pinned' && !searchQuery.value.trim()),
+  ),
+)
+
 const KNOWN_STATUSES = new Set([
   'chat',
   'waiting',
@@ -151,15 +165,23 @@ function initialsOf(name: string): string {
         :aria-expanded="switcherOpen"
         @click="switcherOpen = !switcherOpen"
       >
-        <span
-          class="project-dot"
-          :style="activeProject?.colour ? { background: activeProject.colour } : undefined"
-        />
-        <span class="switcher-label">{{ switcherTitle }}</span>
+        <span class="switcher-mark" aria-hidden="true">K</span>
+        <span class="switcher-text">
+          <span class="switcher-label">{{ workspaceLine }}</span>
+          <span class="switcher-project">
+            <span
+              class="switcher-project-dot"
+              :style="activeProject?.colour ? { background: activeProject.colour } : undefined"
+              aria-hidden="true"
+            />
+            <span class="switcher-project-name">{{ activeProject?.name ?? 'All projects' }}</span>
+          </span>
+        </span>
         <span class="caret" aria-hidden="true">▾</span>
       </button>
 
       <div v-if="switcherOpen" class="switcher-menu" role="menu" data-testid="project-menu">
+        <div class="menu-heading">Projects</div>
         <button
           v-for="project in projects"
           :key="project.id"
@@ -192,6 +214,7 @@ function initialsOf(name: string): string {
           <span class="project-dot is-all" />
           <span class="project-info">
             <span class="project-name">All projects</span>
+            <span class="project-desc">Everything you can see</span>
           </span>
           <span v-if="selectedProjectId === null" class="check" aria-hidden="true">✓</span>
         </button>
@@ -201,7 +224,7 @@ function initialsOf(name: string): string {
         <button
           type="button"
           role="menuitem"
-          class="switcher-item"
+          class="switcher-item is-action"
           data-testid="project-settings-action"
           @click="openProjectSettingsFromMenu"
         >
@@ -212,7 +235,7 @@ function initialsOf(name: string): string {
           v-if="canCreateProject"
           type="button"
           role="menuitem"
-          class="switcher-item"
+          class="switcher-item is-action"
           data-testid="new-project-action"
           @click="openNewProjectFromMenu"
         >
@@ -221,123 +244,99 @@ function initialsOf(name: string): string {
       </div>
     </div>
 
-    <div class="top-actions">
-      <button type="button" class="new-chat-btn" data-testid="new-chat" @click="emit('newChat')">
-        + New chat
-      </button>
-    </div>
-
     <nav class="nav-list" aria-label="Primary">
+      <button
+        type="button"
+        class="nav-item"
+        :class="{ 'is-active': newChatActive }"
+        :aria-current="newChatActive ? 'page' : undefined"
+        data-testid="new-chat"
+        @click="emit('newChat')"
+      >
+        <span class="nav-glyph" aria-hidden="true">+</span>
+        <span class="nav-label">New chat</span>
+      </button>
       <button
         v-for="item in navItems"
         :key="item.id"
         type="button"
         class="nav-item"
         :class="{ 'is-active': item.active, 'is-indented': item.indented }"
+        :aria-current="item.active ? 'page' : undefined"
         :data-testid="`sidebar-nav-${item.id}`"
         @click="emit('navigate', item)"
       >
+        <span class="nav-glyph" aria-hidden="true">{{ item.glyph }}</span>
         <span class="nav-label">{{ item.label }}</span>
         <span
           v-if="item.badge && item.badge > 0"
           class="nav-badge"
+          :class="{ 'is-waiting': item.waiting }"
           :data-testid="`nav-badge-${item.id}`"
         >
           {{ item.badge }}
         </span>
       </button>
+      <button
+        type="button"
+        class="agents-online"
+        data-testid="agents-online"
+        @click="emit('openConnectedAgents')"
+      >
+        <span class="online-square" aria-hidden="true" />
+        <span>{{ agentsOnline }} agents online</span>
+      </button>
     </nav>
 
-    <button
-      type="button"
-      class="agents-online"
-      data-testid="agents-online"
-      @click="emit('openConnectedAgents')"
-    >
-      <span class="online-dot" aria-hidden="true">●</span>
-      <span>{{ agentsOnline }} agents online</span>
-    </button>
-
     <div class="chat-search-wrap">
+      <span class="search-icon" aria-hidden="true">⌕</span>
       <input
         v-model="searchQuery"
         type="search"
         class="chat-search"
-        placeholder="Search chats"
+        placeholder="Search chats…"
         aria-label="Search chats"
         data-testid="chat-search"
       />
     </div>
 
     <div class="chat-groups" data-testid="chat-list">
-      <template v-if="searchQuery.trim() && filteredChats.length === 0">
-        <div class="chat-empty" data-testid="chat-search-empty">No chat matches.</div>
-      </template>
-      <template v-else>
-        <section class="chat-group" data-testid="chat-group-pinned">
-          <div class="chat-group-title">Pinned</div>
-          <div v-if="pinnedChats.length === 0" class="chat-empty">Pin a chat from its header</div>
-          <button
-            v-for="chat in pinnedChats"
-            :key="chat.id"
-            type="button"
-            class="chat-row"
-            :class="{ 'is-active': chat.active }"
-            :title="chat.tooltip"
-            :data-testid="`chat-row-${chat.id}`"
-            @click="emit('selectChat', chat.id)"
-          >
-            <StatusPip :kind="pipKindOf(chat.status)" :pulsing="chat.status === 'running'" />
-            <span class="chat-title">{{ chat.title }}</span>
-            <span v-if="isUnknownStatus(chat.status)" class="chat-unknown-status">{{
-              chat.status
-            }}</span>
-            <span v-if="chat.needsYou" class="you-badge">you</span>
-          </button>
-        </section>
-
-        <section v-if="todayChats.length > 0" class="chat-group" data-testid="chat-group-today">
-          <div class="chat-group-title">Today</div>
-          <button
-            v-for="chat in todayChats"
-            :key="chat.id"
-            type="button"
-            class="chat-row"
-            :class="{ 'is-active': chat.active }"
-            :title="chat.tooltip"
-            :data-testid="`chat-row-${chat.id}`"
-            @click="emit('selectChat', chat.id)"
-          >
-            <StatusPip :kind="pipKindOf(chat.status)" :pulsing="chat.status === 'running'" />
-            <span class="chat-title">{{ chat.title }}</span>
-            <span v-if="isUnknownStatus(chat.status)" class="chat-unknown-status">{{
-              chat.status
-            }}</span>
-            <span v-if="chat.needsYou" class="you-badge">you</span>
-          </button>
-        </section>
-
-        <section v-if="earlierChats.length > 0" class="chat-group" data-testid="chat-group-earlier">
-          <div class="chat-group-title">Earlier</div>
-          <button
-            v-for="chat in earlierChats"
-            :key="chat.id"
-            type="button"
-            class="chat-row"
-            :class="{ 'is-active': chat.active }"
-            :title="chat.tooltip"
-            :data-testid="`chat-row-${chat.id}`"
-            @click="emit('selectChat', chat.id)"
-          >
-            <StatusPip :kind="pipKindOf(chat.status)" :pulsing="chat.status === 'running'" />
-            <span class="chat-title">{{ chat.title }}</span>
-            <span v-if="isUnknownStatus(chat.status)" class="chat-unknown-status">{{
-              chat.status
-            }}</span>
-            <span v-if="chat.needsYou" class="you-badge">you</span>
-          </button>
-        </section>
-      </template>
+      <div
+        v-if="searchQuery.trim() && filteredChats.length === 0"
+        class="chat-none"
+        data-testid="chat-search-empty"
+      >
+        No chat matches.
+      </div>
+      <section
+        v-for="group in chatGroups"
+        :key="group.id"
+        class="chat-group"
+        :data-testid="`chat-group-${group.id}`"
+      >
+        <div class="chat-group-title">
+          <span class="chat-group-label">{{ group.label }}</span>
+          <span v-if="group.chats.length" class="chat-group-count">{{ group.chats.length }}</span>
+        </div>
+        <div v-if="group.chats.length === 0" class="chat-empty">Pin a chat from its header</div>
+        <button
+          v-for="chat in group.chats"
+          :key="chat.id"
+          type="button"
+          class="chat-row"
+          :class="{ 'is-active': chat.active }"
+          :title="chat.tooltip"
+          :data-testid="`chat-row-${chat.id}`"
+          @click="emit('selectChat', chat.id)"
+        >
+          <StatusPip :kind="pipKindOf(chat.status)" :pulsing="chat.status === 'running'" />
+          <span class="chat-title">{{ chat.title }}</span>
+          <span v-if="isUnknownStatus(chat.status)" class="chat-unknown-status">{{
+            chat.status
+          }}</span>
+          <span v-if="chat.needsYou" class="you-badge">you</span>
+        </button>
+      </section>
     </div>
 
     <footer class="sidebar-footer">
@@ -348,7 +347,9 @@ function initialsOf(name: string): string {
           type="button"
           class="project-icon"
           :class="{ 'is-current': selectedProjectId === project.id }"
+          :style="project.colour ? { '--square-colour': project.colour } : undefined"
           :title="project.name"
+          :aria-label="project.name"
           :data-testid="`project-icon-${project.id}`"
           @click="emit('selectProject', project.id)"
         >
@@ -356,9 +357,10 @@ function initialsOf(name: string): string {
         </button>
         <button
           type="button"
-          class="project-icon"
+          class="project-icon is-all"
           :class="{ 'is-current': selectedProjectId === null }"
           title="All projects"
+          aria-label="All projects"
           data-testid="project-icon-all"
           @click="emit('selectProject', null)"
         >
@@ -367,8 +369,9 @@ function initialsOf(name: string): string {
         <button
           v-if="canCreateProject"
           type="button"
-          class="project-icon"
+          class="project-icon is-new"
           title="New project"
+          aria-label="New project"
           data-testid="project-icon-new"
           @click="emit('newProject')"
         >
@@ -380,19 +383,22 @@ function initialsOf(name: string): string {
         <button
           type="button"
           class="footer-btn"
+          :title="settingsLabel"
+          :aria-label="settingsLabel"
           data-testid="sidebar-settings"
           @click="emit('openSettings')"
         >
-          {{ settingsLabel }}
+          ⚙
         </button>
         <button
           type="button"
           class="footer-btn"
+          :title="theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
           :aria-label="theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
           data-testid="sidebar-theme-toggle"
           @click="emit('toggleTheme')"
         >
-          {{ theme === 'dark' ? 'Light' : 'Dark' }}
+          {{ theme === 'dark' ? '☾' : '☀' }}
         </button>
       </div>
     </footer>
@@ -404,357 +410,390 @@ function initialsOf(name: string): string {
   width: 260px;
   min-width: 260px;
   height: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
+  padding: var(--space-3) 10px 10px;
   background: var(--ground-shell);
   border-right: 1px solid var(--line);
   color: var(--ink-primary);
   font-family: var(--font-sans);
   font-size: var(--text-md);
-  box-sizing: border-box;
   overflow: hidden;
+}
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+button:focus-visible,
+.chat-search:focus-visible {
+  outline: 2px solid var(--ink-secondary);
+  outline-offset: -2px;
 }
 
 .switcher-wrap {
   position: relative;
+  padding: 2px 0 var(--space-3);
 }
-
 .switcher-btn {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: 6px 8px;
+  gap: 10px;
+  padding: 7px 8px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-raised);
+  border-radius: var(--radius-9);
+  background: var(--ground-canvas);
   color: var(--ink-primary);
-  font: inherit;
-  font-weight: 500;
   text-align: left;
-  cursor: pointer;
 }
-
-.switcher-label {
+.switcher-mark {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-7);
+  background: var(--ink-primary);
+  color: var(--ground-shell);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.switcher-text {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.switcher-label {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+.switcher-project {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.switcher-project-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
+.switcher-project-dot,
+.project-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-2);
+  background: var(--ink-muted);
+}
 .caret {
   color: var(--ink-muted);
   font-size: var(--text-xs);
 }
 
-.project-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--ink-secondary);
-  flex-shrink: 0;
-}
-
-.project-dot.is-all {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--ink-secondary);
-}
-
 .switcher-menu {
   position: absolute;
-  top: calc(100% + 4px);
+  top: 54px;
   left: 0;
   right: 0;
-  z-index: 30;
+  z-index: 40;
   display: flex;
   flex-direction: column;
-  gap: 2px;
   padding: 6px;
-  background: var(--ground-raised);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-10);
+  background: var(--ground-raised);
   box-shadow: var(--shadow-overlay);
 }
-
+.menu-heading {
+  padding: 6px 8px 4px;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
 .switcher-item {
-  width: 100%;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: 6px 8px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
+  gap: 10px;
+  padding: 7px 8px;
+  border: none;
+  border-radius: var(--radius-7);
+  background: none;
   color: var(--ink-primary);
-  font: inherit;
   text-align: left;
-  cursor: pointer;
 }
-
 .switcher-item:hover {
   background: var(--ground-canvas);
 }
-
 .project-info {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
-
 .project-name {
-  font-size: var(--text-sm);
-  font-weight: 500;
+  font-size: var(--text-md);
 }
-
+.switcher-item.is-action {
+  color: var(--ink-secondary);
+}
 .project-desc {
   font-size: var(--text-xs);
   color: var(--ink-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-
 .check {
-  color: var(--status-done);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
 }
-
 .menu-sep {
   height: 1px;
-  margin: 4px 0;
+  margin: 6px 2px;
   background: var(--line);
-}
-
-.new-chat-btn {
-  width: 100%;
-  padding: 6px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-  color: var(--ink-primary);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
 }
 
 .nav-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
-
 .nav-item {
-  width: 100%;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: 5px 8px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
+  gap: 10px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
   color: var(--ink-secondary);
-  font: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-14);
+  font-weight: 400;
   text-align: left;
-  cursor: pointer;
 }
-
 .nav-item.is-indented {
-  padding-left: 22px;
+  padding-left: 30px;
 }
-
-.nav-item.is-active,
 .nav-item:hover {
   background: var(--ground-raised);
-  color: var(--ink-primary);
 }
-
-.nav-badge {
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--ground-canvas);
-  border: 1px solid var(--line);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+.nav-item.is-active {
+  background: var(--ground-raised);
   color: var(--ink-primary);
+  font-weight: 500;
+}
+.nav-glyph {
+  flex: none;
+  width: 16px;
+  text-align: center;
+  color: var(--ink-secondary);
+}
+.nav-label {
+  flex: 1;
+}
+.nav-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border-radius: var(--radius-9);
+  background: var(--ground-raised);
+  color: var(--ink-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.nav-badge.is-waiting {
+  background: var(--status-waiting);
+  color: var(--ink-inverse);
 }
 
 .agents-online {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--ink-secondary);
-  font: inherit;
+  gap: var(--space-2);
+  padding: 5px 10px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--ink-muted);
   font-size: var(--text-xs);
   text-align: left;
-  cursor: pointer;
+}
+.online-square {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-2);
+  background: var(--status-done);
 }
 
-.agents-online:hover {
-  background: var(--ground-raised);
-  color: var(--ink-primary);
+.chat-search-wrap {
+  position: relative;
+  margin: var(--space-3) 0 var(--space-1);
 }
-
-.online-dot {
-  color: var(--status-done);
-  font-size: 9px;
+.search-icon {
+  position: absolute;
+  left: 10px;
+  top: 7px;
+  color: var(--ink-muted);
+  font-size: var(--text-md);
 }
-
 .chat-search {
   width: 100%;
   box-sizing: border-box;
-  padding: 5px 8px;
+  padding: 7px 10px 7px 28px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--ground-canvas);
   color: var(--ink-primary);
-  font: inherit;
-  font-size: var(--text-sm);
+  font-family: inherit;
+  font-size: var(--text-md);
 }
 
 .chat-groups {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  overflow-x: hidden;
+  margin: 0 -4px;
+  padding: 0 4px;
 }
-
 .chat-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
-
 .chat-group-title {
-  padding: 0 6px;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--ink-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.chat-empty {
-  padding: 4px 6px;
-  font-size: var(--text-xs);
-  color: var(--ink-muted);
-}
-
-.chat-row {
-  width: 100%;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 6px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--ink-secondary);
-  font: inherit;
+  gap: var(--space-2);
+  padding: 14px 10px 4px;
   font-size: var(--text-sm);
-  text-align: left;
-  cursor: pointer;
+  font-weight: 500;
+  color: var(--ink-muted);
 }
-
-.chat-row.is-active,
-.chat-row:hover {
-  background: var(--ground-raised);
+.chat-group-label {
+  flex: 1;
+}
+.chat-group-count {
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+.chat-empty {
+  padding: 2px 10px 4px;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.chat-none {
+  padding: var(--space-4) 10px;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.chat-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
   color: var(--ink-primary);
+  text-align: left;
 }
-
+.chat-row .cmp-status-pip {
+  flex: none;
+}
+.chat-row:hover,
+.chat-row.is-active {
+  background: var(--ground-raised);
+}
 .chat-title {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: var(--text-md);
 }
-
 .chat-unknown-status {
-  padding: 0 4px;
+  flex: none;
+  padding: 0 6px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono);
-  font-size: 10px;
+  border-radius: var(--radius-5);
   color: var(--ink-muted);
+  font-size: var(--text-10-5);
 }
-
 .you-badge {
-  padding: 0 5px;
-  border-radius: var(--radius-sm);
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--radius-md);
   background: var(--status-waiting-tint);
   color: var(--status-waiting);
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-10-5);
+  font-weight: 600;
 }
 
 .sidebar-footer {
+  flex: none;
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
+  align-items: flex-end;
+  gap: 6px;
+  padding: 10px 4px var(--space-2);
   border-top: 1px solid var(--line);
 }
-
 .project-icons {
+  flex: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-
-.project-icon {
-  width: 24px;
-  height: 24px;
+.footer-controls {
+  display: flex;
+  gap: 6px;
+}
+.project-icon,
+.footer-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-  color: var(--ink-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  cursor: pointer;
 }
-
-.project-icon.is-current {
-  border-color: var(--ink-primary);
-  color: var(--ink-primary);
+.project-icon {
+  --square-colour: var(--ink-secondary);
+  border: none;
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--square-colour) 18%, transparent);
+  color: var(--square-colour);
+  font-size: var(--text-sm);
+  font-weight: 700;
 }
-
-.footer-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.footer-btn {
-  padding: 4px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+.project-icon.is-all {
   background: transparent;
-  color: var(--ink-secondary);
-  font: inherit;
-  font-size: var(--text-xs);
-  cursor: pointer;
+  color: var(--ink-muted);
 }
-
+.project-icon.is-new {
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: var(--text-lg);
+  font-weight: 400;
+}
+.project-icon.is-current {
+  box-shadow: inset 0 0 0 1.5px var(--ink-primary);
+}
+.footer-btn {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-7);
+  background: none;
+  color: var(--ink-secondary);
+  font-size: var(--text-14);
+}
 .footer-btn:hover {
-  color: var(--ink-primary);
   border-color: var(--line-strong);
+  color: var(--ink-primary);
 }
 </style>

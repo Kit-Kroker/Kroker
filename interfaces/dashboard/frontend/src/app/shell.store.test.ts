@@ -136,7 +136,7 @@ describe('shell data (T1401)', () => {
       controlBaseUrl: 'https://kroker.test/api/v1',
       dataBaseUrl: 'https://kroker.test/data/v1',
       fetch: liveFetch,
-    }).controlPlane
+    }).controlPlane.controlPlane
 
   it('counts for-me decisions across cursor pages, scoped to the selection', async () => {
     const decisionsCalls: string[] = []
@@ -289,5 +289,51 @@ describe('shell data (T1401)', () => {
     await Promise.all([older, newer])
 
     expect(shell.inboxForMeCount, 'the newer, project-scoped refresh wins').toBe(1)
+  })
+})
+
+// T1402 (FR-SH-002): the tenant name the switcher shows.
+describe('company (T1402)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  const client = () =>
+    createKrokerClients({
+      controlBaseUrl: 'https://kroker.test/api/v1',
+      dataBaseUrl: 'https://kroker.test/data/v1',
+      fetch: liveFetch,
+    }).controlPlane
+
+  it('loadCompany reads the company name', async () => {
+    server.use(http.get('*/api/v1/company', () => HttpResponse.json({ id: 'cmp_1', name: 'Acme' })))
+    const shell = useShellStore()
+    expect(shell.companyName).toBe('')
+    await shell.loadCompany(client())
+    expect(shell.companyName).toBe('Acme')
+  })
+
+  it('a failed company read keeps the empty default', async () => {
+    server.use(
+      http.get('*/api/v1/company', () => HttpResponse.json({ message: 'boom' }, { status: 500 })),
+    )
+    const shell = useShellStore()
+    await shell.loadCompany(client())
+    expect(shell.companyName).toBe('')
+  })
+
+  it('a successful read survives a later failure', async () => {
+    let fail = false
+    server.use(
+      http.get('*/api/v1/company', () => {
+        if (fail) return HttpResponse.json({ message: 'boom' }, { status: 500 })
+        return HttpResponse.json({ id: 'cmp_1', name: 'Acme' })
+      }),
+    )
+    const shell = useShellStore()
+    await shell.loadCompany(client())
+    fail = true
+    await shell.loadCompany(client())
+    expect(shell.companyName).toBe('Acme')
   })
 })

@@ -20,6 +20,7 @@ export const useShellStore = defineStore('shell', () => {
   const threads = ref<Thread[]>([])
   const runs = ref<Record<string, RunCard>>({})
   let latest = 0
+  const companyName = ref('')
   const workVersion = ref(0)
   const decisionVersion = ref(0)
   const chatVersion = ref(0)
@@ -36,6 +37,16 @@ export const useShellStore = defineStore('shell', () => {
 
   function notifyChatChanged(): void {
     chatVersion.value += 1
+  }
+
+  // The install has one company and its name rarely changes: read once.
+  async function loadCompany(client: ControlPlaneClient = defaultControlPlane): Promise<void> {
+    try {
+      const res = await client.GET('/company')
+      if (res.data) companyName.value = res.data.name
+    } catch {
+      // The switcher shows the workspace name alone.
+    }
   }
 
   function reset(): void {
@@ -178,6 +189,8 @@ export const useShellStore = defineStore('shell', () => {
     liveSwarmIds,
     threads,
     runs,
+    companyName,
+    loadCompany,
     workVersion,
     decisionVersion,
     chatVersion,

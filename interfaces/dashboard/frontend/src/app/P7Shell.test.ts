@@ -37,6 +37,7 @@ describe('P7Shell', () => {
 
   it('mounts sidebar with counters, agents online, project switching, palette, and theme toggle', async () => {
     server.use(
+      http.get('*/api/v1/company', () => HttpResponse.json({ id: 'cmp_1', name: 'Acme' })),
       http.get('*/api/v1/agent-connections', () =>
         HttpResponse.json({
           items: [
@@ -78,6 +79,12 @@ describe('P7Shell', () => {
     await flushPromises()
 
     expect(w.find('[data-testid="p7-shell"]').exists()).toBe(true)
+    // T1402: the switcher shows the company, New chat is active on /home,
+    // the inbox row carries its glyph and waiting badge.
+    expect(w.find('.switcher-label').text()).toBe('Kroker · Acme')
+    expect(w.find('[data-testid="new-chat"]').classes()).toContain('is-active')
+    expect(w.find('[data-testid="sidebar-nav-inbox"] .nav-glyph').text()).toBe('◉')
+    expect(w.find('[data-testid="nav-badge-inbox"]').classes()).toContain('is-waiting')
     // T1401: the inbox badge is the for-me decision count (the generated
     // decisions ok case holds one), not counters.needs_me.
     expect(w.find('[data-testid="nav-badge-inbox"]').text()).toBe('1')

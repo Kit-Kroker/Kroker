@@ -43,6 +43,8 @@ const sidebarProjects = computed<SidebarProject[]>(() =>
 const navItems = computed<SidebarNavItem[]>(() => [
   {
     id: 'inbox',
+    glyph: '◉',
+    waiting: true,
     label: 'Inbox',
     to: '/inbox',
     badge: shell.inboxForMeCount,
@@ -50,6 +52,7 @@ const navItems = computed<SidebarNavItem[]>(() => [
   },
   {
     id: 'work',
+    glyph: '▦',
     label: 'Work',
     to: '/work',
     badge: shell.workInFlightCount,
@@ -57,18 +60,21 @@ const navItems = computed<SidebarNavItem[]>(() => [
   },
   {
     id: 'artifacts',
+    glyph: '❐',
     label: 'Artifacts',
     to: '/artifacts',
     active: route.path.startsWith('/artifacts'),
   },
   {
     id: 'brain',
+    glyph: '◈',
     label: 'Brain',
     to: '/brain',
     active: route.path.startsWith('/brain'),
   },
   {
     id: 'factory',
+    glyph: '⌥',
     label: 'Factory',
     to: '/factory',
     active:
@@ -79,6 +85,7 @@ const navItems = computed<SidebarNavItem[]>(() => [
   },
   {
     id: 'lab',
+    glyph: '⚗',
     label: 'Lab',
     to: '/lab',
     indented: true,
@@ -86,12 +93,14 @@ const navItems = computed<SidebarNavItem[]>(() => [
   },
   {
     id: 'automations',
+    glyph: '↻',
     label: 'Automations',
     to: '/automations',
     active: route.path.startsWith('/automations'),
   },
   {
     id: 'metrics',
+    glyph: '∿',
     label: 'Metrics',
     to: '/metrics',
     active: route.path.startsWith('/metrics'),
@@ -201,7 +210,7 @@ onMounted(async () => {
   window.addEventListener('keydown', onKeydown)
   await auth.loadMe()
   if (auth.isAuthenticated) {
-    await Promise.all([caps.load(), refreshShell()])
+    await Promise.all([caps.load(), refreshShell(), shell.loadCompany()])
     events.connect()
     stopHintSub = events.onHint((hint) => {
       void shell.handleHint(hint, auth.visibleProjectIds, auth.selectedProjectId)
@@ -235,6 +244,8 @@ onUnmounted(() => {
   <div v-else class="p7-shell" data-testid="p7-shell">
     <ConsoleSidebar
       :projects="sidebarProjects"
+      :company-name="shell.companyName || undefined"
+      :new-chat-active="route.path === '/' || route.path === '/home'"
       :selected-project-id="auth.selectedProjectId"
       :can-create-project="auth.canCreateProject"
       :nav-items="navItems"

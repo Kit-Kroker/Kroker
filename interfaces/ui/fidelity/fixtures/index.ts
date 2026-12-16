@@ -18,3 +18,4 @@ export type Body<Path extends keyof paths> = paths[Path] extends {
   : never
 
 export { home } from './home'
+export { sidebar } from './sidebar'
