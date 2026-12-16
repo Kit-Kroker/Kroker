@@ -15,7 +15,8 @@ backend track is [tasks-be.md](tasks-be.md), cited here only for the task ids th
 
 **Scope**: the QA track only. It writes tests; it builds no product code. FE-1 to FE-7 are done on branch
 `027-fe1-foundation` (1016 tests green), so the SPA on MSW that QA-3 runs against exists. The brief for this file said there is no
-FE track file; `tasks-fe.md` appeared, untracked, while it was written (ruling 7). QA's tree is `tests/qa_track/`: `tests/qa/` is
+FE track file; `tasks-fe.md` appeared, untracked, while it was written, and QA-3 stays staged on the FE-1 merge (ruling 7,
+approved 2026-12-16). QA's tree is `tests/qa_track/`: `tests/qa/` is
 the engine's QA-stage tests (BE's T304 writes there).
 
 **Contracts are read-only.** A contract defect is a change request with three sign-offs (`docs/roadmap/p7-delivery.md` §6),
@@ -65,13 +66,15 @@ QA-1 ── Q401 stack harness ── QA-4 ── QA-5 ── QA-6 ────�
 1. QA-1 comes first: the map names every test before any is written.
 2. QA-2 and QA-3 run beside each other after QA-1. QA-3 starts when `027-fe1-foundation` is merged to `main`.
 3. QA-4, QA-5 and QA-6 are **authored** in stage order as soon as Q401 is written, against the contract; each one **runs**,
-   and is ticked, only when its *Unblocked by* tasks have landed on `main` (§Staging-execution map).
+   and is ticked, only when its *Unblocked by* tasks have landed on `main` (§Staging-execution map). At the track gate such a task
+   is **accepted as waiting** (ruling 1, approved 2026-12-16): it collects, and Q904 records it "waiting on T…"; full green is gate 4.
 
 ## Staging-execution map
 
 **Runs now** (no BE dependency): Q101–Q104, Q201–Q206.
 
-**Runs when `027-fe1-foundation` merges to `main`**: Q301–Q311, Q314, Q315 (the SPA on MSW, `VITE_API=msw`).
+**Runs when `027-fe1-foundation` merges to `main`**: Q301–Q311, Q314, Q315 (the SPA on MSW, `VITE_API=msw`). This map has no FE
+column: QA-3 is staged on that one merge, not per FE stage (ruling 7).
 
 **Queued behind BE landings** — authoring may start now; the run and the tick wait for the named task:
 
@@ -85,15 +88,15 @@ QA-1 ── Q401 stack harness ── QA-4 ── QA-5 ── QA-6 ────�
 | Q403 | T208, T209, T216, T617 | egress allowlist, sandbox per task, system zone closed, verification by Kroker |
 | Q404 | T113, T216, T720 | per-service logins, system zone closed, evaluator queues served |
 | Q405 | T605, T611, T612, T613, T615, T616, T718 | quotas, Brain, board and work tools (risky action), claims and revoke, sessions, Lab tools |
-| Q406 | T506, T507, T603, T713 | answering, routing and Slack over its outbound socket, agent tokens, automations |
+| Q406 | T506, T507, T603, T713 | answering, routing and Slack over its outbound socket (its connection takes a non-vendor API origin, ruling 2), agent tokens, automations |
 | Q407 | T522 | every project-scoped read of BE-5 |
 | Q408 | T606, T607, T608, T611 | Brain store, injection screen and quarantine, person writes and release, Brain tools |
 | Q409 | T213, T215, T421, T610, T726 | secrets backend, per-task secrets, secret write, Brain to Hindsight, access matrix |
 | Q410 | T719, T720, T721, T722 | anti-gaming gates, hidden evaluator, `LabWorkflow`, Lab reads |
-| Q501 | T117, T407, T412 | install, sign-in with the bundled identity provider, invites |
+| Q501 | T117, T407, T412 | install, sign-in with the bundled identity provider, invites; the email leg also needs T117's mail settings (ruling 8) |
 | Q502 | T116, T117 | backup and restore; upgrade |
 | Q503 | T118 | BE-1 exit: the `prod` stack whole |
-| Q504 | T210, T211, T217 | checkpoints, stale branches, two hosts |
+| Q504 | T210, T211, T217; Docker context `kroker-qa-b` provisioned (ruling 5) | checkpoints, stale branches, two hosts |
 | Q505 | T203, T220, T117 | drain, routing on by default (its parent commit gives the old image), upgrade |
 | Q506 | T115, T414, T418 | logs and traces, plane health, ingest heartbeat |
 | Q507 | T416, T507, T510, T615, T618, T713, T714 | decision contract, escalation timeout, pull lock, leases, bounds, automations, schedules |
@@ -102,7 +105,7 @@ QA-1 ── Q401 stack harness ── QA-4 ── QA-5 ── QA-6 ────�
 | Q510 | T616, T618, T619, T620 | sessions, bounds, Brain causality, merge gate |
 | Q601 | T522 | BE-5 exit (exit part 1 on the API side) |
 | Q602 | T716, T724 | pipeline-half exit, Lab exit |
-| Q603 | T711, T714, T716 | the tracker connection, triggers polled from the data plane, pipeline-half exit (no webhook: its receiver has no BE task) |
+| Q603 | T711, T714, T716 | the tracker connection (non-vendor API origin, ruling 2), triggers polled from the data plane, pipeline-half exit (no webhook: its receiver has no BE task) |
 | Q604 | T622 | BE-6 exit |
 | Q605 | T807 | BE-8 exit |
 | Q606 | per milestone: M0 T521, M1 T423, M2 T118, M3 T218 and T219, M4–M5 T522, M6–M7 T622, M8 T724, M9 T716, M10 T807 | each check runs when its milestone's content has landed |
@@ -128,8 +131,8 @@ QA-1 ── Q401 stack harness ── QA-4 ── QA-5 ── QA-6 ────�
   `x-kroker-example` request header (Q301); an unknown case answers 501 and fails the test with the list of cases.
 - **Tokens.** A chain run QA starts uses the recorded fixtures of the token-free demo run (T116's drill; AS-PLT-01 compares against
   "the same recorded fixtures"), and QA plays the external agent session itself. A swarm with an internal roster and a measurement on
-  benchmark cases spend tokens: Q510, Q602, Q604 and Q605 are **paid runs**, announced to the owner with a cost estimate, and wait for
-  a yes before they start (as BE's T219 and T306).
+  benchmark cases spend tokens: Q510, Q602, Q604 and Q605 are **paid runs**, approved at the user gate under BE's T219 and T306
+  protocol ("paid, announced first"; ruling 9): a cost estimate is announced to the owner before each run.
 - **Contracts are read-only**; a QA test that disagrees with the contract is a change request (`docs/roadmap/p7-delivery.md` §6), never an edited
   expectation. A failure on the stack is a defect for the track that owns the behaviour, filed with the failing node id.
 - **File size.** No file passes 1000 lines; one spec file per area keeps every file well under it.
@@ -369,7 +372,8 @@ Each flow task below writes one spec file with one `test()` per scenario, titled
   - Verify: `pytest tests/qa_track/test_screen_inventory.py -q && npm run test --workspace qa/e2e -- --project=chromium specs/a11y.pw.ts`
 - [ ] Q315 [QA] [US1] **Browser matrix** (NFR-P7-13, gate2-signoff §3): `qa-e2e.yml` runs the whole MSW suite on `workflow_dispatch`,
   and on pull requests and pushes to `main` that touch (the same `paths:` filter on both, so pull requests outside these paths start no legs) `qa/e2e/**`, `api/**` or `interfaces/dashboard/frontend/**`, in ten legs: `ubuntu-latest` and `windows-latest` × Chrome, Edge, Firefox; `macos-latest` × Chrome, Edge,
-  Firefox, Safari (Playwright's `webkit`). A fast-tier test parses the workflow and asserts exactly these legs, and that its only
+  Firefox, Safari (Playwright's `webkit`). Each leg runs the browser's current stable release (ruling 4, approved 2026-12-16): the
+  N-1 legs and a real-Safari leg on a macOS runner are phase 5's, not this task's. A fast-tier test parses the workflow and asserts exactly these legs, and that its only
   `run:` lines are `npm ci`, the browser install and the QA suite. It is a separate workflow because it is not a `verify.py` gate,
   like `docs.yml` and `release.yml`: the `ci.yml` parity test (`tests/test_verify.py`) covers gates, and no gate hides here.
   - Files: `.github/workflows/qa-e2e.yml`, `tests/qa_track/test_e2e_workflow.py`
@@ -385,7 +389,9 @@ Each flow task below writes one spec file with one `test()` per scenario, titled
 
 **Goal**: an attacker inside a sandbox, holding an agent token, or writing into Brain gets nothing. **Independent test**:
 `KROKER_QA_TARGET=stack pytest -m qa_stack tests/qa_track/adversarial -q` green on the `prod` stack. Q401 and Q402 are the harness that
-QA-4, QA-5 and QA-6 share.
+QA-4, QA-5 and QA-6 share. **Accepted as waiting** (ruling 1, approved 2026-12-16): every task of QA-4, QA-5 and QA-6 passes the track
+gate when it collects and Q904 records it green or "waiting on" its *Unblocked by* tasks; its box is ticked when its Verify line
+passes, by gate 4 at the latest.
 
 - [ ] Q401 [QA] [US1] **Stack driver and seed**: `python -m tests.qa_track.stack.driver up|seed|origin|down [--topology single|two-host|split]`.
   `up` runs the install command of `docs/operations/production.md` with `COMPOSE_PROJECT_NAME=kroker-qa`, so it never touches a
@@ -436,8 +442,8 @@ QA-4, QA-5 and QA-6 share.
 - [ ] Q406 [P] [QA] [US1] **Non-persons on decision endpoints**: an agent-session token (each role, each on-behalf-of) calling
   `decisions_answerDecision` is refused as not a person; an automation running as Dana is refused; a Slack user mapped to Tess
   answers as Tess with channel `slack`, and an unmapped one is refused and told why. Slack reaches the stack over Slack's outbound
-  socket (T507), so `slack_fake.py` speaks Slack's own Socket Mode and Web API, and the stack's Slack connection points at it
-  (ruling 2). The decision stays open
+  socket (T507), so `slack_fake.py` speaks Slack's own Socket Mode and Web API, and the stack's Slack connection points at it: the
+  connection settings accept a non-vendor API origin (ruling 2, approved 2026-12-16). The decision stays open
   after every refusal.
   - Covers: AS-DEC-05, AS-DEC-06, AS-DEC-07
   - Files: `tests/qa_track/adversarial/test_decision_principals.py`, `tests/qa_track/stack/slack_fake.py`
@@ -490,13 +496,15 @@ QA-4, QA-5 and QA-6 share.
 ## Stage QA-5 — Operations
 
 **Goal**: the stack survives what operators and hardware do to it, and keeps its time budgets. **Independent test**:
-`KROKER_QA_TARGET=stack pytest -m qa_stack tests/qa_track/operations -q` green, each topology in its own session.
+`KROKER_QA_TARGET=stack pytest -m qa_stack tests/qa_track/operations -q` green, each topology in its own session. Accepted as
+waiting at the track gate, as QA-4 (ruling 1).
 
 - [ ] Q501 [QA] [US1] **Install drill**: from nothing, the documented install; the one-time bootstrap link makes the person who
   completes sign-in the Owner, then stops working, and the audit log records it (ID-05); with the bundled identity-provider profile,
   a person invited through `projects_inviteMember` follows the invite link and signs in with a local account through the same
-  sign-in flow (ID-06). The email itself is caught by `smtp_sink.py` when `docs/operations/production.md` documents the profile's
-  mail settings; until it does, the email leg is recorded as not run (ruling 8), and the link leg still proves the flow.
+  sign-in flow (ID-06). The email itself is caught by `smtp_sink.py` through the profile's mail settings, which
+  `docs/operations/production.md` will document (a rider on T117's current revise round; ruling 8, approved 2026-12-16). The email
+  leg runs once they are named there; until then it is recorded as not run, and the link leg still proves the flow.
   - Covers: AS-ID-05, AS-ID-06
   - Files: `tests/qa_track/operations/test_install.py`, `tests/qa_track/stack/smtp_sink.py`
   - After: Q401
@@ -521,12 +529,12 @@ QA-4, QA-5 and QA-6 share.
   - Unblocked by: T118
   - Verify: `KROKER_QA_TARGET=stack pytest -m qa_stack tests/qa_track/operations/test_kill_container.py -q`
 - [ ] Q504 [QA] [US1] **Two hosts** (NFR-P7-02, SC-007): topology `two-host` with the second sandbox host as Docker context
-  `kroker-qa-b`. Five runs together all complete, spread over both hosts (worker identity in history); losing host A during a code
+  `kroker-qa-b`, which the owner provisions for QA (ruling 5, approved 2026-12-16). Five runs together all complete, spread over both hosts (worker identity in history); losing host A during a code
   task resumes it on B from its checkpoint and the run completes; a run restarted under the same id leaves no stale branch.
   - Covers: AS-PLT-02, AS-PLT-03, AS-PLT-04
   - Files: `tests/qa_track/operations/test_two_hosts.py`
   - After: Q401
-  - Unblocked by: T210, T211, T217
+  - Unblocked by: T210, T211, T217; context `kroker-qa-b` provisioned
   - Verify: `KROKER_QA_TARGET=stack KROKER_QA_HOST_B=kroker-qa-b pytest -m qa_stack tests/qa_track/operations/test_two_hosts.py -q`
 - [ ] Q505 [P] [QA] [US1] **Old-queue drain** (FR-PLT-031, gate2-signoff §3): install an image built in a scratch worktree at T220's parent commit
   (`git log --grep 'T220' -1 --format=%P`; executes, never reads), start a run on the old harness queue, upgrade to routing on; the run completes during the drain, and afterwards the old queue has no poller.
@@ -549,14 +557,17 @@ QA-4, QA-5 and QA-6 share.
   starts nothing while earlier items keep running (AUT-03). A pull lock expires, or Dana releases it, and the task returns to the
   agent (RUN-07). Time moves only through the test server's TestService (`temporalio` client: `lock_time_skipping`,
   `unlock_time_skipping`, `sleep`), never by waiting. The test server speaks no mTLS, so the overlay is the one place where the link
-  from the workers to the engine is plain; every other link keeps its mTLS.
+  from the workers to the engine is plain; every other link keeps its mTLS. Ruling 3 (approved 2026-12-16): Q507 runs only on the
+  test server under the released workers. The fallback of time-skipping workflows in the Temporal Python test environment is
+  refused; if the released workers need something the test server lacks, the failure is filed for BE with its node id.
   - Covers: AS-DEC-11, AS-SWM-02, AS-SWM-06, AS-AUT-03, AS-RUN-07
   - Files: `tests/qa_track/operations/test_time_skip.py`, `tests/qa_track/operations/fixtures/compose.timeskip.yml`
   - After: Q401, Q402
   - Unblocked by: T416, T507, T510, T615, T618, T713, T714
   - Verify: `KROKER_QA_TARGET=stack pytest -m qa_stack tests/qa_track/operations/test_time_skip.py -q`
 - [ ] Q508 [P] [QA] [US1] **Timing runs** (NFR-P7-15, NFR-P7-03, SC-004, gate2-signoff §3): at the exit fixture's scale, taken as the
-  data Q601–Q604 leave on the stack (ruling 6), so this run follows theirs. p95 of 200 calls per list and detail operation is under
+  data Q601–Q604 leave on the stack, so this run follows theirs; the scale is data-driven and no number enters the spec (ruling 6,
+  approved 2026-12-16). p95 of 200 calls per list and detail operation is under
   500 ms, and `work_startRun` acknowledges in under 1 s at p95 over 50 starts. Pat
   starts a run and Tess's Work shows it within 2 s at p95 over 40 trials (RT-01, in the browser). Tess's event stream drops for 60 s
   while a decision closes; after it reconnects her Inbox no longer shows it, with no hint lost or doubled (RT-02).
@@ -576,7 +587,7 @@ QA-4, QA-5 and QA-6 share.
   - After: Q401
   - Unblocked by: T801, T803, T805, T806, T807
   - Verify: `KROKER_QA_TARGET=stack KROKER_QA_TOPOLOGY=split pytest -m qa_stack tests/qa_track/operations/test_split_plane.py -q && QA_TARGET=stack npm run test --workspace qa/e2e -- --project=chromium specs/stack/hybrid.pw.ts`
-- [ ] Q510 [QA] [US4] **Long swarm** (FR-SWM-019, gate2-signoff §3), a **paid run**: a swarm held at its claims quota for its whole life, with steers
+- [ ] Q510 [QA] [US4] **Long swarm** (FR-SWM-019, gate2-signoff §3), a **paid run** (ruling 9: cost estimate announced first): a swarm held at its claims quota for its whole life, with steers
   to one agent and to the whole swarm and two Brain reverts that reopen tasks, reaches the merge gate with no claim lost.
   - Files: `tests/qa_track/operations/test_long_swarm.py`
   - After: Q402
@@ -590,17 +601,18 @@ QA-4, QA-5 and QA-6 share.
 ## Stage QA-6 — Exit checks
 
 **Goal**: P7 exit parts 1–4, the hybrid exit and every §19 milestone exit check automated. **Independent test**:
-`python -m tests.qa_track.exit.run_exit --topology single` green, and `--topology split` for Q605 and M10.
+`python -m tests.qa_track.exit.run_exit --topology single` green, and `--topology split` for Q605 and M10. Accepted as waiting at the
+track gate, as QA-4 (ruling 1).
 
 - [ ] Q601 [QA] [US1] **Exit part 1** — a work item started from chat reaches merge, every decision routed by role and recorded
-  with a real principal: three people in the browser, the Slack late answer (Q406's Slack fake), the CLI leg with Pat's token, the
-  decision record and audit entries.
+  with a real principal: three people in the browser, the Slack late answer (Q406's Slack fake, on the Slack connection's non-vendor
+  API origin; ruling 2, approved 2026-12-16), the CLI leg with Pat's token, the decision record and audit entries.
   - Covers: AS-EXIT1-01 … AS-EXIT1-08
   - Files: `qa/e2e/specs/exit/exit1.pw.ts`, `tests/qa_track/exit/test_exit1_records.py`
   - After: Q312, Q401, Q406
   - Unblocked by: T522
   - Verify: `QA_TARGET=stack npm run test --workspace qa/e2e -- --project=chromium specs/exit/exit1.pw.ts && KROKER_QA_TARGET=stack pytest -m qa_stack tests/qa_track/exit/test_exit1_records.py -q`
-- [ ] Q602 [QA] [US2] **Exit part 2**, a **paid run** (measurement on benchmark cases) — draft → measure → publish with R1 pinned and R2 on the new version, Dana refused, and the Lab
+- [ ] Q602 [QA] [US2] **Exit part 2**, a **paid run** (measurement on benchmark cases; ruling 9: cost estimate announced first) — draft → measure → publish with R1 pinned and R2 on the new version, Dana refused, and the Lab
   path gated → evaluated → finalist → approved → scored → publish once on the Kroker SDLC bench, no agent principal able to publish.
   - Covers: AS-EXIT2-01 … AS-EXIT2-06
   - Files: `qa/e2e/specs/exit/exit2.pw.ts`, `tests/qa_track/exit/test_exit2_records.py`
@@ -610,15 +622,16 @@ QA-4, QA-5 and QA-6 share.
 - [ ] Q603 [QA] [US3] **Exit part 3** — one automation from an external trigger goes shadow → live: Olga connects a tracker whose
   API is `tracker_fake.py`, and labelled issues appear in it. T714 polls trackers from the data plane ("Linear, GitHub, Slack and
   Sentry polled or held on an outbound socket"), so the exit needs no webhook. The webhook receiver `hooks_receiveWebhook`
-  (CR-P3-02 e2) is built by no task in `tasks-be.md` (T714 consumes it), and no QA task depends on it. The fake needs the tracker
-  connection to accept an API origin other than the vendor's (ruling 2). The shadow run posts nothing and opens no decision; the live run does both,
+  (CR-P3-02 e2) is built by no task in `tasks-be.md` (T714 consumes it); filing that task is the orchestrator's, and no QA task
+  depends on it. The tracker connection settings accept a non-vendor API origin, which the fake uses (ruling 2, approved
+  2026-12-16). The shadow run posts nothing and opens no decision; the live run does both,
   and the audit names Tess for "go live".
   - Covers: AS-EXIT3-01, AS-EXIT3-02, AS-EXIT3-03
   - Files: `qa/e2e/specs/exit/exit3.pw.ts`, `tests/qa_track/exit/test_exit3_records.py`, `tests/qa_track/stack/tracker_fake.py`
   - After: Q401
   - Unblocked by: T711, T714, T716
   - Verify: `QA_TARGET=stack npm run test --workspace qa/e2e -- --project=chromium specs/exit/exit3.pw.ts && KROKER_QA_TARGET=stack pytest -m qa_stack tests/qa_track/exit/test_exit3_records.py -q`
-- [ ] Q604 [QA] [US4] **Exit part 4**, a **paid run** (internal roster) — one swarm with the internal roster and QA's external session (Q402) reaches the merge gate
+- [ ] Q604 [QA] [US4] **Exit part 4**, a **paid run** (internal roster; ruling 9: cost estimate announced first) — one swarm with the internal roster and QA's external session (Q402) reaches the merge gate
   with every criterion verified by Kroker or a person. EXIT4-06: `replay_digest.py` replays the chain replay corpus and the benchmark
   records at `api-v1.0.0` (before swarm mode) and at `HEAD` in two scratch worktrees, one session after the other, each with
   `--basetemp=/var/tmp/p7-tier` passed explicitly (the shared directory: the tag's own config may not set it), and compares the bytes.
@@ -627,7 +640,7 @@ QA-4, QA-5 and QA-6 share.
   - After: Q402
   - Unblocked by: T622
   - Verify: `QA_TARGET=stack npm run test --workspace qa/e2e -- --project=chromium specs/exit/exit4.pw.ts && KROKER_QA_TARGET=stack pytest -m qa_stack tests/qa_track/exit/test_exit4_records.py -q && python -m tests.qa_track.exit.replay_digest --compare api-v1.0.0 HEAD`
-- [ ] Q605 [QA] [US5] **Hybrid exit**, a **paid run** (the swarm's internal roster) — a full chain run and a full swarm run across the split; a schema and content scan of the
+- [ ] Q605 [QA] [US5] **Hybrid exit**, a **paid run** (the swarm's internal roster; ruling 9: cost estimate announced first) — a full chain run and a full swarm run across the split; a schema and content scan of the
   control store finds no class-A field and every class-B field encrypted with the customer-held key; in the browser, text is decoded
   through the codec endpoint inside the customer network and title search is not offered.
   - Covers: AS-HYB-01, AS-HYB-02, AS-HYB-03, AS-HYB-04
@@ -671,7 +684,7 @@ QA-4, QA-5 and QA-6 share.
 ## Track gate
 
 `p7-delivery.md` §4.3: *the whole suite exists, is green on MSW where it can run there, and is ready to point at the compose stack.*
-Full green on the stack is gate 4 (phase 4), not this gate.
+Full green on the stack is gate 4 (phase 4), not this gate (ruling 1, approved 2026-12-16).
 
 - [ ] Q901 [QA] [US1] **Every mapped test exists**: the strict map check passes, so each of the 162 scenarios, 19 requirement rows and
   11 milestones names a test that collects.
@@ -686,7 +699,9 @@ Full green on the stack is gate 4 (phase 4), not this gate.
   - Files: none; the task runs a check
   - Verify: `npm run test --workspace qa/e2e -- --project=chromium && prev="$(gh run list --workflow qa-e2e.yml --branch main --event workflow_dispatch --limit 1 --json databaseId -q '.[0].databaseId // 0')" && gh workflow run qa-e2e.yml --ref main && n=0 && until id="$(gh run list --workflow qa-e2e.yml --branch main --event workflow_dispatch --limit 1 --json databaseId -q '.[0].databaseId // 0')"; [ "$id" != "$prev" ]; do n=$((n+1)); [ "$n" -ge 60 ] && { echo 'no qa-e2e dispatch run listed after 60 tries' >&2; exit 1; }; sleep 5; done && gh run watch --exit-status "$id"`
 - [ ] Q904 [QA] [US1] **Ready for the stack**: every stack test collects; each queued task (Q312 included) is recorded either green on
-  its target (with its commit) or waiting on the BE task this file names.
+  its target (with its commit) or waiting on the BE task this file names. **Accepted-as-waiting** (ruling 1, approved 2026-12-16):
+  a QA-4 to QA-6 task recorded "waiting on T…" with the ids of §Staging-execution map passes this gate unticked; it is ticked when its
+  own Verify line passes, and full green on the stack is gate 4.
   - Files: none; the task runs a check
   - Verify: `KROKER_QA_TARGET=stack pytest -m qa_stack tests/qa_track --collect-only -q && QA_TARGET=stack npm run test --workspace qa/e2e -- --list`
 - [ ] Q905 [QA] [US1] **Record the gate** in `qa-verification.md`: each criterion with its command, commit and result, and what QA hands
@@ -715,7 +730,7 @@ Full green on the stack is gate 4 (phase 4), not this gate.
 | Commitment | Spec source | QA task |
 |---|---|---|
 | axe accessibility scan per screen (WCAG 2.2 AA, keyboard, focus) | NFR-P7-12 | Q314 |
-| browser matrix (Chrome, Edge, Firefox on Windows and Linux; + Safari on macOS) | NFR-P7-13 | Q315 |
+| browser matrix (Chrome, Edge, Firefox on Windows and Linux; + Safari on macOS) | NFR-P7-13 | Q315 (current stable + WebKit; N-1 and real Safari in phase 5, ruling 4) |
 | steer one agent and the whole swarm | FR-SWM-018 | Q311 |
 | secret canary through prompts, history, memory, Brain, logs | NFR-P7-05, FR-GW-005, FR-BRN-021 | Q409 |
 | evaluator sandbox has no network | FR-LAB-005, FR-PLT-024 | Q410 |
@@ -828,30 +843,31 @@ NFR-P7-07 → Q407; NFR-P7-10 → Q502; NFR-P7-12 → Q314; NFR-P7-13 → Q315; 
 
 ## Rulings asked at the user gate
 
-1. **Queued tasks: authored now, ticked later.** QA-4 to QA-6 cannot be green before their BE tasks land, so the track gate (Q904)
-   accepts each one as collected and recorded "waiting on T…"; full green moves to gate 4. If refused, the QA track gate waits for
-   T906.
+**Answered 2026-12-16: all nine approved as framed.** Each point of use cites its ruling number.
+
+1. **Queued tasks: authored now, ticked later.** QA-4 to QA-6 cannot be green before their BE tasks land.
+   **Approved:** at the track gate (Q904) each is accepted as waiting: collected and recorded "waiting on T…". Full green moves to
+   gate 4. Marked at §Stage order, the QA-4, QA-5 and QA-6 goals, the track gate and Q904.
 2. **Slack and a tracker without real vendors (Q406, Q601, Q603)**: a Slack answer reaches the stack over Slack's outbound socket
    (T507), and T714 polls trackers from the data plane, so there is no Kroker route to call for either. QA's `slack_fake.py` speaks
-   Slack's Socket Mode and Web API, and `tracker_fake.py` a tracker's API. Each needs its connection to accept an API origin other than
-   the vendor's. If T507 or T711 offer no such setting, AS-DEC-07, AS-EXIT1-04's Slack leg and AS-EXIT3-01…03 run against a Slack
-   workspace or tracker project the owner provides for testing, or they are recorded as proved in phase 5 only. Separately, for the
-   orchestrator: the webhook receiver `hooks_receiveWebhook` (CR-P3-02 e2) has no building task in `tasks-be.md`.
-3. **The time-skipped engine (Q507)** is the Temporal test server under the released workers. If the released workers need the
-   advanced visibility that server does not provide, the fallback is to time-skip only the workflows under test in the Temporal
-   Python test environment, which means importing the worker image's code. That breaks the read-only rule, so it needs a ruling.
-4. **Browser versions (Q315)**: NFR-P7-13 asks for the two latest versions of each browser. Playwright channels give the current stable
-   release; the previous version needs a second pinned Playwright release per leg. Safari is Playwright's WebKit, not Safari itself.
-   Accept current stable plus WebKit, or add the N-1 legs and a real-Safari leg on a macOS runner.
-5. **Two sandbox hosts (Q504)** need a second machine reachable as Docker context `kroker-qa-b`; this host alone cannot run AS-PLT-02/03.
-6. **"The exit fixture's scale" (NFR-P7-15)** has no number in the spec. QA proposes the data the four exit parts leave on the stack
-   (Q601–Q604), so Q508's timing run follows them. The alternative is a number written into the spec, which is a spec change.
-7. **`tasks-fe.md` appeared during this work.** The brief said FE-1 to FE-7 are done and there is no FE track file; an untracked
-   `tasks-fe.md` that rescopes the SPA was written while this file was. QA reads no FE progress (`p7-delivery.md` §0), so QA-3 stays
-   staged on the `027-fe1-foundation` merge. A screen FE reopens fails its QA-3 tests, Q314's included, until FE delivers it. That is
-   the waterfall's daily check working, not a QA defect. If the orchestrator wants QA-3 staged per FE stage instead, the staging map
-   gains an FE column.
-8. **Invite email (Q501)**: no BE task promises documented mail settings, so the email leg of AS-ID-06 runs only once
-   `docs/operations/production.md` names them; the invite-link leg runs regardless.
-9. **Paid runs**: Q510, Q602, Q604 and Q605 spend tokens (internal rosters, benchmark measurement). Each waits for the owner's yes on a
-   cost estimate, like BE's T219 and T306.
+   Slack's Socket Mode and Web API, and `tracker_fake.py` a tracker's API. **Approved:** the Slack (T507) and tracker (T711)
+   connection settings accept a non-vendor API origin, and the fakes use it. Only if a landed connection lacks that setting do
+   AS-DEC-07, AS-EXIT1-04's Slack leg and AS-EXIT3-01…03 move to an owner-provided test workspace or tracker project, or to phase 5.
+   Filing the missing building task for the webhook receiver `hooks_receiveWebhook` (CR-P3-02 e2) is the orchestrator's, not QA's.
+3. **The time-skipped engine (Q507)**. **Approved:** Q507 runs on the Temporal test server under the released workers. The fallback
+   (time-skipping in the Temporal Python test environment, which imports the worker image's code) is **refused**, since it would
+   break the read-only rule.
+4. **Browser versions (Q315)**: NFR-P7-13 asks for the two latest versions of each browser; Playwright channels give the current
+   stable release, and Safari is Playwright's WebKit. **Approved:** current stable plus WebKit now. The N-1 legs and a real-Safari leg
+   on a macOS runner are deferred to phase 5.
+5. **Two sandbox hosts (Q504)**. **Approved:** the second sandbox host will be provisioned as Docker context `kroker-qa-b` for Q504
+   (AS-PLT-02/03); this host alone cannot run them.
+6. **"The exit fixture's scale" (NFR-P7-15)** has no number in the spec. **Approved:** the scale is data-driven. Q508 times the data
+   Q601–Q604 leave on the stack, and no number enters the spec.
+7. **`tasks-fe.md` appeared during this work**, rescoping the SPA. QA reads no FE progress (`p7-delivery.md` §0). **Approved:** QA-3
+   stays staged on the `027-fe1-foundation` merge, and the staging map has no FE column. A screen FE reopens fails its QA-3 tests,
+   Q314's included, until FE delivers it: the waterfall's daily check working, not a QA defect.
+8. **Invite email (Q501)**. **Approved:** the mail settings will be documented in `docs/operations/production.md`, as a rider on
+   T117's current revise round. Q501's email leg runs once they are named there; the invite-link leg runs regardless.
+9. **Paid runs**: Q510, Q602, Q604 and Q605 spend tokens (internal rosters, benchmark measurement). **Approved** under the T219 and
+   T306 protocol: a cost estimate is announced to the owner before each run.
