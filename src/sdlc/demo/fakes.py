@@ -28,7 +28,7 @@ from temporalio import activity
 from ..agents.roles import AGENT_ACTIVITY_CONFIG
 from ..artifacts.read import load_diff
 from ..artifacts.retention import RetentionInput
-from ..artifacts.store import LocalFileStore
+from ..artifacts.store import artifact_store  # configured, not local: the demo runs on prod
 from ..board.activities import (
     AttachEvidenceInput,
     PublishArtifactInput,
@@ -175,7 +175,7 @@ async def run_coding_task(inp: CodingTaskInput) -> HarnessRunResult:
 async def get_task_diff(inp: DiffInput) -> CodeArtifact:
     patch = "diff --git a/app/health.py b/app/health.py\n+ok\n"
     label = inp.label if inp.label is not None else inp.branch_point[:12]
-    ref = LocalFileStore().put("diff", _run_id(), f"{_safe(label)}.patch", patch.encode("utf-8"))
+    ref = artifact_store().put("diff", _run_id(), f"{_safe(label)}.patch", patch.encode("utf-8"))
     return CodeArtifact(
         files=["app/health.py"],
         renames=[],

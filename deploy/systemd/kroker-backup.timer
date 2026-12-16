@@ -1,0 +1,16 @@
+# 027 T116: the daily backup (FR-PLT-018, NFR-P7-10: a backup at least every 24 hours).
+#
+# T117's install places this file under /etc/systemd/system/ with kroker-backup.service and
+# enables it:  systemctl enable --now kroker-backup.timer
+# A run the host slept through fires when it boots (Persistent=true). On a host without systemd,
+# the cron line is in deploy/scripts/backup.sh.
+[Unit]
+Description=Daily Kroker backup
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+Unit=kroker-backup.service
+
+[Install]
+WantedBy=timers.target
