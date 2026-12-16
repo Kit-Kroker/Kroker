@@ -14,6 +14,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:pw": "playwright test",
+    "test:fidelity": "playwright test -c fidelity/playwright.config.ts",
+    "evidence": "vite-node fidelity/evidence.ts",
     "typecheck": "vue-tsc --noEmit",
     "ds:bundle": "vite-node scripts/build-ds-bundle.ts"
   },

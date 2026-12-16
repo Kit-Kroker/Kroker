@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testMatch: '**/*.pw.ts',
+  // fidelity/ has its own two-engine config (test:fidelity).
+  testIgnore: 'fidelity/**',
   // 018 T019: the default (cores/2 = 4 here) opens four Chromium contexts
   // at once; under scripts/check_ui.py — npm ci, vitest for two workspaces
   // and preview servers on the same machine — the commit charge peaks

@@ -29,6 +29,11 @@ Assert structure (DOM elements, counts), stable CSS classes
 non-empty value. A suite that pins a palette value breaks on the next
 token pass: pass three replaced every value at once.
 
+The one exception to the pixel rule is `fidelity/`: its specs may assert pixel
+geometry that cites S (the v14 spec) or P (the v14 prototype), through the
+helpers in `fidelity/harness.ts`. Hex stays forbidden there too; compare a
+colour with its token (`expectToken`).
+
 ## Tokens
 
 `src/tokens/tokens.css` is the only place a colour, size or radius value

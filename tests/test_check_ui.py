@@ -44,6 +44,20 @@ def test_css_tokens_step_runs_the_token_gate_right_after_raw_colours():
     ], f"css-tokens must run scripts/check_css_tokens.py under the interpreter: {args}"
 
 
+def test_fidelity_step_runs_right_after_playwright():
+    # T1109: the fidelity tier runs in chromium AND firefox as a wrapper step
+    # beside the smoke playwright tier.
+    labels = [label for label, _ in STEPS]
+    assert "fidelity" in labels, f"no fidelity step in the wrapper: {labels}"
+    assert labels.index("fidelity") == labels.index("playwright") + 1, (
+        f"fidelity must sit right after playwright: {labels}"
+    )
+    args = next(args for label, args in STEPS if label == "fidelity")
+    assert args == ["npm", "run", "test:fidelity", "--workspace", "@kroker/ui"], (
+        f"fidelity must run npm run test:fidelity --workspace @kroker/ui: {args}"
+    )
+
+
 def test_ci_invokes_this_script_and_runs_npm_only_as_npm_ci():
     ci = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
     runs = [ln.split("run:", 1)[1].strip() for ln in ci.splitlines() if "run:" in ln]
@@ -54,6 +68,29 @@ def test_ci_invokes_this_script_and_runs_npm_only_as_npm_ci():
     assert not any(r.startswith("npm") and r != "npm ci" for r in runs), (
         "a bare npm run: line breaks tests/test_verify.py parity; only `npm ci` is setup"
     )
+
+
+def test_ci_runs_the_ui_track_daily():
+    # T1109 / constitution: CI checks every track daily — the ui track has
+    # been push-only so far.
+    ci = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "schedule:" in ci, "ci.yml has no schedule: trigger"
+
+
+def test_root_pw_config_ignores_the_fidelity_tree():
+    # T1109: fidelity specs run under fidelity/playwright.config.ts (chromium
+    # and firefox); the root config must not collect them a second time.
+    cfg = Path("interfaces/ui/playwright.config.ts").read_text(encoding="utf-8")
+    assert "testIgnore" in cfg, "ui/playwright.config.ts sets no testIgnore"
+    assert "fidelity" in cfg, "ui/playwright.config.ts testIgnore must cover fidelity/**"
+
+
+def test_ui_package_has_the_fidelity_scripts():
+    # T1109: test:fidelity drives the two-engine tier; evidence writes the
+    # P-beside-app PNGs for review.
+    pkg = Path("interfaces/ui/package.json").read_text(encoding="utf-8")
+    assert '"test:fidelity"' in pkg, "ui/package.json needs a test:fidelity script"
+    assert '"evidence"' in pkg, "ui/package.json needs an evidence script"
 
 
 # --- T2 (sbatch-2026-10-19): explicit vitest --testTimeout under load -------
@@ -183,7 +220,15 @@ def test_playwright_browser_skips_with_deps_on_non_root_linux_when_cached_or_non
 
     calls = _run_main_capturing_calls(monkeypatch)
     pw_cmd = calls["playwright-browser"]
-    assert pw_cmd == ["/usr/bin/npm", "exec", "--", "playwright", "install", "chromium"]
+    assert pw_cmd == [
+        "/usr/bin/npm",
+        "exec",
+        "--",
+        "playwright",
+        "install",
+        "chromium",
+        "firefox",
+    ]
 
 
 def test_playwright_browser_keeps_with_deps_in_ci(monkeypatch, tmp_path):
@@ -203,4 +248,5 @@ def test_playwright_browser_keeps_with_deps_in_ci(monkeypatch, tmp_path):
         "install",
         "--with-deps",
         "chromium",
+        "firefox",
     ]

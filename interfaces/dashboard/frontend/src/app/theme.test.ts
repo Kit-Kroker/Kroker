@@ -1,20 +1,26 @@
-/** T1103 (CONSOLE-55 / CONSOLE-54): the theme base, pinned textually.
+/** T1103/T1109 (CONSOLE-55 / CONSOLE-54): the theme base, pinned textually.
  *
- * theme.css is the shell's base stylesheet: the scrollbar rides tokens, the
- * canvas keyframes replace fc-pulse, controls inherit the document font,
- * and no pass-two alias (--ground-1, --link) survives in it. Both index
- * html files must link no Google font host — the faces are self-hosted
- * (CONSOLE-54). RED: theme.css still carries fc-pulse and both aliases,
- * has no control font rule, and the dashboard index.html still links
- * fonts.googleapis.com.
+ * The base stylesheet is shared by the console and the showcase: it lives in
+ * ui/src/tokens/base.css, and dashboard app/theme.css only imports it
+ * ('@kroker/ui/tokens/base.css'). base.css carries the scrollbar (which
+ * rides tokens), the v14 keyframes (fc-pulse is gone), controls that
+ * inherit the document font, and no pass-two alias (--ground-1, --link).
+ * Neither file may link a Google font host — the faces are self-hosted
+ * (CONSOLE-54). RED: base.css does not exist yet and theme.css still holds
+ * the base itself.
  */
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const FRONTEND = join(__dirname, '../..')
 const INTERFACES = join(__dirname, '../../../..')
+const BASE = join(INTERFACES, 'ui', 'src', 'tokens', 'base.css')
 
+// The shared base stylesheet (T1109). Read only when present so a missing
+// file is the named assertion below instead of a suite-load ENOENT.
+const baseExists = existsSync(BASE)
+const baseCss = baseExists ? readFileSync(BASE, 'utf8') : ''
 const themeCss = readFileSync(join(__dirname, 'theme.css'), 'utf8')
 const htmlFiles: [string, string][] = [
   ['dashboard index.html', readFileSync(join(FRONTEND, 'index.html'), 'utf8')],
@@ -58,9 +64,19 @@ function keyframesSlice(css: string, name: string): string {
   return css.slice(at, next === -1 ? css.length : next)
 }
 
-describe('theme.css base (T1103)', () => {
+describe('the shared theme base (T1103/T1109)', () => {
+  it('exists at ui/src/tokens/base.css, shared by console and showcase', () => {
+    expect(baseExists, 'missing ui/src/tokens/base.css — the base styles move there (T1109)').toBe(
+      true,
+    )
+  }) // clause: CONSOLE-55
+
+  it('dashboard theme.css is an @import of the shared base', () => {
+    expect(themeCss).toMatch(/@import\s+['"]@kroker\/ui\/tokens\/base\.css['"]/)
+  }) // clause: CONSOLE-55
+
   it('styles the scrollbar from tokens: 10px width, thumb --line-strong at --radius-5, no border', () => {
-    const ruleOf = (selector: string) => rules(themeCss).find((rule) => rule.selector === selector)
+    const ruleOf = (selector: string) => rules(baseCss).find((rule) => rule.selector === selector)
     const problems: string[] = []
 
     const bar = ruleOf('::-webkit-scrollbar')
@@ -95,7 +111,7 @@ describe('theme.css base (T1103)', () => {
   it('replaces fc-pulse with the k5-dash and k5-pulse keyframes', () => {
     const problems: string[] = []
 
-    const dash = keyframesSlice(themeCss, 'k5-dash')
+    const dash = keyframesSlice(baseCss, 'k5-dash')
     if (!dash) {
       problems.push('no @keyframes k5-dash')
     } else {
@@ -107,7 +123,7 @@ describe('theme.css base (T1103)', () => {
       }
     }
 
-    const pulse = keyframesSlice(themeCss, 'k5-pulse')
+    const pulse = keyframesSlice(baseCss, 'k5-pulse')
     if (!pulse) {
       problems.push('no @keyframes k5-pulse')
     } else {
@@ -122,6 +138,7 @@ describe('theme.css base (T1103)', () => {
       }
     }
 
+    expect(baseCss, 'fc-pulse must be gone from base.css').not.toContain('fc-pulse')
     expect(themeCss, 'fc-pulse must be gone from theme.css').not.toContain('fc-pulse')
     expect(problems, 'keyframes are not the v14 set').toEqual([])
   }) // clause: CONSOLE-55
@@ -129,7 +146,7 @@ describe('theme.css base (T1103)', () => {
   it('button, input and textarea inherit the document font', () => {
     const problems: string[] = []
     for (const tag of ['button', 'input', 'textarea']) {
-      const controls = rules(themeCss).filter((rule) =>
+      const controls = rules(baseCss).filter((rule) =>
         new RegExp(`(?:^|[\\s,])${tag}(?=[\\s,{]|$)`).test(rule.selector),
       )
       const inherits = controls.some(
@@ -141,8 +158,10 @@ describe('theme.css base (T1103)', () => {
   }) // clause: CONSOLE-55
 
   it('names no pass-two alias', () => {
-    expect(themeCss).not.toMatch(/--ground-1\b/)
-    expect(themeCss).not.toMatch(/--link\b/)
+    expect(baseCss, 'base.css must name no pass-two alias').not.toMatch(/--ground-1\b/)
+    expect(baseCss, 'base.css must name no pass-two alias').not.toMatch(/--link\b/)
+    expect(themeCss, 'theme.css must name no pass-two alias').not.toMatch(/--ground-1\b/)
+    expect(themeCss, 'theme.css must name no pass-two alias').not.toMatch(/--link\b/)
   }) // clause: CONSOLE-55
 
   it('index.html links no Google font host in either app', () => {

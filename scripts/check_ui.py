@@ -83,7 +83,16 @@ STEPS: tuple[tuple[str, list[str]], ...] = (
     ),
     (
         "playwright-browser",
-        ["npm", "exec", "--", "playwright", "install", "--with-deps", "chromium"],
+        [
+            "npm",
+            "exec",
+            "--",
+            "playwright",
+            "install",
+            "--with-deps",
+            "chromium",
+            "firefox",
+        ],
     ),
     # Populates dist-ds/ (gitignored, spec C Task 12/13's DesignSync payload)
     # before vitest-ui runs: build-ds-bundle.spec.ts asserts against those
@@ -94,6 +103,8 @@ STEPS: tuple[tuple[str, list[str]], ...] = (
         ["npm", "run", "test", "--workspace", UI, "--", f"--testTimeout={VITEST_TEST_TIMEOUT_MS}"],
     ),
     ("playwright", ["npm", "run", "test:pw", "--workspace", UI]),
+    # 027 T1109: v14 fidelity specs, in Chromium and Firefox.
+    ("fidelity", ["npm", "run", "test:fidelity", "--workspace", UI]),
 )
 
 
