@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import type { Scenario } from './fixtures'
 
 // The vocabulary of the fidelity specs (tasks-fe.md "Format"): a spec opens a
 // screen in a fixed state, then asserts structure, order, geometry (within
@@ -19,13 +20,19 @@ export interface OpenOptions {
   width?: number
   height?: number
   theme?: 'dark' | 'light'
+  /** Response overrides for the console (fixtures/). */
+  scenario?: Scenario
 }
 
 export async function openScreen(page: Page, path: string, options: OpenOptions = {}) {
-  const { app = 'dashboard', width = 1920, height = 1080, theme = 'dark' } = options
+  const { app = 'dashboard', width = 1920, height = 1080, theme = 'dark', scenario = {} } = options
   await page.setViewportSize({ width, height })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.clock.setFixedTime(FROZEN_TIME)
+  // Init scripts add up on a reused page; the latest one wins.
+  await page.addInitScript((value) => {
+    ;(window as { __krokerScenario?: unknown }).__krokerScenario = value
+  }, scenario)
   await page.goto(new URL(path, APP_URL[app]).href, { waitUntil: 'networkidle' })
   // Set last: the console applies the stored preference once it has loaded.
   await page.evaluate(async (name) => {

@@ -1,0 +1,20 @@
+// Deterministic screen states for the fidelity specs (027 T1110). One file
+// per screen; a spec passes `home[state]` to openScreen's `scenario`. Bodies
+// are typed against the frozen contract, so a drifted fixture fails the
+// typecheck. The data is made up here, shaped to fill what v14 shows.
+//
+// The dashboard imports are types only: no code crosses into @kroker/ui.
+import type { paths } from '../../../dashboard/frontend/src/api/generated/control-plane/schema'
+
+export type { Scenario } from '../../../dashboard/frontend/src/api/msw.scenario'
+
+export type State = 'ok' | 'empty' | 'error' | 'busy'
+
+/** The 200 body of a contract GET. */
+export type Body<Path extends keyof paths> = paths[Path] extends {
+  get: { responses: { 200: { content: { 'application/json': infer B } } } }
+}
+  ? B
+  : never
+
+export { home } from './home'
