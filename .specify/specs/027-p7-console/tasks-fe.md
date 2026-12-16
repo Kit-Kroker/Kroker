@@ -33,7 +33,8 @@ S has almost no CSS values, so **S alone cannot produce fidelity**: each screen 
 S and P are **gitignored** and absent from the FE worktree. Read them by absolute path. Never copy P, T or screenshots of
 P into a commit (the repository is public). Committed tests carry only the extracted numbers, each with its `P:line`.
 
-**Conflicts** (S wins; rulings D1–D8 are confirmed or changed at the user gate):
+**Conflicts** (S wins). **User gate passed 2026-12-16**: the owner confirmed rulings D1–D8 as written below, and
+chose to keep the 35 uncommitted worktree files as the design direction (T1001 takes its **Kept** branch).
 
 | # | Conflict | Ruling |
 |---|---|---|
@@ -120,7 +121,7 @@ S0 setup → S1 tokens → S2 harness → S3 primitives → S4 shell → S5 Home
 
 - [ ] T1001 Settle the uncommitted pass in the worktree: 35 modified files under `interfaces/dashboard/frontend/src/`
   (bulk-written 2026-12-15 22:48; renames undefined tokens, adds a "CSS token integrity" test to
-  `fe/app/boundaries.test.ts`). Ask the owner whether to keep it. **Kept**: review the diff, fix the name it leaves
+  `fe/app/boundaries.test.ts`). The owner chose **Kept** at the user gate (2026-12-16). **Kept**: review the diff, fix the name it leaves
   (`--status-ok` in `ui/src/components/check_matrix/CheckMatrix.vue`; `--cols` resolves through Heatmap's bound style), run check 1, hand to the orchestrator to commit. **Not kept**: the orchestrator restores the
   35 files after the owner confirms (the edit is lost; it exists nowhere else). Either way the remaining undefined uses
   enter T1101's baseline, so neither outcome blocks check 1. Then cut `027-fe2-v14-fidelity`.
