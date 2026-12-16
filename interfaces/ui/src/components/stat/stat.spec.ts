@@ -37,4 +37,12 @@ describe('Stat', () => {
         .text(),
     ).toBe('0')
   })
+
+  it('lg carries the size class, md stays unclassed', () => {
+    // clause: STAT-4
+    expect(mount(Stat, { props: { label: 'x', value: 1, size: 'lg' } }).classes()).toContain(
+      'cmp-stat-lg',
+    )
+    expect(mount(Stat, { props: { label: 'x', value: 1 } }).classes()).not.toContain('cmp-stat-lg')
+  })
 })

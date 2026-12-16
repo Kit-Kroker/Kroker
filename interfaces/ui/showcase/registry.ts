@@ -19,6 +19,8 @@ import appHeader from '../src/components/app_header/app_header.profiles'
 import footerBar from '../src/components/footer_bar/footer_bar.profiles'
 import commandPalette from '../src/components/command_palette/command_palette.profiles'
 import toggleMenu from '../src/components/toggle_menu/toggle_menu.profiles'
+import modal from '../src/components/modal/modal.profiles'
+import pageHeader from '../src/components/page_header/page_header.profiles'
 import toasts from '../src/components/toasts/toasts.profiles'
 import startRunModal from '../src/components/start_run_modal/start_run_modal.profiles'
 import nodePalette from '../src/components/node_palette/node_palette.profiles'
@@ -46,6 +48,8 @@ export const REGISTRY: ProfileSet[] = [
   filterChip,
   field,
   toggleSwitch,
+  modal,
+  pageHeader,
   decisionCard,
   statusPip,
   statusTag,

@@ -15,3 +15,22 @@ test('no fields, no grid', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator(`${at('title-only')} [data-testid="detail-fields"]`)).toHaveCount(0)
 })
+
+test('keys and values read in their muted and primary inks', async ({ page }) => {
+  // clause: DETAIL_PANE-5
+  await page.goto('/')
+  const colours = await page.locator(`${at('task')} .fields`).evaluate((el) => {
+    const k = getComputedStyle(el.querySelector('.k')!)
+    const v = getComputedStyle(el.querySelector('.v')!)
+    const probe = document.createElement('div')
+    probe.style.cssText = 'color: var(--ink-muted); background: none'
+    el.appendChild(probe)
+    const muted = getComputedStyle(probe).color
+    probe.style.color = 'var(--ink-primary)'
+    const primary = getComputedStyle(probe).color
+    probe.remove()
+    return { key: k.color, value: v.color, muted, primary }
+  })
+  expect(colours.key, 'keys must resolve --ink-muted').toBe(colours.muted)
+  expect(colours.value, 'values must resolve --ink-primary').toBe(colours.primary)
+})

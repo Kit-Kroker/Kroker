@@ -8,9 +8,15 @@ export default defineProfiles({
   profiles: [
     {
       name: 'card',
-      summary: 'Flat card: raised ground, line, 8px radius.',
+      summary: 'Flat card: shell ground, line, radius-10.',
       props: { elevation: 'flat' },
       slots: { default: 'architect · waiting at gate' },
+    },
+    {
+      name: 'panel',
+      summary: 'Raised panel: shell ground, line, radius-14.',
+      props: { elevation: 'panel' },
+      slots: { default: 'Validation score 0.84 · hidden 0.79' },
     },
     {
       name: 'overlay',

@@ -103,16 +103,16 @@ const emit = defineEmits<{
 
 <style scoped>
 .cmp-rail {
-  width: 320px;
+  width: 264px;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  background: var(--ground-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 14px;
+  gap: var(--space-3);
+  background: var(--ground-shell);
+  border-right: 1px solid var(--line);
+  padding: var(--space-4);
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: var(--text-12-5);
   color: var(--ink-secondary);
 }
 .head {
@@ -125,10 +125,9 @@ const emit = defineEmits<{
   color: var(--ink-primary);
 }
 .state {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--ink-tertiary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-secondary);
 }
 .state.is-failed {
   color: var(--status-failed);
@@ -147,54 +146,53 @@ const emit = defineEmits<{
 .row {
   display: flex;
   justify-content: space-between;
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 .row .k {
-  color: var(--ink-subtle);
+  color: var(--ink-muted);
 }
 .row .v {
-  color: var(--ink-tertiary);
+  font-family: var(--font-mono);
+  color: var(--ink-secondary);
 }
 .budget {
   display: flex;
   flex-direction: column;
   gap: 3px;
   border-top: 1px solid var(--line);
-  padding-top: 8px;
+  padding-top: var(--space-2);
 }
 .budget .off {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ink-subtle);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
 }
 .budget .bar {
   height: 4px;
-  border-radius: 2px;
-  background: var(--ground-4);
+  border-radius: var(--radius-2);
+  background: var(--ground-raised);
   overflow: hidden;
 }
 .budget .bar .fill {
   height: 100%;
-  background: var(--accent);
+  background: var(--ink-secondary);
 }
 .budget .spent {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--ink-primary);
 }
 .budget .note {
-  font-size: 10.5px;
-  color: var(--ink-subtle);
+  font-size: var(--text-10-5);
+  color: var(--ink-muted);
 }
 .head-note {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   border-top: 1px solid var(--line);
-  padding-top: 8px;
-  font-size: 11px;
-  color: var(--ink-subtle);
+  padding-top: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
 }
 .calls {
   display: flex;
@@ -204,24 +202,25 @@ const emit = defineEmits<{
 .call {
   cursor: pointer;
   text-align: left;
-  padding: 7px 10px;
-  border-radius: 4px;
+  padding: 6px 13px;
+  border-radius: var(--radius-7);
   border: 1px solid var(--line-strong);
-  background: var(--ground-3);
+  background: transparent;
   color: var(--ink-primary);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .call.is-primary {
-  border-color: var(--accent);
+  border-color: var(--ink-primary);
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
 }
 .call.is-danger {
   color: var(--status-failed);
-  border-color: var(--status-failed);
 }
 .tabs {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   border-top: 1px solid var(--line);
   padding-top: 10px;
 }
@@ -229,19 +228,18 @@ const emit = defineEmits<{
   cursor: pointer;
   padding: 5px 10px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-6);
   background: none;
-  color: var(--ink-subtle);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
 }
 .tab.is-active {
-  background: var(--ground-4);
+  background: var(--ground-raised);
   color: var(--ink-primary);
 }
 .section {
   border-top: 1px solid var(--line);
-  padding-top: 8px;
+  padding-top: var(--space-2);
 }
 </style>

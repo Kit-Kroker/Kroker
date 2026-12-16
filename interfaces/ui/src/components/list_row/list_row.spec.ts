@@ -39,4 +39,16 @@ describe('ListRow', () => {
     expect(w.find('.leading').text()).toBe('L')
     expect(w.find('.meta').text()).toBe('M')
   })
+
+  it('carries the variant class, plain by default', () => {
+    // clause: LIST_ROW-5
+    expect(mount(ListRow).classes()).toContain('cmp-list-row-plain')
+    expect(mount(ListRow, { props: { variant: 'divided' } }).classes()).toContain(
+      'cmp-list-row-divided',
+    )
+    expect(mount(ListRow, { props: { variant: 'card' } }).classes()).toContain('cmp-list-row-card')
+    expect(mount(ListRow, { props: { variant: 'card', selected: true } }).classes()).toContain(
+      'is-selected',
+    )
+  })
 })

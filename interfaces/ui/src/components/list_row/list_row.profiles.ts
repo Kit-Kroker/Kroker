@@ -30,5 +30,23 @@ export default defineProfiles({
       props: { disabled: true },
       slots: { default: 'deploy' },
     },
+    {
+      name: 'divided',
+      summary: 'Divided variant: line-separated rows in a dense list.',
+      props: { variant: 'divided' },
+      slots: { default: 'Render retry endpoint in the API process', meta: '09-23 09:40' },
+    },
+    {
+      name: 'card',
+      summary: 'Card variant: canvas ground behind the row.',
+      props: { variant: 'card' },
+      slots: { default: 'Degraded mode: PPTX-only when the renderer is down', meta: '09-23 09:22' },
+    },
+    {
+      name: 'card-selected',
+      summary: 'Selected card: raised ground and secondary ink border.',
+      props: { variant: 'card', selected: true },
+      slots: { default: 'Degraded mode: PPTX-only when the renderer is down', meta: '09-23 09:22' },
+    },
   ],
 })

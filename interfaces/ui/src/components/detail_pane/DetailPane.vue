@@ -55,26 +55,26 @@ const show = (v: DetailField['v']) => (v === null || v === undefined || v === ''
   gap: var(--space-2);
 }
 .eyebrow-text {
-  font-family: var(--font-mono);
-  font-size: var(--text-md);
-  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
 }
 .title {
   margin: 0;
-  font-size: var(--text-xl);
+  font-size: var(--text-22);
   font-weight: 600;
   line-height: 1.3;
   text-wrap: pretty;
 }
 .fields {
   display: grid;
-  grid-template-columns: 110px minmax(0, 1fr);
-  gap: var(--space-2) var(--space-3);
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 10px var(--space-4);
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-13-5);
+  line-height: 1.5;
 }
 .k {
-  color: var(--ink-secondary);
+  color: var(--ink-muted);
 }
 .v {
   margin: 0;

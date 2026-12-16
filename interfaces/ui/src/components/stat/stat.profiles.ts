@@ -22,5 +22,10 @@ export default defineProfiles({
       summary: 'No value yet renders a dash.',
       props: { label: 'Spend', value: null },
     },
+    {
+      name: 'large',
+      summary: 'Large stat: 13px label over a 30px/600 mono value.',
+      props: { label: 'Events', value: 412, size: 'lg' },
+    },
   ],
 })

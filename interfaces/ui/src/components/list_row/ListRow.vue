@@ -1,10 +1,18 @@
 <script setup lang="ts">
+export type ListRowVariant = 'plain' | 'divided' | 'card'
+
 const props = withDefaults(
-  defineProps<{ selected?: boolean; disabled?: boolean; dense?: boolean }>(),
+  defineProps<{
+    selected?: boolean
+    disabled?: boolean
+    dense?: boolean
+    variant?: ListRowVariant
+  }>(),
   {
     selected: false,
     disabled: false,
     dense: false,
+    variant: 'plain',
   },
 )
 const emit = defineEmits<{ (e: 'select'): void }>()
@@ -18,7 +26,7 @@ function press() {
   <button
     type="button"
     class="cmp-list-row"
-    :class="{ 'is-selected': selected, 'is-dense': dense }"
+    :class="[`cmp-list-row-${variant}`, { 'is-selected': selected, 'is-dense': dense }]"
     :aria-current="selected ? 'true' : undefined"
     :disabled="disabled"
     data-testid="list-row"
@@ -55,6 +63,23 @@ function press() {
 .cmp-list-row.is-selected {
   background: var(--ground-raised);
   box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.cmp-list-row.cmp-list-row-divided {
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.cmp-list-row.cmp-list-row-card {
+  padding: var(--space-3) 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--ground-canvas);
+  box-shadow: none;
+}
+.cmp-list-row.cmp-list-row-card.is-selected {
+  border-color: var(--ink-secondary);
+  background: var(--ground-raised);
 }
 .cmp-list-row:disabled {
   cursor: default;

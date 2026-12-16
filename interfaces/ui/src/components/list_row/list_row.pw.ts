@@ -20,3 +20,21 @@ test('disabled row is inert', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator(`${at('disabled')} [data-testid="list-row"]`)).toBeDisabled()
 })
+
+test('variants carry their stable classes', async ({ page }) => {
+  // clause: LIST_ROW-5
+  await page.goto('/')
+  await expect(page.locator(`${at('divided')} [data-testid="list-row"]`)).toHaveClass(
+    /cmp-list-row-divided/,
+  )
+  await expect(page.locator(`${at('card')} [data-testid="list-row"]`)).toHaveClass(
+    /cmp-list-row-card/,
+  )
+  await expect(page.locator(`${at('card-selected')} [data-testid="list-row"]`)).toHaveClass(
+    /cmp-list-row-card/,
+  )
+  await expect(page.locator(`${at('card-selected')} [data-testid="list-row"]`)).toHaveAttribute(
+    'aria-current',
+    'true',
+  )
+})

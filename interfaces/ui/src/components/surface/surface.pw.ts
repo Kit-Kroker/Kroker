@@ -8,6 +8,7 @@ test('only the overlay casts a shadow', async ({ page }) => {
   const shadow = (sel: string) => page.locator(sel).evaluate((el) => getComputedStyle(el).boxShadow)
   expect(await shadow(`${at('overlay')} .cmp-surface`)).not.toBe('none')
   expect(await shadow(`${at('card')} .cmp-surface`)).toBe('none')
+  await expect(page.locator(`${at('panel')} .cmp-surface`)).toHaveClass(/cmp-surface-panel/)
 })
 
 test('overlay renders as a list', async ({ page }) => {

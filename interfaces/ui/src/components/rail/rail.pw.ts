@@ -41,3 +41,27 @@ test('calls render as call-to-action buttons in order', async ({ page }) => {
   await expect(calls.nth(1)).toHaveText('Halt run')
   await expect(page.locator(`${at('no-budget')} [data-testid="rail-call"]`)).toHaveCount(0)
 })
+
+test('the rail chrome resolves the shell ground and a right-edge line', async ({ page }) => {
+  // clause: RAIL-4
+  await page.goto('/')
+  const rail = await page.locator(`${at('run-halted')} .cmp-rail`).evaluate((el) => {
+    const s = getComputedStyle(el)
+    const probe = document.createElement('div')
+    probe.style.cssText = 'background-color: var(--ground-shell); border-right-color: var(--line)'
+    el.appendChild(probe)
+    const bgWanted = getComputedStyle(probe).backgroundColor
+    const borderWanted = getComputedStyle(probe).borderRightColor
+    probe.remove()
+    return {
+      family: s.fontFamily,
+      background: s.backgroundColor,
+      borderRightColour: s.borderRightColor,
+      bgWanted,
+      borderWanted,
+    }
+  })
+  expect(rail.family, 'rail family').toContain('sans')
+  expect(rail.background, 'rail ground must resolve --ground-shell').toBe(rail.bgWanted)
+  expect(rail.borderRightColour, 'rail right border must resolve --line').toBe(rail.borderWanted)
+})

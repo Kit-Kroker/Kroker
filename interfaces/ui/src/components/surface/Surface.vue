@@ -1,5 +1,5 @@
 <script setup lang="ts">
-export type SurfaceElevation = 'flat' | 'overlay'
+export type SurfaceElevation = 'flat' | 'panel' | 'overlay'
 export type SurfacePadding = 'none' | 'sm' | 'md'
 
 withDefaults(
@@ -24,15 +24,19 @@ withDefaults(
 
 <style scoped>
 .cmp-surface {
-  background: var(--ground-raised);
+  background: var(--ground-shell);
   border: 1px solid var(--line);
   color: var(--ink-primary);
 }
 .cmp-surface-flat {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-10);
+}
+.cmp-surface-panel {
+  border-radius: var(--radius-14);
 }
 .cmp-surface-overlay {
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-14);
+  background: var(--ground-raised);
   box-shadow: var(--shadow-overlay);
 }
 .cmp-surface-pad-none {
@@ -42,6 +46,6 @@ withDefaults(
   padding: 6px;
 }
 .cmp-surface-pad-md {
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) 14px;
 }
 </style>
