@@ -74,6 +74,8 @@ describe('ConsoleSidebar', () => {
 
   it('maps outcomes to status pips and renders unknown status chip', () => {
     // clause: CONSOLE_SIDEBAR-4
+    // T1401: chat threads without a run carry the status 'chat' — a known
+    // pending state without the unknown chip; 'queued' keeps its own pip.
     const w = mount(ConsoleSidebar, {
       props: {
         ...baseProps,
@@ -81,11 +83,12 @@ describe('ConsoleSidebar', () => {
           { id: 'c1', title: 'Queued', status: 'queued' },
           { id: 'c2', title: 'Escalated', status: 'escalated' },
           { id: 'c3', title: 'Unknown', status: 'custom_hold' },
+          { id: 'c4', title: 'Plain chat', status: 'chat' },
         ],
       },
     })
     expect(w.find('[data-testid="chat-row-c1"] .cmp-status-pip').classes()).toContain(
-      'cmp-status-pip-pending',
+      'cmp-status-pip-queued',
     )
     expect(w.find('[data-testid="chat-row-c2"] .cmp-status-pip').classes()).toContain(
       'cmp-status-pip-failed',
@@ -94,6 +97,10 @@ describe('ConsoleSidebar', () => {
       'cmp-status-pip-pending',
     )
     expect(w.find('[data-testid="chat-row-c3"] .chat-unknown-status').text()).toBe('custom_hold')
+    expect(w.find('[data-testid="chat-row-c4"] .cmp-status-pip').classes()).toContain(
+      'cmp-status-pip-pending',
+    )
+    expect(w.find('[data-testid="chat-row-c4"] .chat-unknown-status').exists()).toBe(false)
   })
 
   it('renders agents online count and emits click', async () => {

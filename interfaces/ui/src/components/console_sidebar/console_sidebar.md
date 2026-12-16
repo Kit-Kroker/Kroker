@@ -29,10 +29,11 @@ show `"you"`; live search filters by `title` and `subtitle` and renders
 
 ### CONSOLE_SIDEBAR-4
 
-Status outcomes map to `StatusPip` kinds (`waiting`, `running`, `queued` -> hollow
-`pending`, `completed` -> `done`, `failed`/`rejected`/`escalated` -> `failed`);
-unknown outcomes render a hollow pip beside `.chat-unknown-status` carrying the
-raw status string. [FR-SH-004, FR-X-016]
+Status outcomes map to `StatusPip` kinds (`waiting`, `running`, hollow `queued`,
+`completed` -> `done`, `failed`/`rejected`/`escalated` -> `failed`); `chat`, a
+thread with no run, renders a hollow `pending` pip; unknown outcomes render a
+hollow `pending` pip beside `.chat-unknown-status` carrying the raw status
+string. [FR-SH-004, FR-X-016]
 
 ### CONSOLE_SIDEBAR-5
 

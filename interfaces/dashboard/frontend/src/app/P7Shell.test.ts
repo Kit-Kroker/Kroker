@@ -78,7 +78,9 @@ describe('P7Shell', () => {
     await flushPromises()
 
     expect(w.find('[data-testid="p7-shell"]').exists()).toBe(true)
-    expect(w.find('[data-testid="nav-badge-inbox"]').text()).toBe('2')
+    // T1401: the inbox badge is the for-me decision count (the generated
+    // decisions ok case holds one), not counters.needs_me.
+    expect(w.find('[data-testid="nav-badge-inbox"]').text()).toBe('1')
     expect(w.find('[data-testid="nav-badge-work"]').text()).toBe('9')
     expect(w.find('[data-testid="agents-online"]').text()).toContain('2 agents online')
 
@@ -98,6 +100,121 @@ describe('P7Shell', () => {
     await w.find('[data-testid="palette-command"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/inbox')
+
+    w.unmount()
+  })
+
+  it('sidebar chats come from the shell data: needs-you first with tooltip, inbox badge from for-me', async ({
+    page,
+  }) => {
+    server.use(
+      http.get('*/api/v1/chat/threads', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 't_needs',
+              project_id: 'prj_billing_01',
+              title: 'Rate-limit the public API',
+              visibility: 'project',
+              pinned: false,
+              participants: [],
+              run_id: 'run_needs',
+              created_at: '2026-12-16T08:00:00Z',
+              last_message_at: '2026-12-16T11:00:00Z',
+            },
+            {
+              id: 't_other',
+              project_id: 'prj_billing_01',
+              title: 'Deploy checklist',
+              visibility: 'project',
+              pinned: false,
+              participants: [],
+              run_id: null,
+              created_at: '2026-12-16T09:00:00Z',
+              last_message_at: '2026-12-16T11:30:00Z',
+            },
+          ],
+          page: { next_cursor: null },
+        }),
+      ),
+      http.get('*/api/v1/runs', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'run_needs',
+              project: { id: 'prj_billing_01', name: 'Billing' },
+              mode: 'chain',
+              source: 'linear',
+              outcome: 'running',
+              external_reference: 'LIN-418',
+              title: 'Retry Linear webhooks on a 5xx',
+              where: [],
+              graph_sha: null,
+              graph_name: null,
+              started_by: { id: 'usr_ann_01', kind: 'person', display_name: 'Ann Martin' },
+              started_at: '2026-12-16T09:00:00Z',
+              ended_at: null,
+              elapsed_s: 120.0,
+              cost_usd: 0.1,
+              budget_usd: null,
+              needs_me: true,
+              waiting_on: null,
+              rerun_of: null,
+            },
+          ],
+          page: { next_cursor: null },
+        }),
+      ),
+      http.get('*/api/v1/decisions', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'd1',
+              project: { id: 'prj_billing_01', name: 'Billing' },
+              label: 'Question',
+              title: 'Which identity provider?',
+              state: 'open',
+            },
+            {
+              id: 'd2',
+              project: { id: 'prj_billing_01', name: 'Billing' },
+              label: 'Needs permission',
+              title: 'Run the migration',
+              state: 'open',
+            },
+            {
+              id: 'd3',
+              project: { id: 'prj_billing_01', name: 'Billing' },
+              label: 'Over budget',
+              title: 'Over budget: $52 of $50',
+              state: 'open',
+            },
+            {
+              id: 'd4',
+              project: { id: 'prj_billing_01', name: 'Billing' },
+              label: 'Question',
+              title: 'Which graph for the seed?',
+              state: 'open',
+            },
+          ],
+          page_info: { next_cursor: null },
+        }),
+      ),
+    )
+
+    const w = mount(P7Shell, { global: { plugins: [router] } })
+    await flushPromises()
+
+    // the needs-you chat sorts above the plain chat
+    const rows = w.findAll('[data-testid^="chat-row-"]')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].attributes('data-testid')).toBe('chat-row-t_needs')
+    expect(rows[0].find('.you-badge').text()).toBe('you')
+    expect(rows[1].find('.you-badge').exists()).toBe(false)
+    // the tooltip names the source, the waiting-on status and the age
+    expect(rows[0].attributes('title')).toMatch(/linear · waiting on you ·/)
+    // the inbox badge is the for-me decision count, not the counter
+    expect(w.find('[data-testid="nav-badge-inbox"]').text()).toBe('4')
 
     w.unmount()
   })

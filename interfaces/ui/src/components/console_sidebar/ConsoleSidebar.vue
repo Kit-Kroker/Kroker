@@ -28,6 +28,7 @@ export interface SidebarChatItem {
   closed?: boolean
   tooltip?: string
   active?: boolean
+  mode?: string
 }
 
 const props = withDefaults(
@@ -94,7 +95,9 @@ const earlierChats = computed(() =>
   filteredChats.value.filter((c) => !c.pinned && c.closed === true),
 )
 
+// 'chat' is a thread with no run: a hollow dot, not an unknown status.
 const KNOWN_STATUSES = new Set([
+  'chat',
   'waiting',
   'running',
   'queued',
@@ -107,7 +110,7 @@ const KNOWN_STATUSES = new Set([
 function pipKindOf(status: string): string {
   if (status === 'waiting') return 'waiting'
   if (status === 'running') return 'running'
-  if (status === 'queued') return 'pending'
+  if (status === 'queued') return 'queued'
   if (status === 'completed') return 'done'
   if (status === 'failed' || status === 'rejected' || status === 'escalated') return 'failed'
   return 'pending'

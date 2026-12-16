@@ -4,11 +4,10 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   CommandPalette,
   ConsoleSidebar,
-  type SidebarChatItem,
   type SidebarNavItem,
   type SidebarProject,
 } from '@kroker/ui'
-import { decodeClassB } from '../shared/classB'
+import { chatRows } from './shellChats'
 import { useAuthStore } from './auth.store'
 import { useCapabilitiesStore } from './capabilities.store'
 import { useEventsStore } from './events.store'
@@ -101,17 +100,12 @@ const navItems = computed<SidebarNavItem[]>(() => [
 
 const pinnedSet = computed(() => new Set(auth.preferences?.pinned_threads ?? []))
 
-const sidebarChats = computed<SidebarChatItem[]>(() =>
-  shell.threads.map((thread) => ({
-    id: thread.id,
-    title: decodeClassB(thread.title ?? 'Untitled chat'),
-    status: thread.run_id ? 'running' : 'queued',
-    pinned: thread.pinned || pinnedSet.value.has(thread.id),
-    needsYou: false,
-    closed: false,
-    tooltip: `${thread.visibility} · ${thread.last_message_at ?? thread.created_at}`,
-    active: route.path === `/chat/${thread.id}`,
-  })),
+const sidebarChats = computed(() =>
+  chatRows(shell.threads, shell.runs, {
+    pinned: pinnedSet.value,
+    activeId: route.path.startsWith('/chat/') ? route.path.slice('/chat/'.length) : null,
+    now: new Date(),
+  }),
 )
 
 const theme = computed<'dark' | 'light'>(() => auth.preferences?.theme ?? 'dark')
