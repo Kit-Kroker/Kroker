@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import Showcase from './Showcase.vue'
+import '../src/tokens/fonts.css'
 import '../src/tokens/tokens.css'
 
 const router = createRouter({

@@ -28,3 +28,16 @@ OpenAPI clients and MSW (`interfaces/ui/p7.*.pw.ts`,
 - `GATE_DECISION-1..3` — retired 018 T044: the gate_decision component is
   deleted (replaced by `decision_card`).
 - `FLEET_ROW-*`, `FLEET_TABLE-*`, `STAGE_DOTS-*` — retired 018 T049 (S6).
+
+## Requirements
+
+### CONSOLE-54
+The console and the showcase serve all six IBM Plex faces (Sans and Mono, 400,
+500 and 600) from their own origin, and loading them makes no request outside
+it, so an air-gapped install renders the same type. [NFR-P7-12]
+
+### CONSOLE-55
+The console's base styles come from tokens: the canvas background, ink and
+sans font on the page, secondary-ink links, controls that inherit the font,
+the v14 scrollbar and keyframes, and a visible outline on keyboard focus.
+[NFR-P7-12]
