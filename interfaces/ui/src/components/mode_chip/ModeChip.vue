@@ -27,25 +27,19 @@ const label = computed(() => {
 .cmp-mode-chip {
   display: inline-flex;
   align-items: center;
-  padding: 1px 7px;
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 500;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-5);
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-10-5);
   line-height: 1.5;
   white-space: nowrap;
 }
 
-.cmp-mode-chip-chain,
-.cmp-mode-chip-unknown {
-  border: 1px solid var(--line-strong);
-  background: transparent;
-  color: var(--ink-secondary);
-}
-
 .cmp-mode-chip-swarm {
-  border: 1px solid var(--status-running);
-  background: var(--status-running-tint);
+  border-color: var(--status-running);
   color: var(--status-running);
 }
 </style>

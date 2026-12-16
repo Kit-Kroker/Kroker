@@ -7,8 +7,10 @@ test('person mark is circular with initials', async ({ page }) => {
   await page.goto('/')
   const mark = page.locator(`${at('person')} .mark`)
   await expect(mark).toHaveText('AM')
-  const radius = await mark.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
-  expect(radius).not.toBe('0px')
+  const radius = await mark.evaluate((el) =>
+    Number.parseFloat(getComputedStyle(el).borderTopLeftRadius),
+  )
+  expect(radius, 'person mark is round').toBeGreaterThan(0)
 })
 
 test('kroker mark is a filled square', async ({ page }) => {
@@ -26,6 +28,7 @@ test('agent mark has a dashed border and attribution', async ({ page }) => {
   await page.goto('/')
   const root = page.locator(`${at('agent-project')} .cmp-principal-avatar`)
   await expect(root).toHaveClass(/cmp-principal-avatar-agent/)
+  await expect(root.locator('.mark')).toHaveText('BU')
   const borderStyle = await root
     .locator('.mark')
     .evaluate((el) => getComputedStyle(el).borderTopStyle)

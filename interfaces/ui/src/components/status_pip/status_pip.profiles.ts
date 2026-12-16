@@ -32,5 +32,25 @@ export default defineProfiles({
       summary: 'Set aside by an operator: hollow red ring.',
       props: { kind: 'quarantined' },
     },
+    {
+      name: 'queued',
+      summary: 'Queued for a runner: hollow ring in the running colour.',
+      props: { kind: 'queued' },
+    },
+    {
+      name: 'waiting',
+      summary: 'Waiting on a human: pulsing violet pip.',
+      props: { kind: 'waiting', pulsing: true },
+    },
+    {
+      name: 'completed',
+      summary: 'Run completed: static green pip.',
+      props: { kind: 'completed', pulsing: false },
+    },
+    {
+      name: 'rejected',
+      summary: 'Decision rejected: static red pip.',
+      props: { kind: 'rejected', pulsing: false },
+    },
   ],
 })

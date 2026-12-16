@@ -28,7 +28,11 @@ const knownKind = computed<'person' | 'kroker' | 'agent' | 'unknown'>(() => {
 
 const markText = computed(() => {
   if (knownKind.value === 'kroker') return 'K'
-  if (knownKind.value === 'agent') return 'A'
+  if (knownKind.value === 'agent') {
+    // From the name: session ids share a `ses_` prefix.
+    const alnum = props.name.replace(/[^a-z0-9]/gi, '')
+    return alnum.slice(0, 2).toUpperCase() || '?'
+  }
   if (knownKind.value === 'unknown') return '?'
   const trimmed = props.name.trim()
   if (!trimmed) return '?'
@@ -98,24 +102,24 @@ const ariaSummary = computed(() => {
 .cmp-principal-avatar-sm .mark {
   width: 20px;
   height: 20px;
-  font-size: 10px;
+  font-size: var(--text-9-5);
 }
 
 .cmp-principal-avatar-md .mark {
-  width: 24px;
-  height: 24px;
-  font-size: var(--text-xs);
+  width: 22px;
+  height: 22px;
+  font-size: var(--text-10);
 }
 
 .cmp-principal-avatar-person .mark {
-  border-radius: 999px;
+  border-radius: var(--radius-round);
   background: var(--ground-raised);
   border: 1px solid var(--line-strong);
   color: var(--ink-primary);
 }
 
 .cmp-principal-avatar-kroker .mark {
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-3);
   background: var(--ink-primary);
   color: var(--ink-inverse);
   font-family: var(--font-mono);
@@ -124,7 +128,7 @@ const ariaSummary = computed(() => {
 .cmp-principal-avatar-agent .mark {
   border-radius: var(--radius-sm);
   border: 1px dashed var(--line-strong);
-  background: var(--ground-canvas);
+  background: var(--ground-raised);
   color: var(--ink-secondary);
   font-family: var(--font-mono);
 }
@@ -145,7 +149,7 @@ const ariaSummary = computed(() => {
 }
 
 .name {
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   font-weight: 500;
   color: var(--ink-primary);
   white-space: nowrap;
@@ -153,19 +157,22 @@ const ariaSummary = computed(() => {
 
 .name.is-mono {
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
-  padding: 1px 5px;
+  padding: 0 6px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono);
-  font-size: 10px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-10-5);
   color: var(--ink-secondary);
   white-space: nowrap;
+}
+
+.cmp-principal-avatar-agent .chip {
+  border-color: var(--status-running);
+  color: var(--status-running);
 }
 
 .behalf {

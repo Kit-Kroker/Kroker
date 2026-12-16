@@ -12,7 +12,15 @@ describe('StatusPip', () => {
 
   it('accepts board task kinds verbatim', () => {
     // clause: STATUS_PIP-1
-    for (const kind of ['in_progress', 'pending', 'quarantined']) {
+    for (const kind of [
+      'in_progress',
+      'pending',
+      'quarantined',
+      'queued',
+      'waiting',
+      'completed',
+      'rejected',
+    ]) {
       expect(mount(StatusPip, { props: { kind } }).classes()).toContain(`cmp-status-pip-${kind}`)
     }
   })

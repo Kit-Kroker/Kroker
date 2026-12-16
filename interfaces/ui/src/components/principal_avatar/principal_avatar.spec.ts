@@ -32,10 +32,22 @@ describe('PrincipalAvatar', () => {
       },
     })
     expect(w.classes()).toContain('cmp-principal-avatar-agent')
+    expect(w.find('.mark').text()).toBe('BU')
     expect(w.find('.name').classes()).toContain('is-mono')
     expect(w.find('.name').text()).toBe('ses_bld_02')
     expect(w.find('.chip').text()).toBe('agent')
     expect(w.find('.behalf').text()).toBe('on behalf of Billing')
+
+    // the id is never used for the mark: real ids all start 'ses_' and
+    // every mark would read SE
+    const withId = mount(PrincipalAvatar, {
+      props: { kind: 'agent', name: 'builder-2', id: 'ses_1' },
+    })
+    expect(withId.find('.mark').text()).toBe('BU')
+
+    // no id: the mark still comes from the name
+    const unnamed = mount(PrincipalAvatar, { props: { kind: 'agent', name: 'builder-2' } })
+    expect(unnamed.find('.mark').text()).toBe('BU')
   })
 
   it('degrades safely on an unknown principal kind', () => {

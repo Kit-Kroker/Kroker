@@ -43,8 +43,8 @@ const verifierText = computed(() => {
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--ground-canvas);
+  border-radius: var(--radius-10);
+  background: transparent;
   color: var(--ink-primary);
   font-family: var(--font-sans);
 }
@@ -54,8 +54,7 @@ const verifierText = computed(() => {
 }
 
 .cmp-trust-zone-system {
-  border: 1px solid var(--line-strong);
-  background: var(--ground-raised);
+  border: 1px solid var(--line);
 }
 
 .header {
@@ -67,9 +66,15 @@ const verifierText = computed(() => {
 }
 
 .label {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
+  font-size: var(--text-10-5);
+}
+
+.cmp-trust-zone-agent .label {
+  color: var(--status-running);
+}
+
+.cmp-trust-zone-system .label {
+  color: var(--status-done);
 }
 
 .right {

@@ -79,26 +79,26 @@ const formattedUsage = computed(() => {
 
 .usage {
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--ink-secondary);
   white-space: nowrap;
 }
 
 .track {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--line);
+  height: 4px;
+  border-radius: var(--radius-2);
+  background: var(--ground-raised);
   overflow: hidden;
 }
 
 .fill {
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius-2);
   transition: width 0.15s ease;
 }
 
 .cmp-quota-bar-normal .fill {
-  background: var(--status-running);
+  background: var(--ink-secondary);
 }
 
 .cmp-quota-bar-warn .fill {

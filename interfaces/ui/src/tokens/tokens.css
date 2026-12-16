@@ -161,15 +161,21 @@
 .cmp-status-pip-waiting {
   background: var(--status-waiting);
 }
-.cmp-status-pip-failed {
+.cmp-status-pip-failed,
+.cmp-status-pip-rejected {
   background: var(--status-failed);
 }
-.cmp-status-pip-done {
+.cmp-status-pip-done,
+.cmp-status-pip-completed {
   background: var(--status-done);
 }
 .cmp-status-pip-idle,
 .cmp-status-pip-skipped {
   background: var(--status-idle);
+}
+.cmp-status-pip-queued {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--status-running);
 }
 .cmp-status-pip-pending {
   background: transparent;

@@ -71,11 +71,11 @@ function prefixOf(kind: DiffLineKind): string {
 <style scoped>
 .cmp-diff-view {
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-7);
   background: var(--ground-canvas);
   overflow: hidden;
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-size: var(--text-12-5);
 }
 
 .header {
@@ -125,14 +125,13 @@ function prefixOf(kind: DiffLineKind): string {
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
-  padding: 1px var(--space-3);
-  line-height: 1.5;
-  color: var(--ink-secondary);
+  padding: 3px 9px;
+  line-height: 1.55;
+  color: var(--ink-primary);
 }
 
 .cmp-diff-line-add {
   background: var(--status-done-tint);
-  color: var(--ink-primary);
 }
 
 .cmp-diff-line-add .prefix {
@@ -141,7 +140,6 @@ function prefixOf(kind: DiffLineKind): string {
 
 .cmp-diff-line-remove {
   background: var(--status-failed-tint);
-  color: var(--ink-primary);
 }
 
 .cmp-diff-line-remove .prefix {
