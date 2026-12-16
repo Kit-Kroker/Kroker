@@ -55,6 +55,14 @@ STEPS: tuple[tuple[str, list[str]], ...] = (
             str(Path(__file__).resolve().parents[1] / "scripts" / "check_raw_colours.py"),
         ],
     ),
+    # 027 T1101: every var(--x) must resolve; ratcheted by the baseline file.
+    (
+        "css-tokens",
+        [
+            sys.executable,
+            str(Path(__file__).resolve().parents[1] / "scripts" / "check_css_tokens.py"),
+        ],
+    ),
     ("typecheck-ui", ["npm", "run", "typecheck", "--workspace", UI]),
     ("build-dashboard", ["npm", "run", "build", "--workspace", DASH]),
     # @kroker/ui's vite root is showcase/ (vite.config.ts): this build is what

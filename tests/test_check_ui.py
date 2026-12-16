@@ -28,6 +28,22 @@ def test_every_step_is_a_workspace_aware_npm_invocation():
             assert args[0] == sys.executable, f"non-npm step must run python: {args}"
 
 
+def test_css_tokens_step_runs_the_token_gate_right_after_raw_colours():
+    # 027 T1101: the token-integrity gate joins the wrapper beside
+    # raw-colours — both are cheap static scans that must run before any
+    # build output exists to mask them.
+    labels = [label for label, _ in STEPS]
+    assert "css-tokens" in labels, f"no css-tokens step in the wrapper: {labels}"
+    assert labels.index("css-tokens") == labels.index("raw-colours") + 1, (
+        f"css-tokens must sit right after raw-colours: {labels}"
+    )
+    args = next(args for label, args in STEPS if label == "css-tokens")
+    assert args == [
+        sys.executable,
+        str(Path(__file__).resolve().parents[1] / "scripts" / "check_css_tokens.py"),
+    ], f"css-tokens must run scripts/check_css_tokens.py under the interpreter: {args}"
+
+
 def test_ci_invokes_this_script_and_runs_npm_only_as_npm_ci():
     ci = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
     runs = [ln.split("run:", 1)[1].strip() for ln in ci.splitlines() if "run:" in ln]
