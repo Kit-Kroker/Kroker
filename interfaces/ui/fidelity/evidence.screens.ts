@@ -1,0 +1,46 @@
+// How each v14 screen is reached: in the prototype by its own buttons (and the
+// Ctrl+K palette where the sidebar has no entry), in the console by route.
+import { home } from './fixtures'
+import type { Scenario } from './fixtures'
+
+export type Step = { button: RegExp } | { palette: RegExp }
+
+export interface Screen {
+  /** The prototype's `data-screen-label`. */
+  label: string
+  steps: Step[]
+  route: string
+  /** Rich data matching what the prototype shows; a screen task adds its own. */
+  scenario?: Scenario
+}
+
+const nav = (name: string): Step => ({ button: new RegExp(`^${name}`) })
+const palette = (name: string): Step => ({ palette: new RegExp(`^${name}`) })
+
+export const SCREENS: Record<string, Screen> = {
+  home: { label: 'Home', steps: [], route: 'home', scenario: home.ok },
+  chat: { label: 'Chat', steps: [palette('Open chat')], route: 'chat' },
+  inbox: { label: 'Inbox', steps: [nav('Inbox')], route: 'inbox' },
+  work: { label: 'Work', steps: [nav('Work')], route: 'work' },
+  artifacts: { label: 'Artifacts', steps: [nav('Artifacts')], route: 'artifacts' },
+  brain: { label: 'Brain', steps: [nav('Brain')], route: 'brain' },
+  factory: { label: 'Factory', steps: [nav('Factory')], route: 'factory' },
+  lab: { label: 'Lab', steps: [nav('Lab')], route: 'lab' },
+  automations: { label: 'Automations', steps: [nav('Automations')], route: 'automations' },
+  metrics: { label: 'Metrics', steps: [nav('Metrics')], route: 'metrics' },
+  compare: { label: 'Compare', steps: [palette('Compare arms')], route: 'compare' },
+  interfaces: { label: 'Interfaces', steps: [palette('Harness interfaces')], route: 'interfaces' },
+  graphs: {
+    label: 'Graphs',
+    steps: [nav('Factory'), { button: /^History/ }],
+    route: 'graphs',
+  },
+  settings: { label: 'Settings', steps: [{ button: /^Settings$/ }], route: 'settings' },
+  board: { label: 'Board', steps: [palette('Open run board')], route: 'runs/r-4182?tab=board' },
+  run: {
+    label: 'Run graph',
+    steps: [palette('Switch to Design'), palette('Switch to Observe')],
+    route: 'runs/r-4182?tab=graph',
+  },
+  design: { label: 'Run graph', steps: [palette('Switch to Design')], route: 'graphs/default' },
+}
