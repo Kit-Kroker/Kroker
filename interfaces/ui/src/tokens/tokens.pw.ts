@@ -1,7 +1,11 @@
 import { test, expect } from '@playwright/test'
 
 const THEME_SCOPES = [':root', '[data-theme="light"]']
-const INVARIANT = /^--(font|text|space|radius)-/
+// Theme-invariant families: values that never change with the theme, so
+// TOKENS-3 does not ask the light scope to redeclare them. T1102 adds the
+// v14 weight and width steps; without their families here the TOKENS-3
+// test would demand light redeclarations of :root-only steps.
+const INVARIANT = /^--(font|text|space|radius|weight|width)-/
 const ALIAS = /^var\(--/
 
 // Asserts that tokens RESOLVE, never what they resolve to.
@@ -110,6 +114,140 @@ test('v5 canvas tokens are redeclared and resolve under the light theme', async 
       return names.filter((n) => !lightNames.includes(n) || s.getPropertyValue(n).trim() === '')
     },
     { names: V5_TOKENS, light: THEME_SCOPES[1] },
+  )
+  expect(missing).toEqual([])
+})
+
+// T1102 (TOKENS-5): the v14 scale — type, radius, weight and layout-width
+// steps named by their value. Theme-invariant: they live on :root only,
+// which is why INVARIANT above covers the weight and width families.
+const V14_TOKENS = [
+  '--text-9',
+  '--text-9-5',
+  '--text-10',
+  '--text-10-5',
+  '--text-11-5',
+  '--text-12-5',
+  '--text-13-5',
+  '--text-14',
+  '--text-16',
+  '--text-18',
+  '--text-19',
+  '--text-20',
+  '--text-22',
+  '--text-24',
+  '--text-30',
+  '--text-48',
+  '--radius-1',
+  '--radius-2',
+  '--radius-3',
+  '--radius-5',
+  '--radius-6',
+  '--radius-7',
+  '--radius-9',
+  '--radius-10',
+  '--radius-14',
+  '--radius-16',
+  '--radius-round',
+  '--weight-regular',
+  '--weight-medium',
+  '--weight-semibold',
+  '--weight-bold',
+  '--width-460',
+  '--width-560',
+  '--width-900',
+  '--width-980',
+  '--width-1000',
+  '--width-1100',
+]
+
+test('v14 scale tokens exist on :root and resolve', async ({ page }) => {
+  // clause: TOKENS-5
+  await page.goto('/')
+  const unresolved = await page.evaluate((names) => {
+    const s = getComputedStyle(document.documentElement)
+    const declared = Array.from(document.styleSheets)
+      .flatMap((sh) => Array.from((sh as CSSStyleSheet).cssRules ?? []))
+      .filter((r): r is CSSStyleRule => r instanceof CSSStyleRule && r.selectorText === ':root')
+      .flatMap((r) => Array.from(r.style))
+    return names.filter((n) => !declared.includes(n) || s.getPropertyValue(n).trim() === '')
+  }, V14_TOKENS)
+  expect(unresolved).toEqual([])
+})
+
+test('every :root token resolves in both themes', async ({ page }) => {
+  // clause: TOKENS-3
+  await page.goto('/')
+  const unresolved = await page.evaluate((scopes) => {
+    const rules = Array.from(document.styleSheets)
+      .flatMap((sh) => Array.from((sh as CSSStyleSheet).cssRules ?? []))
+      .filter((r): r is CSSStyleRule => r instanceof CSSStyleRule)
+    const rootNames = rules
+      .filter((r) => r.selectorText === scopes[0])
+      .flatMap((r) => Array.from(r.style))
+      .filter((p) => p.startsWith('--'))
+    const s = getComputedStyle(document.documentElement)
+    const missing: string[] = []
+    for (const n of rootNames) {
+      if (s.getPropertyValue(n).trim() === '') missing.push(`dark: ${n}`)
+    }
+    document.documentElement.dataset.theme = 'light'
+    for (const n of rootNames) {
+      if (s.getPropertyValue(n).trim() === '') missing.push(`light: ${n}`)
+    }
+    return missing
+  }, THEME_SCOPES)
+  expect(unresolved).toEqual([])
+})
+
+// TOKENS-3 by name: the themed set — colours, the shadow and the backdrop —
+// must be declared in BOTH theme scopes, not merely inherited, so a theme
+// pass cannot silently drop one.
+const THEMED_TOKENS = [
+  '--ground-shell',
+  '--ground-canvas',
+  '--ground-raised',
+  '--ground-node',
+  '--grid-dot',
+  '--edge',
+  '--line',
+  '--line-strong',
+  '--ink-primary',
+  '--ink-secondary',
+  '--ink-muted',
+  '--ink-inverse',
+  '--ink-dim',
+  '--status-done',
+  '--status-running',
+  '--status-waiting',
+  '--status-failed',
+  '--status-idle',
+  '--status-done-tint',
+  '--status-running-tint',
+  '--status-waiting-tint',
+  '--status-failed-tint',
+  '--status-idle-tint',
+  '--shadow-overlay',
+  '--backdrop',
+]
+
+test('every colour, shadow and backdrop token is declared in both theme scopes', async ({
+  page,
+}) => {
+  // clause: TOKENS-3
+  await page.goto('/')
+  const missing = await page.evaluate(
+    ({ names, scopes }) => {
+      const rules = Array.from(document.styleSheets)
+        .flatMap((sh) => Array.from((sh as CSSStyleSheet).cssRules ?? []))
+        .filter((r): r is CSSStyleRule => r instanceof CSSStyleRule)
+      const declaredIn = (sel: string) =>
+        rules.filter((r) => r.selectorText === sel).flatMap((r) => Array.from(r.style))
+      const root = declaredIn(scopes[0])
+      const light = declaredIn(scopes[1])
+      return names.filter((n) => !root.includes(n) || !light.includes(n))
+    },
+    { names: THEMED_TOKENS, scopes: THEME_SCOPES },
   )
   expect(missing).toEqual([])
 })
