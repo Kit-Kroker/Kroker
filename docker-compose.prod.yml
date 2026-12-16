@@ -383,11 +383,17 @@ services:
     networks: [kroker-internal]
 
   hindsight:
-    # 027 T113: pinned by digest, on the Postgres above and not on its local directory (its
-    # default is pg0: measured in its image). Its database is HINDSIGHT_DB, owned by
-    # hindsight_login, with the vector extension. It serves plain HTTP inside the private
-    # network: its start script has no TLS.
-    image: ghcr.io/vectorize-io/hindsight@sha256:411820087fd3a34fa71ecbc9ca049d1f38cec0426148c801b886c07d580703d5
+    # 027 T113: on the Postgres above and not on its local directory (its default is pg0:
+    # measured in its image). Its database is HINDSIGHT_DB, owned by hindsight_login, with the
+    # vector extension. It serves plain HTTP inside the private network: its start script has
+    # no TLS.
+    # 027 T117: pinned by digest to the image the dev stack has run since 2026-11-19
+    # (hindsight-api-slim 1.2.2 with sentence-transformers 6.2.0 and torch 2.13.0+cpu, its
+    # embedding model cached inside; 6.68 GB; no upstream tag names it any more, ghcr serves it
+    # by digest). The digest T113 pinned (built 2026-11-25) holds no local ML and no model while
+    # the image's defaults are a local embedder and a local reranker: it crash-looped at startup,
+    # 14 restarts in 150 s (measured 2026-12-16). Healthy in about 40 s on this compose.
+    image: ghcr.io/vectorize-io/hindsight@sha256:34ffcd7ab1e06e132362f6835853e09e151da85bd8ea7501fdc98c71a604870e
     depends_on:
       postgres-init:
         condition: service_completed_successfully
@@ -472,8 +478,8 @@ services:
     networks: [kroker-internal]
 
   worker-harness:
-    # 027 T113: the harness pool, with its own login and its own certificate. harness-sessions
-    # holds the harness CLIs' login state (working state, not a store).
+    # 027 T113: the harness pool, with its own login and its own certificate. The two
+    # harness-sessions volumes hold the harness CLIs' login state (working state, not a store).
     image: ghcr.io/kit-kroker/kroker-worker:${KROKER_IMAGE_TAG:-latest}
     build:
       context: .
@@ -514,16 +520,12 @@ services:
     volumes:
       - worker-worktrees:/tmp/sdlc/worktrees
       - worker-repos:/srv/repos
-      - type: volume
-        source: harness-sessions
-        target: /root/.claude
-        volume:
-          subpath: claude
-      - type: volume
-        source: harness-sessions
-        target: /root/.local/share/opencode/storage
-        volume:
-          subpath: opencode
+      # 027 T117: one named volume per store path. A mount of one directory inside a shared
+      # volume needs that directory to exist first, and a fresh volume has none: this container
+      # could not be created on a stack brought up from nothing (measured). The two mounts stay
+      # at the store paths and never their parent (spec 024's R9).
+      - harness-sessions-claude:/root/.claude
+      - harness-sessions-opencode:/root/.local/share/opencode/storage
       - pki:/pki:ro
     healthcheck:
       test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:9464/metrics']
@@ -574,7 +576,8 @@ volumes:
   rustfs-data:
   worker-worktrees:
   worker-repos:
-  harness-sessions:
+  harness-sessions-claude:
+  harness-sessions-opencode:
 
 networks:
   kroker-internal:

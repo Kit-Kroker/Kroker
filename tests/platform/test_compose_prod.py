@@ -45,7 +45,7 @@ SERVER_IMAGE = "temporalio/server:1.32.3"
 RUSTFS_IMAGE = "rustfs/rustfs:1.0.7"
 HINDSIGHT_IMAGE = (
     "ghcr.io/vectorize-io/hindsight@sha256:"
-    "411820087fd3a34fa71ecbc9ca049d1f38cec0426148c801b886c07d580703d5"
+    "34ffcd7ab1e06e132362f6835853e09e151da85bd8ea7501fdc98c71a604870e"
 )
 CADDY_IMAGE = "caddy:2.11.9-alpine"  # T114's pins, as tests/platform/test_edge_routes.py has them
 HEALTH = ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2020/healthz"]
@@ -760,7 +760,7 @@ def test_c02_a_reference_the_example_lacks_is_found_by_the_rule(tmp_path):
     rule = (  # h12's rule, over the copy, in another process
         "import re, sys; refs = set(re.findall(r'\\$\\{([A-Za-z_][A-Za-z0-9_]*)',"
         " open(sys.argv[1]).read())); keys = set(re.findall(r'^([A-Z][A-Z0-9_]*)=',"
-        " open(sys.argv[2]).read(), re.M)); print(sorted(refs - keys)); sys.exit(refs > keys)"
+        " open(sys.argv[2]).read(), re.M)); print(sorted(refs - keys)); sys.exit(not refs <= keys)"
     )
     done = subprocess.run(
         [sys.executable, "-c", rule, str(copy), str(ENV_EXAMPLE)],

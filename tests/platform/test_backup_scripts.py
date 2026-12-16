@@ -150,7 +150,8 @@ def leftovers(dest: Path) -> list[Path]:
 def test_h01_the_three_scripts_are_mode_755_posix_sh_with_set_eu():
     for name in SCRIPTS:
         path = script(name)
-        assert stat.S_IMODE(path.stat().st_mode) == 0o755, name
+        # the executable bit, not the exact mode: a checkout gives 0777 & ~umask (027 T117)
+        assert stat.S_IMODE(path.stat().st_mode) & 0o111 == 0o111, (name, oct(path.stat().st_mode))
         text = script_text(name)
         assert text.startswith("#!/bin/sh\n") and "\nset -eu\n" in text, name
         done = subprocess.run(["/bin/sh", "-n", str(path)], capture_output=True, check=False)

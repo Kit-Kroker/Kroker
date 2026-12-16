@@ -21,7 +21,7 @@
 # stack, and restore.sh needs it).
 #
 # Not backed up, by design: the pki volume (a fresh stack issues its own authority, and a backup
-# must not duplicate private keys), the edge's two volumes, and the three worker volumes.
+# must not duplicate private keys), the edge's two volumes, and the four worker volumes.
 #
 # The daily schedule is deploy/systemd/kroker-backup.timer. On a host without systemd, cron:
 #   0 3 * * * cd <the install> && KROKER_BACKUP_RECIPIENT_CERT=<certificate> deploy/scripts/backup.sh <a directory on storage you encrypt>

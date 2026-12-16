@@ -87,6 +87,7 @@ nav:
   - Operations:
       - Worker pools: operations/worker-pools.md
       - Fleet runs: operations/fleet-runs.md
+      - Production: operations/production.md
   - Benchmark:
       - BENCHMARK: BENCHMARK.md
       - Analysis: generated/benchmark-analysis.md

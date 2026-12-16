@@ -39,12 +39,16 @@ async def start_graph_run(
     # Temporal code at import time, and this path only ever runs client-side.
     from ..pools import require_harness_poller, resolve_harness_queue, resolve_light_queue
 
+    # A demo run drives its own worker on a `kroker-demo-*` queue. Neither queue is stamped on
+    # it: a stamped harness queue would hand its scripted harness activities to the real harness
+    # worker of a running stack (027 T117, measured: the run died at its first harness activity).
+    demo = task_queue.startswith("kroker-demo-")
     q = resolve_harness_queue()
     light_q = resolve_light_queue()
-    if q:
+    if q and not demo:
         await require_harness_poller(client, q)
         run_input.cfg.harness_queue = q
-    if light_q and not task_queue.startswith("kroker-demo-"):
+    if light_q and not demo:
         cfg = getattr(run_input, "cfg", None)
         if cfg is not None and hasattr(cfg, "light_queue") and cfg.light_queue is None:
             cfg.light_queue = light_q
