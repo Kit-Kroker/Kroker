@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test'
 // T1103: self-hosted IBM Plex faces and the theme base.
 //
 // CONSOLE-54: both shipped apps (the showcase and the MSW console) load all
-// six faces — two families x 400/500/600 — from their own origin, and no
+// eight faces — two families x 400/500/600/700, 700 joining for v14 (D4) —
+// from their own origin, and no
 // request leaves localhost. The locally-installed guard: a machine that
 // happens to have Plex installed satisfies fonts.check() without any web
 // font, so the faces must also appear as FontFace entries with status
@@ -20,35 +21,38 @@ const DASHBOARD = 'http://localhost:4175' // the MSW console
 const APPS = [SHOWCASE, DASHBOARD]
 
 const FAMILIES = ['IBM Plex Sans', 'IBM Plex Mono']
-const WEIGHTS = ['400', '500', '600']
+const WEIGHTS = ['400', '500', '600', '700']
 const FACES = FAMILIES.flatMap((family) => WEIGHTS.map((weight) => ({ family, weight })))
 
 function labelOf(url: string): string {
   return url === SHOWCASE ? 'showcase' : 'msw dashboard'
 }
 
-test('both apps load all six self-hosted Plex faces', async ({ page }) => {
+test('both apps load all eight self-hosted Plex faces', async ({ page }) => {
   // clause: CONSOLE-54
   const problems: string[] = []
   for (const url of APPS) {
     await page.goto(url)
     const faces = await page.evaluate(async (specs) => {
       const out: string[] = []
+      // load() and check() also pass when the browser synthesizes a weight
+      // from a nearby face (700 from 600), so the real proof of each face is
+      // a FontFace entry for exactly this family and weight, status loaded.
+      const synonym: Record<string, string> = { '400': 'normal', '700': 'bold' }
       for (const { family, weight } of specs) {
         const font = `${weight} 16px "${family}"`
         const loaded = await document.fonts.load(font, 'Kroker')
         if (loaded.length === 0) out.push(`${family} ${weight}: load() returned no faces`)
         if (!document.fonts.check(font)) out.push(`${family} ${weight}: check() is false`)
-      }
-      const entries = Array.from(document.fonts).map((face) => ({
-        family: face.family.replace(/["']/g, ''),
-        status: face.status,
-      }))
-      for (const family of ['IBM Plex Sans', 'IBM Plex Mono']) {
-        const loaded = entries.filter(
-          (entry) => entry.family === family && entry.status === 'loaded',
-        ).length
-        if (loaded === 0) out.push(`${family}: no FontFace entry with status loaded`)
+        const entries = Array.from(document.fonts).filter(
+          (face) =>
+            face.family.replace(/["']/g, '') === family &&
+            face.status === 'loaded' &&
+            [weight, synonym[weight]].includes(face.weight.replace(/["']/g, '')),
+        )
+        if (entries.length === 0) {
+          out.push(`${family} ${weight}: no loaded FontFace entry for this weight`)
+        }
       }
       return out
     }, FACES)

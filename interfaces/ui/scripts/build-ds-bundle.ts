@@ -34,17 +34,31 @@ await page.goto(BASE)
 
 // One stylesheet for the whole bundle: every profile shares the showcase's
 // CSS, so serializing it once per file keeps each preview standalone.
-const css: string = await page.evaluate(() =>
+const served: string = await page.evaluate(() =>
   Array.from(document.styleSheets)
     .flatMap((sh) => {
       try {
         return Array.from((sh as CSSStyleSheet).cssRules).map((r) => r.cssText)
       } catch {
-        return [] // cross-origin (the Google Fonts sheet); linked below instead
+        return [] // a cross-origin sheet has no readable rules
       }
     })
     .join('\n'),
 )
+
+// The showcase serves the font files from its own root, which a preview opened
+// from the bundle does not have. Copy them into one shared folder and point the
+// cards at it by relative path (DS_BUNDLE-4). woff2 alone: every browser the
+// design pane runs in reads it.
+const FONT_URL =
+  /url\("\/assets\/([^"]+\.woff2)"\) format\("woff2"\)(?:, url\("[^"]+\.woff"\) format\("woff"\))?/g
+await mkdir(join(OUT, '_fonts'), { recursive: true })
+for (const [, file] of served.matchAll(FONT_URL)) {
+  const response = await page.request.get(new URL(`/assets/${file}`, BASE).href)
+  if (!response.ok()) throw new Error(`font ${file}: HTTP ${response.status()}`)
+  await writeFile(join(OUT, '_fonts', file), await response.body())
+}
+const css = served.replace(FONT_URL, 'url("../_fonts/$1") format("woff2")')
 
 for (const set of REGISTRY) {
   for (const p of set.profiles) {
@@ -60,7 +74,6 @@ for (const set of REGISTRY) {
       '<!doctype html>',
       '<meta charset="utf-8">',
       `<title>${set.component} / ${p.name}</title>`,
-      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">',
       `<style>${css}</style>`,
       `<body>${html}</body>`,
     ].join('\n')

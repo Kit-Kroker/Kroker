@@ -23,6 +23,9 @@ The design system owns token definitions and variable names; components and
 applications own their layout and structure, consuming tokens through `var(--*)`.
 The application owns which theme is active.
 
+Both families ship at all four `--weight-*` values (400/500/600/700) from
+`fonts.css`, so no weight is synthesized by the browser.
+
 ## Requirements
 
 ### TOKENS-1

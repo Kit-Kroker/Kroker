@@ -32,8 +32,8 @@ OpenAPI clients and MSW (`interfaces/ui/p7.*.pw.ts`,
 ## Requirements
 
 ### CONSOLE-54
-The console and the showcase serve all six IBM Plex faces (Sans and Mono, 400,
-500 and 600) from their own origin, and loading them makes no request outside
+The console and the showcase serve all eight IBM Plex faces (Sans and Mono, 400,
+500, 600 and 700) from their own origin, and loading them makes no request outside
 it, so an air-gapped install renders the same type. [NFR-P7-12]
 
 ### CONSOLE-55
