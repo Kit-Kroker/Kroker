@@ -492,16 +492,16 @@ onMounted(() => {
 
 .seg-btn.active,
 .filter-pill.active {
-  border-color: var(--accent-primary);
+  border-color: var(--ink-primary);
   color: var(--ink-primary);
 }
 
 .primary-btn {
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--accent-primary);
+  border: 1px solid var(--ink-primary);
   border-radius: var(--radius-sm);
   background: var(--ground-raised);
-  color: var(--accent-primary);
+  color: var(--ink-primary);
   cursor: pointer;
   font-size: var(--text-sm);
 }
@@ -527,7 +527,7 @@ onMounted(() => {
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--line-subtle);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--ground-raised);
   min-height: 240px;
@@ -545,7 +545,7 @@ onMounted(() => {
 }
 
 .need-you-badge {
-  color: var(--accent-primary);
+  color: var(--ink-primary);
 }
 
 .col-cards {
@@ -565,7 +565,7 @@ onMounted(() => {
 }
 
 .run-card.needs-me {
-  border-color: var(--accent-primary);
+  border-color: var(--ink-primary);
 }
 
 .card-top,
@@ -597,14 +597,14 @@ onMounted(() => {
 
 .waiting-line {
   font-size: var(--text-xs);
-  color: var(--accent-primary);
+  color: var(--ink-primary);
 }
 
 .open-btn {
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--accent-primary);
+  color: var(--ink-primary);
   cursor: pointer;
   font-size: var(--text-xs);
 }
@@ -625,7 +625,7 @@ onMounted(() => {
 .work-table th,
 .work-table td {
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--line-subtle);
+  border-bottom: 1px solid var(--line);
   text-align: left;
 }
 

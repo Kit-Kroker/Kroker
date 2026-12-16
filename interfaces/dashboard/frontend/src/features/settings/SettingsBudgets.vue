@@ -93,25 +93,25 @@ onMounted(() => {
 .settings-panel {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .section-title {
   margin: 0;
-  font-size: var(--fs-lg);
+  font-size: var(--text-lg);
 }
 .budget-list {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .budget-card {
-  padding: var(--sp-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 8px);
-  background: var(--bg-panel);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 8px);
+  background: var(--ground-canvas);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--space-2);
 }
 .card-top {
   display: flex;
@@ -121,19 +121,19 @@ onMounted(() => {
 .cap-edit {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--space-2);
 }
 .input {
   width: 140px;
-  padding: var(--sp-1) var(--sp-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
-  background: var(--bg-surface);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ground-raised);
   color: var(--ink-primary);
 }
 .muted {
   color: var(--ink-muted);
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .mono {
   font-family: var(--font-mono);

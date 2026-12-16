@@ -68,31 +68,109 @@ defineProps<{
 </template>
 
 <style scoped>
-.cmp-check-matrix { display: flex; flex-direction: column; gap: 12px; }
-.matrix { width: 100%; border-collapse: collapse; font: 12px/1.4 var(--font-mono); }
-th.lead, td.lead { text-align: left; padding: 6px 10px 6px 0; }
+.cmp-check-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font: 12px/1.4 var(--font-mono);
+}
+th.lead,
+td.lead {
+  text-align: left;
+  padding: 6px 10px 6px 0;
+}
 th.col {
-  text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line);
+  text-align: left;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
   vertical-align: bottom;
 }
-th.col .name { display: block; font: 500 12px/1.3 var(--font-sans); color: var(--ink-primary); }
-th.col .ref { display: block; font: 10.5px/1.3 var(--font-mono); color: var(--ink-muted); }
-td.lead .harness { display: block; color: var(--ink-primary); }
-td.lead .sub { display: block; color: var(--ink-muted); font-size: 10.5px; }
-td[data-testid="matrix-cell"] { padding: 6px 10px; border-bottom: 1px solid var(--line); }
-.glyph { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
-.text { color: var(--ink-secondary); }
+th.col .name {
+  display: block;
+  font: 500 12px/1.3 var(--font-sans);
+  color: var(--ink-primary);
+}
+th.col .ref {
+  display: block;
+  font: 10.5px/1.3 var(--font-mono);
+  color: var(--ink-muted);
+}
+td.lead .harness {
+  display: block;
+  color: var(--ink-primary);
+}
+td.lead .sub {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 10.5px;
+}
+td[data-testid='matrix-cell'] {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.glyph {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.text {
+  color: var(--ink-secondary);
+}
 /* Marks over the status tokens — no literals (TOKENS-2). */
-.mark-yes .glyph { background: var(--status-ok); }
-.mark-no .glyph { background: var(--status-failed); }
-.mark-partial .glyph { background: var(--status-waiting); }
-.mark-not_measured .glyph { border: 1px solid var(--ink-muted); background: transparent; }
-.mark-planned .glyph { border: 1px dashed var(--ink-muted); background: transparent; }
-tr.planned .harness, tr.planned .sub, tr.planned .text { opacity: 0.55; }
-.facts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.facts li { font: 11.5px/1.5 var(--font-mono); padding: 4px 8px; border-radius: 4px; }
-.sev-warn { border-left: 2px solid var(--status-waiting); background: var(--ground-2); }
-.sev-error { border-left: 2px solid var(--status-failed); background: var(--ground-2); }
-.facts .who { color: var(--ink-primary); margin-right: 6px; }
-.facts .text { color: var(--ink-secondary); }
+.mark-yes .glyph {
+  background: var(--status-done);
+}
+.mark-no .glyph {
+  background: var(--status-failed);
+}
+.mark-partial .glyph {
+  background: var(--status-waiting);
+}
+.mark-not_measured .glyph {
+  border: 1px solid var(--ink-muted);
+  background: transparent;
+}
+.mark-planned .glyph {
+  border: 1px dashed var(--ink-muted);
+  background: transparent;
+}
+tr.planned .harness,
+tr.planned .sub,
+tr.planned .text {
+  opacity: 0.55;
+}
+.facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.facts li {
+  font: 11.5px/1.5 var(--font-mono);
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+.sev-warn {
+  border-left: 2px solid var(--status-waiting);
+  background: var(--ground-2);
+}
+.sev-error {
+  border-left: 2px solid var(--status-failed);
+  background: var(--ground-2);
+}
+.facts .who {
+  color: var(--ink-primary);
+  margin-right: 6px;
+}
+.facts .text {
+  color: var(--ink-secondary);
+}
 </style>

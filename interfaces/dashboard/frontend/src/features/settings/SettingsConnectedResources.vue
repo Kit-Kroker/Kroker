@@ -127,11 +127,11 @@ onMounted(() => {
 .settings-panel {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .section-title {
   margin: 0;
-  font-size: var(--fs-lg);
+  font-size: var(--text-lg);
 }
 .list {
   list-style: none;
@@ -139,59 +139,59 @@ onMounted(() => {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--space-2);
 }
 .row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
-  background: var(--bg-panel);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ground-canvas);
 }
 .row > div {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--space-2);
 }
 .add-row {
   display: grid;
   grid-template-columns: 140px 140px 1fr auto;
-  gap: var(--sp-2);
+  gap: var(--space-2);
 }
 .chip {
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
   padding: 2px 6px;
-  border-radius: var(--rad-sm, 4px);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  border-radius: var(--radius-sm, 4px);
+  border: 1px solid var(--line);
+  background: var(--ground-raised);
 }
 .input {
-  padding: var(--sp-1) var(--sp-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
-  background: var(--bg-surface);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ground-raised);
   color: var(--ink-primary);
-  font-size: var(--fs-sm);
+  font-size: var(--text-sm);
 }
 .btn {
-  padding: var(--sp-1) var(--sp-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
-  background: var(--bg-surface);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ground-raised);
   color: var(--ink-primary);
   cursor: pointer;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--ink-on-accent, var(--ink-primary));
+  color: var(--ink-inverse, var(--ink-primary));
 }
 .muted {
   color: var(--ink-muted);
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .mono {
   font-family: var(--font-mono);

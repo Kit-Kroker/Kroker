@@ -590,7 +590,7 @@ onMounted(() => {
 }
 
 .list-row.selected {
-  border-color: var(--accent-primary);
+  border-color: var(--ink-primary);
 }
 
 .row-top {
@@ -602,7 +602,7 @@ onMounted(() => {
 
 .row-kind {
   font-family: var(--font-mono);
-  color: var(--accent-primary);
+  color: var(--ink-primary);
 }
 
 .row-project,
@@ -617,7 +617,7 @@ onMounted(() => {
 }
 
 .proposals-section {
-  border-top: 1px solid var(--line-subtle);
+  border-top: 1px solid var(--line);
   padding-top: var(--space-3);
   display: flex;
   flex-direction: column;
@@ -626,7 +626,7 @@ onMounted(() => {
 
 .proposals-header h2 {
   margin: 0;
-  font-size: var(--text-base);
+  font-size: var(--text-md);
 }
 
 .proposals-header p {
@@ -654,7 +654,7 @@ onMounted(() => {
 
 .proposal-heading {
   margin: 0;
-  font-size: var(--text-base);
+  font-size: var(--text-md);
 }
 
 .proposal-fields {
@@ -689,7 +689,7 @@ onMounted(() => {
 .metrics-table th,
 .metrics-table td {
   padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--line-subtle);
+  border-bottom: 1px solid var(--line);
   text-align: left;
 }
 
@@ -710,8 +710,8 @@ onMounted(() => {
 }
 
 .action-btn.primary {
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
+  border-color: var(--ink-primary);
+  color: var(--ink-primary);
 }
 
 .empty-state,

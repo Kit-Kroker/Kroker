@@ -471,7 +471,7 @@ watch([selectedDocId, () => props.authorFilter], () => {
 
 .doc-title {
   margin: 0;
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   font-family: var(--font-mono);
 }
 

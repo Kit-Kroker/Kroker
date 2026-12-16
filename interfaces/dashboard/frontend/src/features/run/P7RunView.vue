@@ -963,7 +963,7 @@ watch(
 
 .btn-primary {
   background: var(--accent);
-  color: var(--ink-on-accent);
+  color: var(--ink-inverse);
   border-color: var(--accent);
 }
 

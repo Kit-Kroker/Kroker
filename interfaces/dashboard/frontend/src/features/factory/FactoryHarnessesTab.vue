@@ -113,47 +113,47 @@ onMounted(() => {
 
 <style scoped>
 .harnesses-tab {
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 8px);
-  padding: var(--sp-3);
+  background: var(--ground-canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 8px);
+  padding: var(--space-3);
   overflow-x: auto;
 }
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fs-sm);
+  font-size: var(--text-sm);
 }
 .table th,
 .table td {
   text-align: left;
-  padding: var(--sp-2);
-  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--line);
 }
 .chip,
 .status-chip {
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
   padding: 2px 6px;
-  border-radius: var(--rad-sm, 4px);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  border-radius: var(--radius-sm, 4px);
+  border: 1px solid var(--line);
+  background: var(--ground-raised);
 }
 .status-chip.is-refused {
-  border-color: var(--st-failed);
-  color: var(--st-failed);
+  border-color: var(--status-failed);
+  color: var(--status-failed);
 }
 .btn {
-  padding: var(--sp-1) var(--sp-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
-  background: var(--bg-surface);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ground-raised);
   color: var(--ink-primary);
   cursor: pointer;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .muted {
   color: var(--ink-muted);
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .mono {
   font-family: var(--font-mono);

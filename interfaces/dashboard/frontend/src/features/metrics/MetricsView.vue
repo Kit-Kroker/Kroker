@@ -325,65 +325,65 @@ onMounted(() => {
 
 <style scoped>
 .metrics-view {
-  padding: var(--sp-5);
+  padding: var(--space-5);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-4);
+  gap: var(--space-4);
 }
 .metrics-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .page-title {
   margin: 0;
-  font-size: var(--fs-xl);
+  font-size: var(--text-xl);
 }
 .subtitle {
   margin: 2px 0 0;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
   color: var(--ink-muted);
 }
 .period-switch {
   display: inline-flex;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
   overflow: hidden;
 }
 .period-btn {
-  padding: var(--sp-1) var(--sp-3);
+  padding: var(--space-1) var(--space-3);
   border: none;
-  background: var(--bg-panel);
+  background: var(--ground-canvas);
   color: var(--ink-secondary);
   cursor: pointer;
 }
 .period-btn.is-active {
-  background: var(--bg-surface);
+  background: var(--ground-raised);
   color: var(--ink-primary);
 }
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .kpi-card,
 .panel {
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 8px);
-  padding: var(--sp-4);
+  background: var(--ground-canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 8px);
+  padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--space-2);
 }
 .kpi-label {
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
   color: var(--ink-muted);
 }
 .kpi-value {
-  font-size: var(--fs-xl);
+  font-size: var(--text-xl);
 }
 .kpi-foot {
   display: flex;
@@ -398,11 +398,11 @@ onMounted(() => {
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .section-title {
   margin: 0;
-  font-size: var(--fs-md);
+  font-size: var(--text-md);
 }
 .card-head {
   display: flex;
@@ -412,63 +412,63 @@ onMounted(() => {
 .link {
   color: var(--accent);
   text-decoration: none;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .quality-links {
   display: flex;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .compare-rows,
 .bars-list {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
+  gap: var(--space-1);
   list-style: none;
   padding: 0;
   margin: 0;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .bar-row {
   display: flex;
   justify-content: space-between;
   padding: 2px 0;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--line);
 }
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .table th,
 .table td {
   text-align: left;
-  padding: var(--sp-1) var(--sp-2);
-  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--line);
 }
 .chip {
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
   padding: 2px 6px;
-  border-radius: var(--rad-sm, 4px);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  border-radius: var(--radius-sm, 4px);
+  border: 1px solid var(--line);
+  background: var(--ground-raised);
 }
 .ros-inputs {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  gap: var(--sp-3);
+  gap: var(--space-3);
   align-items: end;
 }
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
-  font-size: var(--fs-xs);
+  gap: var(--space-1);
+  font-size: var(--text-xs);
 }
 .input {
-  padding: var(--sp-1) var(--sp-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
-  background: var(--bg-surface);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ground-raised);
   color: var(--ink-primary);
 }
 .ros-output {
@@ -478,7 +478,7 @@ onMounted(() => {
 }
 .muted {
   color: var(--ink-muted);
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .mono {
   font-family: var(--font-mono);

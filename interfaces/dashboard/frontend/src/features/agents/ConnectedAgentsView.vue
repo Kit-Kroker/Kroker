@@ -496,7 +496,7 @@ onMounted(() => {
 
 .section-title {
   margin: 0;
-  font-size: var(--text-base);
+  font-size: var(--text-md);
 }
 
 .count-chip,

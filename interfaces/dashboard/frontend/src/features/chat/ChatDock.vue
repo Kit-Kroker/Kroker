@@ -53,7 +53,7 @@ function closeDock(): void {
   display: flex;
   flex-direction: column;
   z-index: 40;
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-overlay);
 }
 
 .chat-dock-header {

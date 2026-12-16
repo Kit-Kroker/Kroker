@@ -117,72 +117,72 @@ function setTab(tab: FactoryTab): void {
 
 <style scoped>
 .factory-view {
-  padding: var(--sp-5);
+  padding: var(--space-5);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-4);
+  gap: var(--space-4);
 }
 .factory-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .title-block {
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .page-title {
   margin: 0;
-  font-size: var(--fs-xl);
+  font-size: var(--text-xl);
 }
 .scope-switch {
   display: inline-flex;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
   overflow: hidden;
 }
 .scope-btn {
-  padding: var(--sp-1) var(--sp-2);
+  padding: var(--space-1) var(--space-2);
   border: none;
   background: transparent;
   color: var(--ink-secondary);
   cursor: pointer;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .scope-btn.is-active {
-  background: var(--bg-surface);
+  background: var(--ground-raised);
   color: var(--ink-primary);
 }
 .secondary-links {
   display: flex;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .sec-link {
   color: var(--accent);
   text-decoration: none;
-  font-size: var(--fs-sm);
+  font-size: var(--text-sm);
 }
 .tabs {
   display: flex;
-  gap: var(--sp-2);
-  border-bottom: 1px solid var(--border-subtle);
-  padding-bottom: var(--sp-2);
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--space-2);
 }
 .tab-btn {
-  padding: var(--sp-1) var(--sp-3);
+  padding: var(--space-1) var(--space-3);
   border: 1px solid transparent;
-  border-radius: var(--rad-sm, 6px);
+  border-radius: var(--radius-sm, 6px);
   background: transparent;
   color: var(--ink-secondary);
   cursor: pointer;
-  font-size: var(--fs-sm);
+  font-size: var(--text-sm);
 }
 .tab-btn.is-active {
-  background: var(--bg-panel);
-  border-color: var(--border-subtle);
+  background: var(--ground-canvas);
+  border-color: var(--line);
   color: var(--ink-primary);
 }
 </style>

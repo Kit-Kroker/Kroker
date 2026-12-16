@@ -267,7 +267,7 @@ function openChat(): void {
   border: 1px solid var(--line-strong);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  color: var(--accent-primary);
+  color: var(--ink-primary);
 }
 
 .scope,
@@ -278,7 +278,7 @@ function openChat(): void {
 
 .title {
   margin: 0;
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   font-weight: 600;
 }
 
@@ -305,13 +305,13 @@ function openChat(): void {
 }
 
 .no-holder {
-  color: var(--status-warning);
+  color: var(--status-waiting);
 }
 
 .deadline {
   margin: 0;
   font-size: var(--text-xs);
-  color: var(--status-warning);
+  color: var(--status-waiting);
 }
 
 .facts {
@@ -385,7 +385,7 @@ function openChat(): void {
 }
 
 .answer-btn:hover:not(:disabled) {
-  border-color: var(--accent-primary);
+  border-color: var(--ink-primary);
 }
 
 .answer-btn:disabled {
@@ -407,13 +407,13 @@ function openChat(): void {
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--accent-primary);
+  color: var(--ink-primary);
   cursor: pointer;
   font-size: var(--text-xs);
 }
 
 .technical {
-  border-top: 1px solid var(--line-subtle);
+  border-top: 1px solid var(--line);
   padding-top: var(--space-2);
   font-size: var(--text-xs);
   color: var(--ink-secondary);

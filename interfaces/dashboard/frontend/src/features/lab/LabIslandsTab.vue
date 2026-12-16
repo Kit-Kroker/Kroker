@@ -57,58 +57,58 @@ function experimentsFor(name: Island['name']) {
 .islands-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .island-col {
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 8px);
-  padding: var(--sp-3);
+  background: var(--ground-canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 8px);
+  padding: var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--space-2);
 }
 .island-title {
   margin: 0;
-  font-size: var(--fs-sm);
+  font-size: var(--text-sm);
 }
 .card-list {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--space-2);
 }
 .exp-card {
-  padding: var(--sp-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
-  background: var(--bg-surface);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ground-raised);
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 .exp-id {
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
   color: var(--ink-muted);
 }
 .exp-change {
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .exp-lineage {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: var(--sp-1);
+  gap: var(--space-1);
 }
 .flag-chip {
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
   padding: 1px 6px;
-  border-radius: var(--rad-sm, 4px);
-  border: 1px solid var(--st-failed);
-  color: var(--st-failed);
+  border-radius: var(--radius-sm, 4px);
+  border: 1px solid var(--status-failed);
+  color: var(--status-failed);
 }
 .muted {
   color: var(--ink-muted);
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .mono {
   font-family: var(--font-mono);

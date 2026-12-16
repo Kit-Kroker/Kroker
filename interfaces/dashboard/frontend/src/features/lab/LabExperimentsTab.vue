@@ -243,82 +243,82 @@ async function publishAsDraft(experimentId: string): Promise<void> {
 .lab-experiments {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .filter-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sp-2);
+  gap: var(--space-2);
 }
 .filter-chip {
-  padding: var(--sp-1) var(--sp-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
-  background: var(--bg-panel);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ground-canvas);
   color: var(--ink-secondary);
   cursor: pointer;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .filter-chip.is-active {
   border-color: var(--accent);
   color: var(--ink-primary);
 }
 .table-wrap {
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 8px);
+  background: var(--ground-canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 8px);
   overflow-x: auto;
 }
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .table th,
 .table td {
   text-align: left;
-  padding: var(--sp-2);
-  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--line);
 }
 .exp-row {
   cursor: pointer;
 }
 .exp-row:hover {
-  background: var(--bg-surface);
+  background: var(--ground-raised);
 }
 .is-high-gap {
-  color: var(--st-failed);
+  color: var(--status-failed);
   font-weight: 700;
 }
 .chip {
   padding: 1px 6px;
-  border-radius: var(--rad-sm, 4px);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  border-radius: var(--radius-sm, 4px);
+  border: 1px solid var(--line);
+  background: var(--ground-raised);
 }
 .detail-panel {
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 8px);
-  padding: var(--sp-4);
+  background: var(--ground-canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 8px);
+  padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .detail-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: var(--sp-2);
+  gap: var(--space-2);
 }
 .detail-title {
   margin: 0;
-  font-size: var(--fs-md);
+  font-size: var(--text-md);
 }
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .metrics-grid > div {
   display: flex;
@@ -329,28 +329,28 @@ async function publishAsDraft(experimentId: string): Promise<void> {
   list-style: none;
   padding: 0;
   margin: 0;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 .btn {
-  padding: var(--sp-1) var(--sp-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
-  background: var(--bg-surface);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ground-raised);
   color: var(--ink-primary);
   cursor: pointer;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--ink-on-accent, var(--ink-primary));
+  color: var(--ink-inverse, var(--ink-primary));
 }
 .muted {
   color: var(--ink-muted);
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .mono {
   font-family: var(--font-mono);

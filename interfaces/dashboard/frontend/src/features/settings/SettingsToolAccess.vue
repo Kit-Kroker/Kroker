@@ -148,41 +148,41 @@ onMounted(() => {
 .settings-panel {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .section-title {
   margin: 0;
-  font-size: var(--fs-lg);
+  font-size: var(--text-lg);
 }
 .sub-title {
-  margin: var(--sp-2) 0 0;
-  font-size: var(--fs-md);
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-md);
 }
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fs-sm);
+  font-size: var(--text-sm);
 }
 .table th,
 .table td {
   text-align: left;
-  padding: var(--sp-2);
-  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--line);
 }
 .select {
-  padding: 2px var(--sp-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
-  background: var(--bg-surface);
+  padding: 2px var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ground-raised);
   color: var(--ink-primary);
 }
 .err-text {
-  color: var(--st-failed);
-  font-size: var(--fs-xs);
+  color: var(--status-failed);
+  font-size: var(--text-xs);
 }
 .muted {
   color: var(--ink-muted);
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .mono {
   font-family: var(--font-mono);

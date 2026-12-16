@@ -427,7 +427,7 @@ onMounted(async () => {
   padding: 8px 12px;
   border-radius: 6px;
   font-size: 12.5px;
-  border: 1px solid var(--status-warn);
+  border: 1px solid var(--status-waiting);
   color: var(--ink-primary);
   background: var(--ground-1);
 }

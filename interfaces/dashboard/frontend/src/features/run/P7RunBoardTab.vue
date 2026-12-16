@@ -203,7 +203,7 @@ const BOARD_COLUMNS: { key: BoardTask['status']; label: string }[] = [
 
 .btn-primary {
   background: var(--accent);
-  color: var(--ink-on-accent);
+  color: var(--ink-inverse);
   border-color: var(--accent);
 }
 

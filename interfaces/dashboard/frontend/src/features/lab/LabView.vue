@@ -183,40 +183,40 @@ onMounted(() => {
 
 <style scoped>
 .lab-view {
-  padding: var(--sp-5);
+  padding: var(--space-5);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-4);
+  gap: var(--space-4);
 }
 .lab-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .page-title {
   margin: 0;
-  font-size: var(--fs-xl);
+  font-size: var(--text-xl);
 }
 .subtitle {
   margin: 2px 0 0;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
   color: var(--ink-muted);
 }
 .view-as {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--space-2);
 }
 .view-btn {
-  padding: var(--sp-1) var(--sp-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
-  background: var(--bg-panel);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ground-canvas);
   color: var(--ink-secondary);
   cursor: pointer;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .view-btn.is-active {
   border-color: var(--accent);
@@ -226,11 +226,11 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: var(--sp-3);
+  padding: var(--space-3);
   border: 1px solid var(--accent);
-  border-radius: var(--rad-md, 8px);
-  background: var(--bg-panel);
-  font-size: var(--fs-sm);
+  border-radius: var(--radius-md, 8px);
+  background: var(--ground-canvas);
+  font-size: var(--text-sm);
 }
 .banner-link {
   color: var(--accent);
@@ -239,26 +239,26 @@ onMounted(() => {
 }
 .tabs {
   display: flex;
-  gap: var(--sp-2);
-  border-bottom: 1px solid var(--border-subtle);
-  padding-bottom: var(--sp-2);
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--space-2);
 }
 .tab-btn {
-  padding: var(--sp-1) var(--sp-3);
+  padding: var(--space-1) var(--space-3);
   border: 1px solid transparent;
-  border-radius: var(--rad-sm, 6px);
+  border-radius: var(--radius-sm, 6px);
   background: transparent;
   color: var(--ink-secondary);
   cursor: pointer;
-  font-size: var(--fs-sm);
+  font-size: var(--text-sm);
 }
 .tab-btn.is-active {
-  background: var(--bg-panel);
-  border-color: var(--border-subtle);
+  background: var(--ground-canvas);
+  border-color: var(--line);
   color: var(--ink-primary);
 }
 .muted {
   color: var(--ink-muted);
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 </style>

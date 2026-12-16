@@ -387,13 +387,13 @@ onMounted(() => {
 
 .panel-header h2 {
   margin: 0;
-  font-size: var(--text-base);
+  font-size: var(--text-md);
 }
 
 .panel-link,
 .open-link {
   font-size: var(--text-xs);
-  color: var(--accent-primary);
+  color: var(--ink-primary);
   text-decoration: none;
 }
 
@@ -411,7 +411,7 @@ onMounted(() => {
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-3);
-  border: 1px solid var(--line-subtle);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--ground-canvas);
 }
@@ -452,7 +452,7 @@ onMounted(() => {
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--accent-primary);
+  color: var(--ink-primary);
   cursor: pointer;
   font-size: var(--text-xs);
 }
@@ -484,7 +484,7 @@ onMounted(() => {
 }
 
 .pill.active {
-  border-color: var(--accent-primary);
+  border-color: var(--ink-primary);
   color: var(--ink-primary);
 }
 
@@ -505,10 +505,10 @@ onMounted(() => {
 
 .submit-btn {
   padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--accent-primary);
+  border: 1px solid var(--ink-primary);
   border-radius: var(--radius-sm);
   background: var(--ground-canvas);
-  color: var(--accent-primary);
+  color: var(--ink-primary);
   cursor: pointer;
   font-size: var(--text-sm);
 }

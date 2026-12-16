@@ -631,3 +631,68 @@ describe('src root shape (T006)', () => {
     expect(names).toEqual(new Set(['app', 'api', 'shared', 'features', 'vite-env.d.ts']))
   })
 })
+
+// Both trees that ship .vue files, against the tokens they may consume. A
+// var(--x) is resolved when --x is declared in tokens.css or theme.css, in
+// the same file (`--x:` in a <style> rule or a static style attribute), or as
+// a bound inline style key (:style="{ '--cols': n }" sets it on the element).
+// A var() that carries its own fallback is safe either way.
+describe('CSS token integrity', () => {
+  const srcRoot = join(__dirname, '..')
+  const repoRoot = join(UI_SRC, '../../..')
+  const trees: [string, string][] = [
+    ['dashboard', srcRoot],
+    ['@kroker/ui', UI_SRC],
+  ]
+
+  // `--x:` is a declaration wherever it appears in a file.
+  const DECLARATION = /(--[a-z0-9-]+)\s*:/g
+  // A quoted '--x': object key is how a template sets an inline custom property.
+  const INLINE_STYLE_KEY = /['"](--[a-z0-9-]+)['"]\s*:/g
+  // The second group is ',' when the var() carries a fallback.
+  const VAR_USE = /var\(\s*(--[a-z0-9-]+)\s*([,)])/g
+
+  const declaredInCss = (): Set<string> => {
+    const defined = new Set<string>()
+    for (const cssPath of [join(UI_SRC, 'tokens/tokens.css'), join(srcRoot, 'app/theme.css')]) {
+      if (!existsSync(cssPath)) continue
+      for (const m of readFileSync(cssPath, 'utf8').matchAll(DECLARATION)) {
+        defined.add(m[1])
+      }
+    }
+    return defined
+  }
+
+  it.each(trees)(
+    '%s: every var(--token) without a fallback in a .vue file resolves',
+    (_label, root) => {
+      const defined = declaredInCss()
+      expect(defined.size).toBeGreaterThan(0)
+
+      const vueFiles = getFiles(root).filter((f) => f.endsWith('.vue'))
+      expect(vueFiles.length).toBeGreaterThan(0)
+
+      const missing: string[] = []
+      let uses = 0
+      for (const f of vueFiles) {
+        const text = readFileSync(f, 'utf8')
+        const resolved = new Set(defined)
+        for (const m of text.matchAll(DECLARATION)) resolved.add(m[1])
+        for (const m of text.matchAll(INLINE_STYLE_KEY)) resolved.add(m[1])
+        for (const m of text.matchAll(VAR_USE)) {
+          uses++
+          if (m[2] === ',') continue // its own fallback makes the use safe
+          if (resolved.has(m[1])) continue
+          const line = text.slice(0, m.index).split('\n').length
+          missing.push(`${relOf(f, repoRoot) ?? f}:${line}: ${m[1]}`)
+        }
+      }
+      // The scanner saw something: a regex that matches nothing would pass.
+      expect(uses).toBeGreaterThan(0)
+      expect(
+        missing.sort(),
+        'var(--token) uses with no fallback and no declaration in tokens.css, theme.css, the same file or an inline style key',
+      ).toEqual([])
+    },
+  ) // clause: TOKENS-1
+})

@@ -55,16 +55,16 @@ defineProps<{
 .case-sets-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .case-card {
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 8px);
-  padding: var(--sp-4);
+  background: var(--ground-canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 8px);
+  padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--space-2);
 }
 .card-head {
   display: flex;
@@ -74,21 +74,21 @@ defineProps<{
 .tier-title {
   margin: 0;
   text-transform: capitalize;
-  font-size: var(--fs-md);
+  font-size: var(--text-md);
 }
 .meta-rows {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
-  font-size: var(--fs-sm);
+  gap: var(--space-1);
+  font-size: var(--text-sm);
 }
 .hidden-notice {
-  font-size: var(--fs-sm);
+  font-size: var(--text-sm);
   color: var(--ink-muted);
 }
 .muted {
   color: var(--ink-muted);
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .mono {
   font-family: var(--font-mono);

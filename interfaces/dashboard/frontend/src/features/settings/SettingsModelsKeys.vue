@@ -168,7 +168,7 @@ onMounted(() => {
 .settings-panel {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .head-row {
   display: flex;
@@ -177,21 +177,21 @@ onMounted(() => {
 }
 .section-title {
   margin: 0;
-  font-size: var(--fs-lg);
+  font-size: var(--text-lg);
 }
 .cards-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .provider-card {
-  padding: var(--sp-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 8px);
-  background: var(--bg-panel);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 8px);
+  background: var(--ground-canvas);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
+  gap: var(--space-1);
 }
 .card-top {
   display: flex;
@@ -199,73 +199,73 @@ onMounted(() => {
   align-items: center;
 }
 .meta-line {
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
   color: var(--ink-secondary);
 }
 .card-actions {
-  margin-top: var(--sp-2);
+  margin-top: var(--space-2);
 }
 .chip {
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
   padding: 2px 6px;
-  border-radius: var(--rad-sm, 4px);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  border-radius: var(--radius-sm, 4px);
+  border: 1px solid var(--line);
+  background: var(--ground-raised);
 }
 .modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: var(--overlay-backdrop, var(--bg-app));
+  background: var(--backdrop, var(--ground-shell));
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .modal-card {
   width: min(420px, 92vw);
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 8px);
-  padding: var(--sp-4);
+  background: var(--ground-canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 8px);
+  padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
-  font-size: var(--fs-xs);
+  gap: var(--space-1);
+  font-size: var(--text-xs);
 }
 .input {
-  padding: var(--sp-1) var(--sp-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
-  background: var(--bg-surface);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ground-raised);
   color: var(--ink-primary);
 }
 .modal-actions {
   display: flex;
   justify-content: flex-end;
-  gap: var(--sp-2);
+  gap: var(--space-2);
 }
 .btn {
-  padding: var(--sp-1) var(--sp-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
-  background: var(--bg-surface);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ground-raised);
   color: var(--ink-primary);
   cursor: pointer;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--ink-on-accent, var(--ink-primary));
+  color: var(--ink-inverse, var(--ink-primary));
 }
 .muted {
   color: var(--ink-muted);
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .mono {
   font-family: var(--font-mono);

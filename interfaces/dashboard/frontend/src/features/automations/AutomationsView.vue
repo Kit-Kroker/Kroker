@@ -296,79 +296,79 @@ onMounted(() => {
 
 <style scoped>
 .automations-view {
-  padding: var(--sp-5);
+  padding: var(--space-5);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-4);
+  gap: var(--space-4);
 }
 .page-title {
   margin: 0;
-  font-size: var(--fs-xl);
+  font-size: var(--text-xl);
 }
 .subtitle {
   margin: 2px 0 0;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
   color: var(--ink-muted);
 }
 .panel {
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 8px);
-  padding: var(--sp-4);
+  background: var(--ground-canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 8px);
+  padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .section-title {
   margin: 0;
-  font-size: var(--fs-md);
+  font-size: var(--text-md);
 }
 .templates-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .tpl-card {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
-  background: var(--bg-surface);
-  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ground-raised);
+  padding: var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--space-2);
 }
 .tpl-name,
 .aut-name {
   font-weight: 600;
-  font-size: var(--fs-sm);
+  font-size: var(--text-sm);
 }
 .tpl-foot {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--space-2);
   margin-top: auto;
 }
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .table th,
 .table td {
   text-align: left;
-  padding: var(--sp-2);
-  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--line);
 }
 .actions-cell {
   display: flex;
-  gap: var(--sp-1);
+  gap: var(--space-1);
 }
 .switch-btn {
   padding: 2px 8px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 4px);
-  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 4px);
+  background: var(--ground-raised);
   color: var(--ink-muted);
   cursor: pointer;
 }
@@ -377,28 +377,28 @@ onMounted(() => {
   color: var(--ink-primary);
 }
 .chip {
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
   padding: 2px 6px;
-  border-radius: var(--rad-sm, 4px);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  border-radius: var(--radius-sm, 4px);
+  border: 1px solid var(--line);
+  background: var(--ground-raised);
 }
 .chip.is-shadow {
   border-style: dashed;
 }
 .btn {
-  padding: var(--sp-1) var(--sp-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-sm, 6px);
-  background: var(--bg-surface);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ground-raised);
   color: var(--ink-primary);
   cursor: pointer;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--ink-on-accent, var(--ink-primary));
+  color: var(--ink-inverse, var(--ink-primary));
 }
 .runs-list,
 .managed-list {
@@ -407,22 +407,22 @@ onMounted(() => {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
+  gap: var(--space-1);
 }
 .managed-row {
   display: flex;
   justify-content: space-between;
-  gap: var(--sp-2);
-  padding: var(--sp-1) 0;
-  border-bottom: 1px solid var(--border-subtle);
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line);
 }
 .err-text {
-  color: var(--st-failed);
-  font-size: var(--fs-xs);
+  color: var(--status-failed);
+  font-size: var(--text-xs);
 }
 .muted {
   color: var(--ink-muted);
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .mono {
   font-family: var(--font-mono);

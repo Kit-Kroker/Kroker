@@ -433,7 +433,7 @@ async function submitForm(): Promise<void> {
   align-items: center;
   justify-content: center;
   padding: var(--space-4);
-  background: var(--ground-scrim, var(--ground-canvas));
+  background: var(--backdrop, var(--ground-canvas));
 }
 
 .modal-card {
@@ -517,7 +517,7 @@ async function submitForm(): Promise<void> {
 }
 
 .choice-pill.active {
-  border-color: var(--accent-primary);
+  border-color: var(--ink-primary);
   color: var(--ink-primary);
 }
 
@@ -533,7 +533,7 @@ async function submitForm(): Promise<void> {
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-2);
-  border: 1px solid var(--line-subtle);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--ground-canvas);
   font-size: var(--text-xs);
@@ -573,15 +573,15 @@ async function submitForm(): Promise<void> {
   justify-content: space-between;
   gap: var(--space-2);
   padding-top: var(--space-2);
-  border-top: 1px solid var(--line-subtle);
+  border-top: 1px solid var(--line);
 }
 
 .submit-btn {
   padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--accent-primary);
+  border: 1px solid var(--ink-primary);
   border-radius: var(--radius-sm);
   background: var(--ground-canvas);
-  color: var(--accent-primary);
+  color: var(--ink-primary);
   cursor: pointer;
   font-size: var(--text-sm);
 }

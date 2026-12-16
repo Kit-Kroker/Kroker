@@ -56,25 +56,25 @@ function formatPoint(tileKey: TileKey, val: number | 'hidden' | null | undefined
 .lab-health {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .tiles-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--sp-3);
+  gap: var(--space-3);
 }
 .health-tile {
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--rad-md, 8px);
-  padding: var(--sp-3);
+  background: var(--ground-canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 8px);
+  padding: var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--space-2);
 }
 .tile-title {
   margin: 0;
-  font-size: var(--fs-sm);
+  font-size: var(--text-sm);
 }
 .series-list {
   list-style: none;
@@ -83,7 +83,7 @@ function formatPoint(tileKey: TileKey, val: number | 'hidden' | null | undefined
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .series-row {
   display: flex;
@@ -91,7 +91,7 @@ function formatPoint(tileKey: TileKey, val: number | 'hidden' | null | undefined
 }
 .muted {
   color: var(--ink-muted);
-  font-size: var(--fs-xs);
+  font-size: var(--text-xs);
 }
 .mono {
   font-family: var(--font-mono);
