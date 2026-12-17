@@ -19,6 +19,9 @@ const router = useRouter()
 
 const waitingDecisions = ref<Decision[]>([])
 const activeRuns = ref<RunCard[]>([])
+// Open on a chain row goes to the chat of its run: read here so Home needs
+// no shell refresh first.
+const runThreads = ref<{ id: string; run_id: string | null }[]>([])
 const loading = ref(false)
 const loadError = ref<string | null>(null)
 
@@ -51,7 +54,89 @@ const scopeProjectName = computed(() => {
   return auth.projects.length === 1 ? auth.projects[0].project.name : 'All projects'
 })
 
-const greetingName = computed(() => auth.principal?.display_name ?? auth.principal?.id ?? 'there')
+// P:707: "Hi <first name>." - the first word of the name, not all of it.
+const firstName = computed(() => {
+  const name = auth.principal?.display_name ?? auth.principal?.id ?? ''
+  return name.trim().split(/\s+/)[0] || 'there'
+})
+
+// P:709: the promise names the project the switcher selects, else every one.
+const promiseProject = computed(() => {
+  if (auth.selectedProjectId) return scopeProjectName.value
+  return auth.projects.length === 1 ? auth.projects[0].project.name : 'your projects'
+})
+
+interface HomeRow {
+  key: string
+  mode: string
+  title: string
+  line2: string
+  swarm: boolean
+  elapsed: string
+  dot: 'waiting' | 'running' | 'queued'
+  open: () => void
+  openTestid: string | null
+}
+
+function formatElapsed(seconds: number): string {
+  if (seconds < 60) return `${Math.max(0, Math.round(seconds))}s`
+  const mins = Math.floor(seconds / 60)
+  if (mins < 60) return `${mins}m`
+  const hours = Math.floor(mins / 60)
+  return `${hours}h ${mins % 60}m`
+}
+
+// A decision without a readable opening time shows no elapsed rather than NaN.
+function sinceOpened(openedAt: string | undefined): string {
+  const opened = Date.parse(openedAt ?? '')
+  return Number.isNaN(opened) ? '' : formatElapsed((Date.now() - opened) / 1000)
+}
+
+function threadOf(runId: string): string | undefined {
+  return [...runThreads.value, ...shell.threads].find((thread) => thread.run_id === runId)?.id
+}
+
+// P:4551: a waiting row is a decision; its run is the one the shell holds,
+// chain when nobody does. Line 2 names the run and the gate it waits at.
+const waitingRows = computed<HomeRow[]>(() =>
+  waitingDecisions.value.map((decision) => ({
+    key: decision.id,
+    mode: shell.runs[decision.run_id]?.mode ?? 'chain',
+    title: decodeClassB(decision.title),
+    line2: [decision.run_id, decision.technical?.node].filter(Boolean).join(' · '),
+    swarm: false,
+    elapsed: sinceOpened(decision.opened_at),
+    dot: 'waiting',
+    open: () => void router.push('/inbox'),
+    openTestid: null,
+  })),
+)
+
+function runLine2(run: RunCard): string {
+  if (run.mode === 'swarm' && 'criteria_total' in run) {
+    return `criteria ${run.criteria_verified}/${run.criteria_total} · ${run.agents_active} agents · claims ${run.claims_used}/${run.claims_max}`
+  }
+  const source = [run.source, run.external_reference].filter(Boolean).join(' ')
+  return [run.id, source, run.where[0]].filter(Boolean).join(' · ')
+}
+
+const progressRows = computed<HomeRow[]>(() =>
+  activeRuns.value.map((run) => ({
+    key: run.id,
+    mode: run.mode,
+    title: decodeClassB(run.title),
+    line2: runLine2(run),
+    swarm: run.mode === 'swarm',
+    elapsed: formatElapsed(run.elapsed_s),
+    dot: run.outcome === 'queued' ? 'queued' : 'running',
+    open: () => openRun(run),
+    openTestid: `home-open-run-${run.id}`,
+  })),
+)
+
+// P:4562: the count is every item, the list shows the first five.
+const waitingCount = computed(() => Math.max(waitingRows.value.length, shell.inboxForMeCount))
+const progressCount = computed(() => Math.max(progressRows.value.length, shell.workInFlightCount))
 
 function nextKey(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -65,14 +150,21 @@ async function loadHome(): Promise<void> {
   loadError.value = null
   const project = auth.selectedProjectId ?? undefined
   try {
-    const [decRes, runRes] = await Promise.all([
+    const scope = auth.selectedProjectId ? [auth.selectedProjectId] : auth.visibleProjectIds
+    const [decRes, runRes, threadRes] = await Promise.all([
       controlPlane.GET('/decisions', {
         params: { query: { tab: 'for_me', limit: 5, ...(project ? { project } : {}) } },
       }),
       controlPlane.GET('/runs', {
         params: { query: { outcome: 'running', limit: 5, ...(project ? { project } : {}) } },
       }),
+      Promise.all(
+        scope.map((project_id) =>
+          controlPlane.GET('/chat/threads', { params: { query: { project_id } } }),
+        ),
+      ),
     ])
+    runThreads.value = threadRes.flatMap((res) => res.data?.items ?? [])
 
     if (!decRes.response.ok || !runRes.response.ok) {
       loadError.value = 'Could not load Home.'
@@ -132,12 +224,10 @@ const budgetLabel = computed(() =>
   chainBudget.value === 'none' ? 'Budget · no limit' : `Budget · $${chainBudget.value}`,
 )
 
+// "Open" opens the chat of a chain run, the swarm view of a swarm.
 function openRun(run: RunCard): void {
-  if (run.mode === 'swarm' || run.graph_sha) {
-    void router.push(`/runs/${run.id}`)
-    return
-  }
-  void router.push('/chat')
+  const thread = run.mode === 'swarm' ? undefined : threadOf(run.id)
+  void router.push(thread ? `/chat/${thread}` : `/runs/${run.id}`)
 }
 
 async function submitComposer(): Promise<void> {
@@ -196,86 +286,89 @@ onMounted(() => {
 
 <template>
   <section class="p7-home" data-testid="p7-home-view">
-    <header class="home-header">
-      <h1 class="heading" data-testid="home-greeting">Hello, {{ greetingName }}</h1>
+    <div class="home-scroll">
+      <div class="spacer-top" aria-hidden="true"></div>
+      <h1 class="greeting" data-testid="home-greeting">
+        Hi {{ firstName }}<span class="stop">.</span><br />What should the factory build next?
+      </h1>
       <p class="promise" data-testid="home-promise">
-        Working in {{ scopeProjectName }}. Nothing starts until you confirm.
+        I build with {{ promiseProject }}’s graphs, ask the right person at each gate, and show the
+        evidence for every change.
       </p>
-    </header>
+      <div class="spacer-lists" aria-hidden="true"></div>
 
-    <div v-if="loadError" class="error-banner" data-testid="home-load-error">{{ loadError }}</div>
+      <div v-if="loadError" class="error-banner" data-testid="home-load-error">{{ loadError }}</div>
 
-    <div class="home-grid">
-      <section class="panel" data-testid="home-waiting-section">
-        <header class="panel-header">
-          <h2>Waiting on you</h2>
-          <router-link to="/inbox" class="panel-link" data-testid="home-inbox-link">
-            Inbox →
-          </router-link>
-        </header>
-
-        <p
-          v-if="!loading && waitingDecisions.length === 0"
-          class="empty"
-          data-testid="home-waiting-empty"
-        >
-          Nothing needs you. The factory is working on its own.
-        </p>
-
-        <ul v-else class="row-list">
-          <li v-for="decision in waitingDecisions" :key="decision.id" class="row-card">
-            <div class="row-meta">
-              <span class="kind-pill">{{ decision.label }}</span>
-              <span class="muted">{{ decision.project.name }}</span>
-            </div>
-            <div class="row-title">{{ decodeClassB(decision.title) }}</div>
-            <div class="row-actions">
-              <router-link to="/inbox" class="open-link">Open →</router-link>
-            </div>
-          </li>
-        </ul>
-      </section>
-
-      <section class="panel" data-testid="home-progress-section">
-        <header class="panel-header">
-          <h2>In progress</h2>
-          <router-link to="/work" class="panel-link" data-testid="home-work-link">
-            All work →
-          </router-link>
-        </header>
-
-        <p
-          v-if="!loading && activeRuns.length === 0"
-          class="empty"
-          data-testid="home-progress-empty"
-        >
-          Nothing running.
-        </p>
-
-        <ul v-else class="row-list">
-          <li v-for="run in activeRuns" :key="run.id" class="row-card">
-            <div class="row-meta">
-              <ModeChip :mode="run.mode" />
-              <span class="muted">{{ run.project.name }} · {{ run.id }}</span>
-            </div>
-            <div class="row-title">{{ decodeClassB(run.title) }}</div>
-            <div v-if="run.mode === 'swarm'" class="swarm-summary" data-testid="home-swarm-summary">
-              criteria {{ run.criteria_verified }}/{{ run.criteria_total }} ·
-              {{ run.agents_active }} agents · claims {{ run.claims_used }}/{{ run.claims_max }}
-            </div>
-            <div class="row-actions">
-              <button
-                type="button"
-                class="open-btn"
-                :data-testid="`home-open-run-${run.id}`"
-                @click="openRun(run)"
+      <div class="home-grid">
+        <section class="panel" data-testid="home-waiting-section">
+          <div class="panel-header">
+            <span class="panel-title">Waiting on you</span>
+            <span class="panel-count" :class="{ waiting: waitingCount > 0 }">{{
+              waitingCount
+            }}</span>
+            <span class="grow"></span>
+            <router-link to="/inbox" class="panel-link" data-testid="home-inbox-link"
+              >Inbox →</router-link
+            >
+          </div>
+          <div v-for="row in waitingRows" :key="row.key" class="row">
+            <span class="dot" :class="row.dot" aria-hidden="true"></span>
+            <span class="row-text">
+              <span class="line1"
+                ><ModeChip :mode="row.mode" /><span class="row-title">{{ row.title }}</span></span
               >
-                Open →
-              </button>
-            </div>
-          </li>
-        </ul>
-      </section>
+              <span class="line2">{{ row.line2 }}</span>
+            </span>
+            <span class="elapsed">{{ row.elapsed }}</span>
+            <button type="button" class="open-btn waiting" @click="row.open">Open</button>
+          </div>
+          <div
+            v-if="!loading && waitingRows.length === 0"
+            class="empty"
+            data-testid="home-waiting-empty"
+          >
+            Nothing needs you. The factory is working on its own.
+          </div>
+        </section>
+
+        <section class="panel" data-testid="home-progress-section">
+          <div class="panel-header">
+            <span class="panel-title">In progress</span>
+            <span class="panel-count">{{ progressCount }}</span>
+            <span class="grow"></span>
+            <router-link to="/work" class="panel-link" data-testid="home-work-link"
+              >All work →</router-link
+            >
+          </div>
+          <div v-for="row in progressRows" :key="row.key" class="row">
+            <span class="dot" :class="row.dot" aria-hidden="true"></span>
+            <span class="row-text">
+              <span class="line1"
+                ><ModeChip :mode="row.mode" /><span class="row-title">{{ row.title }}</span></span
+              >
+              <span class="line2" :data-testid="row.swarm ? 'home-swarm-summary' : undefined">{{
+                row.line2
+              }}</span>
+            </span>
+            <span class="elapsed">{{ row.elapsed }}</span>
+            <button
+              type="button"
+              class="open-btn"
+              :data-testid="row.openTestid ?? undefined"
+              @click="row.open"
+            >
+              Open
+            </button>
+          </div>
+          <div
+            v-if="!loading && progressRows.length === 0"
+            class="empty"
+            data-testid="home-progress-empty"
+          >
+            Nothing running.
+          </div>
+        </section>
+      </div>
     </div>
 
     <form class="composer" data-testid="home-composer" @submit.prevent="submitComposer">
@@ -337,127 +430,211 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* v14 §2.1 (P:704-727): the page is a column, the lists scroll above a
+   composer that stays pinned. Two soft tints sit on the canvas. */
 .p7-home {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-5);
+  height: 100%;
+  min-height: 0;
   color: var(--ink-primary);
+  background-color: var(--ground-canvas);
+  background-image:
+    radial-gradient(1100px 520px at 50% -8%, var(--status-waiting-tint), transparent 70%),
+    radial-gradient(800px 420px at 85% 4%, var(--status-running-tint), transparent 70%);
 }
 
-.home-header {
+.home-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  align-items: center;
+  padding: 0 40px 24px;
 }
 
-.heading {
+.spacer-top {
+  flex: none;
+  height: 120px;
+}
+
+.spacer-lists {
+  flex: none;
+  height: 56px;
+}
+
+.greeting {
   margin: 0;
-  font-size: var(--text-xl);
+  text-align: center;
+  font-size: var(--text-48);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.stop {
+  color: var(--status-waiting);
 }
 
 .promise {
-  margin: 0;
-  font-size: var(--text-sm);
+  margin: var(--space-4) 0 0;
+  max-width: 720px;
+  text-align: center;
+  font-size: var(--text-lg);
+  line-height: 1.55;
   color: var(--ink-secondary);
 }
 
 .home-grid {
+  width: 1100px;
+  max-width: 100%;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
 }
 
 .panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
+  border-radius: var(--radius-14);
+  border: 1px solid var(--line);
+  background: var(--ground-shell);
+  overflow: hidden;
 }
 
 .panel-header {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  align-items: baseline;
+  gap: 10px;
+  padding: 14px 18px 10px;
 }
 
-.panel-header h2 {
-  margin: 0;
-  font-size: var(--text-md);
+.panel-title {
+  font-size: var(--text-lg);
+  font-weight: 600;
 }
 
-.panel-link,
-.open-link {
-  font-size: var(--text-xs);
-  color: var(--ink-primary);
+.panel-count {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.panel-count.waiting {
+  color: var(--status-waiting);
+}
+
+.grow {
+  flex: 1;
+}
+
+.panel-link {
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
   text-decoration: none;
 }
 
-.row-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.row-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-}
-
-.row-meta {
+.row {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-xs);
+  gap: var(--space-3);
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
 }
 
-.kind-pill {
-  padding: 1px 6px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 
-.muted,
-.swarm-summary,
-.empty {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
+.dot.waiting {
+  background: var(--status-waiting);
+  box-shadow: inset 0 0 0 1.5px var(--status-waiting);
+}
+
+.dot.running {
+  background: var(--status-running);
+  box-shadow: inset 0 0 0 1.5px var(--status-running);
+}
+
+.dot.queued {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--ink-muted);
+}
+
+.row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.line1 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .row-title {
+  font-size: var(--text-14);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.line2 {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.elapsed {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.open-btn {
+  flex: none;
+  cursor: pointer;
+  padding: 5px 12px;
+  border-radius: var(--radius-7);
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink-primary);
   font-size: var(--text-sm);
   font-weight: 500;
 }
 
-.row-actions {
-  display: flex;
-  justify-content: flex-end;
+.open-btn.waiting {
+  border-color: var(--status-waiting);
+  background: var(--status-waiting);
+  color: var(--ink-inverse);
 }
 
-.open-btn {
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--ink-primary);
-  cursor: pointer;
-  font-size: var(--text-xs);
+.empty {
+  padding: 14px 18px;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-md);
+  color: var(--ink-muted);
+}
+
+.error-banner {
+  margin-bottom: var(--space-4);
+  color: var(--status-failed);
+  font-size: var(--text-md);
 }
 
 .composer {
+  flex: none;
+  margin: 0 40px 20px;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -510,12 +687,6 @@ onMounted(() => {
   background: var(--ground-canvas);
   color: var(--ink-primary);
   cursor: pointer;
-  font-size: var(--text-sm);
-}
-
-.error-banner {
-  margin: 0;
-  color: var(--status-failed);
   font-size: var(--text-sm);
 }
 </style>

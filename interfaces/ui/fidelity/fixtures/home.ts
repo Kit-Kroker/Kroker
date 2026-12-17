@@ -19,8 +19,9 @@ function decision(
   label: string,
   title: string,
   project: typeof BILLING,
+  runId = `run_busy_${n}`,
 ): Decision {
-  const run = `run_busy_${n}`
+  const run = runId
   return {
     id: `dec_busy_${n}.${kind}`,
     version: 1,
@@ -69,9 +70,15 @@ function card(id: string, title: string, project: typeof BILLING, minutes: numbe
 }
 
 const runs: Run[] = [
-  { ...card('run_busy_1', 'CSV export for billing reports', BILLING, 42), mode: 'chain' },
   {
-    ...card('run_busy_2', 'Sweep the nightly invoice jobs', BILLING, 96),
+    ...card('run_board_a', 'CSV export for billing reports', BILLING, 42),
+    mode: 'chain',
+    source: 'linear',
+    external_reference: 'LIN-418',
+    where: ['build'],
+  },
+  {
+    ...card('run_swm', 'Sweep the nightly invoice jobs', BILLING, 96),
     mode: 'swarm',
     criteria_verified: 2,
     criteria_total: 5,
@@ -79,7 +86,11 @@ const runs: Run[] = [
     claims_max: 20,
     agents_active: 3,
   },
-  { ...card('run_busy_3', 'Typo-tolerant search over runs', SEARCH, 8), mode: 'chain' },
+  {
+    ...card('run_b', 'Typo-tolerant search over runs', SEARCH, 300),
+    mode: 'chain',
+    where: ['docs'],
+  },
 ]
 
 const thread = (n: number, title: string, run: string | null): Thread => ({
@@ -150,7 +161,58 @@ const failure = {
 }
 
 export const home: Record<State, Scenario> = {
-  ok: {},
+  // T1501 home state: the principal is Ann (greeting 'Hi Ann'), two visible
+  // projects (no single one selected → the promise names 'your projects'),
+  // two waiting decisions — one whose run the shell holds (mode lookup) and
+  // one whose run is missing ('chain' fallback) — and three running runs:
+  // two chain (one with a chat thread, one without) and one swarm.
+  ok: {
+    ...screen({
+      decisions: [
+        decision(
+          1,
+          'gate.plan',
+          'Plan approval',
+          'Approve the plan for CSV export',
+          BILLING,
+          'run_board_a',
+        ),
+        decision(
+          2,
+          'clarify',
+          'Question',
+          'Which currency do credit notes use?',
+          BILLING,
+          'run_gone',
+        ),
+      ],
+      runs,
+      threads: [
+        thread(1, 'CSV export for billing reports', 'run_board_a'),
+        thread(3, 'Why did the nightly job retry?', 'run_swm'),
+      ],
+      connections: [connection(1, 'builder'), connection(2, 'reviewer')],
+    }),
+    'GET /me': {
+      status: 200,
+      body: {
+        principal: ANN,
+        projects: [
+          {
+            project: BILLING,
+            description: 'Invoices, dunning and gateway',
+            role: 'owner',
+          },
+          {
+            project: SEARCH,
+            description: 'Search over runs, chats and Brain',
+            role: 'developer',
+          },
+        ],
+        preferences: { theme: 'dark', pinned_threads: [] },
+      },
+    },
+  },
   empty: screen({ decisions: [], runs: [], threads: [], connections: [] }),
   error: { 'GET /decisions': failure, 'GET /runs': failure },
   busy: screen({

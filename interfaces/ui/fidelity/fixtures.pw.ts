@@ -8,9 +8,9 @@ import { home, type State } from './fixtures'
 // T1110: deterministic states on the same route. Every fidelity spec opens
 // '/' through openScreen's scenario option and asserts what the user sees:
 // error shows the load-error banner while identity stays ok, empty shows
-// both empty texts with no rows, busy shows three waiting cards, three run
-// cards (chain and swarm) and live sidebar activity, and ok — the generated
-// defaults — is clean again after another state ran on the same page.
+// both empty texts with no rows, busy shows three waiting rows, three run
+// rows (chain and swarm) and live sidebar activity, and ok — the T1501
+// home state — is clean again after another state ran on the same page.
 //
 // The builds must carry the scenario wiring honestly: the production dist
 // contains no __krokerScenario anywhere, and the msw build must contain it —
@@ -38,8 +38,9 @@ function filesMentioning(dir: string, needle: string): string[] {
   return filesUnder(dir).filter((file) => readFileSync(file, 'utf8').includes(needle))
 }
 
-const WAITING_CARDS = '[data-testid="home-waiting-section"] .row-card'
-const RUN_CARDS = '[data-testid="home-progress-section"] .row-card'
+// A list row: a direct div child of the section that carries a mode chip.
+const WAITING_CARDS = '[data-testid="home-waiting-section"] > div:has(.cmp-mode-chip)'
+const RUN_CARDS = '[data-testid="home-progress-section"] > div:has(.cmp-mode-chip)'
 const RUN_BUTTONS = '[data-testid^="home-open-run-"]'
 
 async function withState(page: import('@playwright/test').Page, state: State): Promise<void> {
@@ -51,7 +52,10 @@ test('error shows the load-error banner while identity stays ok', async ({ page 
   await expect(page.getByTestId('home-load-error')).toBeVisible()
   await expect(page.getByTestId('home-load-error')).toHaveText('Could not load Home.')
   // identity and capabilities stay ok, so the greeting still resolves
-  await expect(page.getByTestId('home-greeting')).toHaveText('Hello, Ann Martin')
+  await expect(page.getByTestId('home-greeting')).toContainText('Hi Ann.')
+  await expect(page.getByTestId('home-greeting')).toContainText(
+    'What should the factory build next?',
+  )
 })
 
 test('empty shows both empty texts and no rows', async ({ page }) => {
@@ -82,10 +86,10 @@ test('ok is clean again after another state ran on the same page', async ({ page
   await withState(page, 'busy')
   await expect(page.locator(WAITING_CARDS)).toHaveCount(3)
   await withState(page, 'ok')
-  // the generated ok defaults: one decision, five runs
+  // the T1501 ok state: two waiting decisions, three running runs
   await expect(page.getByTestId('home-load-error')).toHaveCount(0)
-  await expect(page.locator(WAITING_CARDS)).toHaveCount(1)
-  await expect(page.locator(RUN_BUTTONS)).toHaveCount(5)
+  await expect(page.locator(WAITING_CARDS)).toHaveCount(2)
+  await expect(page.locator(RUN_BUTTONS)).toHaveCount(3)
   await expect(page.getByTestId('home-waiting-empty')).toHaveCount(0)
   await expect(page.getByTestId('home-progress-empty')).toHaveCount(0)
 })
