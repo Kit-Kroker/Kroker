@@ -9,9 +9,9 @@ one exists; this file is the tool-agnostic equivalent.
 Kroker (distribution `kroker`, import package `sdlc`) is an idea →
 deployed feature pipeline. A Temporal
 workflow (`FactoryWorkflow`) deterministically orchestrates a fixed 15-stage
-DAG; Pydantic AI agents *think* — they emit schema-validated artifacts
+DAG; Pydantic AI agents _think_ — they emit schema-validated artifacts
 (requirements, architecture, plans, reviews) and never touch tools directly;
-coding harnesses (`claude -p`, `opencode run`) *do the work*, but only inside
+coding harnesses (`claude -p`, `opencode run`) _do the work_, but only inside
 sandboxed, per-task git worktrees, and only their diff is admitted back as an
 artifact. Humans hold configurable gates (clarify / architecture / plan /
 merge / deploy) along the way. See `ARCHITECTURE.md` §1–2 for the full
@@ -40,15 +40,16 @@ The default run is the **fast unit tier only** — `pyproject.toml`
 (`[tool.pytest.ini_options]`) excludes several opt-in marker groups by
 default. Enable them explicitly when relevant to your change:
 
-| Marker | What it needs | Run with |
-|---|---|---|
-| `slow` | builds a venv / real pip installs, >10s | `pytest -m slow` |
-| `temporal` | spawns an ephemeral Temporal dev-server per test | `pytest -m temporal` |
-| `live` | spawns a real harness CLI, spends tokens | `SDLC_LIVE_TESTS=1 pytest -m live` |
-| `prompt_eval` | A/B-scores a role prompt via promptfoo, spends tokens | `SDLC_PROMPT_EVAL=1 pytest -m prompt_eval` |
-| `docker` | needs a running Docker daemon | `pytest -m docker` |
-| `contract` | runs schemathesis against the bundled contract (stub server, or `KROKER_CONTRACT_BASE_URL`) | `pytest -m contract` |
-| `crew` | needs a real coding CLI on PATH, drives one crew round | `pytest -m crew` |
+| Marker        | What it needs                                                                                            | Run with                                    |
+| ------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `slow`        | builds a venv / real pip installs, >10s                                                                  | `pytest -m slow`                            |
+| `temporal`    | spawns an ephemeral Temporal dev-server per test                                                         | `pytest -m temporal`                        |
+| `live`        | spawns a real harness CLI, spends tokens                                                                 | `SDLC_LIVE_TESTS=1 pytest -m live`          |
+| `prompt_eval` | A/B-scores a role prompt via promptfoo, spends tokens                                                    | `SDLC_PROMPT_EVAL=1 pytest -m prompt_eval`  |
+| `docker`      | needs a running Docker daemon                                                                            | `pytest -m docker`                          |
+| `contract`    | runs schemathesis against the bundled contract (stub server, or `KROKER_CONTRACT_BASE_URL`)              | `pytest -m contract`                        |
+| `qa_stack`    | needs the `kroker-qa` compose stack (`KROKER_QA_TARGET=stack`; refused on the stub target at collection) | `KROKER_QA_TARGET=stack pytest -m qa_stack` |
+| `crew`        | needs a real coding CLI on PATH, drives one crew round                                                   | `pytest -m crew`                            |
 
 `pytest -m "slow or temporal"` runs everything except the token-spending /
 Node-dependent tiers. `pytest -m ""` overrides `addopts` and runs truly
@@ -91,7 +92,7 @@ harness roles. It is data the running system consumes, not instructions for
 you.
 
 **This file, `AGENTS.md`, is the opposite** — conventions for whatever
-coding assistant is editing the *repository itself*. Don't edit
+coding assistant is editing the _repository itself_. Don't edit
 `agents/<role>/instructions.md` files expecting them to change how you (the
 assistant) behave, and don't treat this file as part of the product's agent
 registry.
@@ -120,9 +121,10 @@ not forced into the stage shape. Non-pipeline domains cut recursively into
 phases of their own process (`assessment` → scan / discover / risk / gates).
 
 Two binding rules govern slices:
+
 - **Cross-stage calls are banned**; the orchestrator (`GraphWorkflow`;
   020 deleted the legacy `FeatureWorkflow`) is the sole coordinator. Importing
-  a *type* another stage produces is not a call.
+  a _type_ another stage produces is not a call.
 - **The producer owns its artifacts.** A stage's `models.py` holds what it
   produces; `core/` holds only what no stage produces — configuration and
   envelopes (`PipelineConfig`, `GateDecision`, `RoleConfig`, `IdeaBrief`).
@@ -164,21 +166,21 @@ generated contract code included (`src/kroker_api/` and the dashboard's
 
 > Migration is piecemeal. **This table is the authoritative map** while it is in progress: look a stage up here rather than searching two locations. Updating it is part of moving a stage, not a follow-up.
 
-| Stage | Lives in | Status |
-|---|---|---|
-| intake | `src/sdlc/stages/intake/` | migrated |
-| context (brownfield) | `src/sdlc/stages/context/` | migrated |
-| research | `src/sdlc/stages/research/` | migrated |
-| clarify | `src/sdlc/stages/clarify/` | migrated |
-| architecture | `src/sdlc/stages/architecture/` | migrated |
-| plan | `src/sdlc/stages/plan/` | migrated |
-| code | `src/sdlc/stages/code/` | migrated |
-| review | `src/sdlc/stages/review/` | migrated |
-| qa | `src/sdlc/stages/qa/` | migrated |
-| analyze | `src/sdlc/stages/analyze/` | migrated |
-| merge | `src/sdlc/stages/merge/` | migrated |
-| deploy | `src/sdlc/stages/deploy/` | migrated |
-| retro / reflect | `src/sdlc/stages/retro/` | migrated |
+| Stage                | Lives in                        | Status   |
+| -------------------- | ------------------------------- | -------- |
+| intake               | `src/sdlc/stages/intake/`       | migrated |
+| context (brownfield) | `src/sdlc/stages/context/`      | migrated |
+| research             | `src/sdlc/stages/research/`     | migrated |
+| clarify              | `src/sdlc/stages/clarify/`      | migrated |
+| architecture         | `src/sdlc/stages/architecture/` | migrated |
+| plan                 | `src/sdlc/stages/plan/`         | migrated |
+| code                 | `src/sdlc/stages/code/`         | migrated |
+| review               | `src/sdlc/stages/review/`       | migrated |
+| qa                   | `src/sdlc/stages/qa/`           | migrated |
+| analyze              | `src/sdlc/stages/analyze/`      | migrated |
+| merge                | `src/sdlc/stages/merge/`        | migrated |
+| deploy               | `src/sdlc/stages/deploy/`       | migrated |
+| retro / reflect      | `src/sdlc/stages/retro/`        | migrated |
 
 Rule: **you touched a stage, you move it.**
 
@@ -197,6 +199,7 @@ Rule: **you touched a stage, you move it.**
   (https://kit-kroker.github.io/Kroker/) for the assembled living documentation.
 
 <!-- SPECKIT START -->
+
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan:
 `docs/roadmap/p7-delivery.md`; for phase-2 work (contracts and toolchain),
