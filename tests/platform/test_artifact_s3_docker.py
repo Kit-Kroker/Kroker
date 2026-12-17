@@ -71,7 +71,7 @@ RC_WRAP = (
 
 
 def new_secret() -> str:
-    return secrets.token_urlsafe(24)
+    return "s" + secrets.token_urlsafe(23)  # a leading "-" would be a flag to rc (T118's rider)
 
 
 def canon(node: Any) -> Any:
