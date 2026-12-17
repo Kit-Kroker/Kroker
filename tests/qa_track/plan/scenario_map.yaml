@@ -1,0 +1,245 @@
+# The QA scenario map (Q103): 162 scenarios, 19 requirement rows, 11 milestone rows.
+# Source: .specify/specs/027-p7-console/tasks-qa.md (§Scenario map, §Requirement rows,
+# §Milestone exits). Legend and the change rule: README.md beside this file.
+# Test names are planned until Q901 (check_map --strict) proves that each one collects.
+scenarios:
+  # ---- level contract (owner qa-contract) ----
+  AS-ID-01: {test: "tests/schemathesis/test_permission_matrix.py::test_as_id_01", level: contract, owner: qa-contract, task: Q203, target: [stub, stack], unblocked_by: none}
+  AS-ID-16: {test: "tests/schemathesis/test_contract_scenarios.py::test_as_id_16", level: contract, owner: qa-contract, task: Q205, target: [stub, stack], unblocked_by: none}
+  AS-ID-21: {test: "tests/schemathesis/test_contract_scenarios.py::test_as_id_21", level: contract, owner: qa-contract, task: Q205, target: [stub, stack], unblocked_by: none}
+  AS-GW-06: {test: "tests/schemathesis/test_contract_scenarios.py::test_as_gw_06", level: contract, owner: qa-contract, task: Q205, target: [stub, stack], unblocked_by: none}
+  AS-PAR-02: {test: "python -m tests.schemathesis.contract_gate_mutations", level: contract, owner: qa-contract, task: Q206, target: ci, unblocked_by: none}
+
+  # ---- level cli: Q312 (owner qa-contract, stub) ----
+  AS-CLI-01: {test: "tests/qa_track/cli/test_cli_flows.py::test_as_cli_01", level: cli, owner: qa-contract, task: Q312, target: stub, unblocked_by: "T517"}
+  AS-CLI-02: {test: "tests/qa_track/cli/test_cli_flows.py::test_as_cli_02", level: cli, owner: qa-contract, task: Q312, target: stub, unblocked_by: "T517"}
+  AS-ID-13: {test: "tests/qa_track/cli/test_cli_flows.py::test_as_id_13", level: cli, owner: qa-contract, task: Q312, target: stub, unblocked_by: "T517"}
+  AS-ID-14: {test: "tests/qa_track/cli/test_cli_flows.py::test_as_id_14", level: cli, owner: qa-contract, task: Q312, target: stub, unblocked_by: "T517"}
+  # ---- level cli: Q313 (owner qa-e2e, stack) ----
+  AS-RUN-05: {test: "tests/qa_track/cli/test_pull_to_local.py::test_as_run_05", level: cli, owner: qa-e2e, task: Q313, target: stack, unblocked_by: "T510, T522"}
+  AS-RUN-06: {test: "tests/qa_track/cli/test_pull_to_local.py::test_as_run_06", level: cli, owner: qa-e2e, task: Q313, target: stack, unblocked_by: "T510, T522"}
+
+  # ---- level e2e (owner qa-e2e, msw, unblocked by the FE merge) ----
+  # Q302 identity
+  AS-ID-03: {test: "qa/e2e/specs/identity.pw.ts › AS-ID-03", level: e2e, owner: qa-e2e, task: Q302, target: msw, unblocked_by: "FE merge"}
+  AS-ID-04: {test: "qa/e2e/specs/identity.pw.ts › AS-ID-04", level: e2e, owner: qa-e2e, task: Q302, target: msw, unblocked_by: "FE merge"}
+  AS-ID-07: {test: "qa/e2e/specs/identity.pw.ts › AS-ID-07", level: e2e, owner: qa-e2e, task: Q302, target: msw, unblocked_by: "FE merge"}
+  AS-ID-08: {test: "qa/e2e/specs/identity.pw.ts › AS-ID-08", level: e2e, owner: qa-e2e, task: Q302, target: msw, unblocked_by: "FE merge"}
+  AS-ID-09: {test: "qa/e2e/specs/identity.pw.ts › AS-ID-09", level: e2e, owner: qa-e2e, task: Q302, target: msw, unblocked_by: "FE merge"}
+  AS-ID-10: {test: "qa/e2e/specs/identity.pw.ts › AS-ID-10", level: e2e, owner: qa-e2e, task: Q302, target: msw, unblocked_by: "FE merge"}
+  AS-ID-11: {test: "qa/e2e/specs/identity.pw.ts › AS-ID-11", level: e2e, owner: qa-e2e, task: Q302, target: msw, unblocked_by: "FE merge"}
+  AS-ID-12: {test: "qa/e2e/specs/identity.pw.ts › AS-ID-12", level: e2e, owner: qa-e2e, task: Q302, target: msw, unblocked_by: "FE merge"}
+  AS-ID-15: {test: "qa/e2e/specs/identity.pw.ts › AS-ID-15", level: e2e, owner: qa-e2e, task: Q302, target: msw, unblocked_by: "FE merge"}
+  AS-ID-17: {test: "qa/e2e/specs/identity.pw.ts › AS-ID-17", level: e2e, owner: qa-e2e, task: Q302, target: msw, unblocked_by: "FE merge"}
+  AS-ID-18: {test: "qa/e2e/specs/identity.pw.ts › AS-ID-18", level: e2e, owner: qa-e2e, task: Q302, target: msw, unblocked_by: "FE merge"}
+  AS-ID-20: {test: "qa/e2e/specs/identity.pw.ts › AS-ID-20", level: e2e, owner: qa-e2e, task: Q302, target: msw, unblocked_by: "FE merge"}
+  # Q303 shell and Home
+  AS-SH-01: {test: "qa/e2e/specs/shell.pw.ts › AS-SH-01", level: e2e, owner: qa-e2e, task: Q303, target: msw, unblocked_by: "FE merge"}
+  AS-SH-02: {test: "qa/e2e/specs/shell.pw.ts › AS-SH-02", level: e2e, owner: qa-e2e, task: Q303, target: msw, unblocked_by: "FE merge"}
+  AS-SH-03: {test: "qa/e2e/specs/shell.pw.ts › AS-SH-03", level: e2e, owner: qa-e2e, task: Q303, target: msw, unblocked_by: "FE merge"}
+  AS-SH-04: {test: "qa/e2e/specs/shell.pw.ts › AS-SH-04", level: e2e, owner: qa-e2e, task: Q303, target: msw, unblocked_by: "FE merge"}
+  AS-HOME-01: {test: "qa/e2e/specs/shell.pw.ts › AS-HOME-01", level: e2e, owner: qa-e2e, task: Q303, target: msw, unblocked_by: "FE merge"}
+  AS-HOME-02: {test: "qa/e2e/specs/shell.pw.ts › AS-HOME-02", level: e2e, owner: qa-e2e, task: Q303, target: msw, unblocked_by: "FE merge"}
+  # Q304 Work and New work item
+  AS-WRK-01: {test: "qa/e2e/specs/work.pw.ts › AS-WRK-01", level: e2e, owner: qa-e2e, task: Q304, target: msw, unblocked_by: "FE merge"}
+  AS-WRK-02: {test: "qa/e2e/specs/work.pw.ts › AS-WRK-02", level: e2e, owner: qa-e2e, task: Q304, target: msw, unblocked_by: "FE merge"}
+  AS-WRK-03: {test: "qa/e2e/specs/work.pw.ts › AS-WRK-03", level: e2e, owner: qa-e2e, task: Q304, target: msw, unblocked_by: "FE merge"}
+  AS-WRK-04: {test: "qa/e2e/specs/work.pw.ts › AS-WRK-04", level: e2e, owner: qa-e2e, task: Q304, target: msw, unblocked_by: "FE merge"}
+  AS-WRK-05: {test: "qa/e2e/specs/work.pw.ts › AS-WRK-05", level: e2e, owner: qa-e2e, task: Q304, target: msw, unblocked_by: "FE merge"}
+  AS-WRK-06: {test: "qa/e2e/specs/work.pw.ts › AS-WRK-06", level: e2e, owner: qa-e2e, task: Q304, target: msw, unblocked_by: "FE merge"}
+  AS-WRK-07: {test: "qa/e2e/specs/work.pw.ts › AS-WRK-07", level: e2e, owner: qa-e2e, task: Q304, target: msw, unblocked_by: "FE merge"}
+  # Q305 Chat
+  AS-CHT-01: {test: "qa/e2e/specs/chat.pw.ts › AS-CHT-01", level: e2e, owner: qa-e2e, task: Q305, target: msw, unblocked_by: "FE merge"}
+  AS-CHT-02: {test: "qa/e2e/specs/chat.pw.ts › AS-CHT-02", level: e2e, owner: qa-e2e, task: Q305, target: msw, unblocked_by: "FE merge"}
+  AS-CHT-03: {test: "qa/e2e/specs/chat.pw.ts › AS-CHT-03", level: e2e, owner: qa-e2e, task: Q305, target: msw, unblocked_by: "FE merge"}
+  AS-CHT-05: {test: "qa/e2e/specs/chat.pw.ts › AS-CHT-05", level: e2e, owner: qa-e2e, task: Q305, target: msw, unblocked_by: "FE merge"}
+  # Q306 Run view and reads
+  AS-RUN-01: {test: "qa/e2e/specs/runs.pw.ts › AS-RUN-01", level: e2e, owner: qa-e2e, task: Q306, target: msw, unblocked_by: "FE merge"}
+  AS-RUN-02: {test: "qa/e2e/specs/runs.pw.ts › AS-RUN-02", level: e2e, owner: qa-e2e, task: Q306, target: msw, unblocked_by: "FE merge"}
+  AS-RUN-03: {test: "qa/e2e/specs/runs.pw.ts › AS-RUN-03", level: e2e, owner: qa-e2e, task: Q306, target: msw, unblocked_by: "FE merge"}
+  AS-RUN-04: {test: "qa/e2e/specs/runs.pw.ts › AS-RUN-04", level: e2e, owner: qa-e2e, task: Q306, target: msw, unblocked_by: "FE merge"}
+  AS-RD-01: {test: "qa/e2e/specs/runs.pw.ts › AS-RD-01", level: e2e, owner: qa-e2e, task: Q306, target: msw, unblocked_by: "FE merge"}
+  AS-RD-02: {test: "qa/e2e/specs/runs.pw.ts › AS-RD-02", level: e2e, owner: qa-e2e, task: Q306, target: msw, unblocked_by: "FE merge"}
+  AS-RD-03: {test: "qa/e2e/specs/runs.pw.ts › AS-RD-03", level: e2e, owner: qa-e2e, task: Q306, target: msw, unblocked_by: "FE merge"}
+  # Q307 Inbox and decisions
+  AS-DEC-01: {test: "qa/e2e/specs/decisions.pw.ts › AS-DEC-01", level: e2e, owner: qa-e2e, task: Q307, target: msw, unblocked_by: "FE merge"}
+  AS-DEC-02: {test: "qa/e2e/specs/decisions.pw.ts › AS-DEC-02", level: e2e, owner: qa-e2e, task: Q307, target: msw, unblocked_by: "FE merge"}
+  AS-DEC-03: {test: "qa/e2e/specs/decisions.pw.ts › AS-DEC-03", level: e2e, owner: qa-e2e, task: Q307, target: msw, unblocked_by: "FE merge"}
+  AS-DEC-04: {test: "qa/e2e/specs/decisions.pw.ts › AS-DEC-04", level: e2e, owner: qa-e2e, task: Q307, target: msw, unblocked_by: "FE merge"}
+  AS-DEC-08: {test: "qa/e2e/specs/decisions.pw.ts › AS-DEC-08", level: e2e, owner: qa-e2e, task: Q307, target: msw, unblocked_by: "FE merge"}
+  AS-DEC-09: {test: "qa/e2e/specs/decisions.pw.ts › AS-DEC-09", level: e2e, owner: qa-e2e, task: Q307, target: msw, unblocked_by: "FE merge"}
+  AS-DEC-10: {test: "qa/e2e/specs/decisions.pw.ts › AS-DEC-10", level: e2e, owner: qa-e2e, task: Q307, target: msw, unblocked_by: "FE merge"}
+  AS-DEC-12: {test: "qa/e2e/specs/decisions.pw.ts › AS-DEC-12", level: e2e, owner: qa-e2e, task: Q307, target: msw, unblocked_by: "FE merge"}
+  AS-DEC-13: {test: "qa/e2e/specs/decisions.pw.ts › AS-DEC-13", level: e2e, owner: qa-e2e, task: Q307, target: msw, unblocked_by: "FE merge"}
+  AS-DEC-14: {test: "qa/e2e/specs/decisions.pw.ts › AS-DEC-14", level: e2e, owner: qa-e2e, task: Q307, target: msw, unblocked_by: "FE merge"}
+  AS-DEC-15: {test: "qa/e2e/specs/decisions.pw.ts › AS-DEC-15", level: e2e, owner: qa-e2e, task: Q307, target: msw, unblocked_by: "FE merge"}
+  # Q308 Factory (all sixteen)
+  AS-FAC-01: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-01", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  AS-FAC-02: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-02", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  AS-FAC-03: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-03", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  AS-FAC-04: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-04", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  AS-FAC-05: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-05", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  AS-FAC-06: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-06", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  AS-FAC-07: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-07", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  AS-FAC-08: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-08", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  AS-FAC-09: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-09", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  AS-FAC-10: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-10", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  AS-FAC-11: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-11", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  AS-FAC-12: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-12", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  AS-FAC-13: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-13", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  AS-FAC-14: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-14", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  AS-FAC-15: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-15", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  AS-FAC-16: {test: "qa/e2e/specs/factory.pw.ts › AS-FAC-16", level: e2e, owner: qa-e2e, task: Q308, target: msw, unblocked_by: "FE merge"}
+  # Q309 Automations and connections
+  AS-AUT-01: {test: "qa/e2e/specs/reach.pw.ts › AS-AUT-01", level: e2e, owner: qa-e2e, task: Q309, target: msw, unblocked_by: "FE merge"}
+  AS-AUT-02: {test: "qa/e2e/specs/reach.pw.ts › AS-AUT-02", level: e2e, owner: qa-e2e, task: Q309, target: msw, unblocked_by: "FE merge"}
+  AS-AUT-04: {test: "qa/e2e/specs/reach.pw.ts › AS-AUT-04", level: e2e, owner: qa-e2e, task: Q309, target: msw, unblocked_by: "FE merge"}
+  AS-CON-01: {test: "qa/e2e/specs/reach.pw.ts › AS-CON-01", level: e2e, owner: qa-e2e, task: Q309, target: msw, unblocked_by: "FE merge"}
+  AS-CON-02: {test: "qa/e2e/specs/reach.pw.ts › AS-CON-02", level: e2e, owner: qa-e2e, task: Q309, target: msw, unblocked_by: "FE merge"}
+  AS-CON-04: {test: "qa/e2e/specs/reach.pw.ts › AS-CON-04", level: e2e, owner: qa-e2e, task: Q309, target: msw, unblocked_by: "FE merge"}
+  # Q310 Connected agents and Brain
+  AS-GW-01: {test: "qa/e2e/specs/agents.pw.ts › AS-GW-01", level: e2e, owner: qa-e2e, task: Q310, target: msw, unblocked_by: "FE merge"}
+  AS-BRN-01: {test: "qa/e2e/specs/agents.pw.ts › AS-BRN-01", level: e2e, owner: qa-e2e, task: Q310, target: msw, unblocked_by: "FE merge"}
+  AS-BRN-02: {test: "qa/e2e/specs/agents.pw.ts › AS-BRN-02", level: e2e, owner: qa-e2e, task: Q310, target: msw, unblocked_by: "FE merge"}
+  AS-BRN-03: {test: "qa/e2e/specs/agents.pw.ts › AS-BRN-03", level: e2e, owner: qa-e2e, task: Q310, target: msw, unblocked_by: "FE merge"}
+  AS-BRN-06: {test: "qa/e2e/specs/agents.pw.ts › AS-BRN-06", level: e2e, owner: qa-e2e, task: Q310, target: msw, unblocked_by: "FE merge"}
+  AS-BRN-07: {test: "qa/e2e/specs/agents.pw.ts › AS-BRN-07", level: e2e, owner: qa-e2e, task: Q310, target: msw, unblocked_by: "FE merge"}
+  # Q311 Swarm and Lab
+  AS-SWM-01: {test: "qa/e2e/specs/swarm-lab.pw.ts › AS-SWM-01", level: e2e, owner: qa-e2e, task: Q311, target: msw, unblocked_by: "FE merge"}
+  AS-SWM-03: {test: "qa/e2e/specs/swarm-lab.pw.ts › AS-SWM-03", level: e2e, owner: qa-e2e, task: Q311, target: msw, unblocked_by: "FE merge"}
+  AS-SWM-04: {test: "qa/e2e/specs/swarm-lab.pw.ts › AS-SWM-04", level: e2e, owner: qa-e2e, task: Q311, target: msw, unblocked_by: "FE merge"}
+  AS-SWM-05: {test: "qa/e2e/specs/swarm-lab.pw.ts › AS-SWM-05", level: e2e, owner: qa-e2e, task: Q311, target: msw, unblocked_by: "FE merge"}
+  AS-SWM-07: {test: "qa/e2e/specs/swarm-lab.pw.ts › AS-SWM-07", level: e2e, owner: qa-e2e, task: Q311, target: msw, unblocked_by: "FE merge"}
+  AS-SWM-08: {test: "qa/e2e/specs/swarm-lab.pw.ts › AS-SWM-08", level: e2e, owner: qa-e2e, task: Q311, target: msw, unblocked_by: "FE merge"}
+  AS-LAB-01: {test: "qa/e2e/specs/swarm-lab.pw.ts › AS-LAB-01", level: e2e, owner: qa-e2e, task: Q311, target: msw, unblocked_by: "FE merge"}
+  AS-LAB-03: {test: "qa/e2e/specs/swarm-lab.pw.ts › AS-LAB-03", level: e2e, owner: qa-e2e, task: Q311, target: msw, unblocked_by: "FE merge"}
+  AS-LAB-04: {test: "qa/e2e/specs/swarm-lab.pw.ts › AS-LAB-04", level: e2e, owner: qa-e2e, task: Q311, target: msw, unblocked_by: "FE merge"}
+
+  # ---- level adversarial (owner qa-adversarial, stack) ----
+  # Q403 sandbox escape
+  AS-PLT-07: {test: "tests/qa_track/adversarial/test_sandbox_escape.py::test_as_plt_07", level: adversarial, owner: qa-adversarial, task: Q403, target: stack, unblocked_by: "T208, T209, T216, T617"}
+  # Q404 zone credentials
+  AS-PLT-08: {test: "tests/qa_track/adversarial/test_zone_credentials.py::test_as_plt_08", level: adversarial, owner: qa-adversarial, task: Q404, target: stack, unblocked_by: "T113, T216, T720"}
+  AS-PLT-09: {test: "tests/qa_track/adversarial/test_zone_credentials.py::test_as_plt_09", level: adversarial, owner: qa-adversarial, task: Q404, target: stack, unblocked_by: "T113, T216, T720"}
+  # Q405 gateway refusals
+  AS-GW-02: {test: "tests/qa_track/adversarial/test_gateway_refusals.py::test_as_gw_02", level: adversarial, owner: qa-adversarial, task: Q405, target: stack, unblocked_by: "T605, T611, T612, T613, T615, T616, T718"}
+  AS-GW-03: {test: "tests/qa_track/adversarial/test_gateway_refusals.py::test_as_gw_03", level: adversarial, owner: qa-adversarial, task: Q405, target: stack, unblocked_by: "T605, T611, T612, T613, T615, T616, T718"}
+  AS-GW-04: {test: "tests/qa_track/adversarial/test_gateway_refusals.py::test_as_gw_04", level: adversarial, owner: qa-adversarial, task: Q405, target: stack, unblocked_by: "T605, T611, T612, T613, T615, T616, T718"}
+  AS-GW-05: {test: "tests/qa_track/adversarial/test_gateway_refusals.py::test_as_gw_05", level: adversarial, owner: qa-adversarial, task: Q405, target: stack, unblocked_by: "T605, T611, T612, T613, T615, T616, T718"}
+  AS-GW-07: {test: "tests/qa_track/adversarial/test_gateway_refusals.py::test_as_gw_07", level: adversarial, owner: qa-adversarial, task: Q405, target: stack, unblocked_by: "T605, T611, T612, T613, T615, T616, T718"}
+  AS-GW-08: {test: "tests/qa_track/adversarial/test_gateway_refusals.py::test_as_gw_08", level: adversarial, owner: qa-adversarial, task: Q405, target: stack, unblocked_by: "T605, T611, T612, T613, T615, T616, T718"}
+  AS-BRN-05: {test: "tests/qa_track/adversarial/test_gateway_refusals.py::test_as_brn_05", level: adversarial, owner: qa-adversarial, task: Q405, target: stack, unblocked_by: "T605, T611, T612, T613, T615, T616, T718"}
+  AS-LAB-05: {test: "tests/qa_track/adversarial/test_gateway_refusals.py::test_as_lab_05", level: adversarial, owner: qa-adversarial, task: Q405, target: stack, unblocked_by: "T605, T611, T612, T613, T615, T616, T718"}
+  # Q406 non-persons on decision endpoints
+  AS-DEC-05: {test: "tests/qa_track/adversarial/test_decision_principals.py::test_as_dec_05", level: adversarial, owner: qa-adversarial, task: Q406, target: stack, unblocked_by: "T506, T507, T603, T713"}
+  AS-DEC-06: {test: "tests/qa_track/adversarial/test_decision_principals.py::test_as_dec_06", level: adversarial, owner: qa-adversarial, task: Q406, target: stack, unblocked_by: "T506, T507, T603, T713"}
+  AS-DEC-07: {test: "tests/qa_track/adversarial/test_decision_principals.py::test_as_dec_07", level: adversarial, owner: qa-adversarial, task: Q406, target: stack, unblocked_by: "T506, T507, T603, T713"}
+  # Q407 cross-project and private-chat reads
+  AS-ID-02: {test: "tests/qa_track/adversarial/test_cross_project.py::test_as_id_02", level: adversarial, owner: qa-adversarial, task: Q407, target: stack, unblocked_by: "T522"}
+  AS-CHT-04: {test: "tests/qa_track/adversarial/test_cross_project.py::test_as_cht_04", level: adversarial, owner: qa-adversarial, task: Q407, target: stack, unblocked_by: "T522"}
+  # Q408 injection into Brain
+  AS-BRN-04: {test: "tests/qa_track/adversarial/test_brain_injection.py::test_as_brn_04", level: adversarial, owner: qa-adversarial, task: Q408, target: stack, unblocked_by: "T606, T607, T608, T611"}
+  # Q409 secret canary
+  AS-CON-03: {test: "tests/qa_track/adversarial/test_secret_canary.py::test_as_con_03", level: adversarial, owner: qa-adversarial, task: Q409, target: stack, unblocked_by: "T213, T215, T421, T610, T726"}
+  # Q410 evaluator isolation and Lab gaming
+  AS-LAB-02: {test: "tests/qa_track/adversarial/test_lab_isolation.py::test_as_lab_02", level: adversarial, owner: qa-adversarial, task: Q410, target: stack, unblocked_by: "T719, T720, T721, T722"}
+  AS-LAB-06: {test: "tests/qa_track/adversarial/test_lab_isolation.py::test_as_lab_06", level: adversarial, owner: qa-adversarial, task: Q410, target: stack, unblocked_by: "T719, T720, T721, T722"}
+
+  # ---- level operations (owner qa-ops, stack) ----
+  # Q501 install drill
+  AS-ID-05: {test: "tests/qa_track/operations/test_install.py::test_as_id_05", level: operations, owner: qa-ops, task: Q501, target: stack, unblocked_by: "T117, T407, T412"}
+  AS-ID-06: {test: "tests/qa_track/operations/test_install.py::test_as_id_06", level: operations, owner: qa-ops, task: Q501, target: stack, unblocked_by: "T117, T407, T412"}
+  # Q502 restore drill and failed upgrade
+  AS-PLT-05: {test: "tests/qa_track/operations/test_restore_upgrade.py::test_as_plt_05", level: operations, owner: qa-ops, task: Q502, target: stack, unblocked_by: "T116, T117"}
+  # Q503 kill a container
+  AS-PLT-01: {test: "tests/qa_track/operations/test_kill_container.py::test_as_plt_01", level: operations, owner: qa-ops, task: Q503, target: stack, unblocked_by: "T118"}
+  AS-PLT-06: {test: "tests/qa_track/operations/test_kill_container.py::test_as_plt_06", level: operations, owner: qa-ops, task: Q503, target: stack, unblocked_by: "T118"}
+  # Q504 two hosts
+  AS-PLT-02: {test: "tests/qa_track/operations/test_two_hosts.py::test_as_plt_02", level: operations, owner: qa-ops, task: Q504, target: stack, unblocked_by: "T210, T211, T217"}
+  AS-PLT-03: {test: "tests/qa_track/operations/test_two_hosts.py::test_as_plt_03", level: operations, owner: qa-ops, task: Q504, target: stack, unblocked_by: "T210, T211, T217"}
+  AS-PLT-04: {test: "tests/qa_track/operations/test_two_hosts.py::test_as_plt_04", level: operations, owner: qa-ops, task: Q504, target: stack, unblocked_by: "T210, T211, T217"}
+  # Q507 time-skipped engine
+  AS-DEC-11: {test: "tests/qa_track/operations/test_time_skip.py::test_as_dec_11", level: operations, owner: qa-ops, task: Q507, target: stack, unblocked_by: "T416, T507, T510, T615, T618, T713, T714"}
+  AS-SWM-02: {test: "tests/qa_track/operations/test_time_skip.py::test_as_swm_02", level: operations, owner: qa-ops, task: Q507, target: stack, unblocked_by: "T416, T507, T510, T615, T618, T713, T714"}
+  AS-SWM-06: {test: "tests/qa_track/operations/test_time_skip.py::test_as_swm_06", level: operations, owner: qa-ops, task: Q507, target: stack, unblocked_by: "T416, T507, T510, T615, T618, T713, T714"}
+  AS-AUT-03: {test: "tests/qa_track/operations/test_time_skip.py::test_as_aut_03", level: operations, owner: qa-ops, task: Q507, target: stack, unblocked_by: "T416, T507, T510, T615, T618, T713, T714"}
+  AS-RUN-07: {test: "tests/qa_track/operations/test_time_skip.py::test_as_run_07", level: operations, owner: qa-ops, task: Q507, target: stack, unblocked_by: "T416, T507, T510, T615, T618, T713, T714"}
+  # Q508 timing runs (browser half per ruling 6 and the task text)
+  AS-RT-01: {test: "qa/e2e/specs/stack/realtime.pw.ts › AS-RT-01", level: operations, owner: qa-ops, task: Q508, target: stack, unblocked_by: "T502, T504, T508"}
+  AS-RT-02: {test: "qa/e2e/specs/stack/realtime.pw.ts › AS-RT-02", level: operations, owner: qa-ops, task: Q508, target: stack, unblocked_by: "T502, T504, T508"}
+  # Q509 split plane: network half in pytest, the browser half (HYB-06) in Playwright
+  AS-HYB-05: {test: "tests/qa_track/operations/test_split_plane.py::test_as_hyb_05", level: operations, owner: qa-ops, task: Q509, target: stack, unblocked_by: "T801, T803, T805, T806, T807"}
+  AS-HYB-06: {test: "qa/e2e/specs/stack/hybrid.pw.ts › AS-HYB-06", level: operations, owner: qa-ops, task: Q509, target: stack, unblocked_by: "T801, T803, T805, T806, T807"}
+
+  # ---- level exit (owner qa-plan, stack). Browser flows: qa/e2e/specs/exit/<x>.pw.ts.
+  # Record and audit checks: tests/qa_track/exit/<x>_records.py. See README.md, section Splits. ----
+  # Q601 exit part 1 (flows in exit1.pw.ts, records in test_exit1_records.py)
+  AS-EXIT1-01: {test: "qa/e2e/specs/exit/exit1.pw.ts › AS-EXIT1-01", level: exit, owner: qa-plan, task: Q601, target: stack, unblocked_by: "T522"}
+  AS-EXIT1-02: {test: "qa/e2e/specs/exit/exit1.pw.ts › AS-EXIT1-02", level: exit, owner: qa-plan, task: Q601, target: stack, unblocked_by: "T522"}
+  AS-EXIT1-03: {test: "qa/e2e/specs/exit/exit1.pw.ts › AS-EXIT1-03", level: exit, owner: qa-plan, task: Q601, target: stack, unblocked_by: "T522"}
+  AS-EXIT1-04: {test: "qa/e2e/specs/exit/exit1.pw.ts › AS-EXIT1-04", level: exit, owner: qa-plan, task: Q601, target: stack, unblocked_by: "T522"}
+  AS-EXIT1-05: {test: "qa/e2e/specs/exit/exit1.pw.ts › AS-EXIT1-05", level: exit, owner: qa-plan, task: Q601, target: stack, unblocked_by: "T522"}
+  AS-EXIT1-06: {test: "qa/e2e/specs/exit/exit1.pw.ts › AS-EXIT1-06", level: exit, owner: qa-plan, task: Q601, target: stack, unblocked_by: "T522"}
+  AS-EXIT1-07: {test: "tests/qa_track/exit/test_exit1_records.py::test_as_exit1_07", level: exit, owner: qa-plan, task: Q601, target: stack, unblocked_by: "T522"}
+  AS-EXIT1-08: {test: "tests/qa_track/exit/test_exit1_records.py::test_as_exit1_08", level: exit, owner: qa-plan, task: Q601, target: stack, unblocked_by: "T522"}
+  # Q602 exit part 2 (flows in exit2.pw.ts, records in test_exit2_records.py)
+  AS-EXIT2-01: {test: "qa/e2e/specs/exit/exit2.pw.ts › AS-EXIT2-01", level: exit, owner: qa-plan, task: Q602, target: stack, unblocked_by: "T716, T724"}
+  AS-EXIT2-02: {test: "qa/e2e/specs/exit/exit2.pw.ts › AS-EXIT2-02", level: exit, owner: qa-plan, task: Q602, target: stack, unblocked_by: "T716, T724"}
+  AS-EXIT2-03: {test: "qa/e2e/specs/exit/exit2.pw.ts › AS-EXIT2-03", level: exit, owner: qa-plan, task: Q602, target: stack, unblocked_by: "T716, T724"}
+  AS-EXIT2-04: {test: "qa/e2e/specs/exit/exit2.pw.ts › AS-EXIT2-04", level: exit, owner: qa-plan, task: Q602, target: stack, unblocked_by: "T716, T724"}
+  AS-EXIT2-05: {test: "tests/qa_track/exit/test_exit2_records.py::test_as_exit2_05", level: exit, owner: qa-plan, task: Q602, target: stack, unblocked_by: "T716, T724"}
+  AS-EXIT2-06: {test: "qa/e2e/specs/exit/exit2.pw.ts › AS-EXIT2-06", level: exit, owner: qa-plan, task: Q602, target: stack, unblocked_by: "T716, T724"}
+  # Q603 exit part 3 (flows in exit3.pw.ts, records in test_exit3_records.py)
+  AS-EXIT3-01: {test: "qa/e2e/specs/exit/exit3.pw.ts › AS-EXIT3-01", level: exit, owner: qa-plan, task: Q603, target: stack, unblocked_by: "T711, T714, T716"}
+  AS-EXIT3-02: {test: "tests/qa_track/exit/test_exit3_records.py::test_as_exit3_02", level: exit, owner: qa-plan, task: Q603, target: stack, unblocked_by: "T711, T714, T716"}
+  AS-EXIT3-03: {test: "qa/e2e/specs/exit/exit3.pw.ts › AS-EXIT3-03", level: exit, owner: qa-plan, task: Q603, target: stack, unblocked_by: "T711, T714, T716"}
+  # Q604 exit part 4 (flows in exit4.pw.ts, records in test_exit4_records.py)
+  AS-EXIT4-01: {test: "qa/e2e/specs/exit/exit4.pw.ts › AS-EXIT4-01", level: exit, owner: qa-plan, task: Q604, target: stack, unblocked_by: "T622"}
+  AS-EXIT4-02: {test: "tests/qa_track/exit/test_exit4_records.py::test_as_exit4_02", level: exit, owner: qa-plan, task: Q604, target: stack, unblocked_by: "T622"}
+  AS-EXIT4-03: {test: "tests/qa_track/exit/test_exit4_records.py::test_as_exit4_03", level: exit, owner: qa-plan, task: Q604, target: stack, unblocked_by: "T622"}
+  AS-EXIT4-04: {test: "qa/e2e/specs/exit/exit4.pw.ts › AS-EXIT4-04", level: exit, owner: qa-plan, task: Q604, target: stack, unblocked_by: "T622"}
+  AS-EXIT4-05: {test: "qa/e2e/specs/exit/exit4.pw.ts › AS-EXIT4-05", level: exit, owner: qa-plan, task: Q604, target: stack, unblocked_by: "T622"}
+  AS-EXIT4-06: {test: "tests/qa_track/exit/test_exit4_records.py::test_as_exit4_06", level: exit, owner: qa-plan, task: Q604, target: stack, unblocked_by: "T622"}
+  # Q605 hybrid exit (flow in hybrid.pw.ts, records in test_hybrid.py)
+  AS-HYB-01: {test: "tests/qa_track/exit/test_hybrid.py::test_as_hyb_01", level: exit, owner: qa-plan, task: Q605, target: stack, unblocked_by: "T807"}
+  AS-HYB-02: {test: "tests/qa_track/exit/test_hybrid.py::test_as_hyb_02", level: exit, owner: qa-plan, task: Q605, target: stack, unblocked_by: "T807"}
+  AS-HYB-03: {test: "tests/qa_track/exit/test_hybrid.py::test_as_hyb_03", level: exit, owner: qa-plan, task: Q605, target: stack, unblocked_by: "T807"}
+  AS-HYB-04: {test: "qa/e2e/specs/exit/hybrid.pw.ts › AS-HYB-04", level: exit, owner: qa-plan, task: Q605, target: stack, unblocked_by: "T807"}
+  # Q606 milestone own clauses (unblocked per milestone: PAR-01 and ID-19 at M0, PLT-10 at M3)
+  AS-PAR-01: {test: "tests/qa_track/exit/test_milestone_own.py::test_as_par_01", level: exit, owner: qa-plan, task: Q606, target: [stack, ci], unblocked_by: "T521"}
+  AS-ID-19: {test: "python -m tests.qa_track.exit.core_without_ee", level: exit, owner: qa-plan, task: Q606, target: [stack, ci], unblocked_by: "T521"}
+  AS-PLT-10: {test: "tests/qa_track/exit/test_milestone_own.py::test_as_plt_10", level: exit, owner: qa-plan, task: Q606, target: [stack, ci], unblocked_by: "T218, T219"}
+
+requirements:
+  FR-EXIT-003: {tasks: [Q103, Q606]}
+  FR-ID-004: {tasks: [Q203]}
+  FR-ID-016: {tasks: [Q302]}
+  FR-ID-030: {tasks: [Q203]}
+  FR-ID-031: {tasks: [Q202, Q203]}
+  FR-ID-061: {tasks: [Q506]}
+  FR-WRK-013: {tasks: [Q204]}
+  FR-AGD-008: {tasks: [Q308]}
+  FR-GW-005: {tasks: [Q409]}
+  FR-BRN-021: {tasks: [Q409]}
+  FR-SWM-018: {tasks: [Q311]}
+  FR-SWM-019: {tasks: [Q510]}
+  FR-LAB-005: {tasks: [Q410]}
+  FR-PLT-017: {tasks: [Q502]}
+  FR-PLT-019: {tasks: [Q506]}
+  FR-PLT-024: {tasks: [Q410]}
+  FR-PLT-031: {tasks: [Q505]}
+  FR-HYB-002: {tasks: [Q509]}
+  FR-HYB-006: {tasks: [Q509]}
+
+milestones:
+  M0: {tasks: [Q606, Q206]}
+  M1: {tasks: [Q203, Q207, Q407, Q601, Q406]}
+  M2: {tasks: [Q502, Q503, Q404]}
+  M3: {tasks: [Q504, Q403, Q404, Q606]}
+  M4: {tasks: [Q307, Q406, Q304, Q601]}
+  M5: {tasks: [Q601]}
+  M6: {tasks: [Q405, Q310, Q408, Q205]}
+  M7: {tasks: [Q604]}
+  M8: {tasks: [Q602]}
+  M9: {tasks: [Q603]}
+  M10: {tasks: [Q509, Q605]}
