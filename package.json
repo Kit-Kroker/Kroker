@@ -4,7 +4,8 @@
   "workspaces": [
     "interfaces/ui",
     "interfaces/dashboard/frontend",
-    "api"
+    "api",
+    "qa/e2e"
   ],
   "devDependencies": {
     "prettier": "3.10.2"
