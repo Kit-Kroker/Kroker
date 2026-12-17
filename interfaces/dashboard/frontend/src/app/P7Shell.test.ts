@@ -4,10 +4,72 @@ import { createPinia, setActivePinia } from 'pinia'
 import { http, HttpResponse } from 'msw'
 import { useMswServer } from '../api/msw.node'
 import { useAuthStore } from './auth.store'
+import { useShellStore } from './shell.store'
+import { formatShortcut } from '../shared/shortcuts'
 import { router } from './router'
 import P7Shell from './P7Shell.vue'
 
 const server = useMswServer()
+
+// T1404 (FR-SH-005): the palette state feeds off the shell — the run board
+// hints the newest RUNNING chain run the shell holds, and the design rows
+// come from GET /graphs/shipped, loaded once by the store.
+function paletteRun(
+  id: string,
+  mode: 'chain' | 'swarm',
+  outcome: 'running' | 'completed',
+  startedAt: string,
+) {
+  return {
+    id,
+    project: { id: 'prj_billing_01', name: 'Billing' },
+    mode,
+    source: 'linear',
+    outcome,
+    external_reference: 'LIN-418',
+    title: 'Retry Linear webhooks on a 5xx',
+    where: [],
+    graph_sha: null,
+    graph_name: null,
+    started_by: { id: 'usr_ann_01', kind: 'person', display_name: 'Ann Martin' },
+    started_at: startedAt,
+    ended_at: outcome === 'completed' ? '2026-12-16T11:30:00Z' : null,
+    elapsed_s: 120.0,
+    cost_usd: 0.1,
+    budget_usd: null,
+    needs_me: false,
+    waiting_on: null,
+    rerun_of: null,
+  }
+}
+
+const SHIPPED_GRAPHS = {
+  graphs: [
+    { name: 'Intake Triage', sha: 'sha_intake', nodes: 6, gates: 2, edges: 7 },
+    { name: 'Docs Rollout', sha: 'sha_docs', nodes: 4, gates: 1, edges: 5 },
+  ],
+  checks: [],
+  sections: [],
+}
+
+const PALETTE_RUNS = {
+  items: [
+    paletteRun('run_board_old', 'chain', 'running', '2026-12-16T09:00:00Z'),
+    paletteRun('swm_live', 'swarm', 'running', '2026-12-16T10:00:00Z'),
+    paletteRun('run_board_new', 'chain', 'running', '2026-12-16T11:00:00Z'),
+    paletteRun('run_done', 'chain', 'completed', '2026-12-16T08:00:00Z'),
+  ],
+  page: { next_cursor: null },
+}
+
+// The real API filters /runs by mode and outcome; the handler honours the
+// query so the shell's swarm reader sees only the live swarm.
+const PALETTE_RUNS_HANDLER = http.get('*/api/v1/runs', ({ request }) => {
+  const mode = new URL(request.url).searchParams.get('mode')
+  const items =
+    mode === 'swarm' ? PALETTE_RUNS.items.filter((r) => r.mode === 'swarm') : PALETTE_RUNS.items
+  return HttpResponse.json({ items, page: { next_cursor: null } })
+})
 
 describe('P7Shell', () => {
   beforeEach(async () => {
@@ -258,6 +320,110 @@ describe('P7Shell', () => {
     expect(err.exists()).toBe(true)
     expect(err.attributes('role')).toBe('alert')
     expect(err.text()).not.toBe('')
+    w.unmount()
+  })
+
+  it('T1404: the palette shows the shortcut hint, the new commands, and routes them', async () => {
+    server.use(
+      http.get('*/api/v1/graphs/shipped', () => HttpResponse.json(SHIPPED_GRAPHS)),
+      PALETTE_RUNS_HANDLER,
+    )
+
+    const w = mount(P7Shell, { global: { plugins: [router] } })
+    await flushPromises()
+
+    // the shell loaded the shipped graphs for the design rows
+    expect(useShellStore().graphs).toEqual([
+      { name: 'Intake Triage', sha: 'sha_intake' },
+      { name: 'Docs Rollout', sha: 'sha_docs' },
+    ])
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
+    await flushPromises()
+    // FR-X-013: the hint is this platform's single key (jsdom is non-mac → Ctrl+K)
+    expect(w.find('.shortcut-hint').text()).toBe(formatShortcut('Mod+K'))
+
+    const labels = w
+      .findAll('[data-testid="palette-command"]')
+      .map((c) => c.text())
+      .join('\n')
+    expect(labels).toContain('Open run board')
+    expect(labels).toContain('run_board_new')
+    expect(labels).toContain('Integrations')
+    expect(labels).toContain('Models')
+    expect(labels).toContain('Design Intake Triage')
+    expect(labels).toContain('Design Docs Rollout')
+    // only the live swarm is a swarm row: the query-aware /runs handler
+    // keeps the chain and done runs out of the shell's swarm reader
+    const swarmCommands = w
+      .findAll('[data-testid="palette-command"]')
+      .filter((c) => c.text().includes('Open swarm'))
+    expect(swarmCommands).toHaveLength(1)
+    expect(swarmCommands[0].text()).toContain('swm_live')
+
+    const input = w.find('[data-testid="palette-input"]')
+    const reopen = async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
+      await flushPromises()
+    }
+    const runAndExpect = async (query: string, path: string, queryTab?: string) => {
+      await input.setValue(query)
+      await w.find('[data-testid="palette-command"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.path, query).toBe(path)
+      if (queryTab) expect(router.currentRoute.value.query.tab).toBe(queryTab)
+      await reopen()
+    }
+
+    await runAndExpect('Quotas', '/settings/quotas')
+    await runAndExpect('Integrations', '/settings/integrations')
+    await runAndExpect('Models', '/settings/models-keys')
+    await runAndExpect('Open run', '/runs/run_board_new', 'board')
+    await runAndExpect('Design Intake', '/graphs/sha_intake')
+
+    w.unmount()
+  })
+
+  it('T1404: a failed graphs read keeps the shell graphs empty', async () => {
+    server.use(
+      http.get('*/api/v1/graphs/shipped', () =>
+        HttpResponse.json(
+          {
+            type: 'about:blank',
+            title: 'Internal Server Error',
+            status: 500,
+            detail: 'The shipped graphs could not be read.',
+            code: 'internal_error',
+          },
+          { status: 500 },
+        ),
+      ),
+    )
+
+    const w = mount(P7Shell, { global: { plugins: [router] } })
+    await flushPromises()
+    expect(useShellStore().graphs).toEqual([])
+    w.unmount()
+  })
+
+  it('T1404: the shipped graphs load once, not on every shell refresh', async () => {
+    let reads = 0
+    server.use(
+      http.get('*/api/v1/graphs/shipped', () => {
+        reads += 1
+        return HttpResponse.json(SHIPPED_GRAPHS)
+      }),
+    )
+
+    const w = mount(P7Shell, { global: { plugins: [router] } })
+    await flushPromises()
+    expect(reads, 'loaded once on mount').toBe(1)
+
+    // a shell refresh (project switch) must not re-read the shipped graphs
+    await w.find('[data-testid="project-icon-prj_billing_01"]').trigger('click')
+    await flushPromises()
+    expect(reads, 'still loaded once').toBe(1)
+
     w.unmount()
   })
 })

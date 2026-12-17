@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 // 018 data-model §4.2: the ⌘K palette. Pure display — the app owns the
 // command list and runs them; the palette filters, highlights and closes.
@@ -12,6 +12,8 @@ export interface PaletteCommand {
 const props = defineProps<{
   open: boolean
   commands: PaletteCommand[]
+  /** The platform's key for opening the palette, e.g. "Ctrl+K". */
+  shortcutHint?: string
 }>()
 
 const emit = defineEmits<{
@@ -21,6 +23,9 @@ const emit = defineEmits<{
 
 const query = ref('')
 const highlighted = ref(0)
+const input = ref<HTMLInputElement | null>(null)
+const list = ref<HTMLElement | null>(null)
+let opener: HTMLElement | null = null
 
 const visible = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -32,29 +37,37 @@ const visible = computed(() => {
 watch(query, () => {
   highlighted.value = 0
 })
+// Focus follows a change only: a palette mounted already open (a preview)
+// takes nothing from the page.
 watch(
   () => props.open,
   (open) => {
     if (open) {
+      opener = document.activeElement as HTMLElement | null
       query.value = ''
       highlighted.value = 0
+      input.value?.focus()
+    } else {
+      opener?.focus()
+      opener = null
     }
   },
+  { flush: 'post' },
 )
+
+function move(to: number) {
+  highlighted.value = Math.min(Math.max(to, 0), Math.max(visible.value.length - 1, 0))
+  void nextTick(() => list.value?.querySelector('.cmd-on')?.scrollIntoView?.({ block: 'nearest' }))
+}
 
 function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     emit('close')
     return
   }
-  if (e.key === 'ArrowDown') {
-    // Clamp at the ends: the highlight never leaves the list.
-    highlighted.value = Math.min(highlighted.value + 1, visible.value.length - 1)
-    e.preventDefault()
-    return
-  }
-  if (e.key === 'ArrowUp') {
-    highlighted.value = Math.max(highlighted.value - 1, 0)
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    // Clamps at the ends: the highlight never leaves the list.
+    move(highlighted.value + (e.key === 'ArrowDown' ? 1 : -1))
     e.preventDefault()
     return
   }
@@ -73,16 +86,21 @@ function onKey(e: KeyboardEvent) {
     @click="emit('close')"
   >
     <div class="card" @click.stop>
-      <input
-        data-testid="palette-input"
-        class="input"
-        type="text"
-        placeholder="Type a command…"
-        :value="query"
-        @input="query = ($event.target as HTMLInputElement).value"
-        @keydown="onKey"
-      />
-      <div class="list" role="listbox">
+      <div class="search">
+        <input
+          ref="input"
+          data-testid="palette-input"
+          class="input"
+          type="text"
+          placeholder="Search commands…"
+          aria-label="Search commands"
+          :value="query"
+          @input="query = ($event.target as HTMLInputElement).value"
+          @keydown="onKey"
+        />
+        <span v-if="shortcutHint" class="shortcut-hint">{{ shortcutHint }}</span>
+      </div>
+      <div ref="list" class="list" role="listbox">
         <div
           v-for="(c, i) in visible"
           :key="c.id"
@@ -91,6 +109,7 @@ function onKey(e: KeyboardEvent) {
           :aria-selected="i === highlighted"
           class="cmd"
           :class="{ 'cmd-on': i === highlighted }"
+          @mouseenter="highlighted = i"
           @click="emit('run', c.id)"
         >
           <span class="cmd-label">{{ c.label }}</span>
@@ -110,16 +129,20 @@ function onKey(e: KeyboardEvent) {
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding-top: 14vh;
+  padding-top: 150px;
 }
 .card {
-  width: 480px;
+  width: 620px;
   max-width: calc(100vw - 48px);
-  background: var(--ground-5);
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  background: var(--ground-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-14);
   box-shadow: var(--shadow-overlay);
   overflow: hidden;
+  font-family: var(--font-sans);
+}
+.search {
+  position: relative;
 }
 .input {
   width: 100%;
@@ -127,34 +150,45 @@ function onKey(e: KeyboardEvent) {
   background: transparent;
   border: none;
   border-bottom: 1px solid var(--line);
-  color: var(--ink-secondary);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  padding: 12px 14px;
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: var(--text-16);
+  padding: 18px 20px;
   outline: none;
 }
+.shortcut-hint {
+  position: absolute;
+  top: 50%;
+  right: 20px;
+  transform: translateY(-50%);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
 .list {
-  max-height: 320px;
+  max-height: 420px;
   overflow: auto;
+  padding: 6px;
 }
 .cmd {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 14px;
-  font-family: var(--font-mono);
-  font-size: 12px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  color: var(--ink-primary);
+  font-size: var(--text-14);
   cursor: pointer;
 }
+/* The prototype highlights with the card's own colour, which cannot be seen. */
 .cmd-on {
-  background: var(--ground-raised);
-  color: var(--ink-primary);
+  background: var(--ground-canvas);
 }
 .cmd-label {
-  color: inherit;
+  flex: 1;
 }
 .cmd-hint {
-  color: var(--ink-dim);
   flex: none;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
 }
 </style>

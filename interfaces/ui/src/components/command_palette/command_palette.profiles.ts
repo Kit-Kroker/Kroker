@@ -8,9 +8,10 @@ export default defineProfiles({
   profiles: [
     {
       name: 'open',
-      summary: 'The palette open over the console with v5 commands.',
+      summary: 'The palette open over the console with v5 commands and the shortcut hint.',
       props: {
         open: true,
+        shortcutHint: 'Ctrl+K',
         commands: [
           { id: 'review-r1', label: 'Review r1 — pending gate', hint: 'waiting' },
           { id: 'open-inbox', label: 'Open Inbox', hint: '2 pending' },

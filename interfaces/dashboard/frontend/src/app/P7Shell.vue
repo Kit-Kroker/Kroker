@@ -8,6 +8,7 @@ import {
   type SidebarProject,
 } from '@kroker/ui'
 import { chatRows } from './shellChats'
+import { formatShortcut } from '../shared/shortcuts'
 import { useAuthStore } from './auth.store'
 import { useCapabilitiesStore } from './capabilities.store'
 import { useEventsStore } from './events.store'
@@ -120,12 +121,22 @@ const sidebarChats = computed(() =>
 
 const theme = computed<'dark' | 'light'>(() => auth.preferences?.theme ?? 'dark')
 
+// "Open run board" opens the newest running chain run.
+const runBoardId = computed(
+  () =>
+    Object.values(shell.runs)
+      .filter((run) => run.mode === 'chain' && run.outcome === 'running')
+      .sort((a, b) => b.started_at.localeCompare(a.started_at))[0]?.id ?? null,
+)
+
 const commands = computed(() =>
   p7CommandsOf({
     inboxCount: shell.inboxForMeCount,
     canStartWork: auth.canStartWork,
     canJudge: auth.canJudge,
     liveSwarmIds: shell.liveSwarmIds,
+    runBoardId: runBoardId.value,
+    graphs: shell.graphs,
   }),
 )
 
@@ -181,6 +192,11 @@ function runCommand(id: string): void {
   else if (id === 'metrics') void router.push('/metrics')
   else if (id === 'project-settings') openSettings('members')
   else if (id === 'where-data-lives') openSettings('data')
+  else if (id === 'quotas') openSettings('quotas')
+  else if (id === 'integrations') openSettings('integrations')
+  else if (id === 'models') openSettings('models-keys')
+  else if (id === 'open-run-board') void router.push(`/runs/${runBoardId.value}?tab=board`)
+  else if (id.startsWith('design-')) void router.push(`/graphs/${id.slice('design-'.length)}`)
   else if (id === 'connect-agent') openSettings('my-agents')
   else if (id === 'compare') void router.push('/compare')
   else if (id === 'interfaces') void router.push('/interfaces')
@@ -211,7 +227,7 @@ onMounted(async () => {
   window.addEventListener('keydown', onKeydown)
   await auth.loadMe()
   if (auth.isAuthenticated) {
-    await Promise.all([caps.load(), refreshShell(), shell.loadCompany()])
+    await Promise.all([caps.load(), refreshShell(), shell.loadCompany(), shell.loadGraphs()])
     events.connect()
     stopHintSub = events.onHint((hint) => {
       void shell.handleHint(hint, auth.visibleProjectIds, auth.selectedProjectId)
@@ -273,6 +289,7 @@ onUnmounted(() => {
     <CommandPalette
       :open="paletteOpen"
       :commands="commands"
+      :shortcut-hint="formatShortcut('Mod+K')"
       @run="runCommand"
       @close="paletteOpen = false"
     />

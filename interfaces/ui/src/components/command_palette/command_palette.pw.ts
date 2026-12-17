@@ -37,3 +37,37 @@ test('the closed palette renders nothing at all', async ({ page }) => {
   await expect(page.locator(`${at} [data-testid="palette-backdrop"]`)).toHaveCount(0)
   await expect(page.locator(`${at} [data-testid="palette-command"]`)).toHaveCount(0)
 })
+
+test('the input shows the search placeholder and its accessible name', async ({ page }) => {
+  // clause: COMMAND_PALETTE-7
+  await page.goto('/')
+  const input = page.locator('#showcase-command_palette-open [data-testid="palette-input"]')
+  await expect(input).toHaveAttribute('placeholder', 'Search commands…')
+  await expect(input).toHaveAttribute('aria-label', 'Search commands')
+})
+
+test('pointing a command with the mouse moves the highlight', async ({ page }) => {
+  // clause: COMMAND_PALETTE-8
+  await page.goto('/')
+  const cmds = page.locator('#showcase-command_palette-open [data-testid="palette-command"]')
+  await cmds.nth(1).hover()
+  await expect(cmds.nth(1)).toHaveAttribute('aria-selected', 'true')
+  await expect(cmds.first()).toHaveAttribute('aria-selected', 'false')
+})
+
+test('the shortcut hint renders beside the input in muted ink', async ({ page }) => {
+  // clause: COMMAND_PALETTE-9
+  await page.goto('/')
+  const at = '#showcase-command_palette-open'
+  const hint = page.locator(`${at} .shortcut-hint`)
+  await expect(hint).toHaveText('Ctrl+K')
+  const colour = await hint.evaluate((el) => {
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--ink-muted)'
+    ;(el.parentElement ?? document.body).appendChild(probe)
+    const wanted = getComputedStyle(probe).color
+    probe.remove()
+    return { wanted, got: getComputedStyle(el).color }
+  })
+  expect(colour.got, 'the hint is muted ink, never a literal').toBe(colour.wanted)
+})

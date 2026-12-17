@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import CommandPalette from './CommandPalette.vue'
 
 // 018 T016 (RED): the ⌘K palette. Stable hooks the implementation (T017)
@@ -12,8 +12,11 @@ const COMMANDS = [
   { id: 'open-fleet', label: 'Open Fleet', hint: '' },
 ]
 
-const mountPalette = (props: Record<string, unknown> = {}) =>
-  mount(CommandPalette, { props: { open: true, commands: COMMANDS, ...props } })
+const mountPalette = (props: Record<string, unknown> = {}, attachToBody = false) =>
+  mount(CommandPalette, {
+    props: { open: true, commands: COMMANDS, ...props },
+    attachTo: attachToBody ? document.body : undefined,
+  })
 
 const commandEls = (w: ReturnType<typeof mountPalette>) =>
   w.findAll('[data-testid="palette-command"]')
@@ -72,6 +75,80 @@ describe('CommandPalette', () => {
     expect(w.emitted('close')).toHaveLength(1)
     await w.find('[data-testid="palette-backdrop"]').trigger('click')
     expect(w.emitted('close')).toHaveLength(2)
+  })
+})
+
+describe('CommandPalette (T1404 fidelity, RED)', () => {
+  it('renders the shortcut hint beside the input when the prop is set', () => {
+    // clause: COMMAND_PALETTE-9
+    const w = mountPalette({ shortcutHint: 'Ctrl+K' })
+    const hint = w.find('.shortcut-hint')
+    expect(hint.exists()).toBe(true)
+    expect(hint.text()).toBe('Ctrl+K')
+    w.unmount()
+  })
+
+  it('renders no shortcut hint element without the prop', () => {
+    // clause: COMMAND_PALETTE-9
+    const w = mountPalette()
+    expect(w.find('.shortcut-hint').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('opening moves focus into the input; closing gives it back', async () => {
+    // clause: COMMAND_PALETTE-10
+    document.body.innerHTML = '<button data-testid="elsewhere">elsewhere</button>'
+    const elsewhere = document.querySelector('[data-testid="elsewhere"]') as HTMLElement
+    elsewhere.focus()
+    const w = mountPalette({ open: false }, true)
+    await w.setProps({ open: true })
+    const input = w.find('[data-testid="palette-input"]')
+    expect(document.activeElement, 'the input takes focus on open').toBe(input.element)
+    await w.setProps({ open: false })
+    await flushPromises()
+    expect(document.activeElement, 'focus returns to the element focused before').toBe(elsewhere)
+    w.unmount()
+    elsewhere.remove()
+  })
+
+  it('a palette mounted already open steals no focus', () => {
+    // clause: COMMAND_PALETTE-10
+    document.body.innerHTML = '<button data-testid="elsewhere">elsewhere</button>'
+    const elsewhere = document.querySelector('[data-testid="elsewhere"]') as HTMLElement
+    elsewhere.focus()
+    const w = mountPalette({}, true)
+    expect(document.activeElement).not.toBe(w.find('[data-testid="palette-input"]').element)
+    w.unmount()
+    elsewhere.remove()
+  })
+
+  it('pointing a row with the mouse moves the highlight', async () => {
+    // clause: COMMAND_PALETTE-8
+    const w = mountPalette()
+    await commandEls(w)[1].trigger('mouseenter')
+    expect(selected(w)).toEqual([false, true, false])
+    await commandEls(w)[0].trigger('mouseenter')
+    expect(selected(w)).toEqual([true, false, false])
+    w.unmount()
+  })
+
+  it('arrowing keeps the highlighted row scrolled into view', async () => {
+    // clause: COMMAND_PALETTE-11
+    const scrolled: Element[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    try {
+      const w = mountPalette()
+      const input = w.find('[data-testid="palette-input"]')
+      await input.trigger('keydown', { key: 'ArrowDown' })
+      await input.trigger('keydown', { key: 'ArrowDown' })
+      expect(scrolled).toContain(commandEls(w)[2].element)
+      w.unmount()
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
   })
 })
 

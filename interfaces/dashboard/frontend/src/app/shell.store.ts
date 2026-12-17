@@ -21,6 +21,7 @@ export const useShellStore = defineStore('shell', () => {
   const runs = ref<Record<string, RunCard>>({})
   let latest = 0
   const companyName = ref('')
+  const graphs = ref<{ name: string; sha: string }[]>([])
   const workVersion = ref(0)
   const decisionVersion = ref(0)
   const chatVersion = ref(0)
@@ -46,6 +47,16 @@ export const useShellStore = defineStore('shell', () => {
       if (res.data) companyName.value = res.data.name
     } catch {
       // The switcher shows the workspace name alone.
+    }
+  }
+
+  // The shipped graphs change with a release, not while the console runs.
+  async function loadGraphs(client: ControlPlaneClient = defaultControlPlane): Promise<void> {
+    try {
+      const res = await client.GET('/graphs/shipped')
+      if (res.data) graphs.value = res.data.graphs.map(({ name, sha }) => ({ name, sha }))
+    } catch {
+      // The palette goes without its design commands.
     }
   }
 
@@ -191,6 +202,8 @@ export const useShellStore = defineStore('shell', () => {
     runs,
     companyName,
     loadCompany,
+    graphs,
+    loadGraphs,
     workVersion,
     decisionVersion,
     chatVersion,
