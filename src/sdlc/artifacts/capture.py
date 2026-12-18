@@ -6,6 +6,10 @@ Fail-closed w.r.t. STORAGE: any failure here stores nothing and returns
 bug must not block delivery; SC-5-style strictness applies to what gets
 stored). Ordering is strict: scrub runs before any byte touches disk.
 
+Both objects go through the configured artifact store (``artifact_store()``,
+027 T108): the backend is the process's choice, never this function's. A store
+that cannot be built is one of those failures: nothing is stored, anywhere.
+
 016 (ruling R4, D-9): opt-in raw stream capture. SDLC_RAW_STREAM_DIR
 writes the UNMODIFIED raw stdout (before normalising) to
 <dir>/<safe run_id>/<safe task_id>-a<attempt>.jsonl, inside its own
@@ -25,9 +29,11 @@ from ..core.models import (
 from ..harness.base import CodingHarness
 from ..harness.models import SessionDigest
 from ..harness.session import digest_of, scrub_session, session_to_jsonl
+
 # Final-review Minor 1: the canonical slug lives in store.py; the historical
 # local name is an alias here, never a second copy.
-from .store import LocalFileStore, safe_name as _safe
+from .store import artifact_store
+from .store import safe_name as _safe
 
 _log = logging.getLogger(__name__)
 
@@ -64,7 +70,7 @@ def capture_session(
         session = harness.normalise_session(raw_stdout)
         session = scrub_session(session)  # fail-closed: before any put
         digest = digest_of(session)  # pre-truncation (OQ-B7)
-        store = LocalFileStore()
+        store = artifact_store()
         ref = store.put(
             "harness_session", run_id, f"{name}.jsonl", session_to_jsonl(session).encode("utf-8")
         )

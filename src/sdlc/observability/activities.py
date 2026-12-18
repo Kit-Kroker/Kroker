@@ -1,19 +1,18 @@
-"""Retro export activity (E-32). Owns the filesystem + env reads the workflow
-must not do. Path resolution here (SDLC_EXPORT_ROOT) mirrors how
-setup_integration_branch resolves the worktree root inside an activity."""
+"""Retro export activity (E-32; 027 T109). Owns the storage + env reads the workflow
+must not do. Runs export I/O off the event loop via asyncio.to_thread so S3 or disk
+latency never stalls other activities."""
 
 from __future__ import annotations
 
-from pathlib import Path
+import asyncio
 
 from pydantic import BaseModel, Field
 from temporalio import activity
 
-from .. import runs_paths
 from ..core.models import (
     RunSummary,
 )
-from .export import render_events_jsonl, render_report_html
+from .export import write_run_export
 from .trace import RunEvent
 
 
@@ -25,12 +24,4 @@ class RunExportInput(BaseModel):
 
 @activity.defn
 async def export_run_artifacts(inp: RunExportInput) -> str:
-    root = Path(runs_paths.export_root())
-    run_dir = root / inp.run_id
-    run_dir.mkdir(parents=True, exist_ok=True)
-    (run_dir / "events.jsonl").write_text(render_events_jsonl(inp.trace), encoding="utf-8")
-    (run_dir / "report.html").write_text(render_report_html(inp.summary), encoding="utf-8")
-    # summary.json is RunSummary as DATA. report.html above is a lossy
-    # human view of the same object; the SC rollup needs the structure.
-    (run_dir / "summary.json").write_text(inp.summary.model_dump_json(indent=2), encoding="utf-8")
-    return str(run_dir)
+    return await asyncio.to_thread(write_run_export, inp.run_id, inp.summary, inp.trace)

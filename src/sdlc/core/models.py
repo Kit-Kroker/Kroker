@@ -18,7 +18,7 @@ from pydantic import (
     field_validator,
 )
 
-from ..pools import validate_harness_queue_name
+from ..pools import validate_harness_queue_name, validate_light_queue_name
 
 
 class ProjectMode(StrEnum):
@@ -398,6 +398,9 @@ class PipelineConfig(BaseModel):
     # from payloads when None (exclude_if), so routing-off bytes are
     # pre-024-identical. Never mutated inside a workflow; children copy it.
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    light_queue: Annotated[str | None, AfterValidator(validate_light_queue_name)] = Field(
         default=None, exclude_if=lambda v: v is None
     )
 

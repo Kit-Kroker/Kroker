@@ -143,7 +143,11 @@ async def step(
         )
         if diff.patch_ref is not None:
             patch = (
-                await _exec_activity(load_diff, LoadDiffInput(ref=diff.patch_ref), **_ACT)
+                await _exec_activity(
+                    load_diff,
+                    LoadDiffInput(ref=diff.patch_ref),
+                    **pools.on_light(_ACT, cfg.light_queue),
+                )
             ).text
 
     authoritative: list[tuple[str, str]] = []
@@ -223,7 +227,7 @@ async def step(
                 base_sha=base_sha or base_branch,
                 tasks=task_refs,
             ),
-            **_ACT,
+            **pools.on_light(_ACT, cfg.light_queue),
         )
         prompt_text = analyst_prompt_v2(
             crit_objects,

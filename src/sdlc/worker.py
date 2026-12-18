@@ -20,16 +20,13 @@ from dotenv import load_dotenv
 
 load_dotenv()  # read .env in CWD — shell-neutral, works on any OS
 
-logging.basicConfig(
-    level=os.environ.get("LOG_LEVEL", "INFO"),
-    format="%(asctime)s %(levelname)s %(name)s %(message)s",
-)
-
 from pydantic_ai.durable_exec.temporal import TemporalDurability
 from temporalio.client import Client
 from temporalio.worker import Worker
 
 from sdlc.converter import sdlc_data_converter
+from sdlc.profile import check_prod_stores
+from sdlc.temporal_tls import tls_from_env
 
 from .agents.loader import load_registry, validate_registry
 from .agents.payload_guard import has_payload_guard
@@ -77,7 +74,9 @@ from .board.activities import (
     set_task_authoritative,
     sync_plan_tasks,
 )
+from .board.store import check_board_config
 from .calibration.activities import calibration_verdict, record_calibration_samples
+from .capability.store import check_ledger_config
 from .crew.activities import (
     checkpoint_round,
     load_crew,
@@ -98,14 +97,29 @@ from .memory.activities import (
 )
 from .notify.activities import notify
 from .observability.activities import export_run_artifacts
+from .observability.logging import (
+    configure_logging,
+    resolve_log_format,
+    resolve_log_level,
+)
+from .observability.tracing import (
+    build_worker_runtime,
+    configure_tracing,
+    resolve_metrics_bind,
+    temporal_interceptors,
+)
 from .pools import (
     HARNESS_ACTIVITIES,
+    LIGHT_ACTIVITIES,
+    LIGHT_QUEUE_DEFAULT,
     PoolBootPlan,
     boot_plan_from_env,
     pool_identity,
+    resolve_light_queue,
 )
 from .pricing import price_usage
 from .stages import STAGE_MODULES
+from .storage.payload_offload import check_payload_offload_config
 from .task_queue import TASK_QUEUE  # noqa: F401 -- re-export
 from .triage.activities import (
     triage_baseline,
@@ -293,6 +307,20 @@ def harness_activities() -> list[Callable[..., Any]]:
     ]
 
 
+def light_activities() -> list[Callable[..., Any]]:
+    """The registered activities in the ``kroker-light`` class (027 T112).
+
+    The ``LIGHT_ACTIVITIES`` subset of ``get_worker_activities()``,
+    order preserved (61 activities; subset of ``core_activities()`` so
+    ``ai-sdlc`` keeps draining pre-split workflows).
+    """
+    return [
+        act
+        for act in get_worker_activities()
+        if getattr(act, "__temporal_activity_definition").name in LIGHT_ACTIVITIES
+    ]
+
+
 def graph_boot_problems() -> list[str]:
     """E-72 D2 / E-74 D14: the registry self-check plus handler coverage, at boot."""
     from .graph.node_types import NODE_TYPES, check_node_types
@@ -321,7 +349,11 @@ _ALL_WORKFLOWS = [
 ]
 
 
-def _build_workers(client: Client, plan: PoolBootPlan) -> list[Worker]:
+def _build_workers(
+    client: Client,
+    plan: PoolBootPlan,
+    light_queue: str | None = LIGHT_QUEUE_DEFAULT,
+) -> list[Worker]:
     """Construct the plan's Worker(s); main runs them, the boot tests
     construct through here.
 
@@ -352,11 +384,25 @@ def _build_workers(client: Client, plan: PoolBootPlan) -> list[Worker]:
         )
         cap_part = f", cap={plan.cap}" if plan.cap is not None else ""
         print(f"worker running on task queue {plan.queue!r} (pool=harness{cap_part})")
+    if plan.core_worker and light_queue:
+        # 027 T112: worker-core polls kroker-light alongside ai-sdlc (activity-only, uncapped).
+        workers.append(
+            Worker(
+                client,
+                task_queue=light_queue,
+                workflows=[],
+                activities=light_activities(),
+                identity=pool_identity("light"),
+                activity_executor=executor,
+            )
+        )
+        print(f"worker running on task queue {light_queue!r} (pool=light)")
     if plan.core_worker:
         single = plan.queue is None
         # Single pool is today, exactly (G-1): same activities, same line,
         # no identity key. `all`+queue keeps everything on core (pre-024
-        # clients may send harness work unrouted); `core` is core-only.
+        # clients may send harness work unrouted); `core` is core-only
+        # (including light activities for drain of pre-split workflows).
         acts = get_worker_activities() if single or plan.harness_worker else core_activities()
         id_kwargs: dict[str, Any] = {} if single else {"identity": pool_identity("core")}
         workers.append(
@@ -375,12 +421,33 @@ def _build_workers(client: Client, plan: PoolBootPlan) -> list[Worker]:
 
 
 async def main() -> None:
-    # 024 T009: the pool plan comes first, before anything connects —
-    # every refuse row of the R5 truth table exits here (worker-boot G-2).
+    # 024 T009 / 027 T112 / 027 T115 / 027 T106: pool, light-queue, observability and board env
+    # validation run first, before anything connects or opens a socket (worker-boot G-2).
     try:
+        # 027 T113: under the prod profile every store is a service. First, before any switch
+        # is read: a worker booted with a local store refuses here.
+        check_prod_stores()
         plan = boot_plan_from_env()
+        light_queue = resolve_light_queue()
+        log_format = resolve_log_format()
+        log_level = resolve_log_level()
+        metrics_bind = resolve_metrics_bind()
+        # 027 T106: the board's backend, and for postgres the DSN of its role. The pools are
+        # built closed here, so the first board activity is the first connection (G-2 holds).
+        # 027 T107: the three ledgers' backend, and for postgres the DSN of the same role.
+        # Both are asked for by the worker that registers their activities, the core pool's. A
+        # harness-only worker registers the 28 harness activities and the janitor, and none of
+        # them opens the board or a ledger: it holds no database login and is asked for none
+        # (027 T113, the prod stack's worker-harness).
+        if plan.core_worker:
+            check_board_config()
+            check_ledger_config()
+        # 027 T110: the payload offload's backend, and for s3 its five variables.
+        check_payload_offload_config()
     except ValueError as exc:
         raise SystemExit(str(exc)) from None
+
+    configure_logging(level=log_level, log_format=log_format)
 
     # Fail closed: a registry that violates the ADR-6 family-inequality
     # invariant must never boot a worker (FR-204/US-5).
@@ -394,7 +461,8 @@ async def main() -> None:
     if graph_problems:
         raise SystemExit("graph registry unhealthy: " + "; ".join(graph_problems))
     # E-24 (via E-35): warn — not fail — on harness CLI version drift.
-    # The boot checks above run in every pool mode (worker-boot G-1).
+    # These boot checks run in every pool mode (worker-boot G-1). The two store checks, above,
+    # run only in a worker that registers the core pool.
     check_harness_versions()
 
     from .observability.logfire_setup import configure as configure_logfire
@@ -402,13 +470,30 @@ async def main() -> None:
     if configure_logfire():
         logging.getLogger(__name__).info("logfire instrumentation enabled")
 
+    # 027 T115 (FR-PLT-019): configure OTel tracing after Logfire so an active
+    # Logfire provider is preserved as the exporter while gaining correlation attrs.
+    configure_tracing(service_name="kroker-worker")
+
+    try:
+        runtime = build_worker_runtime(metrics_bind)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None
+
+    connect_kwargs: dict[str, Any] = {
+        "data_converter": sdlc_data_converter,
+        "plugins": [SdlcPydanticAIPlugin()],
+        "interceptors": temporal_interceptors(),
+    }
+    if runtime is not None:
+        connect_kwargs["runtime"] = runtime
+
     client = await Client.connect(
         os.environ.get("TEMPORAL_HOST", "localhost:7233"),
-        data_converter=sdlc_data_converter,
-        plugins=[SdlcPydanticAIPlugin()],
+        **connect_kwargs,
+        tls=tls_from_env(),
     )
 
-    workers = _build_workers(client, plan)
+    workers = _build_workers(client, plan, light_queue=light_queue)
 
     # A-terminal backstop: sweeps run dirs whose workflow is gone and has
     # been untouched past the grace period (killed/crashed runs — the

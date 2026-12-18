@@ -14,6 +14,7 @@ from temporalio import workflow
 from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
+    from .. import pools
     from ..board.activities import (
         AttachEvidenceInput,
         PublishArtifactInput,
@@ -62,7 +63,7 @@ class BoardHost:
                 actor=f"workflow:{run_id}",
                 status=(ArtifactStatus.CURRENT if approved else ArtifactStatus.REJECTED),
             ),
-            **BOARD_ACT,
+            **pools.on_light(BOARD_ACT, cfg.light_queue),
         )
         return result.version_id
 
@@ -79,7 +80,7 @@ class BoardHost:
                 tasks=tasks,
                 actor=f"workflow:{run_id}",
             ),
-            **BOARD_ACT,
+            **pools.on_light(BOARD_ACT, cfg.light_queue),
         )
 
     async def _board_task_status(
@@ -107,7 +108,7 @@ class BoardHost:
                 error=error,
                 branch=branch,
             ),
-            **BOARD_ACT,
+            **pools.on_light(BOARD_ACT, cfg.light_queue),
         )
 
     async def _board_evidence(
@@ -125,5 +126,5 @@ class BoardHost:
                 kind=kind,
                 content_json=content_json,
             ),
-            **BOARD_ACT,
+            **pools.on_light(BOARD_ACT, cfg.light_queue),
         )

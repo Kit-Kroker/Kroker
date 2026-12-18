@@ -21,6 +21,7 @@ from temporalio.common import RetryPolicy
 # pydantic then rejects (LensOutcome via TaskResult.lens_outcomes, first
 # post-B0 brownfield run, DS12).
 with workflow.unsafe.imports_passed_through():
+    from ... import pools
     from ...agents.loader import model_id
     from ...artifacts.read import LoadSessionInput, load_session
     from ...benchmarks.models import AttemptFailure, BenchmarkOutcome
@@ -295,7 +296,9 @@ async def run_deep_review(
     _started = _now()
     try:
         loaded = await workflow.execute_activity(
-            load_session, LoadSessionInput(ref=run.session_ref), **ACT
+            load_session,
+            LoadSessionInput(ref=run.session_ref),
+            **pools.on_light(ACT, cfg.light_queue),
         )
         transcript = session_text_from_jsonl(loaded.text) + (
             f"\n[transcript truncated; digest follows]\n{run.session_digest.model_dump_json()}"

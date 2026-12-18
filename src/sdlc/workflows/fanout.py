@@ -12,14 +12,14 @@ extracted GateHost out of the original monolithic workflow.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from temporalio import workflow
 
 
 async def run_or_degrade[T](
-    activity: Any, arg: Any, opts: workflow.ActivityConfig, *, fallback: Callable[[], T]
+    activity: Any, arg: Any, opts: Mapping[str, Any], *, fallback: Callable[[], T]
 ) -> T:
     """Run one activity, or return `fallback()` if it could not run.
 

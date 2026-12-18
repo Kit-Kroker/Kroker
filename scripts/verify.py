@@ -56,6 +56,10 @@ GATES: tuple[tuple[str, list[str]], ...] = (
     # The Rust + parity tier (022): must run AFTER the fast tier so its
     # pytest step reuses nothing the fast tier failed to build.
     ("mcp", [sys.executable, "scripts/check_mcp.py"]),
+    # The restore drill (027 T116, FR-PLT-018): the last backup into a fresh stack, then the
+    # token-free demo. After mcp, before core-without-ee. Without Docker it reports a skip on
+    # a workstation and fails in CI.
+    ("restore", [sys.executable, "scripts/check_restore.py"]),
     # The fast tier in a copy of the tree without ee/ (T028): the slowest, and
     # it links the node_modules/ the gates before it leave installed.
     ("core-without-ee", [sys.executable, "scripts/check_core_without_ee.py"]),

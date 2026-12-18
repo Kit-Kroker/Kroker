@@ -2,8 +2,13 @@
 
 Append-only, so none of capability/store.py's optimistic-concurrency
 machinery applies -- this is the capability_event shape, not the
-capability_identity shape. It lives in the board's SQLite file (ADR-19:
-adapters, not substrate) rather than a third storage scheme.
+capability_identity shape. Since 027 T107 the ledger has two backends, chosen
+by SDLC_LEDGER_BACKEND at construction (the switch lives in
+capability/store.py, shared by the three ledgers of T107): ``dev`` is the
+board's SQLite file (SqliteCalibrationLedger: ADR-19, adapters, not substrate,
+rather than a third storage scheme) and ``postgres`` is the data store
+(PostgresCalibrationLedger). CalibrationLedger is the facade every caller
+builds. No I/O leaves this module but through them.
 """
 
 from __future__ import annotations
@@ -12,11 +17,18 @@ import os
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from pydantic import ValidationError
 
 from .. import runs_paths
 from ..board.schema import apply_schema, connect, db_path
+from ..capability.store import (
+    DEV,
+    POSTGRES,
+    LedgerConfigError,  # noqa: F401 -- the switch's error, re-exported for callers of this ledger
+    ledger_backend,
+)
 from ..core.models import RunSummary
 from .metrics import GateDecisionRecord
 from .models import BucketSummary, CalibrationSample
@@ -27,7 +39,9 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-class CalibrationLedger:
+class SqliteCalibrationLedger:
+    """The ``dev`` backend: the board's SQLite file."""
+
     def __init__(self, db: str | os.PathLike | None = None) -> None:
         self._conn = connect(db if db is not None else db_path())
         apply_schema(self._conn)
@@ -82,6 +96,109 @@ class CalibrationLedger:
                 )
             )
         return out
+
+
+class PostgresCalibrationLedger:
+    """The ``postgres`` backend (027 T107): system.gate_calibration, written as
+    kroker_system through the board's pools. An append is one transaction, and no
+    method of this backend checks out a second connection while it holds one."""
+
+    def __init__(self, db: str | os.PathLike | None = None) -> None:
+        """`db` is ignored: it names the dev backend's file."""
+
+    def close(self) -> None:
+        """Nothing to close: the pools are the process's."""
+
+    def append(self, samples: Sequence[CalibrationSample]) -> None:
+        from ..board.postgres import ROLE, pools
+
+        if not samples:
+            return
+        at = datetime.now(UTC)
+        with pools().connection(ROLE) as conn, conn.cursor() as cur:
+            cur.executemany(
+                "INSERT INTO system.gate_calibration (gate, bucket_key, confidence, "
+                "outcome_label, run_id, recorded_at) VALUES (%s,%s,%s,%s,%s,%s)",
+                [
+                    (s.gate, s.bucket_key, s.confidence, s.outcome_label, s.run_id, at)
+                    for s in samples
+                ],
+            )
+
+    def recent(self, gate: str, bucket_key: str, limit: int = WINDOW) -> list[tuple[float, float]]:
+        """The window's pairs, oldest first, as the dev backend reads them."""
+        from ..board.postgres import ROLE, pools
+
+        with pools().connection(ROLE) as conn, conn.cursor() as cur:
+            return _window(cur, gate, bucket_key, limit)
+
+    def summary(self) -> list[BucketSummary]:
+        """One row per bucket over the same windowed read the gate makes, all on one
+        connection. The model declares last_sample_at as a string, so the timestamp is
+        written back as ISO."""
+        from ..board.postgres import ROLE, pools
+
+        with pools().connection(ROLE) as conn, conn.cursor() as cur:
+            # one grouped read names every bucket and its newest sample at once
+            buckets = cur.execute(
+                "SELECT gate, bucket_key, MAX(recorded_at) FROM system.gate_calibration "
+                "GROUP BY gate, bucket_key ORDER BY gate, bucket_key"
+            ).fetchall()
+            out: list[BucketSummary] = []
+            for gate, bucket_key, latest in buckets:
+                out.append(
+                    BucketSummary(
+                        gate=gate,
+                        bucket_key=bucket_key,
+                        verdict=verdict_for(_window(cur, gate, bucket_key, WINDOW)),
+                        last_sample_at=latest.isoformat() if latest is not None else None,
+                    )
+                )
+        return out
+
+
+def _window(cur: Any, gate: str, bucket_key: str, limit: int) -> list[tuple[float, float]]:
+    """The newest `limit` pairs of one bucket, oldest first, on the given cursor."""
+    rows = cur.execute(
+        "SELECT confidence, outcome_label FROM system.gate_calibration "
+        "WHERE gate = %s AND bucket_key = %s ORDER BY id DESC LIMIT %s",
+        (gate, bucket_key, limit),
+    ).fetchall()
+    return [(r[0], r[1]) for r in reversed(rows)]
+
+
+class CalibrationLedger:
+    """The gate-calibration ledger, on the backend the environment names (027 T107).
+
+    Every caller builds it with ``CalibrationLedger(db=...)``; the constructor keeps that
+    signature and chooses the backend itself.
+    """
+
+    def __init__(self, db: str | os.PathLike | None = None) -> None:
+        self._backend: SqliteCalibrationLedger | PostgresCalibrationLedger
+        self._backend = (
+            SqliteCalibrationLedger(db)
+            if ledger_backend() == DEV
+            else PostgresCalibrationLedger(db)
+        )
+
+    @property
+    def backend(self) -> str:
+        if isinstance(self._backend, SqliteCalibrationLedger):
+            return DEV
+        return POSTGRES
+
+    def close(self) -> None:
+        self._backend.close()
+
+    def append(self, samples: Sequence[CalibrationSample]) -> None:
+        self._backend.append(samples)
+
+    def recent(self, gate: str, bucket_key: str, limit: int = WINDOW) -> list[tuple[float, float]]:
+        return self._backend.recent(gate, bucket_key, limit)
+
+    def summary(self) -> list[BucketSummary]:
+        return self._backend.summary()
 
 
 def gate_decisions_from_exports(

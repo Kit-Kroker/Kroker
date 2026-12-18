@@ -14,7 +14,7 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: '3.13'
 
       - uses: actions/setup-node@v7
         with:
@@ -79,7 +79,7 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: '3.13'
 
       - uses: actions/cache@v6
         with:
@@ -99,7 +99,7 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: '3.13'
 
       - name: Install uv
         run: pip install uv
@@ -119,6 +119,24 @@ jobs:
       - name: MCP gate
         run: uv run --no-sync python scripts/check_mcp.py
 
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      # One command line, deliberately. tests/test_verify.py pairs every command of this
+      # file with a gate in scripts/verify.py; the image build, the two throwaway stacks and
+      # the two demo runs live inside deploy/scripts/drill.sh. The wrapper needs the standard
+      # library alone, so this job installs no uv: it skips on a workstation without Docker
+      # and fails here, where CI is set.
+      - name: Restore drill
+        run: python scripts/check_restore.py
+
   contracts:
     runs-on: ubuntu-latest
     steps:
@@ -132,7 +150,7 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: '3.13'
 
       # The version file is the dashboard frontend's: the plan's Node for redocly,
       # TypeScript codegen and MSW, and the only .nvmrc in the tree.
@@ -162,14 +180,14 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: '3.13'
 
       # Node 22, not the dashboard's file (which says 20): this job runs the whole
       # default tier, and on Node 20.20.2 two tests of tests/contracts/test_parity.py
       # fail by the deprecation banner redocly 2.83.0 prints on every call there.
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: '22'
 
       - name: Install uv
         run: pip install uv

@@ -80,6 +80,79 @@ HARNESS_ACTIVITIES: frozenset[str] = frozenset(
 )
 """The 28 activity names in the harness class (research R2's rows)."""
 
+LIGHT_QUEUE_DEFAULT = "kroker-light"
+"""The default light I/O task queue name (027 T112; ADR-9 amendment)."""
+
+LIGHT_QUEUE_ENV = "KROKER_LIGHT_QUEUE"
+"""Environment variable selecting or disabling the light I/O task queue."""
+
+LIGHT_ACTIVITIES: frozenset[str] = frozenset(
+    {
+        "apply_session_retention",
+        "assess_risk",
+        "assessment_resolve_tree",
+        "attach_task_evidence",
+        "build_trace_inventory",
+        "cache_get",
+        "cache_put",
+        "calibration_verdict",
+        "check_brownfield_delta",
+        "classify_repo",
+        "deploy_current_version",
+        "discover_context",
+        "discover_finalize",
+        "discover_lock",
+        "discover_memo_load",
+        "discover_memo_store",
+        "evaluate_gate",
+        "export_run_artifacts",
+        "finalize_benchmark_report",
+        "load_blueprint",
+        "load_case_assets",
+        "load_crew",
+        "load_diff",
+        "load_dispositions",
+        "load_drift_globs",
+        "load_session",
+        "notify",
+        "paths_exist",
+        "price_usage",
+        "probe_repair_child",
+        "publish_artifact_version",
+        "read_dead_attempt_usage",
+        "record_benchmark",
+        "record_calibration_samples",
+        "resolve_provenance",
+        "risk_memo_load",
+        "risk_memo_store",
+        "scan_ci",
+        "scan_config_infra",
+        "scan_coverage",
+        "scan_entrypoints",
+        "scan_frontend",
+        "scan_packages",
+        "scan_schema",
+        "scan_security_static",
+        "scan_sensitivity",
+        "scan_testability",
+        "scan_tests_inventory",
+        "set_task_authoritative",
+        "summarize_cell",
+        "sync_plan_tasks",
+        "triage_baseline",
+        "triage_dependencies",
+        "triage_misconfig",
+        "triage_outliers",
+        "triage_resolve_commit",
+        "triage_scaffold",
+        "triage_secrets",
+        "verify_brief_activity",
+        "verify_discover_refs",
+        "verify_risk_refs",
+    }
+)
+"""The 61 activity names in the ``kroker-light`` class (``docs/data-model/queues.md``)."""
+
 _QUEUE_NAME_RE = re.compile(r"[A-Za-z0-9._-]{1,200}")
 
 
@@ -96,6 +169,16 @@ def validate_harness_queue_name(value: str | None) -> str | None:
     raise ValueError(
         "harness_queue must match ^[A-Za-z0-9._-]{1,200}$ "
         f"(got {value!r}); unset it for single-pool routing-off"
+    )
+
+
+def validate_light_queue_name(value: str | None) -> str | None:
+    """Validate a ``light_queue`` input-field value (027 T112)."""
+    if value is None or _QUEUE_NAME_RE.fullmatch(value) is not None:
+        return value
+    raise ValueError(
+        "light_queue must match ^[A-Za-z0-9._-]{1,200}$ "
+        f"(got {value!r}); unset it to run light activities on the workflow queue"
     )
 
 
@@ -118,6 +201,43 @@ def on_harness(opts: Mapping[str, Any], queue: str | None) -> dict[str, Any]:
     if not queue:
         return dict(opts)
     return {**opts, "task_queue": queue}
+
+
+def on_light(opts: Mapping[str, Any], queue: str | None) -> dict[str, Any]:
+    """Copy ``opts`` for a light activity call, routed to ``queue`` when set (027 T112).
+
+    Exact twin of :func:`on_harness`: when ``queue`` is ``None`` or ``""`` (running
+    pre-split workflows, demo runs, or ``KROKER_LIGHT_QUEUE=off``), returns
+    ``dict(opts)`` unchanged with no ``task_queue`` key so the activity stays on
+    the workflow's own queue.
+    """
+    if not queue:
+        return dict(opts)
+    return {**opts, "task_queue": queue}
+
+
+def resolve_light_queue(
+    env: Mapping[str, str] | None = None,
+) -> str | None:
+    """Resolve ``KROKER_LIGHT_QUEUE`` from ``env`` (default: ``os.environ``; 027 T112).
+
+    Unset, blank, or the exact sentinel ``"default"`` resolves to
+    :data:`LIGHT_QUEUE_DEFAULT` (``"kroker-light"``). The exact sentinel ``"off"``
+    disables light routing (``None``). Any other value must match
+    ``^[A-Za-z0-9._-]{1,200}$`` (no trimming), else :class:`ValueError`.
+    """
+    raw = (os.environ if env is None else env).get(LIGHT_QUEUE_ENV)
+    if raw is None or raw.strip() == "" or raw == "default":
+        return LIGHT_QUEUE_DEFAULT
+    if raw == "off":
+        return None
+    if _QUEUE_NAME_RE.fullmatch(raw) is None:
+        raise ValueError(
+            f"{LIGHT_QUEUE_ENV} must match ^[A-Za-z0-9._-]{{1,200}}$ "
+            f"(got {raw!r}); use 'off' to disable light routing or a valid "
+            f"queue name (default: {LIGHT_QUEUE_DEFAULT!r})"
+        )
+    return raw
 
 
 def resolve_harness_queue(

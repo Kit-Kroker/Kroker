@@ -22,6 +22,7 @@ from typing import Any
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
+    from ... import pools
     from ...artifacts.read import LoadSessionInput, load_session
     from ...benchmarks.models import BenchmarkOutcome
     from ...benchmarks.record_builder import stage_record
@@ -66,7 +67,9 @@ async def run_handoff(
         from ...agents.roles import resolve_role_model
 
         loaded = await workflow.execute_activity(
-            load_session, LoadSessionInput(ref=run.session_ref), **ACT
+            load_session,
+            LoadSessionInput(ref=run.session_ref),
+            **pools.on_light(ACT, cfg.light_queue),
         )
         model = resolve_role_model(cfg, "handoff")
         spend = RoleUsage(role="handoff", model=model)

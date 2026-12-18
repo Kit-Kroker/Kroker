@@ -20,7 +20,7 @@ from ..core.models import (
     HarnessKind,
 )
 from ..harness.models import SessionDigest
-from ..pools import validate_harness_queue_name
+from ..pools import validate_harness_queue_name, validate_light_queue_name
 from ..stages.plan.models import PlanDrift
 
 # Who scored a stage attempt. The set is pinned by tests/test_judge_literal.py;
@@ -421,6 +421,9 @@ class CaseSpec(BaseModel):
     # 024 R1: routing value, omitted from payloads when None (exclude_if).
     # Set by the benchmark start path from the resolved KROKER_HARNESS_QUEUE.
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    light_queue: Annotated[str | None, AfterValidator(validate_light_queue_name)] = Field(
         default=None, exclude_if=lambda v: v is None
     )
 

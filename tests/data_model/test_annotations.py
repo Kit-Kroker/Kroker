@@ -4,7 +4,7 @@ This file pins `tests/data_model/annotations.py` against the T039 contract
 (`.workspace/tmp/2026-11-28-p7-T039-contract.md`), Part D's happy rows H01-H18: the line grammar
 of the DDL (D3), the design read as rules (D5, D6), the findings and their order (D4, D7), and the
 two real files. The task's three checks are every column tagged, no class A, and `company_id` on
-every table; the DDL also follows the design's "Control store" section (data-model.md:13-53,
+every table; the DDL also follows the design's "Control store" section (data-model.md:13-54,
 T039, R-16), which names the tables, their key fields and their classes. H01-H18 are written by
 qa-happy (T039); the refusals (C01-C22) are written by qa-chaos in this same file, after these
 rows. The helper is imported inside `_annotations()`, never at the top of the file, so that red
@@ -228,14 +228,14 @@ def test_h14_a_table_the_ddl_lacks_is_a_finding_with_no_line():
 
 
 # H15 — D5, D8: the real design, counted: 34 tables, first and last by name, B 6, C 14, D 14.
-def test_h15_the_real_design_has_34_tables_by_letter_6_14_14():
+def test_h15_the_real_design_has_36_tables_by_letter_6_14_16():
     annotations = _annotations()
     design = annotations.parse_design(annotations.DESIGN.read_text(encoding="utf-8"))
-    assert len(design) == 34
+    assert len(design) == 36
     assert list(design)[0] == "company"
-    assert list(design)[-1] == "data_plane_heartbeat"
+    assert list(design)[-1] == "sign_in_request"
     letters = [row.letter for row in design.values()]
-    assert {letter: letters.count(letter) for letter in "BCD"} == {"B": 6, "C": 14, "D": 14}
+    assert {letter: letters.count(letter) for letter in "BCD"} == {"B": 6, "C": 14, "D": 16}
 
 
 # H16 — D5, D8: the real design's lists and keys, read on six tables and one with no list.
@@ -252,7 +252,24 @@ def test_h16_the_real_design_reads_its_lists_and_keys():
     assert design["proposal"].lists == {
         "B": ["now", "proposed", "why"],
         "C": ["state", "verdict"],
+        "D": ["dismissed_by", "dismissed_at"],
     }
+    assert design["proposal"].keys == [
+        "id",
+        "project",
+        "definition",
+        "definition_change",
+        "measurement_run_id",
+        "state",
+    ]
+    assert design["sign_in_session"].keys == [
+        "token_hash",
+        "person",
+        "csrf_hash",
+        "expires_at",
+        "revoked_at",
+    ]
+    assert design["sign_in_request"].keys == ["state_hash", "code_verifier", "nonce", "expires_at"]
     assert design["chat_message"].lists == {"B": ["text"]}
     assert design["audit_entry"].lists == {}
     assert design["audit_entry"].keys == [
@@ -499,7 +516,7 @@ def test_c12_a_ddl_with_no_table_misses_every_table_of_the_real_design():
         f"{name} is in the design (data-model.md:{row.line}) and not in the DDL"
         for name, row in annotations.parse_design(text).items()
     ]
-    assert len(expected) == 34
+    assert len(expected) == 36
     for sql in ("", "\n-- a comment\n\n   \n   -- another\n"):
         assert annotations.findings(sql, text) == expected, repr(sql)
 

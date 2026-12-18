@@ -1,6 +1,12 @@
 """Claim-check read paths (E-39 deep_review; 021 recall snapshots;
 FR-702 diff read-back).
 
+Every read goes through the configured artifact store (``artifact_store()``,
+027 T108), never through a path of the reader's own: a ref is the store's to
+interpret, on local disk or on an S3-compatible server, and a ref of another
+backend is refused there. The two activities call the store off the event
+loop, so a slow store stalls no other activity of the worker.
+
 The ONLY reader of a stored HarnessSession. The store holds nothing but
 SCRUBBED bytes (E-38 scrubs before put), so reading it is scrubbed-by-
 construction; the kind assertion pins that this is a session, never some
@@ -21,18 +27,17 @@ ValueError, and unverified content is never returned.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 
 from pydantic import BaseModel
 from temporalio import activity
 
-from ..core.models import (
-    ArtifactRef,
-)
+from ..core.models import ArtifactRef
 from ..memory.models import RecallSnapshot
 from ..memory.query_hash import SNAPSHOT_TAG
-from .store import ref_to_path
+from .store import artifact_store
 
 DEEP_REVIEW_MAX_BYTES = 512 * 1024
 
@@ -46,12 +51,22 @@ class LoadSessionResult(BaseModel):
     truncated: bool
 
 
+def _read_stored(ref: ArtifactRef) -> bytes:
+    """The stored bytes, through the configured store.
+
+    Synchronous on purpose: the activities run it through ``asyncio.to_thread``.
+    Building the store (where the S3 backend loads its client library) and reading
+    are both the store's business, and none of it belongs on the event loop.
+    """
+    return artifact_store().get(ref)
+
+
 @activity.defn
 async def load_session(inp: LoadSessionInput) -> LoadSessionResult:
     assert inp.ref.kind == "harness_session", (
         f"load_session reads only scrubbed harness sessions, got kind={inp.ref.kind!r}"
     )
-    data = ref_to_path(inp.ref).read_bytes()
+    data = await asyncio.to_thread(_read_stored, inp.ref)
     truncated = len(data) > DEEP_REVIEW_MAX_BYTES
     text = data[:DEEP_REVIEW_MAX_BYTES].decode("utf-8", errors="replace")
     return LoadSessionResult(text=text, truncated=truncated)
@@ -75,7 +90,8 @@ async def load_diff(inp: LoadDiffInput) -> LoadSessionResult:
     appends ``\\n...[diff truncated, N chars omitted]`` with the exact
     omitted count."""
     assert inp.ref.kind == "diff", f"load_diff reads only diffs, got kind={inp.ref.kind!r}"
-    full = ref_to_path(inp.ref).read_bytes().decode("utf-8", errors="replace")
+    data = await asyncio.to_thread(_read_stored, inp.ref)
+    full = data.decode("utf-8", errors="replace")
     truncated = len(full) > inp.max_chars
     text = full[: inp.max_chars]
     if truncated:
@@ -93,7 +109,7 @@ def read_recall_snapshot(ref: ArtifactRef) -> RecallSnapshot:
     array only after the bytes verify."""
     if ref.kind != "recall_snapshot":
         raise ValueError(f"read_recall_snapshot reads only recall snapshots, got kind={ref.kind!r}")
-    data = ref_to_path(ref).read_bytes()
+    data = artifact_store().get(ref)
     digest = hashlib.sha256(data).hexdigest()
     if digest != ref.sha256:
         raise ValueError(

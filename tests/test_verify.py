@@ -279,3 +279,39 @@ def test_c06_a_gate_killed_by_a_signal_is_a_failure(monkeypatch, capsys):
     assert main() == 1
     _, err = capsys.readouterr()
     assert [line for line in err.splitlines() if line] == [f"FAILED: {name}"]
+
+
+# --- T116's restore gate and job: H14-H18, appended by qa-red (T116) ---
+
+
+# H14 - T116: the restore gate runs the interpreter that runs verify.py, and the wrapper alone.
+def test_h14_the_restore_gate_is_the_running_interpreter_and_the_wrapper():
+    assert _gate_command("restore") == [sys.executable, "scripts/check_restore.py"]
+
+
+# H15 - T116: restore follows mcp, and core-without-ee is still the last gate.
+def test_h15_the_restore_gate_follows_mcp_and_core_without_ee_stays_last():
+    names = [name for name, _ in GATES]
+    assert names.index("mcp") < names.index("restore")
+    assert names.index("core-without-ee") == len(names) - 1
+
+
+# H16 - T116: the restore job sets up Python 3.13 alone: no pip install uv, no uv sync.
+def test_h16_the_restore_job_sets_up_python_313_and_no_uv():
+    assert _uses("restore", "actions/setup-python") == [{"python-version": "3.13"}]
+    runs = _runs("restore")
+    assert [run for run in runs if run == "pip install uv"] == []
+    assert [run for run in runs if run.startswith("uv sync")] == []
+
+
+# H17 - T116: the restore job runs exactly one gate line, the wrapper through python.
+def test_h17_the_restore_job_runs_exactly_one_gate_line():
+    gates = [run for run in _runs("restore") if not _is_setup(run)]
+    assert gates == ["python scripts/check_restore.py"]
+
+
+# H18 - T116: the restore job's gate line has the parity key of the restore gate.
+def test_h18_the_restore_job_line_has_the_parity_key_of_the_restore_gate():
+    line = "python scripts/check_restore.py"
+    assert [run for run in _runs("restore") if run == line] == [line]
+    assert _gate_key(" ".join(_gate_command("restore"))) == _gate_key(line)

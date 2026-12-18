@@ -13,6 +13,13 @@ import os
 import tempfile
 from pathlib import Path
 
+from .. import runs_paths
+
+
+def memo_key(key: str) -> str:
+    """Object-store key for one memo entry: ``memo_cache/<key>.json``."""
+    return f"{runs_paths.MEMO_PREFIX}/{key}.json"
+
 
 def _checkout_root() -> Path:
     """The directory this process is running a checkout of: the nearest
@@ -63,6 +70,15 @@ def signal_key(signal_id: str, version: int, rules_sha: str, tree_hash: str) -> 
 
 
 def get(key: str) -> str | None:
+    store = runs_paths.s3_runs_store()
+    if store is not None:
+        raw = store.get_bytes(memo_key(key))
+        if raw is None:
+            return None
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError:
+            return None
     path = _cache_root() / f"{key}.json"
     if not path.exists():
         return None
@@ -78,6 +94,10 @@ def get(key: str) -> str | None:
 
 
 def put(key: str, payload_json: str) -> None:
+    store = runs_paths.s3_runs_store()
+    if store is not None:
+        store.put_bytes(memo_key(key), payload_json.encode("utf-8"))
+        return
     root = _cache_root()
     root.mkdir(parents=True, exist_ok=True)
     (root / f"{key}.json").write_text(payload_json, encoding="utf-8")

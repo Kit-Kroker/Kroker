@@ -1,0 +1,19 @@
+# 027 T116: what kroker-backup.timer starts.
+#
+# T117's install sets the three paths: the install's directory (WorkingDirectory and the script
+# of ExecStart), a backup directory on storage the operator encrypts (the argument), and, in the
+# environment file, KROKER_BACKUP_RECIPIENT_CERT: the certificate made off the stack, whose
+# private key restore.sh needs and no backup carries. The first phase of a restore is in
+# restore.sh's header.
+[Unit]
+Description=Kroker backup (deploy/scripts/backup.sh)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/kroker
+EnvironmentFile=-/etc/kroker/backup.env
+ExecStart=/opt/kroker/deploy/scripts/backup.sh /var/lib/kroker/backups
+Nice=10
+IOSchedulingClass=best-effort

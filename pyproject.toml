@@ -34,6 +34,22 @@ dependencies = [
     # measured by the worker at run end — runtime deps, not dev extras.
     "ast-grep-py==0.50.0",
     "radon==6.0.1",
+    # 027 T108: the S3 backend of the artifact store (sdlc/artifacts/s3.py) speaks the
+    # generic S3 API through the reference client, so any S3-compatible server can stand
+    # behind it. Pinned exactly, and imported by that module alone.
+    "boto3==1.44.23",
+    # 027 T115: core OpenTelemetry tracing and OTLP/HTTP export (FR-PLT-019);
+    # promoted from the optional logfire extra at the exact locked versions.
+    "opentelemetry-api==1.44.0",
+    "opentelemetry-sdk==1.44.0",
+    "opentelemetry-exporter-otlp-proto-http==1.44.0",
+    # 027 T104: the migration job (src/kroker_migrate) speaks Postgres through psycopg
+    # alone - no engine, no Django - and nothing else imports it. The binary extra ships
+    # libpq, so the image needs no build tools. Pinned exactly, like the clients above.
+    "psycopg[binary]==3.3.10",
+    # 027 T105: the connection pools of the data stores (sdlc/storage/postgres.py), one per
+    # database role. A separate distribution from psycopg; pinned exactly like it.
+    "psycopg-pool==3.3.4",
 ]
 
 [tool.setuptools.packages.find]
@@ -47,8 +63,10 @@ where = ["src"]
 # **/*.yml is the pinned verbosity ruleset (benchmarks/rules/verbosity,
 # D-C): axis.py globs *.yml at call time and its own comment warned the
 # pattern had to be here before a frozen wheel could carry the rules.
+# kroker_migrate: the numbered SQL of versions/<database>/ is all the job applies.
 [tool.setuptools.package-data]
 sdlc = ["**/*.yaml", "**/*.yml", "**/*.md"]
+kroker_migrate = ["**/*.sql"]
 
 [project.optional-dependencies]
 dev = [
@@ -134,7 +152,10 @@ pythonpath = [".", "src"]
 # `docker`, `prompt_eval`, `crew` and `mcp` are opt-in the same way (daemon,
 # tokens, a real coding CLI, a built binary); `contract` runs schemathesis
 # against the bundled contract (tests/schemathesis).
-addopts = "-q -m 'not slow and not temporal and not docker and not prompt_eval and not crew and not mcp and not contract'"
+# --basetemp moves the temp tree off /tmp: a tmpfs of 1M inodes cannot hold pytest's keep-3
+# (a full tier is ~470k inodes a run). It is one fixed directory, deleted at the start of every
+# session: run one pytest session at a time per machine or container.
+addopts = "-q --basetemp=/var/tmp/p7-tier -m 'not slow and not temporal and not docker and not prompt_eval and not crew and not mcp and not contract'"
 markers = [
     "slow: builds a venv or otherwise takes >10s",
     "temporal: spawns an ephemeral Temporal dev-server via WorkflowEnvironment",

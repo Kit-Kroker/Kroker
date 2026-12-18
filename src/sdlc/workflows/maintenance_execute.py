@@ -203,7 +203,7 @@ async def execute_step(
                 opened_at=now,
                 now=now,
             ),
-            **NOTIFY_ACT,
+            **pools.on_light(NOTIFY_ACT, loop_cfg.light_queue),
         )
     records: list[ExecutionRecord] = []
     refusals: list[Incident] = []
@@ -256,7 +256,12 @@ async def execute_step(
                 repo_url=state.config.repo_dir,
                 base_branch=record.base_sha,
             ),
-            cfg=cfg.model_copy(update={"harness_queue": state.config.harness_queue}),
+            cfg=cfg.model_copy(
+                update={
+                    "harness_queue": state.config.harness_queue,
+                    "light_queue": state.config.light_queue,
+                }
+            ),
             seeded=work,
             task_queue=workflow.info().task_queue,
         )
@@ -316,7 +321,7 @@ async def _decide(state: MaintenanceState, inc: Incident, verdict: str) -> None:
             opened_at=workflow.now(),
             now=workflow.now(),
         ),
-        **NOTIFY_ACT,
+        **pools.on_light(NOTIFY_ACT, state.config.light_queue),
     )
 
 
@@ -444,7 +449,9 @@ async def report_step(state: MaintenanceState, now: datetime) -> None:
         record = inc.execution
         if record is None:
             continue  # impossible by construction; the walk stays total
-        probe = await workflow.execute_activity(probe_repair_child, record.child_id, **PROBE_ACT)
+        probe = await workflow.execute_activity(
+            probe_repair_child, record.child_id, **pools.on_light(PROBE_ACT, cfg.light_queue)
+        )
         if probe.phase == "running":
             continue  # still working; the timeout bound is timeout_step's
         if probe.phase == "completed":
@@ -498,6 +505,7 @@ async def report_step(state: MaintenanceState, now: datetime) -> None:
                 advisory_source=cfg.advisory_source,
                 gates=triage_gates(GateSettings(), gating=False),
                 harness_queue=cfg.harness_queue,
+                light_queue=cfg.light_queue,
             ),
             id=f"{record.child_id}-verify",
             id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE,
@@ -513,6 +521,7 @@ async def report_step(state: MaintenanceState, now: datetime) -> None:
                     advisory_source=cfg.advisory_source,
                     gates=triage_gates(GateSettings(), gating=False),
                     harness_queue=cfg.harness_queue,
+                    light_queue=cfg.light_queue,
                 ),
                 id=f"{record.child_id}-base",
                 id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE,

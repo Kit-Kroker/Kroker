@@ -208,9 +208,19 @@ async def _enable(args: argparse.Namespace, client) -> int:  # noqa: ANN001
         return 2
     # 024 R6/W-4: a routing-on enable with no fresh harness poller is a
     # usage-class refusal (exit 2), checked before the filesystem walk.
-    from ..pools import HarnessQueueUnpolled, require_harness_poller, resolve_harness_queue
+    from ..pools import (
+        HarnessQueueUnpolled,
+        require_harness_poller,
+        resolve_harness_queue,
+        resolve_light_queue,
+    )
 
-    harness_queue = resolve_harness_queue()
+    try:
+        harness_queue = resolve_harness_queue()
+        light_queue = resolve_light_queue()
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 2
     if harness_queue:
         try:
             await require_harness_poller(client, harness_queue)
@@ -250,6 +260,7 @@ async def _enable(args: argparse.Namespace, client) -> int:  # noqa: ANN001
             gate_timeout_hours=args.gate_timeout_hours,
             execute=args.execute,
             harness_queue=harness_queue,
+            light_queue=light_queue,
             **cap_kwargs,
         )
     except Exception as e:  # noqa: BLE001 -- a refusal, never a traceback

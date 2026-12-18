@@ -48,7 +48,13 @@ from .core.models import (
 )
 from .dashboard.fleet import FleetCapacityExceeded, guard_fleet_capacity
 from .naming import slug
-from .pools import HarnessQueueUnpolled, require_harness_poller, resolve_harness_queue
+from .pools import (
+    HarnessQueueUnpolled,
+    require_harness_poller,
+    resolve_harness_queue,
+    resolve_light_queue,
+)
+from .temporal_tls import tls_from_env
 
 # The worker and the workflows are imported inside main(), after `doctor` has
 # been dispatched: importing them builds the agent registry, which fails
@@ -530,6 +536,7 @@ async def main() -> None:
         client = await Client.connect(
             os.environ.get("TEMPORAL_HOST", "localhost:7233"),
             data_converter=sdlc_data_converter,
+            tls=tls_from_env(),
         )
 
     if args.cmd == "maintain":
@@ -782,6 +789,7 @@ async def main() -> None:
         # (call-overload: mypy misses the start_workflow overload for a
         # run-method plus id/task_queue keywords -- the legacy-workflow form
         # above only passes because its run() takes an optional argument.)
+        light_q = resolve_light_queue()
         if q := resolve_harness_queue():
             await require_harness_poller(client, q)
         handle = await client.start_workflow(
@@ -792,6 +800,7 @@ async def main() -> None:
                 build_probe=not args.no_build_probe,
                 advisory_source=args.advisory_source,
                 harness_queue=q,
+                light_queue=light_q,
             ),
             id=wf_id,
             task_queue=TASK_QUEUE,
@@ -829,6 +838,7 @@ async def main() -> None:
         repo = os.path.abspath(args.repo)
         wf_id = tidyup_workflow_id(repo)
         assert client is not None
+        light_q = resolve_light_queue()
         if q := resolve_harness_queue():
             await require_harness_poller(client, q)
         handle = await client.start_workflow(
@@ -841,6 +851,7 @@ async def main() -> None:
                 base_branch=args.base_branch,
                 max_fix_runs=args.max_fix_runs,
                 harness_queue=q,
+                light_queue=light_q,
             ),
             id=wf_id,
             task_queue=TASK_QUEUE,
@@ -883,6 +894,7 @@ async def main() -> None:
         project_key = args.project or os.path.basename(repo)
         wf_id = assess_workflow_id(repo)
         assert client is not None
+        light_q = resolve_light_queue()
         if q := resolve_harness_queue():
             await require_harness_poller(client, q)
         handle = await client.start_workflow(
@@ -894,6 +906,7 @@ async def main() -> None:
                 advisory_source=args.advisory_source,
                 project_key=project_key,
                 harness_queue=q,
+                light_queue=light_q,
             ),
             id=wf_id,
             task_queue=TASK_QUEUE,

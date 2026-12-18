@@ -1,0 +1,583 @@
+# 027 T111 (stage BE-1): the production stack, first its Temporal on Postgres.
+#
+# This file and docker-compose.yml are two stacks, not two layers of one: `name` keeps them
+# apart even when both are started from one checkout. Merged into the dev project, this file's
+# `temporal` would inherit the dev server's command, its published ports and its local database.
+#
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml up -d
+#
+# Nothing here has a default credential. With a password unset the file still validates
+# (`config -q`), and the service that needs it then refuses to start, naming the variable.
+# Every variable is listed, with its meaning, in .env.prod.example.
+#
+# Fourteen services start in a chain, each waiting for the ones before it:
+#   pki             -> the certificate authority and one pair per service in the volume `pki`,
+#                     then exits (one-shot)
+#   postgres        -> healthy (TLS, a client certificate required)
+#   migrate         -> kroker_migrate: the five databases, control and data migrated, then exits
+#   postgres-init   -> the logins, the ownership of three databases, the vector extension; exits
+#   temporal-schema -> the schema in two databases the runner created, then exits (one-shot)
+#   temporal        -> healthy (client certificates required)
+#   temporal-namespace -> the namespace, then exits (one-shot)
+#   temporal-setup  -> the 13 search attributes, then exits (one-shot)
+#   rustfs          -> healthy (TLS)
+#   rustfs-init     -> the six buckets and seven policies of T108, then the logins; exits
+#   hindsight       -> healthy, on the Postgres above and not on a local directory
+#   worker-core, worker-harness -> the engine, each with its own login and its own certificate
+#   edge            -> 027 T114: the TLS edge proxy (Caddy 2.11.9-alpine), publishing ports 80
+#                      and 443 on `${KROKER_EDGE_BIND:-127.0.0.1}`
+#
+# The services that arrive later have no service here yet: kroker-server and kroker-gateway
+# (BE-4), kroker-agent-gateway (BE-6), the sandbox host (BE-2) and the identity provider (idp).
+#
+# Nothing mounts a local path as a store (FR-PLT-015, AS-PLT-06): the only bind mounts are
+# read-only scripts under ./deploy/, and every store is a named volume or another service.
+# Postgres and Temporal publish no host ports. Each service mounts the volume `pki` read-only
+# at /pki; the edge is T114's service as its own test pins it, down to its volumes.
+name: kroker-prod
+
+services:
+  pki:
+    # 027 T113: one-shot. deploy/pki/issue.sh makes the certificate authority and one pair per
+    # service in the volume `pki`, each key owned by the uid that reads it. postgres waits for
+    # it, so everything that waits for postgres waits for the certificates. The Postgres image
+    # is used for its openssl alone; nothing here touches a database.
+    image: pgvector/pgvector:1.0.0-pg16
+    entrypoint: ['/bin/sh', '/deploy/pki/issue.sh']
+    volumes:
+      - ./deploy/pki/issue.sh:/deploy/pki/issue.sh:ro
+      - pki:/pki
+    environment:
+      KROKER_PKI_DIR: /pki
+    restart: 'no'
+    networks: [kroker-internal]
+
+  postgres:
+    # 027 T113: the newest pgvector tag, pgvector/pgvector:1.0.0-pg16 (Docker Hub, 2026-12-08; it
+    # resolved then to sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30).
+    # It IS PostgreSQL 16.16, the engine tests/data_model pins, with the vector extension
+    # Hindsight needs. The same pin as tests/data_model and tests/platform/test_temporal_setup.py.
+    # It holds the control and data stores, Temporal's two databases and Hindsight's; T104's
+    # migration job creates a missing one. Over TCP a connection is TLS with a client
+    # certificate: PostgreSQL 16 takes one authentication method per line, so the certificate is
+    # the credential and no DSN in this file carries a password. The socket stays the image's own.
+    image: pgvector/pgvector:1.0.0-pg16
+    depends_on:
+      pki:
+        condition: service_completed_successfully
+    command:
+      [
+        'postgres',
+        '-c',
+        'ssl=on',
+        '-c',
+        'ssl_cert_file=/pki/postgres/postgres.crt',
+        '-c',
+        'ssl_key_file=/pki/postgres/postgres.key',
+        '-c',
+        'ssl_ca_file=/pki/ca.crt',
+        '-c',
+        'hba_file=/pki/postgres/pg_hba.conf',
+        '-c',
+        'ident_file=/pki/postgres/pg_ident.conf',
+      ]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - pki:/pki:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+    networks: [kroker-internal]
+
+  migrate:
+    # 027 T113: one-shot, T104's runner. It creates the five missing databases and migrates
+    # control then data, as the superuser over TLS with the admin pair. Safe to repeat: every
+    # `up` runs it. The image is built from this checkout (target runtime).
+    image: ghcr.io/kit-kroker/kroker-worker:${KROKER_IMAGE_TAG:-latest}
+    build:
+      context: .
+      target: runtime
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ['python', '-m', 'kroker_migrate']
+    environment:
+      KROKER_MIGRATE_DSN: 'postgresql://${POSTGRES_USER:-postgres}@postgres:5432/${POSTGRES_DB:-postgres}?sslmode=verify-full&sslrootcert=/pki/ca.crt&sslcert=/pki/admin/admin.crt&sslkey=/pki/admin/admin.key'
+      KROKER_CONTROL_DB: ${KROKER_CONTROL_DB:-kroker_control}
+      KROKER_DATA_DB: ${KROKER_DATA_DB:-kroker_data}
+      TEMPORAL_DB: ${TEMPORAL_DB:-temporal}
+      TEMPORAL_VISIBILITY_DB: ${TEMPORAL_VISIBILITY_DB:-temporal_visibility}
+      HINDSIGHT_DB: ${HINDSIGHT_DB:-hindsight}
+    volumes:
+      - pki:/pki:ro
+    restart: 'no'
+    networks: [kroker-internal]
+
+  postgres-init:
+    # 027 T113: one-shot, as the superuser over TLS. Two things, in order: T104's logins.sh
+    # (the six role logins, and the two optional ones: temporal_login and hindsight_login, each
+    # made the owner of its databases), then the vector extension in Hindsight's database (its
+    # own code needs pgvector, and only a superuser may create it). Safe to repeat.
+    image: pgvector/pgvector:1.0.0-pg16
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - >-
+        /deploy/postgres/logins.sh &&
+        psql -X -v ON_ERROR_STOP=1 -h postgres -p 5432 -U "$${POSTGRES_USER:-postgres}"
+        -d "$${HINDSIGHT_DB:-hindsight}" -c 'CREATE EXTENSION IF NOT EXISTS vector'
+    volumes:
+      - ./deploy/postgres/logins.sh:/deploy/postgres/logins.sh:ro
+      - pki:/pki:ro
+    environment:
+      SQL_HOST: postgres
+      SQL_PORT: '5432'
+      SQL_USER: ${POSTGRES_USER:-postgres}
+      SQL_PASSWORD: ${POSTGRES_PASSWORD}
+      KROKER_CONTROL_DB: ${KROKER_CONTROL_DB:-kroker_control}
+      TEMPORAL_DB: ${TEMPORAL_DB:-temporal}
+      TEMPORAL_VISIBILITY_DB: ${TEMPORAL_VISIBILITY_DB:-temporal_visibility}
+      HINDSIGHT_DB: ${HINDSIGHT_DB:-hindsight}
+      KROKER_LOGIN_PASSWORD_CONTROL: ${KROKER_LOGIN_PASSWORD_CONTROL}
+      KROKER_LOGIN_PASSWORD_AGENT: ${KROKER_LOGIN_PASSWORD_AGENT}
+      KROKER_LOGIN_PASSWORD_GATEWAY: ${KROKER_LOGIN_PASSWORD_GATEWAY}
+      KROKER_LOGIN_PASSWORD_SYSTEM: ${KROKER_LOGIN_PASSWORD_SYSTEM}
+      KROKER_LOGIN_PASSWORD_SECRETS: ${KROKER_LOGIN_PASSWORD_SECRETS}
+      KROKER_LOGIN_PASSWORD_HARNESS: ${KROKER_LOGIN_PASSWORD_HARNESS}
+      KROKER_LOGIN_PASSWORD_TEMPORAL: ${KROKER_LOGIN_PASSWORD_TEMPORAL}
+      KROKER_LOGIN_PASSWORD_HINDSIGHT: ${KROKER_LOGIN_PASSWORD_HINDSIGHT}
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /pki/ca.crt
+      PGSSLCERT: /pki/admin/admin.crt
+      PGSSLKEY: /pki/admin/admin.key
+    restart: 'no'
+    networks: [kroker-internal]
+
+  temporal-schema:
+    # One-shot, and safe to repeat, so every `up` runs it: a new server image brings its schema
+    # versions with it. 027 T113: the login is Temporal's own (TEMPORAL_POSTGRES_USER), the two
+    # databases are expected to exist because T104's migration job created them
+    # (TEMPORAL_SKIP_CREATE_DB=1), and the connection is TLS with Temporal's own pair: the one
+    # job that uses a service's login and certificate, because it prepares that service's
+    # databases.
+    # temporalio/admin-tools:1.32.3 is temporalio/server:1.32.3's own release: temporal-sql-tool,
+    # the temporal CLI and that server's schema directory.
+    image: temporalio/admin-tools:1.32.3
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
+    entrypoint: ['/bin/sh', '/deploy/temporal/setup.sh', 'schema']
+    volumes:
+      - ./deploy/temporal/setup.sh:/deploy/temporal/setup.sh:ro
+      - pki:/pki:ro
+    environment:
+      SQL_HOST: postgres
+      SQL_PORT: '5432'
+      SQL_PLUGIN: postgres12_pgx
+      SQL_USER: ${TEMPORAL_POSTGRES_USER}
+      SQL_PASSWORD: ${TEMPORAL_POSTGRES_PASSWORD}
+      TEMPORAL_DB: ${TEMPORAL_DB:-temporal}
+      TEMPORAL_VISIBILITY_DB: ${TEMPORAL_VISIBILITY_DB:-temporal_visibility}
+      TEMPORAL_SKIP_CREATE_DB: '1'
+      TEMPORAL_SETUP_TIMEOUT: ${TEMPORAL_SETUP_TIMEOUT:-60}
+      SQL_TLS: 'true'
+      SQL_TLS_CERT_FILE: /pki/temporal/temporal.crt
+      SQL_TLS_KEY_FILE: /pki/temporal/temporal.key
+      SQL_TLS_CA_FILE: /pki/ca.crt
+    restart: 'no'
+    networks: [kroker-internal]
+
+  temporal:
+    # Pinned to the 1.32 line's patch release (2026-12-07: security fixes, pgx 5.13.0, Alpine
+    # packages). `docker pull` resolved the tag on 2026-12-13 to
+    # sha256:58396de462cc6bba5fc9590412ca1a1e7a112f2a1ae048b1db93b0ca5d8aa3a3; admin-tools above
+    # to sha256:3543f8b37ea077e2a220e56644ddb87024ad1b4311d217de57faed0b49ef40d5.
+    #
+    # The server builds its configuration from these variables (config_template_embedded.yaml in
+    # the server's repository). Visibility is the second Postgres database, not Elasticsearch:
+    # that is what makes the run read model's 13 search attributes a list-and-count query.
+    # DB_PORT is passed as text because the template prints it into "host:port".
+    #
+    # 027 T113: client certificates are required (TEMPORAL_TLS_REQUIRE_CLIENT_AUTH with the one
+    # authority). Measured on this image: the frontend needs its own pair
+    # (TEMPORAL_TLS_FRONTEND_CERT and _KEY) beside the internode pair, and the server's own
+    # clients need the two server names (host verification stays on). Its own connection to
+    # Postgres is TLS too, under the server's own variable names (SQL_TLS_ENABLED, SQL_CERT,
+    # SQL_CERT_KEY, SQL_CA: not its schema tool's SQL_TLS*). The image's start-up script would
+    # redo the schema and the default namespace with tools given no TLS here, so both are
+    # skipped: the two one-shot jobs above do them.
+    image: temporalio/server:1.32.3
+    depends_on:
+      postgres:
+        condition: service_healthy
+      temporal-schema:
+        condition: service_completed_successfully
+    volumes:
+      - ./deploy/temporal/dynamicconfig.yaml:/etc/temporal/config/dynamicconfig.yaml:ro
+      - pki:/pki:ro
+    environment:
+      DB: postgres12_pgx
+      DB_PORT: '5432'
+      POSTGRES_SEEDS: postgres
+      POSTGRES_USER: ${TEMPORAL_POSTGRES_USER}
+      POSTGRES_PWD: ${TEMPORAL_POSTGRES_PASSWORD}
+      DBNAME: ${TEMPORAL_DB:-temporal}
+      VISIBILITY_DBNAME: ${TEMPORAL_VISIBILITY_DB:-temporal_visibility}
+      ENABLE_ES: 'false'
+      DYNAMIC_CONFIG_FILE_PATH: /etc/temporal/config/dynamicconfig.yaml
+      BIND_ON_IP: '0.0.0.0'
+      SQL_TLS_ENABLED: 'true'
+      SQL_CERT: /pki/temporal/temporal.crt
+      SQL_CERT_KEY: /pki/temporal/temporal.key
+      SQL_CA: /pki/ca.crt
+      SQL_HOST_VERIFICATION: 'true'
+      SKIP_SCHEMA_SETUP: 'true'
+      SKIP_DEFAULT_NAMESPACE_CREATION: 'true'
+      TEMPORAL_TLS_SERVER_CA_CERT: /pki/ca.crt
+      TEMPORAL_TLS_SERVER_CERT: /pki/temporal/temporal.crt
+      TEMPORAL_TLS_SERVER_KEY: /pki/temporal/temporal.key
+      TEMPORAL_TLS_FRONTEND_CERT: /pki/temporal/temporal.crt
+      TEMPORAL_TLS_FRONTEND_KEY: /pki/temporal/temporal.key
+      TEMPORAL_TLS_REQUIRE_CLIENT_AUTH: 'true'
+      TEMPORAL_TLS_CLIENT1_CA_CERT: /pki/ca.crt
+      TEMPORAL_TLS_FRONTEND_SERVER_NAME: temporal
+      TEMPORAL_TLS_INTERNODE_SERVER_NAME: temporal
+    healthcheck:
+      # Under mutual TLS every listener of this image speaks TLS, T111's HTTP health port
+      # included, and the image has no tool that presents a client certificate (busybox wget
+      # and nc alone: measured). What remains is the frontend accepting a connection, and that
+      # is honest: 421 ms after its start the port first accepted, and the first TLS call made
+      # right after it was answered. The jobs after this one wait for the cluster's real answer
+      # through setup.sh.
+      test: ['CMD', 'nc', '-z', '127.0.0.1', '7233']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+    # On `stop` and on an upgrade's restart the server has time to finish what it is writing.
+    stop_grace_period: 120s
+    restart: unless-stopped
+    networks: [kroker-internal]
+
+  temporal-namespace:
+    # One-shot: the namespace with its retention (TEMPORAL_RETENTION, 90 days by default), then a
+    # wait until the cluster answers for it. Repeated on every `up`; an existing namespace is
+    # left as it is. 027 T113: over TLS, with its own pair (the Temporal CLI's own variables).
+    image: temporalio/admin-tools:1.32.3
+    depends_on:
+      temporal:
+        condition: service_healthy
+    entrypoint: ['/bin/sh', '/deploy/temporal/setup.sh', 'namespace']
+    volumes:
+      - ./deploy/temporal/setup.sh:/deploy/temporal/setup.sh:ro
+      - pki:/pki:ro
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
+      TEMPORAL_RETENTION: ${TEMPORAL_RETENTION:-90d}
+      TEMPORAL_SETUP_TIMEOUT: ${TEMPORAL_SETUP_TIMEOUT:-60}
+      TEMPORAL_TLS_CLIENT_CERT_PATH: /pki/temporal-namespace/temporal-namespace.crt
+      TEMPORAL_TLS_CLIENT_KEY_PATH: /pki/temporal-namespace/temporal-namespace.key
+      TEMPORAL_TLS_CA: /pki/ca.crt
+      TEMPORAL_TLS_SERVER_NAME: temporal
+    restart: 'no'
+    networks: [kroker-internal]
+
+  temporal-setup:
+    # One-shot: the 13 search attributes of sdlc.contracts.search_attributes, read from the
+    # registry in the kroker image and written nowhere else. It needs no model key, no harness
+    # CLI and no login: only the server's address. It reads the registry from the installed
+    # package, so the image must be built from a tree that has src/sdlc/contracts.
+    # 027 T113: over TLS, with its own pair (the four variables T111 gave its script).
+    image: ghcr.io/kit-kroker/kroker-worker:${KROKER_IMAGE_TAG:-latest}
+    build:
+      context: .
+      target: runtime
+    depends_on:
+      temporal:
+        condition: service_healthy
+      temporal-namespace:
+        condition: service_completed_successfully
+    entrypoint: ['python', '/deploy/temporal/register_search_attributes.py']
+    volumes:
+      - ./deploy/temporal/register_search_attributes.py:/deploy/temporal/register_search_attributes.py:ro
+      - pki:/pki:ro
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
+      TEMPORAL_SETUP_TIMEOUT: ${TEMPORAL_SETUP_TIMEOUT:-60}
+      TEMPORAL_TLS_CA: /pki/ca.crt
+      TEMPORAL_TLS_CERT: /pki/temporal-setup/temporal-setup.crt
+      TEMPORAL_TLS_KEY: /pki/temporal-setup/temporal-setup.key
+      TEMPORAL_TLS_SERVER_NAME: temporal
+    restart: 'no'
+    networks: [kroker-internal]
+
+  rustfs:
+    # 027 T113: the object store (T108), pinned. Its data is the volume rustfs-data. TLS is on:
+    # RUSTFS_TLS_PATH names a directory in `pki` whose root pair is rustfs_cert.pem and
+    # rustfs_key.pem (measured from the 1.0.7 binary); the server runs as uid 10001, so the
+    # certificate job gives that uid the key. Plain HTTP is then refused.
+    image: rustfs/rustfs:1.0.7
+    depends_on:
+      pki:
+        condition: service_completed_successfully
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_TLS_PATH: /pki/rustfs
+    volumes:
+      - rustfs-data:/data
+      - pki:/pki:ro
+    healthcheck:
+      test:
+        ['CMD', 'curl', '-fsS', '--cacert', '/pki/ca.crt', 'https://127.0.0.1:9000/health/ready']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    restart: unless-stopped
+    networks: [kroker-internal]
+
+  rustfs-init:
+    # 027 T113: one-shot, in the rustfs image (rc, curl and jq are there). T108's init.sh makes
+    # the six buckets and the seven policies; then deploy/rustfs/logins.sh makes one login per
+    # service and attaches its policies. Over TLS: rc is Go and curl is OpenSSL, and each trusts
+    # the authority through its own variable. Safe to repeat.
+    image: rustfs/rustfs:1.0.7
+    depends_on:
+      rustfs:
+        condition: service_healthy
+    entrypoint: ['/bin/sh', '-c']
+    command: ['/deploy/rustfs/init.sh && /deploy/rustfs/logins.sh']
+    volumes:
+      - ./deploy/rustfs/init.sh:/deploy/rustfs/init.sh:ro
+      - ./deploy/rustfs/logins.sh:/deploy/rustfs/logins.sh:ro
+      - pki:/pki:ro
+    environment:
+      RUSTFS_ENDPOINT: https://rustfs:9000
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      SSL_CERT_FILE: /pki/ca.crt
+      CURL_CA_BUNDLE: /pki/ca.crt
+      KROKER_S3_EVAL_USER: ${KROKER_S3_EVAL_USER:-kroker_eval}
+      KROKER_S3_HIDDEN_USER: ${KROKER_S3_HIDDEN_USER:-kroker_hidden}
+      KROKER_S3_PASSWORD_WORKER_CORE: ${KROKER_S3_PASSWORD_WORKER_CORE}
+      KROKER_S3_PASSWORD_WORKER_HARNESS: ${KROKER_S3_PASSWORD_WORKER_HARNESS}
+      KROKER_S3_PASSWORD_EVAL: ${KROKER_S3_PASSWORD_EVAL}
+      KROKER_S3_PASSWORD_HIDDEN: ${KROKER_S3_PASSWORD_HIDDEN}
+      KROKER_S3_PASSWORD_GATEWAY: ${KROKER_S3_PASSWORD_GATEWAY:-}
+    restart: 'no'
+    networks: [kroker-internal]
+
+  hindsight:
+    # 027 T113: on the Postgres above and not on its local directory (its default is pg0:
+    # measured in its image). Its database is HINDSIGHT_DB, owned by hindsight_login, with the
+    # vector extension. It serves plain HTTP inside the private network: its start script has
+    # no TLS.
+    # 027 T117: pinned by digest to the image the dev stack has run since 2026-11-19
+    # (hindsight-api-slim 1.2.2 with sentence-transformers 6.2.0 and torch 2.13.0+cpu, its
+    # embedding model cached inside; 6.68 GB; no upstream tag names it any more, ghcr serves it
+    # by digest). The digest T113 pinned (built 2026-11-25) holds no local ML and no model while
+    # the image's defaults are a local embedder and a local reranker: it crash-looped at startup,
+    # 14 restarts in 150 s (measured 2026-12-16). Healthy in about 40 s on this compose.
+    image: ghcr.io/vectorize-io/hindsight@sha256:34ffcd7ab1e06e132362f6835853e09e151da85bd8ea7501fdc98c71a604870e
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+    environment:
+      HINDSIGHT_API_DATABASE_URL: 'postgresql://hindsight_login@postgres:5432/${HINDSIGHT_DB:-hindsight}?sslmode=verify-full&sslrootcert=/pki/ca.crt&sslcert=/pki/hindsight/hindsight.crt&sslkey=/pki/hindsight/hindsight.key'
+      HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_API_LLM_API_KEY}
+      HINDSIGHT_API_LLM_PROVIDER: ${HINDSIGHT_API_LLM_PROVIDER:-openai}
+    env_file:
+      - path: .env.prod
+        required: false
+    volumes:
+      - pki:/pki:ro
+    healthcheck:
+      test:
+        [
+          'CMD',
+          '/app/api/.venv/bin/python3',
+          '-c',
+          "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8888/health', timeout=3).status == 200 else 1)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+    networks: [kroker-internal]
+
+  worker-core:
+    # 027 T113: the engine's core pool. Everything a store needs is a service: the board and the
+    # three ledgers on Postgres (as kroker_system_login), artifacts, sessions and payloads on the
+    # object store (as kroker_worker_core), memory on Hindsight, work on Temporal; all over TLS,
+    # Temporal and Postgres with this service's own certificate. The profile is prod: a worker
+    # booted with a local store refuses (sdlc.profile). No path of this container is a store:
+    # the two named volumes hold working state (worktrees, repositories). The model keys and the
+    # git identity arrive through .env.prod. KROKER_METRICS_ADDR is T115's Option M-B.
+    image: ghcr.io/kit-kroker/kroker-worker:${KROKER_IMAGE_TAG:-latest}
+    build:
+      context: .
+      target: runtime
+    depends_on:
+      temporal-setup:
+        condition: service_completed_successfully
+      rustfs-init:
+        condition: service_completed_successfully
+      hindsight:
+        condition: service_healthy
+    environment:
+      KROKER_PROFILE: prod
+      SDLC_BOARD_BACKEND: postgres
+      SDLC_LEDGER_BACKEND: postgres
+      SDLC_ARTIFACT_BACKEND: s3
+      SDLC_S3_ENDPOINT: https://rustfs:9000
+      SDLC_S3_BUCKET: artifacts
+      SDLC_S3_PAYLOAD_BUCKET: payloads
+      SDLC_S3_ACCESS_KEY: kroker_worker_core
+      SDLC_S3_SECRET_KEY: ${KROKER_S3_PASSWORD_WORKER_CORE}
+      AWS_CA_BUNDLE: /pki/ca.crt
+      KROKER_DATA_DSN_SYSTEM: 'postgresql://kroker_system_login@postgres:5432/${KROKER_DATA_DB:-kroker_data}?sslmode=verify-full&sslrootcert=/pki/ca.crt&sslcert=/pki/worker-core/worker-core.crt&sslkey=/pki/worker-core/worker-core.key'
+      TEMPORAL_HOST: temporal:7233
+      TEMPORAL_TLS_CA: /pki/ca.crt
+      TEMPORAL_TLS_CERT: /pki/worker-core/worker-core.crt
+      TEMPORAL_TLS_KEY: /pki/worker-core/worker-core.key
+      TEMPORAL_TLS_SERVER_NAME: temporal
+      SDLC_MEMORY_BACKEND: hindsight
+      SDLC_MEMORY_BASE_URL: http://hindsight:8888
+      KROKER_METRICS_ADDR: 0.0.0.0:9464
+      KROKER_WORKER_POOL: core
+    env_file:
+      - path: .env.prod
+        required: false
+    volumes:
+      - worker-worktrees:/tmp/sdlc/worktrees
+      - worker-repos:/srv/repos
+      - pki:/pki:ro
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:9464/metrics']
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+    networks: [kroker-internal]
+
+  worker-harness:
+    # 027 T113: the harness pool, with its own login and its own certificate. The two
+    # harness-sessions volumes hold the harness CLIs' login state (working state, not a store).
+    image: ghcr.io/kit-kroker/kroker-worker:${KROKER_IMAGE_TAG:-latest}
+    build:
+      context: .
+      target: runtime
+    depends_on:
+      temporal-setup:
+        condition: service_completed_successfully
+      rustfs-init:
+        condition: service_completed_successfully
+      hindsight:
+        condition: service_healthy
+    environment:
+      KROKER_PROFILE: prod
+      SDLC_BOARD_BACKEND: postgres
+      SDLC_LEDGER_BACKEND: postgres
+      SDLC_ARTIFACT_BACKEND: s3
+      SDLC_S3_ENDPOINT: https://rustfs:9000
+      SDLC_S3_BUCKET: artifacts
+      SDLC_S3_PAYLOAD_BUCKET: payloads
+      SDLC_S3_ACCESS_KEY: kroker_worker_harness
+      SDLC_S3_SECRET_KEY: ${KROKER_S3_PASSWORD_WORKER_HARNESS}
+      AWS_CA_BUNDLE: /pki/ca.crt
+      # No KROKER_DATA_DSN_*: the harness pool registers no activity that opens the board or a
+      # ledger, so it holds no database login (worker.py main(): the store checks follow the pool).
+      TEMPORAL_HOST: temporal:7233
+      TEMPORAL_TLS_CA: /pki/ca.crt
+      TEMPORAL_TLS_CERT: /pki/worker-harness/worker-harness.crt
+      TEMPORAL_TLS_KEY: /pki/worker-harness/worker-harness.key
+      TEMPORAL_TLS_SERVER_NAME: temporal
+      SDLC_MEMORY_BACKEND: hindsight
+      SDLC_MEMORY_BASE_URL: http://hindsight:8888
+      KROKER_METRICS_ADDR: 0.0.0.0:9464
+      KROKER_WORKER_POOL: harness
+      KROKER_HARNESS_QUEUE: ${KROKER_HARNESS_QUEUE:-ai-sdlc-harness}
+    env_file:
+      - path: .env.prod
+        required: false
+    volumes:
+      - worker-worktrees:/tmp/sdlc/worktrees
+      - worker-repos:/srv/repos
+      # 027 T117: one named volume per store path. A mount of one directory inside a shared
+      # volume needs that directory to exist first, and a fresh volume has none: this container
+      # could not be created on a stack brought up from nothing (measured). The two mounts stay
+      # at the store paths and never their parent (spec 024's R9).
+      - harness-sessions-claude:/root/.claude
+      - harness-sessions-opencode:/root/.local/share/opencode/storage
+      - pki:/pki:ro
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:9464/metrics']
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+    networks: [kroker-internal]
+
+  edge:
+    # 027 T114 (stage BE-1): pinned Caddy edge proxy terminating TLS for one origin (SPA,
+    # /api/v1, /ingest/v1, /data/v1, /agent-gateway) and redirecting plain HTTP to HTTPS.
+    # `docker pull` resolved `caddy:2.11.9-alpine` on 2026-12-13 to
+    # sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0.
+    #
+    # Upstreams (`kroker-server`, `kroker-gateway`, `kroker-agent-gateway`) land in BE-4/BE-6;
+    # until then no `depends_on` is declared on them so `docker compose config` stays valid.
+    image: caddy:2.11.9-alpine
+    ports:
+      - '${KROKER_EDGE_BIND:-127.0.0.1}:${KROKER_HTTP_PORT:-80}:80'
+      - '${KROKER_EDGE_BIND:-127.0.0.1}:${KROKER_HTTPS_PORT:-443}:443'
+    volumes:
+      - ./deploy/edge/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    environment:
+      KROKER_EDGE_SITE: ${KROKER_EDGE_SITE:-localhost}
+      KROKER_EDGE_TLS: ${KROKER_EDGE_TLS:-internal}
+      KROKER_SERVER_UPSTREAM: ${KROKER_SERVER_UPSTREAM:-kroker-server:8000}
+      KROKER_INGEST_UPSTREAM: ${KROKER_INGEST_UPSTREAM:-kroker-server:8000}
+      KROKER_GATEWAY_UPSTREAM: ${KROKER_GATEWAY_UPSTREAM:-kroker-gateway:8001}
+      KROKER_AGENT_GATEWAY_UPSTREAM: ${KROKER_AGENT_GATEWAY_UPSTREAM:-kroker-agent-gateway:8002}
+      KROKER_SPA_UPSTREAM: ${KROKER_SPA_UPSTREAM:-kroker-server:8000}
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2020/healthz']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks: [kroker-internal]
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:
+  pki:
+  rustfs-data:
+  worker-worktrees:
+  worker-repos:
+  harness-sessions-claude:
+  harness-sessions-opencode:
+
+networks:
+  kroker-internal:
