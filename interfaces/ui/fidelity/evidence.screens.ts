@@ -1,6 +1,6 @@
 // How each v14 screen is reached: in the prototype by its own buttons (and the
 // Ctrl+K palette where the sidebar has no entry), in the console by route.
-import { home, chat } from './fixtures'
+import { home, chat, inbox } from './fixtures'
 import type { Scenario } from './fixtures'
 
 export type Step = { button: RegExp } | { palette: RegExp }
@@ -25,7 +25,7 @@ export const SCREENS: Record<string, Screen> = {
     route: 'chat/thr_retry_linear',
     scenario: chat.ok,
   },
-  inbox: { label: 'Inbox', steps: [nav('Inbox')], route: 'inbox' },
+  inbox: { label: 'Inbox', steps: [nav('Inbox')], route: 'inbox', scenario: inbox.ok },
   work: { label: 'Work', steps: [nav('Work')], route: 'work' },
   artifacts: { label: 'Artifacts', steps: [nav('Artifacts')], route: 'artifacts' },
   brain: { label: 'Brain', steps: [nav('Brain')], route: 'brain' },

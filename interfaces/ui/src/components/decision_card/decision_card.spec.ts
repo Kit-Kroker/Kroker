@@ -1,246 +1,291 @@
-import { describe, it, expect } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DecisionCard from './DecisionCard.vue'
 
-// 018 T034 (RED): the decision card shell (FR-601's one card for every kind).
-// Stable hooks the implementation (T035) must carry: card-kicker / card-schema
-// / card-title / card-where / card-field / card-foot / card-text /
-// card-action / action-title.
+// T1602 RED: the v14 decision detail anatomy (v14 §3, P:2053-2107). The
+// card is presentational: literal props in, `act`/`openChat` out. Variant
+// classes action-primary / action-default / action-danger are the stable
+// hooks for the three looks.
 
-const PROPS = {
-  kicker: 'architecture r1',
-  schema: 'gate',
-  title: 'Approve the architecture',
-  where: 'feature-graph-demo · node architecture',
+const baseProps = {
+  kicker: 'Review',
+  schema: 'gate.plan',
+  title: 'Approve the retry plan',
+  where: 'Billing · WI-42',
+  waiting: 'Waiting on Ann Martin, Dana Reed',
+  deadline: 'No-answer deadline: 2026-12-20T09:00:00Z',
+  lead: 'The export failed twice; this plan retries it once the gate opens.',
   fields: [
     { k: 'Round', v: 'r1' },
     { k: 'Cost', v: '$1.87', mono: true },
+    { k: 'Node', v: 'gate.plan', zone: 'system' as const },
+    { k: 'Note', v: 'tried rounding half-up', zone: 'agent' as const },
+  ],
+  actions: [
+    { id: 'approve', label: 'Approve', title: 'the run goes on', variant: 'primary' as const },
+    {
+      id: 'revise',
+      label: 'Revise with guidance',
+      title: 'the step is redone with your text',
+      variant: 'default' as const,
+      needsText: true,
+    },
+    {
+      id: 'reject',
+      label: 'Reject',
+      title: 'the run stops at this gate',
+      variant: 'danger' as const,
+    },
+  ],
+  chat: 'cht_01',
+  alsoSent: 'Also sent to Ann Martin, Dana Reed',
+  details: [
+    { k: 'type', v: 'decision.opened' },
+    { k: 'run', v: 'run_billing_01' },
   ],
   foot: 'decided by policy (soft)',
 }
 
-const ACTIONS = [
-  {
-    id: 'revise',
-    label: 'Revise',
-    title: 'send the plan back to the architect',
-    variant: 'primary',
-    needsText: true,
-  },
-  { id: 'approve', label: 'Approve', title: 'grant this increment', variant: 'default' },
-]
+const mountCard = (overrides: Record<string, unknown> = {}) =>
+  mount(DecisionCard, { props: { ...baseProps, ...overrides } })
 
 describe('DecisionCard', () => {
-  it('renders kicker, schema chip, title, where, fields and foot', () => {
+  it('renders the head: kicker pill, schema, title, where, waiting, deadline', () => {
     // clause: DECISION_CARD-1
-    const w = mount(DecisionCard, { props: { ...PROPS, actions: ACTIONS } })
-    expect(w.find('[data-testid="card-kicker"]').text()).toBe('architecture r1')
-    expect(w.find('[data-testid="card-schema"]').text()).toBe('gate')
-    expect(w.find('[data-testid="card-title"]').text()).toBe('Approve the architecture')
-    expect(w.find('[data-testid="card-where"]').text()).toBe(
-      'feature-graph-demo · node architecture',
+    // clause: DECISION_CARD-2
+    const w = mountCard()
+    expect(w.find('[data-testid="decision-card"]').exists()).toBe(true)
+    expect(w.get('[data-testid="card-kicker"]').text()).toBe('Review')
+    expect(w.get('[data-testid="card-schema"]').text()).toBe('gate.plan')
+    expect(w.get('[data-testid="card-title"]').text()).toBe('Approve the retry plan')
+    expect(w.get('[data-testid="card-where"]').text()).toBe('Billing · WI-42')
+    expect(w.get('[data-testid="card-waiting"]').text()).toBe('Waiting on Ann Martin, Dana Reed')
+    expect(w.get('[data-testid="card-deadline"]').text()).toBe(
+      'No-answer deadline: 2026-12-20T09:00:00Z',
     )
+    w.unmount()
+  })
+
+  it('waiting, deadline and lead render nothing when the props are absent', () => {
+    // clause: DECISION_CARD-2
+    const w = mountCard({ waiting: undefined, deadline: undefined, lead: undefined })
+    expect(w.find('[data-testid="card-waiting"]').exists()).toBe(false)
+    expect(w.find('[data-testid="card-deadline"]').exists()).toBe(false)
+    expect(w.find('[data-testid="card-lead"]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('the lead renders when given', () => {
+    // clause: DECISION_CARD-3
+    const w = mountCard()
+    expect(w.get('[data-testid="card-lead"]').text()).toBe(
+      'The export failed twice; this plan retries it once the gate opens.',
+    )
+    w.unmount()
+  })
+
+  it('renders one field row per fact, grouping zoned facts in trust frames', () => {
+    // clause: DECISION_CARD-4
+    const w = mountCard()
+    // the DS card's default hook for the facts container is card-fields
+    expect(w.find('[data-testid="card-fields"]').exists()).toBe(true)
     const fields = w.findAll('[data-testid="card-field"]')
-    expect(fields).toHaveLength(2)
+    expect(fields).toHaveLength(4)
     expect(fields[0].text()).toContain('Round')
     expect(fields[0].text()).toContain('r1')
-    expect(fields[1].text()).toContain('Cost')
-    expect(fields[1].text()).toContain('$1.87')
-    expect(w.find('[data-testid="card-foot"]').text()).toBe('decided by policy (soft)')
+    // one trust frame per zone present, in zone order
+    const zones = w.findAll('.cmp-trust-zone')
+    expect(zones).toHaveLength(2)
+    expect(zones[0].classes()).toContain('cmp-trust-zone-system')
+    expect(zones[1].classes()).toContain('cmp-trust-zone-agent')
+    w.unmount()
+
+    // a caller's hooks prop replaces the default hook
+    const overridden = mountCard({ hooks: { fields: 'x-facts' } })
+    expect(overridden.find('[data-testid="x-facts"]').exists()).toBe(true)
+    expect(overridden.find('[data-testid="card-fields"]').exists()).toBe(false)
+    overridden.unmount()
   })
 
-  it('renders the text area only when text is given, labelled and empty initially', () => {
-    // clause: DECISION_CARD-2
-    const bare = mount(DecisionCard, { props: { ...PROPS, actions: ACTIONS } })
-    expect(bare.find('[data-testid="card-text"]').exists()).toBe(false)
-
-    const w = mount(DecisionCard, {
-      props: {
-        ...PROPS,
-        actions: ACTIONS,
-        text: { label: 'Answer', hint: 'one line, plain text', value: '', required: true },
-      },
+  it('renders the text block only when text is given, with the required marker', () => {
+    // clause: DECISION_CARD-5
+    const withText = mountCard({
+      text: { label: 'Guidance', hint: 'Answer in plain words', value: '', required: true },
     })
-    const area = w.find('[data-testid="card-text"]')
-    expect(area.exists()).toBe(true)
-    const tag = (area.element as HTMLElement).tagName.toLowerCase()
-    expect(tag).toBe('textarea')
-    expect(
-      `${area.attributes('aria-label') ?? ''} ${area.attributes('placeholder') ?? ''}`,
-    ).toContain('Answer')
-    expect((area.element as HTMLTextAreaElement).value).toBe('')
+    expect(withText.get('[data-testid="card-text"]').text()).toContain('Guidance')
+    expect(withText.get('[data-testid="card-text"]').text()).toContain('required')
+    withText.unmount()
+
+    const without = mountCard()
+    expect(without.find('[data-testid="card-text"]').exists()).toBe(false)
+    without.unmount()
   })
 
-  it('shows each action consequence as visible text; needsText gates its button on input', async () => {
-    // clause: DECISION_CARD-3
-    const w = mount(DecisionCard, {
-      props: {
-        ...PROPS,
-        actions: ACTIONS,
-        text: { label: 'Answer', hint: 'one line, plain text', value: '', required: true },
-      },
+  it('renders the toggle only when toggle is given, with its label', () => {
+    // clause: DECISION_CARD-6
+    const withToggle = mountCard({
+      toggle: { label: 'Let the agent edit the locked tests', value: false },
+    })
+    expect(withToggle.get('[data-testid="card-toggle"]').text()).toContain(
+      'Let the agent edit the locked tests',
+    )
+    withToggle.unmount()
+
+    const without = mountCard()
+    expect(without.find('[data-testid="card-toggle"]').exists()).toBe(false)
+    without.unmount()
+  })
+
+  it('the toggle label is one control with the switch and flips it once', async () => {
+    // clause: DECISION_CARD-6
+    const w = mountCard({
+      toggle: { label: 'Let the agent edit the locked tests', value: false },
+    })
+    const label = w.get('[data-testid="card-toggle-label"]')
+    expect(label.text()).toContain('Let the agent edit the locked tests')
+    expect(w.get('[role="switch"]').attributes('aria-checked')).toBe('false')
+    await label.trigger('click')
+    expect(w.get('[role="switch"]').attributes('aria-checked')).toBe('true')
+    // clicking the switch itself flips exactly once — no double flip through
+    // the wrapper
+    await w.get('[role="switch"]').trigger('click')
+    expect(w.get('[role="switch"]').attributes('aria-checked')).toBe('false')
+    w.unmount()
+  })
+
+  it('a busy toggle ignores label clicks', async () => {
+    const w = mountCard({
+      toggle: { label: 'Let the agent edit the locked tests', value: false },
+      busy: true,
+    })
+    await w.get('[data-testid="card-toggle-label"]').trigger('click')
+    expect(w.get('[role="switch"]').attributes('aria-checked')).toBe('false')
+    w.unmount()
+  })
+
+  it('renders the action variants, and needs-text actions disable on blank text', async () => {
+    // clause: DECISION_CARD-7
+    const w = mountCard({
+      text: { label: 'Guidance', hint: 'Answer in plain words', value: '', required: true },
     })
     const actions = w.findAll('[data-testid="card-action"]')
-    expect(actions).toHaveLength(2)
-    expect(actions[0].text()).toBe('Revise')
-    expect(actions[1].text()).toBe('Approve')
-    // The consequence is visible text beside the button, not a tooltip.
-    const titles = w.findAll('[data-testid="action-title"]').map((t) => t.text())
-    expect(titles).toContain('send the plan back to the architect')
-    expect(titles).toContain('grant this increment')
+    expect(actions).toHaveLength(3)
+    expect(actions[0].classes()).toContain('action-primary')
+    expect(actions[1].classes()).toContain('action-default')
+    expect(actions[2].classes()).toContain('action-danger')
+    expect(actions[0].attributes('title')).toBe('the run goes on')
 
-    expect((actions[0].element as HTMLButtonElement).disabled).toBe(true)
-    await w.find('[data-testid="card-text"]').setValue('split the auth service')
+    // needs-text gates on the typed text
+    expect((actions[1].element as HTMLButtonElement).disabled).toBe(true)
+    await w.get('[data-testid="card-text"] textarea').setValue('Use banker rounding')
     expect(
-      (w.findAll('[data-testid="card-action"]')[0].element as HTMLButtonElement).disabled,
+      (w.findAll('[data-testid="card-action"]')[1].element as HTMLButtonElement).disabled,
     ).toBe(false)
+    w.unmount()
   })
 
-  it('busy disables every action', () => {
-    // clause: DECISION_CARD-4
-    const w = mount(DecisionCard, {
-      props: {
-        ...PROPS,
-        actions: ACTIONS,
-        busy: true,
-        text: { label: 'Answer', hint: 'one line, plain text', value: 'x', required: true },
-      },
+  it('a click emits act with the id, the text and the toggle; busy and disabled emit nothing', async () => {
+    // clause: DECISION_CARD-8
+    const w = mountCard({
+      text: { label: 'Guidance', hint: 'Answer in plain words', value: '', required: true },
+      toggle: { label: 'Let the agent edit the locked tests', value: false },
     })
-    for (const b of w.findAll('[data-testid="card-action"]')) {
-      expect((b.element as HTMLButtonElement).disabled).toBe(true)
-    }
-  })
+    await w.get('[data-testid="card-text"] textarea').setValue('Use banker rounding')
+    await w.get('[data-testid="card-toggle"] button').trigger('click')
+    await w.findAll('[data-testid="card-action"]')[1].trigger('click')
+    expect(w.emitted('act')).toEqual([['revise', 'Use banker rounding', true]])
 
-  it('a click emits act with the action id and the current text', async () => {
-    // clause: DECISION_CARD-5
-    const bare = mount(DecisionCard, { props: { ...PROPS, actions: ACTIONS } })
-    const approve = bare.findAll('[data-testid="card-action"]')[1]
-    await approve.trigger('click')
-    expect(bare.emitted('act')).toEqual([['approve', '']])
-
-    const w = mount(DecisionCard, {
-      props: {
-        ...PROPS,
-        actions: ACTIONS,
-        text: { label: 'Answer', hint: 'one line, plain text', value: '', required: true },
-      },
-    })
-    await w.find('[data-testid="card-text"]').setValue('split the auth service')
+    // busy gates every action
+    await w.setProps({ busy: true })
     await w.findAll('[data-testid="card-action"]')[0].trigger('click')
-    expect(w.emitted('act')).toEqual([['revise', 'split the auth service']])
+    expect(w.emitted('act')).toHaveLength(1)
+    w.unmount()
   })
 
-  it('a gated action emits nothing while its text requirement is unmet', async () => {
-    // clause: DECISION_CARD-6
-    const w = mount(DecisionCard, {
-      props: {
-        ...PROPS,
-        actions: ACTIONS,
-        text: { label: 'Answer', hint: 'one line, plain text', value: '', required: true },
-      },
+  it('outcomes list one line per titled action, the note under them', () => {
+    // clause: DECISION_CARD-9
+    const w = mountCard({ note: 'No answer = Deny.' })
+    const outcomes = w.findAll('[data-testid="card-outcome"]')
+    expect(outcomes).toHaveLength(3)
+    expect(outcomes[0].text()).toBe('Approve — the run goes on')
+    expect(outcomes[1].text()).toBe('Revise with guidance — the step is redone with your text')
+    expect(outcomes[2].text()).toBe('Reject — the run stops at this gate')
+    expect(w.get('[data-testid="card-note"]').text()).toBe('No answer = Deny.')
+    w.unmount()
+  })
+
+  it('an action without a title shows no outcome line and no title attribute', () => {
+    // clause: DECISION_CARD-9
+    const w = mountCard({
+      actions: [
+        { id: 'approve', label: 'Approve', title: 'the run goes on', variant: 'primary' as const },
+        { id: 'hold', label: 'Hold', title: '', variant: 'default' as const },
+      ],
     })
-    await w.findAll('[data-testid="card-action"]')[0].trigger('click')
-    expect(w.emitted('act')).toBeUndefined()
+    expect(w.findAll('[data-testid="card-outcome"]')).toHaveLength(1)
+    expect(w.findAll('[data-testid="card-action"]')[1].attributes('title')).toBeUndefined()
+    w.unmount()
   })
 
-  // --- chaos (018 T034 RED) ------------------------------------------------
-
-  it('an empty fields array renders no card-field rows; an empty foot renders present and empty', () => {
-    // clause: DECISION_CARD-1
-    const w = mount(DecisionCard, { props: { ...PROPS, fields: [], foot: '', actions: ACTIONS } })
-    expect(w.findAll('[data-testid="card-field"]')).toHaveLength(0)
-    const foot = w.find('[data-testid="card-foot"]')
-    expect(foot.exists()).toBe(true)
-    expect(foot.text()).toBe('')
-  })
-
-  it('a non-empty initial text value satisfies needsText immediately, not only after typing', () => {
-    // clause: DECISION_CARD-2
-    const w = mount(DecisionCard, {
-      props: {
-        ...PROPS,
-        actions: ACTIONS,
-        text: {
-          label: 'Answer',
-          hint: 'one line, plain text',
-          value: 'pre-filled',
-          required: true,
-        },
-      },
-    })
-    expect((w.find('[data-testid="card-text"]').element as HTMLTextAreaElement).value).toBe(
-      'pre-filled',
+  it('the chat row renders only when chat is set', async () => {
+    // clause: DECISION_CARD-10
+    const w = mountCard()
+    await w.get('[data-testid="card-open-chat"]').trigger('click')
+    expect(w.emitted('openChat')).toEqual([[]])
+    expect(w.get('[data-testid="card-also-sent"]').text()).toBe(
+      'Also sent to Ann Martin, Dana Reed',
     )
-    expect(
-      (w.findAll('[data-testid="card-action"]')[0].element as HTMLButtonElement).disabled,
-    ).toBe(false)
+    w.unmount()
+
+    const without = mountCard({ chat: undefined, alsoSent: undefined })
+    expect(without.find('[data-testid="card-open-chat"]').exists()).toBe(false)
+    expect(without.find('[data-testid="card-also-sent"]').exists()).toBe(false)
+    without.unmount()
   })
 
-  it('clearing the textarea disables the needsText action again', async () => {
-    // clause: DECISION_CARD-3
-    const w = mount(DecisionCard, {
-      props: {
-        ...PROPS,
-        actions: ACTIONS,
-        text: { label: 'Answer', hint: 'one line, plain text', value: 'draft', required: true },
-      },
-    })
-    expect(
-      (w.findAll('[data-testid="card-action"]')[0].element as HTMLButtonElement).disabled,
-    ).toBe(false)
-    await w.find('[data-testid="card-text"]').setValue('')
-    expect(
-      (w.findAll('[data-testid="card-action"]')[0].element as HTMLButtonElement).disabled,
-    ).toBe(true)
+  it('the details toggle flips the arrow and reveals the rows and the foot', async () => {
+    // clause: DECISION_CARD-11
+    const w = mountCard()
+    const toggle = w.get('[data-testid="card-details-toggle"]')
+    expect(toggle.text()).toContain('Technical details')
+    expect(toggle.text()).toContain('▾')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(w.find('[data-testid="card-details"]').exists()).toBe(false)
+
+    await toggle.trigger('click')
+    expect(w.get('[data-testid="card-details-toggle"]').attributes('aria-expanded')).toBe('true')
+    expect(w.get('[data-testid="card-details-toggle"]').text()).toContain('▴')
+    const details = w.get('[data-testid="card-details"]').text()
+    expect(details).toContain('type · decision.opened')
+    expect(details).toContain('run · run_billing_01')
+    expect(w.get('[data-testid="card-foot"]').text()).toBe('decided by policy (soft)')
+
+    await w.get('[data-testid="card-details-toggle"]').trigger('click')
+    expect(w.get('[data-testid="card-details-toggle"]').attributes('aria-expanded')).toBe('false')
+    expect(w.find('[data-testid="card-details"]').exists()).toBe(false)
+    w.unmount()
   })
 
-  it('needsText with no text prop at all: the action stays disabled and never emits', async () => {
-    // clause: DECISION_CARD-3
-    const bare = mount(DecisionCard, { props: { ...PROPS, actions: ACTIONS } })
-    expect(bare.find('[data-testid="card-text"]').exists()).toBe(false)
-    const revise = bare.findAll('[data-testid="card-action"]')[0]
-    expect((revise.element as HTMLButtonElement).disabled).toBe(true)
-    await revise.trigger('click')
-    expect(bare.emitted('act')).toBeUndefined()
+  it('an answered card drops the controls and shows who decided', () => {
+    // clause: DECISION_CARD-12
+    const w = mountCard({ answered: 'Ann Martin decided · approve' })
+    expect(w.get('[data-testid="card-answered"]').text()).toBe('Ann Martin decided · approve')
+    expect(w.find('[data-testid="card-action"]').exists()).toBe(false)
+    expect(w.find('[data-testid="card-text"]').exists()).toBe(false)
+    expect(w.find('[data-testid="card-toggle"]').exists()).toBe(false)
+    w.unmount()
   })
 
-  it('two clicks on the same enabled action emit act twice with the same payload (no dedupe)', async () => {
-    // clause: DECISION_CARD-5
-    const w = mount(DecisionCard, { props: { ...PROPS, actions: ACTIONS } })
-    const approve = w.findAll('[data-testid="card-action"]')[1]
-    await approve.trigger('click')
-    await approve.trigger('click')
-    expect(w.emitted('act')).toEqual([
-      ['approve', ''],
-      ['approve', ''],
-    ])
-  })
-
-  it('busy wins over satisfied text: the gated action stays disabled', () => {
-    // clause: DECISION_CARD-4
-    const w = mount(DecisionCard, {
-      props: {
-        ...PROPS,
-        actions: ACTIONS,
-        busy: true,
-        text: {
-          label: 'Answer',
-          hint: 'one line, plain text',
-          value: 'ready text',
-          required: true,
-        },
-      },
-    })
-    expect(
-      (w.findAll('[data-testid="card-action"]')[0].element as HTMLButtonElement).disabled,
-    ).toBe(true)
-  })
-
-  it('a mono field styles its value with a class containing mono', () => {
-    // clause: DECISION_CARD-1
-    const w = mount(DecisionCard, { props: { ...PROPS, actions: ACTIONS } })
-    const costRow = w.findAll('[data-testid="card-field"]')[1]
-    expect(costRow.text()).toContain('$1.87')
-    expect(costRow.find('[class*="mono"]').exists()).toBe(true)
+  it('an error renders above the actions', () => {
+    // clause: DECISION_CARD-12
+    const w = mountCard({ error: 'Could not record decision.' })
+    const errorEl = w.get('[data-testid="card-error"]')
+    expect(errorEl.text()).toBe('Could not record decision.')
+    // the error precedes the first action in document order
+    const first = w.findAll('[data-testid="card-action"]')[0].element
+    expect(errorEl.element.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    w.unmount()
   })
 })
