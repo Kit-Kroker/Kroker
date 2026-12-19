@@ -45,6 +45,39 @@ describe('ChatView', () => {
 
   it('renders thread header, messages, right panel, and sends a message', async () => {
     seedAuth('developer', 'person')
+    let messagePosts = 0
+    server.use(
+      http.get('*/api/v1/chat/threads/:thread_id', () =>
+        HttpResponse.json({
+          id: 'thr_billing_export',
+          project_id: 'prj_billing_01',
+          title: 'Billing export',
+          visibility: 'project',
+          pinned: false,
+          participants: [
+            {
+              thread_id: 'thr_billing_export',
+              person: { id: 'usr_pat_01', kind: 'person', display_name: 'Pat' },
+            },
+          ],
+          run_id: 'feature-billing-rate-limit',
+          created_at: '2026-12-03T09:00:00Z',
+          last_message_at: '2026-12-03T09:01:00Z',
+        }),
+      ),
+      http.post('*/api/v1/chat/threads/:thread_id/messages', () => {
+        messagePosts += 1
+        return HttpResponse.json({
+          id: 'msg_new_1',
+          thread_id: 'thr_billing_export',
+          kind: 'person',
+          principal: { id: 'usr_pat_01', kind: 'person', display_name: 'Pat' },
+          text: 'Please queue this',
+          created_at: '2026-12-03T09:05:00Z',
+        })
+      }),
+    )
+
     const wrapper = mount(ChatView, {
       props: { threadId: 'thr_billing_export' },
     })
@@ -52,9 +85,15 @@ describe('ChatView', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="chat-title"]').text()).toBe('Billing export')
-    expect(wrapper.get('[data-testid="chat-visibility-chip"]').text()).toBe('Only people here')
+    // T1503: the chip names the project scope
+    expect(wrapper.get('[data-testid="chat-visibility-chip"]').text()).toBe('Billing · project')
     expect(wrapper.findAll('[data-testid="chat-message"]')).toHaveLength(2)
     expect(wrapper.get('[data-testid="chat-open-graph"]').text()).toContain('Open graph')
+
+    // T1503: the n / 4000 counter is gone; the confirm hint took its place
+    const composer = wrapper.get('[data-testid="chat-composer"]').text()
+    expect(composer).not.toMatch(/\d+\s*\/\s*\d+/)
+    expect(composer).toContain('Kroker proposes, you confirm.')
 
     // Validation on empty message
     await wrapper.get('[data-testid="chat-composer"]').trigger('submit')
@@ -67,10 +106,11 @@ describe('ChatView', () => {
     await wrapper.get('[data-testid="chat-composer"]').trigger('submit')
     expect(wrapper.get('[data-testid="chat-composer-error"]').text()).toContain('4000')
 
-    // Valid send
+    // T1503: Enter (no Shift) sends
     await wrapper.get('[data-testid="chat-composer-input"]').setValue('Please queue this')
-    await wrapper.get('[data-testid="chat-composer"]').trigger('submit')
+    await wrapper.get('[data-testid="chat-composer-input"]').trigger('keydown', { key: 'Enter' })
     await flushPromises()
+    expect(messagePosts).toBe(1)
     expect(wrapper.findAll('[data-testid="chat-message"]').length).toBeGreaterThanOrEqual(3)
   })
 
@@ -215,7 +255,7 @@ describe('ChatView', () => {
     await wrapper.get('[data-testid="chat-vis-project"]').trigger('click')
     await flushPromises()
     expect(capturedIfMatch).toBeTruthy()
-    expect(wrapper.get('[data-testid="chat-visibility-chip"]').text()).toBe('Project')
+    expect(wrapper.get('[data-testid="chat-visibility-chip"]').text()).toBe('Billing · project')
 
     await wrapper.get('[data-testid="chat-add-person-btn"]').trigger('click')
     await flushPromises()

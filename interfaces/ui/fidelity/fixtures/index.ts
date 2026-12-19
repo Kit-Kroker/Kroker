@@ -20,4 +20,5 @@ export type Body<Path extends keyof paths> = paths[Path] extends {
 export { home } from './home'
 export { sidebar } from './sidebar'
 export { palette } from './palette'
+export { chat } from './chat'
 export { meUnauth, meError, toastFail } from './shell'

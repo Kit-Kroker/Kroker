@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { PrincipalAvatar } from '@kroker/ui'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
@@ -10,6 +9,10 @@ import { useUiStore } from '../../app/ui.store'
 import P7DecisionCard from '../../shared/P7DecisionCard.vue'
 import { decodeClassB } from '../../shared/classB'
 import ChatCard from './ChatCard.vue'
+import ChatComposer from './ChatComposer.vue'
+import ChatHeader from './ChatHeader.vue'
+import ChatMessage from './ChatMessage.vue'
+import { markName } from './principalMark'
 import ChatRightPanel from './ChatRightPanel.vue'
 
 type Thread = components['schemas']['Thread']
@@ -55,7 +58,7 @@ const showAddPerson = ref(false)
 const loading = ref(false)
 const error = ref<string | null>(null)
 
-const composerText = ref('')
+const composer = ref<InstanceType<typeof ChatComposer> | null>(null)
 const composerError = ref<string | null>(null)
 const sending = ref(false)
 
@@ -84,17 +87,9 @@ const availablePeople = computed(() => people.value.filter((p) => !participantId
 
 const openDecisions = computed(() => decisions.value.filter((d) => d.state === 'open'))
 
-function avatarKind(principal: Principal | null): 'person' | 'agent' | 'kroker' {
-  if (!principal) return 'kroker'
-  if (principal.kind === 'kroker') return 'kroker'
-  if (principal.kind === 'agent_session') return 'agent'
-  return 'person'
-}
-
-function principalName(principal: Principal | null): string {
-  if (!principal) return 'System'
-  return principal.display_name ?? principal.id
-}
+const projectName = computed(
+  () => auth.projects.find((p) => p.project.id === thread.value?.project_id)?.project.name ?? '',
+)
 
 function newIdempotencyKey(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -231,9 +226,9 @@ async function removeParticipant(userId: string): Promise<void> {
   }
 }
 
-async function sendMessage(): Promise<void> {
+async function sendMessage(raw: string): Promise<void> {
   if (!thread.value || !canWriteChat.value) return
-  const text = composerText.value.trim()
+  const text = raw.trim()
   if (!text) {
     composerError.value = 'Write a message before sending.'
     return
@@ -261,7 +256,7 @@ async function sendMessage(): Promise<void> {
       return
     }
     messages.value = [...messages.value, data]
-    composerText.value = ''
+    composer.value?.clear()
   } finally {
     sending.value = false
   }
@@ -334,7 +329,7 @@ async function confirmCard(cardId: string): Promise<void> {
       const conflict = err as
         { code?: string; confirmed_by?: Principal; detail?: string } | undefined
       if (conflict?.code === 'card_already_confirmed') {
-        const who = principalName(conflict.confirmed_by ?? null)
+        const who = conflict.confirmed_by ? markName(conflict.confirmed_by) : 'System'
         cardErrors.value = {
           ...cardErrors.value,
           [cardId]: `Already confirmed by ${who}`,
@@ -493,67 +488,25 @@ watch(
 
     <div v-else-if="thread" class="chat-layout">
       <div class="chat-main">
-        <header class="chat-header" data-testid="chat-header">
-          <div class="chat-header-left">
-            <h1 class="chat-title" data-testid="chat-title">
-              {{ decodeClassB(thread.title ?? 'Untitled chat') }}
-            </h1>
-            <span class="chat-visibility-chip" data-testid="chat-visibility-chip">
-              {{ thread.visibility === 'project' ? 'Project' : 'Only people here' }}
-            </span>
-          </div>
-          <div class="chat-header-actions">
-            <span class="chat-participants-count">
-              {{ thread.participants.length }}
-              {{ thread.participants.length === 1 ? 'person' : 'people' }}
-            </span>
-            <button
-              type="button"
-              class="btn-secondary"
-              data-testid="chat-pin-btn"
-              @click="togglePin"
+        <ChatHeader
+          :title="decodeClassB(thread.title ?? 'Untitled chat')"
+          :visibility="thread.visibility"
+          :project-name="projectName"
+          :pinned="isPinned"
+          :members="thread.participants.map((p) => p.person)"
+          @pin="togglePin"
+        />
+
+        <div class="chat-column">
+          <div class="chat-messages" data-testid="chat-messages">
+            <div
+              v-if="messages.length === 0 && openDecisions.length === 0"
+              class="chat-nothing"
+              data-testid="chat-nothing"
             >
-              {{ isPinned ? 'Unpin' : 'Pin' }}
-            </button>
-          </div>
-        </header>
-
-        <div class="chat-messages" data-testid="chat-messages">
-          <div
-            v-for="msg in messages"
-            :key="msg.id"
-            class="chat-message"
-            :class="`msg-${msg.kind}`"
-            data-testid="chat-message"
-          >
-            <template v-if="msg.kind === 'system'">
-              <div class="msg-system-line">{{ decodeClassB(msg.text) }}</div>
-            </template>
-
-            <template v-else-if="msg.kind === 'card' && msg.card">
-              <ChatCard
-                :card="msg.card"
-                :can-confirm="canWriteChat"
-                :busy="cardBusyId === msg.card.id"
-                :error-message="cardErrors[msg.card.id] ?? null"
-                @confirm="confirmCard"
-                @cancel="cancelCard"
-              />
-            </template>
-
-            <template v-else>
-              <div class="msg-head">
-                <PrincipalAvatar
-                  :kind="avatarKind(msg.principal)"
-                  :name="principalName(msg.principal)"
-                />
-                <span v-if="msg.kind === 'agent' && msg.agent" class="msg-agent-meta">
-                  {{ msg.agent.agent ?? principalName(msg.principal) }} ·
-                  {{ msg.agent.harness ?? 'harness' }} · {{ msg.agent.task ?? 'task' }}
-                </span>
-                <span class="msg-time">{{ msg.created_at }}</span>
-              </div>
-              <p class="msg-body">{{ decodeClassB(msg.text) }}</p>
+              Nothing here yet. Ask Kroker or describe work to start.
+            </div>
+            <ChatMessage v-for="msg in messages" :key="msg.id" :message="msg">
               <ChatCard
                 v-if="msg.card"
                 :card="msg.card"
@@ -563,52 +516,34 @@ watch(
                 @confirm="confirmCard"
                 @cancel="cancelCard"
               />
-            </template>
-          </div>
+            </ChatMessage>
 
-          <div v-if="openDecisions.length > 0" class="chat-decisions" data-testid="chat-decisions">
-            <P7DecisionCard
-              v-for="decision in openDecisions"
-              :key="decision.id"
-              :decision="decision"
-              :can-judge="auth.canJudge"
-              :busy="decisionBusyId === decision.id"
-              :error="decisionErrors[decision.id] ?? null"
-              @answer="answerDecision"
-            />
-          </div>
-        </div>
-
-        <form
-          v-if="canWriteChat"
-          class="chat-composer"
-          data-testid="chat-composer"
-          @submit.prevent="sendMessage"
-        >
-          <textarea
-            v-model="composerText"
-            class="chat-input"
-            rows="2"
-            placeholder="Message Kroker…"
-            data-testid="chat-composer-input"
-          />
-          <div class="chat-composer-footer">
-            <span v-if="composerError" class="chat-error" data-testid="chat-composer-error">
-              {{ composerError }}
-            </span>
-            <span v-else class="chat-muted">
-              {{ composerText.length }} / {{ MAX_MESSAGE_CHARS }}
-            </span>
-            <button
-              type="submit"
-              class="btn-primary"
-              data-testid="chat-composer-send"
-              :disabled="sending"
+            <div
+              v-if="openDecisions.length > 0"
+              class="chat-decisions"
+              data-testid="chat-decisions"
             >
-              Send
-            </button>
+              <P7DecisionCard
+                v-for="decision in openDecisions"
+                :key="decision.id"
+                :decision="decision"
+                :can-judge="auth.canJudge"
+                :busy="decisionBusyId === decision.id"
+                :error="decisionErrors[decision.id] ?? null"
+                @answer="answerDecision"
+              />
+            </div>
           </div>
-        </form>
+
+          <ChatComposer
+            v-if="canWriteChat"
+            ref="composer"
+            :sending="sending"
+            :error="composerError"
+            @send="sendMessage"
+            @empty="composerError = 'Write a message before sending.'"
+          />
+        </div>
       </div>
 
       <ChatRightPanel
@@ -633,15 +568,11 @@ watch(
   height: 100%;
   display: flex;
   flex-direction: column;
-  padding: var(--space-4);
   box-sizing: border-box;
 }
 
-.chat-compact {
-  padding: var(--space-3);
-}
-
 .chat-empty-start {
+  padding: var(--space-4);
   max-width: 560px;
   display: flex;
   flex-direction: column;
@@ -657,7 +588,6 @@ watch(
 .chat-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 290px;
-  gap: var(--space-4);
   height: 100%;
   min-height: 0;
 }
@@ -670,40 +600,39 @@ watch(
   display: flex;
   flex-direction: column;
   min-height: 0;
-  gap: var(--space-3);
 }
 
-.chat-header {
+.chat-column {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 840px;
+  align-self: center;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3);
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--line);
+  flex-direction: column;
 }
 
-.chat-header-left,
-.chat-header-actions {
+.chat-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 24px 8px;
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: 14px;
 }
 
-.chat-title {
-  margin: 0;
-  font-size: var(--text-lg);
-  color: var(--ink-primary);
+.chat-nothing {
+  margin: auto;
+  text-align: center;
+  font-size: var(--text-md);
+  color: var(--ink-muted);
 }
 
-.chat-visibility-chip {
-  padding: 2px var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
+.chat-state {
+  padding: var(--space-4);
 }
 
-.chat-participants-count,
 .chat-muted,
 .chat-state {
   font-size: var(--text-xs);
@@ -717,58 +646,10 @@ watch(
   margin: 0;
 }
 
-.chat-messages {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.chat-message {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.msg-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.msg-agent-meta,
-.msg-time {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-}
-
-.msg-body {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--ink-primary);
-  white-space: pre-wrap;
-}
-
-.msg-system-line {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-  padding: var(--space-1) 0;
-}
-
 .chat-decisions {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-}
-
-.chat-composer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--line);
 }
 
 .chat-input {
@@ -782,12 +663,6 @@ watch(
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   resize: vertical;
-}
-
-.chat-composer-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
 }
 
 .chat-right-panel {
