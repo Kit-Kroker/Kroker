@@ -8,6 +8,7 @@ import { useAuthStore } from '../../app/auth.store'
 import { useShellStore } from '../../app/shell.store'
 import { useUiStore } from '../../app/ui.store'
 import { decodeClassB } from '../../shared/classB'
+import HomeComposer, { type ComposerSend } from './HomeComposer.vue'
 
 type Decision = components['schemas']['Decision']
 type RunCard = components['schemas']['RunCard']
@@ -25,13 +26,9 @@ const runThreads = ref<{ id: string; run_id: string | null }[]>([])
 const loading = ref(false)
 const loadError = ref<string | null>(null)
 
-const composerText = ref('')
+const composer = ref<InstanceType<typeof HomeComposer> | null>(null)
 const composerError = ref<string | null>(null)
 const submitting = ref(false)
-const runMode = ref<'chain' | 'swarm'>('chain')
-const chainGraph = ref<'triage' | 'default' | 'default-research' | 'seeded'>('triage')
-const chainExecutionMode = ref<'build' | 'plan_first'>('build')
-const chainBudget = ref<'none' | '10' | '20'>('none')
 
 const selectedProject = computed(() => {
   if (auth.selectedProjectId) {
@@ -182,64 +179,28 @@ async function loadHome(): Promise<void> {
   }
 }
 
-function toggleRunMode(): void {
-  runMode.value = runMode.value === 'chain' ? 'swarm' : 'chain'
-}
-
-function cycleGraph(): void {
-  const order: Array<'triage' | 'default' | 'default-research' | 'seeded'> = [
-    'triage',
-    'default',
-    'default-research',
-    'seeded',
-  ]
-  const idx = order.indexOf(chainGraph.value)
-  chainGraph.value = order[(idx + 1) % order.length]
-}
-
-function toggleExecutionMode(): void {
-  chainExecutionMode.value = chainExecutionMode.value === 'build' ? 'plan_first' : 'build'
-}
-
-function cycleBudget(): void {
-  const order: Array<'none' | '10' | '20'> = ['none', '10', '20']
-  const idx = order.indexOf(chainBudget.value)
-  chainBudget.value = order[(idx + 1) % order.length]
-}
-
-const graphLabel = computed(() => {
-  if (chainGraph.value === 'triage') return 'Graph · Let Kroker pick'
-  if (chainGraph.value === 'default') return 'Graph · Standard'
-  if (chainGraph.value === 'default-research') return 'Graph · Research first'
-  return 'Graph · Code only'
-})
-
-const modeLabel = computed(() =>
-  chainExecutionMode.value === 'build'
-    ? 'Build · asks at HARD gates'
-    : 'Plan first · stops at gate.plan',
-)
-
-const budgetLabel = computed(() =>
-  chainBudget.value === 'none' ? 'Budget · no limit' : `Budget · $${chainBudget.value}`,
-)
-
 // "Open" opens the chat of a chain run, the swarm view of a swarm.
 function openRun(run: RunCard): void {
   const thread = run.mode === 'swarm' ? undefined : threadOf(run.id)
   void router.push(thread ? `/chat/${thread}` : `/runs/${run.id}`)
 }
 
-async function submitComposer(): Promise<void> {
-  const trimmed = composerText.value.trim()
-  if (!trimmed) {
-    composerError.value = 'Describe what you want to work on.'
-    return
-  }
+function nudge(): void {
+  ui.toast('Describe the work first', 'failed')
+}
+
+function attach(): void {
+  ui.toast(
+    'Attach a Linear or GitHub issue, a Sentry link, a file or a screenshot · intake reads it with the text',
+  )
+}
+
+async function send(payload: ComposerSend): Promise<void> {
   composerError.value = null
 
-  if (runMode.value === 'swarm') {
-    ui.openNewWork({ mode: 'swarm', goal: trimmed })
+  if (payload.run === 'swarm') {
+    ui.openNewWork({ mode: 'swarm', goal: payload.text })
+    composer.value?.clear()
     return
   }
 
@@ -255,11 +216,11 @@ async function submitComposer(): Promise<void> {
       params: { header: { 'Idempotency-Key': nextKey('cht') } },
       body: {
         project_id: targetProject.id,
-        text: trimmed,
+        text: payload.text,
       },
     })
     if (res.response.ok && res.data) {
-      composerText.value = ''
+      composer.value?.clear()
       await shell.refresh(auth.visibleProjectIds, auth.selectedProjectId)
       await router.push(`/chat/${res.data.thread.id}`)
       return
@@ -371,61 +332,14 @@ onMounted(() => {
       </div>
     </div>
 
-    <form class="composer" data-testid="home-composer" @submit.prevent="submitComposer">
-      <div class="composer-pills">
-        <button
-          type="button"
-          class="pill active"
-          data-testid="home-run-pill"
-          @click="toggleRunMode"
-        >
-          {{ runMode === 'chain' ? 'Chain · graph' : 'Swarm · goal' }}
-        </button>
-
-        <template v-if="runMode === 'chain'">
-          <button type="button" class="pill" data-testid="home-graph-pill" @click="cycleGraph">
-            {{ graphLabel }}
-          </button>
-          <button
-            type="button"
-            class="pill"
-            data-testid="home-mode-pill"
-            @click="toggleExecutionMode"
-          >
-            {{ modeLabel }}
-          </button>
-          <button type="button" class="pill" data-testid="home-budget-pill" @click="cycleBudget">
-            {{ budgetLabel }}
-          </button>
-        </template>
-      </div>
-
-      <div class="composer-row">
-        <input
-          v-model="composerText"
-          type="text"
-          class="composer-input"
-          data-testid="home-composer-input"
-          :placeholder="
-            runMode === 'chain'
-              ? 'Describe what to build or ask Kroker…'
-              : 'Describe the swarm goal…'
-          "
-        />
-        <button
-          type="submit"
-          class="submit-btn"
-          data-testid="home-composer-submit"
-          :disabled="submitting"
-        >
-          {{ runMode === 'chain' ? 'Propose work' : 'Set up swarm' }}
-        </button>
-      </div>
-
-      <p v-if="composerError" class="error-banner" data-testid="home-composer-error">
-        {{ composerError }}
-      </p>
-    </form>
+    <HomeComposer
+      ref="composer"
+      :submitting="submitting"
+      :error="composerError"
+      @send="send"
+      @empty="nudge"
+      @attach="attach"
+    />
   </section>
 </template>
 
@@ -630,63 +544,5 @@ onMounted(() => {
   margin-bottom: var(--space-4);
   color: var(--status-failed);
   font-size: var(--text-md);
-}
-
-.composer {
-  flex: none;
-  margin: 0 40px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
-}
-
-.composer-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.pill {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-  color: var(--ink-secondary);
-  cursor: pointer;
-  font-size: var(--text-xs);
-}
-
-.pill.active {
-  border-color: var(--ink-primary);
-  color: var(--ink-primary);
-}
-
-.composer-row {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.composer-input {
-  flex: 1;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-  color: var(--ink-primary);
-  font-size: var(--text-sm);
-}
-
-.submit-btn {
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--ink-primary);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-  color: var(--ink-primary);
-  cursor: pointer;
-  font-size: var(--text-sm);
 }
 </style>

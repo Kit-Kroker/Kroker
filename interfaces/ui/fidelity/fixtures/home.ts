@@ -160,6 +160,43 @@ const failure = {
   body: { type: 'about:blank', title: 'Server error', status: 500, code: 'internal' },
 }
 
+// T1502: a deterministic thread creation so the composer's Enter-send can
+// assert the route it lands on.
+const threadCreated = {
+  thread: {
+    id: 'cht_home_01',
+    project: BILLING,
+    title: 'Ship the dark mode toggle',
+    visibility: 'project',
+    pinned: false,
+    participants: [],
+    run_id: null,
+    created_at: ago(1),
+    last_message_at: ago(1),
+  },
+  message: {
+    id: 'msg_home_01',
+    thread_id: 'cht_home_01',
+    kind: 'person',
+    principal: ANN,
+    body: 'Ship the dark mode toggle',
+    created_at: ago(1),
+    card: null,
+    decision: null,
+    links: [],
+  },
+  card: {
+    id: 'crd_home_01',
+    kind: 'queue_work',
+    state: 'proposed',
+    rows: [],
+    warning: null,
+    confirmed_by: null,
+    confirmed_at: null,
+    result: null,
+  },
+}
+
 export const home: Record<State, Scenario> = {
   // T1501 home state: the principal is Ann (greeting 'Hi Ann'), two visible
   // projects (no single one selected → the promise names 'your projects'),
@@ -212,6 +249,7 @@ export const home: Record<State, Scenario> = {
         preferences: { theme: 'dark', pinned_threads: [] },
       },
     },
+    'POST /chat/threads': { status: 200, body: threadCreated },
   },
   empty: screen({ decisions: [], runs: [], threads: [], connections: [] }),
   error: { 'GET /decisions': failure, 'GET /runs': failure },

@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { components } from '../../api/generated/control-plane/schema'
 import { useMswServer } from '../../api/msw.node'
@@ -143,10 +143,18 @@ function mountHome(
   })
 
   const wrapper = mount(HomeView, {
+    attachTo: document.body,
     global: { plugins: [pinia, router] },
   })
+  mounted.push(wrapper)
   return { wrapper, router, ui: useUiStore(), shell: useShellStore() }
 }
+
+// focus assertions need the view in the document; unmount between tests
+const mounted: Array<{ unmount(): void }> = []
+afterEach(() => {
+  for (const w of mounted.splice(0)) w.unmount()
+})
 
 describe('HomeView', () => {
   it('greets with the first word of the name, a waiting dot, and the question', async () => {
@@ -322,17 +330,16 @@ describe('HomeView', () => {
     expect(wrapper.get('[data-testid="home-progress-empty"]').text()).toBe('Nothing running.')
   })
 
-  it('opens a new chat on Chain submit and opens NewWorkModal on Swarm submit without starting a run', async () => {
-    let runPosts = 0
+  it('chain send POSTs only project and text, routes to the chat, and clears', async () => {
+    let body: unknown = null
+    let chatPosts = 0
     server.use(
       http.get('*/api/v1/decisions', () => HttpResponse.json({ items: [], next_cursor: null })),
       http.get('*/api/v1/runs', () => HttpResponse.json({ items: [], next_cursor: null })),
-      http.post('*/api/v1/runs', () => {
-        runPosts += 1
-        return HttpResponse.json({}, { status: 500 })
-      }),
-      http.post('*/api/v1/chat/threads', () =>
-        HttpResponse.json({
+      http.post('*/api/v1/chat/threads', async ({ request }) => {
+        chatPosts += 1
+        body = await request.json()
+        return HttpResponse.json({
           thread: {
             id: 'cht_new_01',
             project: { id: 'prj_billing_01', name: 'Billing', colour: 'accent' },
@@ -365,19 +372,61 @@ describe('HomeView', () => {
             confirmed_at: null,
             result: null,
           },
-        }),
-      ),
+        })
+      }),
     )
 
-    const { wrapper, router, ui } = mountHome()
+    const { wrapper, router } = mountHome()
     await flushPromises()
 
     await wrapper.get('[data-testid="home-composer-input"]').setValue('Add tax exemption')
     await wrapper.get('[data-testid="home-composer"]').trigger('submit')
     await flushPromises()
 
+    expect(chatPosts).toBe(1)
+    // graph, mode and budget are display-only: the wire carries project and text
+    expect(body).toEqual({ project_id: 'prj_billing_01', text: 'Add tax exemption' })
     expect(router.currentRoute.value.path).toBe('/chat/cht_new_01')
-    expect(runPosts).toBe(0)
+    expect(
+      (wrapper.get('[data-testid="home-composer-input"]').element as HTMLTextAreaElement).value,
+    ).toBe('')
+  })
+
+  it('a failed thread creation shows the problem detail with a failed toast', async () => {
+    server.use(
+      http.get('*/api/v1/decisions', () => HttpResponse.json({ items: [], next_cursor: null })),
+      http.get('*/api/v1/runs', () => HttpResponse.json({ items: [], next_cursor: null })),
+      http.post('*/api/v1/chat/threads', () =>
+        HttpResponse.json({ detail: 'The chat thread could not be created.' }, { status: 500 }),
+      ),
+    )
+
+    const { wrapper, ui } = mountHome()
+    await flushPromises()
+
+    await wrapper.get('[data-testid="home-composer-input"]').setValue('Add tax exemption')
+    await wrapper.get('[data-testid="home-composer"]').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="home-composer-error"]').text()).toContain(
+      'The chat thread could not be created.',
+    )
+    expect(ui.toasts.at(-1)).toMatchObject({ kind: 'failed' })
+  })
+
+  it('swarm send hands the goal to New work item, clears, and starts nothing', async () => {
+    let chatPosts = 0
+    server.use(
+      http.get('*/api/v1/decisions', () => HttpResponse.json({ items: [], next_cursor: null })),
+      http.get('*/api/v1/runs', () => HttpResponse.json({ items: [], next_cursor: null })),
+      http.post('*/api/v1/chat/threads', () => {
+        chatPosts += 1
+        return HttpResponse.json({}, { status: 500 })
+      }),
+    )
+
+    const { wrapper, ui } = mountHome()
+    await flushPromises()
 
     await wrapper.get('[data-testid="home-run-pill"]').trigger('click')
     expect(wrapper.find('[data-testid="home-graph-pill"]').exists()).toBe(false)
@@ -389,6 +438,31 @@ describe('HomeView', () => {
     expect(ui.newWorkOpen).toBe(true)
     expect(ui.newWorkMode).toBe('swarm')
     expect(ui.newWorkGoal).toBe('Parallelize invoice export')
-    expect(runPosts).toBe(0)
+    expect(chatPosts).toBe(0)
+    expect(
+      (wrapper.get('[data-testid="home-composer-input"]').element as HTMLTextAreaElement).value,
+    ).toBe('')
+  })
+
+  it('an empty send posts nothing, focuses the textarea, and toasts the nudge', async () => {
+    let chatPosts = 0
+    server.use(
+      http.get('*/api/v1/decisions', () => HttpResponse.json({ items: [], next_cursor: null })),
+      http.get('*/api/v1/runs', () => HttpResponse.json({ items: [], next_cursor: null })),
+      http.post('*/api/v1/chat/threads', () => {
+        chatPosts += 1
+        return HttpResponse.json({}, { status: 200 })
+      }),
+    )
+
+    const { wrapper, ui } = mountHome()
+    await flushPromises()
+
+    await wrapper.get('[data-testid="home-composer"]').trigger('submit')
+    await flushPromises()
+
+    expect(chatPosts).toBe(0)
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="home-composer-input"]').element)
+    expect(ui.toasts.at(-1)).toMatchObject({ msg: 'Describe the work first', kind: 'failed' })
   })
 })
