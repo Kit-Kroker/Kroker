@@ -1,0 +1,79 @@
+name: qa-e2e
+
+# The browser matrix for the QA track's Playwright suite (qa/e2e, Q315). Ten legs: each runner
+# (Linux, Windows, macOS) with each browser its runner can drive, and Safari (WebKit) on macOS only.
+# Every leg runs the browser's current stable release through Playwright's install channel.
+#
+# This is a separate workflow, not a verify.py gate: it runs the QA suite's browsers, and no gate in
+# scripts/verify.py or job in ci.yml pairs with it (tests/qa_track/test_e2e_workflow.py asserts that).
+# The suite runs against the MSW mock (QA_TARGET defaults to msw), so it needs no stack.
+#
+# The paths filter is the same on both triggers: a PR or push that touches none of these paths starts
+# no leg. Keep the two lists identical; the parser test fails when they drift.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "qa/e2e/**"
+      - "api/**"
+      - "interfaces/dashboard/frontend/**"
+  push:
+    branches: [main]
+    paths:
+      - "qa/e2e/**"
+      - "api/**"
+      - "interfaces/dashboard/frontend/**"
+
+permissions:
+  contents: read
+
+# A new push to a PR cancels the superseded run, so a branch that is pushed repeatedly does not queue
+# ten legs per push. Pushes to main are never cancelled: each merge keeps its own result.
+concurrency:
+  group: qa-e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # One job, one matrix: the ten legs differ only in runner and browser, so one job's steps describe
+  # them all. fail-fast is off because a browser that fails on one runner says nothing about the rest.
+  browser:
+    name: ${{ matrix.os }} · ${{ matrix.browser }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, browser: chrome }
+          - { os: ubuntu-latest, browser: msedge }
+          - { os: ubuntu-latest, browser: firefox }
+          - { os: windows-latest, browser: chrome }
+          - { os: windows-latest, browser: msedge }
+          - { os: windows-latest, browser: firefox }
+          - { os: macos-latest, browser: chrome }
+          - { os: macos-latest, browser: msedge }
+          - { os: macos-latest, browser: firefox }
+          - { os: macos-latest, browser: webkit }
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: interfaces/dashboard/frontend/.nvmrc
+
+      - name: Install dependencies (from package-lock.json)
+        run: npm ci
+
+      # The browser name is the Playwright project name in qa/e2e/playwright.config.ts. chrome and msedge
+      # install Google Chrome and Microsoft Edge stable through Playwright's channels; firefox and webkit
+      # install the builds Playwright pins for its own version. This step passes no --with-deps, so the
+      # workflow adds no OS package install of its own. On Linux, Playwright's chrome and msedge channels
+      # may install the vendor's package through the runner's package manager; that is part of the
+      # channel install, not a run line of this workflow.
+      - name: Install the leg's browser
+        run: npm exec --workspace qa/e2e -- playwright install ${{ matrix.browser }}
+
+      - name: QA suite on the leg's browser
+        run: npm run test --workspace qa/e2e -- --project=${{ matrix.browser }}
