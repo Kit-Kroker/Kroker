@@ -6,10 +6,10 @@ import type { components } from '../../api/generated/control-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
 import { useShellStore } from '../../app/shell.store'
 import { useUiStore } from '../../app/ui.store'
-import P7DecisionCard from '../../shared/P7DecisionCard.vue'
 import { decodeClassB } from '../../shared/classB'
 import ChatCard from './ChatCard.vue'
 import ChatComposer from './ChatComposer.vue'
+import ChatDecisionCard from './ChatDecisionCard.vue'
 import ChatHeader from './ChatHeader.vue'
 import ChatMessage from './ChatMessage.vue'
 import { markName } from './principalMark'
@@ -85,7 +85,69 @@ const participantIds = computed(
 
 const availablePeople = computed(() => people.value.filter((p) => !participantIds.value.has(p.id)))
 
-const openDecisions = computed(() => decisions.value.filter((d) => d.state === 'open'))
+// T1504 (v14 §2.2): messages and decisions share one timeline. A decision
+// is a Kroker message at the time it opened, and after an answer it stays
+// in the thread and says who decided.
+type ThreadItem =
+  | { at: number; order: number; kind: 'message'; message: Message }
+  | { at: number; order: number; kind: 'decision'; decision: Decision }
+
+// A decision answered in this thread stays decided here until the wire
+// itself reports it closed: the first answer on any surface wins, and a
+// refetch that still lists it as open must not reopen it.
+const answeredHere = ref<Record<string, Decision>>({})
+let loadedThreadId: string | null = null
+
+function mergeAnsweredHere(items: Decision[]): Decision[] {
+  const merged = items.map((decision) => {
+    const local = answeredHere.value[decision.id]
+    return local && decision.state === 'open' ? local : decision
+  })
+  for (const [id, local] of Object.entries(answeredHere.value)) {
+    if (!merged.some((decision) => decision.id === id)) merged.push(local)
+  }
+  return merged
+}
+
+const timeline = computed<ThreadItem[]>(() => {
+  const stamp = (iso: string): number => {
+    const at = Date.parse(iso)
+    return Number.isNaN(at) ? 0 : at
+  }
+  const items: ThreadItem[] = [
+    ...messages.value.map((message, order) => ({
+      at: stamp(message.created_at),
+      order,
+      kind: 'message' as const,
+      message,
+    })),
+    ...decisions.value.map((decision, order) => ({
+      at: stamp(decision.opened_at),
+      order,
+      kind: 'decision' as const,
+      decision,
+    })),
+  ]
+  // at the same minute a message comes before a decision, then wire order
+  const rank = (item: ThreadItem): number => (item.kind === 'message' ? 0 : 1)
+  return items.sort((a, b) => a.at - b.at || rank(a) - rank(b) || a.order - b.order)
+})
+
+function itemKey(item: ThreadItem): string {
+  return item.kind === 'message' ? item.message.id : `decision-${item.decision.id}`
+}
+
+// The message a decision rides in: Kroker, no text, stamped with opened_at.
+function decisionMessage(decision: Decision): Message {
+  return {
+    id: `decision-${decision.id}`,
+    thread_id: thread.value?.id ?? '',
+    kind: 'kroker',
+    principal: null,
+    text: '',
+    created_at: decision.opened_at,
+  }
+}
 
 const projectName = computed(
   () => auth.projects.find((p) => p.project.id === thread.value?.project_id)?.project.name ?? '',
@@ -123,6 +185,10 @@ async function loadThread(id: string): Promise<void> {
     thread.value = threadRes.data
     threadEtag.value = threadRes.response.headers.get('etag') ?? '"0"'
     messages.value = messagesRes.response.ok && messagesRes.data ? messagesRes.data.items : []
+    if (loadedThreadId !== threadRes.data.id) {
+      answeredHere.value = {}
+      loadedThreadId = threadRes.data.id
+    }
 
     if (threadRes.data.run_id) {
       const [runRes, decRes] = await Promise.all([
@@ -134,7 +200,8 @@ async function loadThread(id: string): Promise<void> {
         }),
       ])
       run.value = runRes.response.ok && runRes.data ? runRes.data : null
-      decisions.value = decRes.response.ok && decRes.data ? decRes.data.items : []
+      decisions.value =
+        decRes.response.ok && decRes.data ? mergeAnsweredHere(decRes.data.items) : []
     } else {
       run.value = null
       decisions.value = []
@@ -420,7 +487,13 @@ async function answerDecision(payload: {
       }
       return
     }
-    decisions.value = decisions.value.filter((d) => d.id !== payload.decisionId)
+    // The card stays in the thread with the winning record.
+    const decided = decisions.value.find((d) => d.id === payload.decisionId)
+    if (decided) {
+      const closed: Decision = { ...decided, state: 'closed', answered: data.winner }
+      answeredHere.value = { ...answeredHere.value, [closed.id]: closed }
+      decisions.value = decisions.value.map((d) => (d.id === closed.id ? closed : d))
+    }
     shell.notifyDecisionsChanged()
     ui.toast('Decision recorded', 'done')
   } finally {
@@ -499,40 +572,31 @@ watch(
 
         <div class="chat-column">
           <div class="chat-messages" data-testid="chat-messages">
-            <div
-              v-if="messages.length === 0 && openDecisions.length === 0"
-              class="chat-nothing"
-              data-testid="chat-nothing"
-            >
+            <div v-if="timeline.length === 0" class="chat-nothing" data-testid="chat-nothing">
               Nothing here yet. Ask Kroker or describe work to start.
             </div>
-            <ChatMessage v-for="msg in messages" :key="msg.id" :message="msg">
-              <ChatCard
-                v-if="msg.card"
-                :card="msg.card"
-                :can-confirm="canWriteChat"
-                :busy="cardBusyId === msg.card.id"
-                :error-message="cardErrors[msg.card.id] ?? null"
-                @confirm="confirmCard"
-                @cancel="cancelCard"
-              />
-            </ChatMessage>
-
-            <div
-              v-if="openDecisions.length > 0"
-              class="chat-decisions"
-              data-testid="chat-decisions"
-            >
-              <P7DecisionCard
-                v-for="decision in openDecisions"
-                :key="decision.id"
-                :decision="decision"
-                :can-judge="auth.canJudge"
-                :busy="decisionBusyId === decision.id"
-                :error="decisionErrors[decision.id] ?? null"
-                @answer="answerDecision"
-              />
-            </div>
+            <template v-for="item in timeline" :key="itemKey(item)">
+              <ChatMessage v-if="item.kind === 'message'" :message="item.message">
+                <ChatCard
+                  v-if="item.message.card"
+                  :card="item.message.card"
+                  :can-confirm="canWriteChat"
+                  :busy="cardBusyId === item.message.card.id"
+                  :error-message="cardErrors[item.message.card.id] ?? null"
+                  @confirm="confirmCard"
+                  @cancel="cancelCard"
+                />
+              </ChatMessage>
+              <ChatMessage v-else :message="decisionMessage(item.decision)">
+                <ChatDecisionCard
+                  :decision="item.decision"
+                  :can-judge="auth.canJudge"
+                  :busy="decisionBusyId === item.decision.id"
+                  :error="decisionErrors[item.decision.id] ?? null"
+                  @answer="answerDecision"
+                />
+              </ChatMessage>
+            </template>
           </div>
 
           <ChatComposer
@@ -644,12 +708,6 @@ watch(
   font-size: var(--text-xs);
   color: var(--status-failed);
   margin: 0;
-}
-
-.chat-decisions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 
 .chat-input {

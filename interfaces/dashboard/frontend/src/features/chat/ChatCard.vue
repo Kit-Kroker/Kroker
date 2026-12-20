@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { TrustZoneFrame } from '@kroker/ui'
 import type { components } from '../../api/generated/control-plane/schema'
 import { decodeClassB } from '../../shared/classB'
+import { keyedRow } from '../../shared/keyedRow'
+import { personName } from '../../shared/decisionModel'
+import { clock } from './principalMark'
+
+// T1504 (v14 §2.2; P:778-785): a Kroker card in the thread. Kroker proposes
+// and the person confirms; nothing runs before that. The wire card carries
+// kind, title, rows, state and who confirmed it. It carries no confirm
+// label, no warning and no outcome note: the verb on the button comes from
+// the kind (a closed list) and nothing else is invented (FR-X-018).
 
 type Card = components['schemas']['Card']
 
@@ -18,7 +26,8 @@ const emit = defineEmits<{
   cancel: [cardId: string]
 }>()
 
-const KIND_LABELS: Record<Card['kind'], string> = {
+// The card's name when the wire sends no title, and the verb on its button.
+const KIND_NAMES: Record<Card['kind'], string> = {
   queue_work: 'Queue work',
   create_graph: 'Create graph',
   save_version: 'Save version',
@@ -26,174 +35,198 @@ const KIND_LABELS: Record<Card['kind'], string> = {
   apply_proposal: 'Apply proposal',
   navigate: 'Navigate',
 }
+// The verb on the button, per kind. FR-CHT-002 fixes apply_proposal's only
+// confirm; FR-CHT-003 leaves the tool card out of confirming altogether: it
+// is the surface of the routed tool.escalation decision and is answered on
+// its decision card (FR-DEC-015).
+const CONFIRM_LABELS: Partial<Record<Card['kind'], string>> = {
+  queue_work: 'Queue run',
+  create_graph: 'Create',
+  save_version: 'Save',
+  apply_proposal: 'Measure on benchmark',
+  navigate: 'Open',
+}
+const ANSWERED_ON_ITS_DECISION: ReadonlySet<Card['kind']> = new Set<Card['kind']>([
+  'approve_deny_tool',
+])
 
-const kindLabel = computed(() => KIND_LABELS[props.card.kind] ?? props.card.kind)
-
-const confirmLabel = computed(() =>
-  props.card.kind === 'apply_proposal' ? 'Measure on benchmark' : 'Confirm',
+const title = computed(
+  () => decodeClassB(props.card.title ?? '') || KIND_NAMES[props.card.kind] || props.card.kind,
 )
 
-const unsavedGraphWarning = computed(
+// The wire carries no keys (CR-FE-03): a row written "Key: value" splits.
+const rows = computed(() => props.card.rows.map((row) => keyedRow(decodeClassB(row))))
+
+const confirmLabel = computed(() => CONFIRM_LABELS[props.card.kind] ?? 'Confirm')
+
+const pending = computed(
   () =>
     props.card.state === 'proposed' &&
-    (props.card.kind === 'create_graph' || props.card.kind === 'save_version'),
+    props.canConfirm &&
+    !ANSWERED_ON_ITS_DECISION.has(props.card.kind),
 )
 
-const confirmedByName = computed(
-  () => props.card.confirmed_by?.display_name ?? props.card.confirmed_by?.id ?? 'a person',
-)
-
-function onConfirm(): void {
-  emit('confirm', props.card.id)
-}
-
-function onCancel(): void {
-  emit('cancel', props.card.id)
-}
+const confirmedText = computed(() => {
+  const by = props.card.confirmed_by
+  const when = props.card.confirmed_at ? ` · ${clock(props.card.confirmed_at)}` : ''
+  return by ? `✓ Confirmed by ${personName(by)}${when}` : `✓ Confirmed${when}`
+})
 </script>
 
 <template>
-  <TrustZoneFrame zone="agent" :label="kindLabel" class="chat-card" data-testid="chat-card">
-    <div class="chat-card-inner">
-      <div class="chat-card-title" data-testid="chat-card-title">
-        {{ decodeClassB(card.title ?? kindLabel) }}
-      </div>
+  <article
+    class="chat-card"
+    :class="{ 'is-confirmed': card.state === 'confirmed', 'is-failed': !!errorMessage }"
+    data-testid="chat-card"
+  >
+    <div class="chat-card-title" data-testid="chat-card-title">{{ title }}</div>
 
-      <ul v-if="card.rows.length > 0" class="chat-card-rows">
-        <li v-for="(row, idx) in card.rows" :key="idx" class="chat-card-row">
-          {{ decodeClassB(row) }}
-        </li>
-      </ul>
-
-      <p v-if="unsavedGraphWarning" class="chat-card-warning" data-testid="chat-card-warning">
-        This graph is not saved yet
-      </p>
-
-      <p v-if="errorMessage" class="chat-card-error" data-testid="chat-card-error">
-        {{ errorMessage }}
-      </p>
-
-      <div
-        v-if="card.state === 'proposed' && canConfirm"
-        class="chat-card-actions"
-        data-testid="chat-card-actions"
-      >
-        <button
-          type="button"
-          class="btn-primary"
-          data-testid="chat-card-confirm"
-          :disabled="busy"
-          @click="onConfirm"
-        >
-          {{ confirmLabel }}
-        </button>
-        <button
-          type="button"
-          class="btn-secondary"
-          data-testid="chat-card-cancel"
-          :disabled="busy"
-          @click="onCancel"
-        >
-          Cancel
-        </button>
-      </div>
-
-      <div
-        v-else-if="card.state === 'confirmed'"
-        class="chat-card-status chat-card-confirmed"
-        data-testid="chat-card-confirmed"
-      >
-        Confirmed by {{ confirmedByName }}
-      </div>
-
-      <div
-        v-else-if="card.state === 'cancelled'"
-        class="chat-card-status chat-card-cancelled"
-        data-testid="chat-card-cancelled"
-      >
-        Dismissed
+    <div class="chat-card-rows">
+      <div v-for="(row, n) in rows" :key="n" class="chat-card-row" data-testid="chat-card-row">
+        <span class="chat-card-row-key" data-testid="chat-card-row-key">{{ row.k }}</span>
+        <span class="chat-card-row-value" data-testid="chat-card-row-value">{{ row.v }}</span>
       </div>
     </div>
-  </TrustZoneFrame>
+
+    <div v-if="errorMessage" class="chat-card-strip is-failed" data-testid="chat-card-error">
+      ✕ {{ errorMessage }}
+    </div>
+
+    <div v-if="pending" class="chat-card-actions" data-testid="chat-card-actions">
+      <button
+        type="button"
+        class="chat-card-btn is-primary"
+        data-testid="chat-card-confirm"
+        :disabled="busy"
+        @click="emit('confirm', card.id)"
+      >
+        {{ confirmLabel }}
+      </button>
+      <button
+        type="button"
+        class="chat-card-btn"
+        data-testid="chat-card-cancel"
+        :disabled="busy"
+        @click="emit('cancel', card.id)"
+      >
+        Cancel
+      </button>
+    </div>
+    <div
+      v-else-if="card.state === 'confirmed'"
+      class="chat-card-strip is-confirmed"
+      data-testid="chat-card-confirmed"
+    >
+      {{ confirmedText }}
+    </div>
+    <div
+      v-else-if="card.state === 'cancelled'"
+      class="chat-card-strip is-cancelled"
+      data-testid="chat-card-cancelled"
+    >
+      Cancelled
+    </div>
+  </article>
 </template>
 
 <style scoped>
-.chat-card-inner {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+.chat-card {
+  max-width: 560px;
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-10);
+  background: var(--ground-canvas);
+  overflow: hidden;
+  color: var(--ink-primary);
+}
+
+.chat-card.is-confirmed {
+  border-color: var(--status-done);
+}
+
+.chat-card.is-failed {
+  border-color: var(--status-failed);
 }
 
 .chat-card-title {
+  padding: 10px 12px 4px;
+  font-size: var(--text-md);
   font-weight: 600;
-  color: var(--ink-primary);
-  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 
 .chat-card-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  padding: 0 12px 8px;
 }
 
 .chat-card-row {
-  font-size: var(--text-xs);
+  display: flex;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: var(--text-sm);
+}
+
+.chat-card-row-key {
+  flex: none;
+  width: 72px;
+  color: var(--ink-muted);
+}
+
+.chat-card-row-value {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
   color: var(--ink-secondary);
-}
-
-.chat-card-warning {
-  margin: 0;
-  font-size: var(--text-xs);
-  color: var(--status-waiting);
-}
-
-.chat-card-error {
-  margin: 0;
-  font-size: var(--text-xs);
-  color: var(--status-failed);
+  overflow-wrap: anywhere;
 }
 
 .chat-card-actions {
   display: flex;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--ground-shell);
 }
 
-.btn-primary,
-.btn-secondary {
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
+.chat-card-btn {
   cursor: pointer;
-  border: 1px solid var(--line);
-}
-
-.btn-primary {
-  background: var(--accent);
-  color: var(--ink-inverse);
-  border-color: var(--accent);
-}
-
-.btn-secondary {
-  background: transparent;
+  padding: 6px 13px;
+  border-radius: var(--radius-7);
+  border: 1px solid var(--line-strong);
+  background: none;
   color: var(--ink-primary);
+  font-family: inherit;
+  font-size: var(--text-md);
 }
 
-.btn-primary:disabled,
-.btn-secondary:disabled {
-  opacity: 0.6;
+.chat-card-btn.is-primary {
+  border-color: var(--ink-primary);
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
+  font-weight: 600;
+}
+
+.chat-card-btn:disabled {
   cursor: not-allowed;
+  opacity: 0.45;
 }
 
-.chat-card-status {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
+.chat-card-strip {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--ground-shell);
+  font-size: var(--text-sm);
 }
 
-.chat-card-confirmed {
+.chat-card-strip.is-confirmed {
   color: var(--status-done);
+}
+
+.chat-card-strip.is-cancelled {
+  color: var(--ink-muted);
+}
+
+.chat-card-strip.is-failed {
+  color: var(--status-failed);
 }
 </style>

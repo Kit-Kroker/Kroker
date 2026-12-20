@@ -5,13 +5,19 @@ import type { CardAction, CardDetail, CardField } from '@kroker/ui'
 import type { components } from '../api/generated/control-plane/schema'
 import { decodeClassB } from './classB'
 import { noteOf, outcomeOf } from './decisionCopy'
+import {
+  actionVariant,
+  decidedLabel,
+  factRows,
+  personName as nameOf,
+  waitingText,
+} from './decisionModel'
 
 // T1602 (v14 §3): the decision detail, for the Inbox and the chat. This maps
 // the wire Decision onto the design system's presentational card; the card
 // itself knows no domain type.
 
 type Decision = components['schemas']['Decision']
-type Principal = components['schemas']['Principal']
 
 const props = withDefaults(
   defineProps<{
@@ -41,20 +47,12 @@ const emit = defineEmits<{
   'open-chat': [threadId: string]
 }>()
 
-function nameOf(person: Principal): string {
-  return person.display_name ?? person.id
-}
-
 const isOpen = computed(() => props.decision.state === 'open' && !props.decision.answered)
 const showControls = computed(() => props.canJudge && isOpen.value)
 const hasTextOption = computed(() => props.decision.answers.some((a) => a.requires_text))
 const isTask = computed(() => props.decision.kind === 'gate.task')
 
-const waiting = computed(() => {
-  const people = props.decision.waiting_on
-  if (people.length === 0) return `No one holds ${props.decision.routed_role}`
-  return `Waiting on ${people.map(nameOf).join(', ')}`
-})
+const waiting = computed(() => waitingText(props.decision))
 
 // A decided card waits on no one and has no deadline to miss: both lines
 // belong to an open decision only.
@@ -64,23 +62,9 @@ const deadline = computed(() =>
     : undefined,
 )
 
-// A wire fact is a zone and one line of text. "Key: value" reads as a key
-// and a value; anything else fills the value cell on its own.
-const KEYED = /^([^:]{1,40}): (.+)$/s
-const fields = computed<CardField[]>(() =>
-  props.decision.facts.map((fact) => {
-    const text = decodeClassB(fact.text)
-    const keyed = KEYED.exec(text)
-    return keyed
-      ? { k: keyed[1], v: keyed[2], zone: fact.zone }
-      : { k: '', v: text, zone: fact.zone }
-  }),
-)
-
-function variantOf(label: string, first: boolean): CardAction['variant'] {
-  if (/^(Reject|Deny|Stop)/.test(label)) return 'danger'
-  return first ? 'primary' : 'default'
-}
+// A wire fact is a zone and one line of text; the shared model reads its key
+// and value (CR-FE-03).
+const fields = computed<CardField[]>(() => factRows(props.decision))
 
 const actions = computed<CardAction[]>(() =>
   showControls.value
@@ -88,7 +72,7 @@ const actions = computed<CardAction[]>(() =>
         id: answer.id,
         label: answer.label,
         title: outcomeOf(props.decision.kind, answer.label),
-        variant: variantOf(answer.label, n === 0),
+        variant: actionVariant(answer.label, n === 0),
         needsText: answer.requires_text,
         hook: `decision-answer-${answer.id}`,
       }))
@@ -135,8 +119,7 @@ const answered = computed(() => {
   if (isOpen.value || !record) return undefined
   // The line names the answer as the person read it on the button; an
   // outcome that matches no answer on the wire shows as it came.
-  const label = props.decision.answers.find((a) => a.id === record.outcome)?.label ?? record.outcome
-  return `${nameOf(record.principal)} decided · ${label}`
+  return `${nameOf(record.principal)} decided · ${decidedLabel(props.decision, record.outcome)}`
 })
 
 const HOOKS = {

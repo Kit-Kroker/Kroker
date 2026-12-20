@@ -14,6 +14,8 @@ vi.mock('vue-router', () => ({
 
 const server = useMswServer()
 
+const ANN = { id: 'usr_pat_01', kind: 'person' as const, display_name: 'Pat' }
+
 function seedAuth(
   role: 'developer' | 'viewer' = 'developer',
   kind: 'person' | 'agent_session' = 'person',
@@ -87,7 +89,9 @@ describe('ChatView', () => {
     expect(wrapper.get('[data-testid="chat-title"]').text()).toBe('Billing export')
     // T1503: the chip names the project scope
     expect(wrapper.get('[data-testid="chat-visibility-chip"]').text()).toBe('Billing · project')
-    expect(wrapper.findAll('[data-testid="chat-message"]')).toHaveLength(2)
+    // T1504: thread decisions join the thread as messages, so 2 example
+    // messages plus the run's decisions render here
+    expect(wrapper.findAll('[data-testid="chat-message"]').length).toBeGreaterThanOrEqual(2)
     expect(wrapper.get('[data-testid="chat-open-graph"]').text()).toContain('Open graph')
 
     // T1503: the n / 4000 counter is gone; the confirm hint took its place
@@ -150,7 +154,7 @@ describe('ChatView', () => {
     })
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="chat-card-confirm"]').text()).toBe('Confirm')
+    expect(wrapper.get('[data-testid="chat-card-confirm"]').text()).toBe('Queue run')
 
     // 409 already-confirmed
     server.use(
@@ -170,12 +174,14 @@ describe('ChatView', () => {
     )
     await wrapper.get('[data-testid="chat-card-confirm"]').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[data-testid="chat-card-error"]').text()).toBe('Already confirmed by Dana')
+    expect(wrapper.get('[data-testid="chat-card-error"]').text()).toBe(
+      '✕ Already confirmed by Dana',
+    )
 
     // Cancel card
     await wrapper.get('[data-testid="chat-card-cancel"]').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[data-testid="chat-card-cancelled"]').text()).toBe('Dismissed')
+    expect(wrapper.get('[data-testid="chat-card-cancelled"]').text()).toBe('Cancelled')
   })
 
   it('hides composer and card confirm/cancel for Viewer and agent principals (AS-CHT-03 / rule 15)', async () => {
@@ -264,5 +270,198 @@ describe('ChatView', () => {
     await addButtons[0].trigger('click')
     await flushPromises()
     expect(wrapper.findAll('[data-testid="chat-participant"]').length).toBeGreaterThanOrEqual(1)
+  })
+
+  // T1504: thread decisions are messages in the thread, not a block under it
+  const RUN_OK = {
+    id: 'feature-billing-rate-limit',
+    project: { id: 'prj_billing_01', name: 'Billing', colour: 'accent' },
+    mode: 'chain',
+    source: 'chat',
+    outcome: 'running',
+    external_reference: null,
+    title: 'Rate-limit the public API',
+    where: ['plan'],
+    graph_sha: null,
+    graph_name: null,
+    started_by: { id: 'usr_pat_01', kind: 'person', display_name: 'Pat' },
+    started_at: '2026-12-03T09:00:00Z',
+    ended_at: null,
+    elapsed_s: 9050.0,
+    cost_usd: 4.12,
+    budget_usd: 20,
+    needs_me: false,
+    waiting_on: null,
+    rerun_of: null,
+  }
+  const CARDS_DECISIONS = {
+    items: [
+      {
+        id: 'dec_cards_done',
+        version: 1,
+        kind: 'budget',
+        label: 'Over budget',
+        run_id: 'run_cards_01',
+        project: { id: 'prj_billing_01', name: 'Billing', colour: 'accent' },
+        work_item: null,
+        routed_role: 'tech_lead',
+        waiting_on: [],
+        title: 'Raise the ceiling',
+        lead: 'Answered already.',
+        facts: [{ zone: 'system', text: 'Spend: $22.40 of $20.00' }],
+        answers: [
+          { id: 'add_10', label: 'Add $10', requires_text: false },
+          { id: 'stop', label: 'Stop the run', requires_text: false },
+        ],
+        chat: null,
+        also_sent_to: [],
+        technical: {
+          type: 'decision.opened',
+          run: 'run_cards_01',
+          node: 'budget',
+          schema: 'EventHint',
+          raw: {},
+          policy_text: 'Tech lead decides',
+        },
+        state: 'closed',
+        opened_at: '2026-12-03T09:02:00Z',
+        no_answer_deadline: null,
+        answered: {
+          principal: ANN,
+          channel: 'chat_confirm',
+          outcome: 'add_10',
+          text: null,
+          at: '2026-12-03T09:04:00Z',
+        },
+      },
+      {
+        id: 'dec_cards_task',
+        version: 1,
+        kind: 'gate.task',
+        label: 'Tests still failing',
+        run_id: 'run_cards_01',
+        project: { id: 'prj_billing_01', name: 'Billing', colour: 'accent' },
+        work_item: null,
+        routed_role: 'tech_lead',
+        waiting_on: [{ id: 'usr_pat_01', kind: 'person', display_name: 'Pat' }],
+        title: 'Fix tax rounding test failures',
+        lead: 'Unit tests failed after maximum fix attempts.',
+        facts: [{ zone: 'system', text: 'Tests: 2 failed in tax.spec.ts' }],
+        answers: [
+          { id: 'approve', label: 'Approve', requires_text: false },
+          { id: 'revise', label: 'Revise with guidance', requires_text: true },
+          { id: 'reject', label: 'Reject', requires_text: false },
+        ],
+        chat: null,
+        also_sent_to: [],
+        technical: {
+          type: 'decision.opened',
+          run: 'run_cards_01',
+          node: 'gate.task',
+          schema: 'EventHint',
+          raw: {},
+          policy_text: 'Tech lead decides',
+        },
+        state: 'open',
+        opened_at: '2026-12-03T09:07:00Z',
+        no_answer_deadline: null,
+        answered: null,
+      },
+    ],
+    page_info: { next_cursor: null },
+  }
+
+  function seedThreadWithRun() {
+    server.use(
+      http.get('*/api/v1/chat/threads/:thread_id', () =>
+        HttpResponse.json({
+          id: 'thr_billing_export',
+          project_id: 'prj_billing_01',
+          title: 'Billing export',
+          visibility: 'project',
+          pinned: false,
+          participants: [],
+          run_id: 'run_cards_01',
+          created_at: '2026-12-03T09:00:00Z',
+          last_message_at: '2026-12-03T09:01:00Z',
+        }),
+      ),
+      http.get('*/api/v1/runs/:run_id', () => HttpResponse.json(RUN_OK)),
+      http.get('*/api/v1/runs/:run_id/decisions', () => HttpResponse.json(CARDS_DECISIONS)),
+    )
+  }
+
+  it('T1504: thread decisions render as Kroker messages in time order', async () => {
+    seedAuth('developer', 'person')
+    seedThreadWithRun()
+
+    const wrapper = mount(ChatView, { props: { threadId: 'thr_billing_export' } })
+    await flushPromises()
+
+    // the old block under the thread is gone
+    expect(wrapper.find('[data-testid="chat-decisions"]').exists()).toBe(false)
+    const cards = wrapper.findAll('[data-testid="chat-decision-card"]')
+    expect(cards).toHaveLength(2)
+    // the earlier decision (budget, 09:02) comes first, the gate (09:07) second
+    expect(cards[0].text()).toContain('Over budget')
+    expect(cards[1].text()).toContain('Tests still failing')
+    // each decision rides in a Kroker message stamped with its opened_at
+    for (const [n, at] of [
+      [0, '2026-12-03T09:02:00Z'],
+      [1, '2026-12-03T09:07:00Z'],
+    ] as const) {
+      const message = cards[n].element.closest('[data-testid="chat-message"]')
+      const text = message?.textContent ?? ''
+      expect(text, `decision ${n} rides a Kroker message`).toContain('Kroker')
+      const clock = new Date(at)
+      const hh = String(clock.getHours()).padStart(2, '0')
+      const mm = String(clock.getMinutes()).padStart(2, '0')
+      expect(text, `decision ${n} carries its opened_at time`).toContain(`${hh}:${mm}`)
+    }
+    wrapper.unmount()
+  })
+
+  it('T1504: answering a thread decision shows the decided footer from the winner', async () => {
+    seedAuth('developer', 'person')
+    seedThreadWithRun()
+    server.use(
+      http.post('*/api/v1/decisions/:decision_id/answer', () =>
+        HttpResponse.json({
+          result: 'won',
+          winner: {
+            principal: { id: 'usr_pat_01', kind: 'person', display_name: 'Pat' },
+            channel: 'chat_confirm',
+            outcome: 'approve',
+            text: null,
+            at: '2026-12-03T09:09:00Z',
+          },
+        }),
+      ),
+    )
+
+    const wrapper = mount(ChatView, { props: { threadId: 'thr_billing_export' } })
+    await flushPromises()
+
+    const gate = wrapper
+      .findAll('[data-testid="chat-decision-card"]')
+      .find((c) => c.text().includes('Tests still failing'))
+    expect(gate, 'the open gate.task card is in the thread').toBeTruthy()
+    await gate!.get('[data-testid="decision-guidance-input"]').setValue('looks good')
+    await gate!.get('[data-testid="decision-answer-approve"]').trigger('click')
+    await flushPromises()
+
+    // the card stays in the thread with the decided footer from the winner
+    const at = new Date('2026-12-03T09:09:00Z')
+    const hh = String(at.getHours()).padStart(2, '0')
+    const mm = String(at.getMinutes()).padStart(2, '0')
+    expect(gate!.get('[data-testid="chat-decision-decided"]').text()).toBe(
+      `✓ Pat decided · Approve · ${hh}:${mm}`,
+    )
+    // exactly two decided strips now: the budget's and the gate's
+    expect(wrapper.findAll('[data-testid="chat-decision-decided"]')).toHaveLength(2)
+    expect(gate!.find('[data-testid="decision-guidance-input"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid^="decision-answer-"]')).toHaveLength(0)
+    expect(wrapper.find('[data-testid="chat-decisions"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 })
