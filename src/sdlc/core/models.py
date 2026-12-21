@@ -432,6 +432,12 @@ class PipelineConfig(BaseModel):
     # exhaustion escalates to a hard
     # human gate
     gate_timeout_hours: int = 48
+    # O4 (be2-owner-gate.md, 027 T226): a run with no completed step and no open human
+    # gate for stall_timeout_s fails with RunStalled; execution_timeout_hours is the
+    # absolute backstop on the workflow execution. A stalled step is R9's finding: a
+    # hung run stayed up until its starter gave up.
+    stall_timeout_s: int = Field(default=1800, gt=0)  # 30 min
+    execution_timeout_hours: int = Field(default=168, gt=0)  # 7 days
     memory: MemoryConfig = Field(default_factory=MemoryConfig)
     memoization_enabled: bool = False
     research: ResearchConfig = Field(default_factory=ResearchConfig)

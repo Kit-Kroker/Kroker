@@ -52,6 +52,7 @@ class _Event:
     event_id: int
     event_type: int
     name: str | None = None
+    timer_id: str | None = None  # only on an id-bearing slice (a real history's shape)
 
     @property
     def activity_task_scheduled_event_attributes(self) -> _Event:
@@ -59,6 +60,18 @@ class _Event:
 
     @property
     def activity_type(self) -> _Event:
+        return self
+
+    @property
+    def timer_started_event_attributes(self) -> _Event:
+        return self
+
+    @property
+    def timer_canceled_event_attributes(self) -> _Event:
+        return self
+
+    @property
+    def timer_fired_event_attributes(self) -> _Event:
         return self
 
 
@@ -250,3 +263,48 @@ async def test_decide_waits_out_the_stale_pair_while_the_new_notify_is_unrecorde
     assert rec.fetches >= 3, "golden-tick-race: signalled before the new notify's timer existed"
     assert any(e.event_id == 10 for e in rec.events), "signal predates the new notify scheduling"
     assert max(_timer_ids(rec.events)) > 10, "signalled on the stale pair (timer 4)"
+
+
+# --- id-bearing slices: a real history, timers paired by id (the stall watchdog adds
+# --- timers beside the gates', 027 T226) -------------------------------------------------
+
+
+def _timer_with_id(event_id: int, event_type: int, timer_id: str) -> _Event:
+    return _Event(event_id, event_type, timer_id=timer_id)
+
+
+def test_an_id_bearing_history_with_every_timer_resolved_has_nothing_pending() -> None:
+    """Pairing by id: once the last pending timer is resolved, nothing is pending. A
+    resolved timer must never come back as the gate's remind timer through the id-less
+    order pairing — that would release the driver's signal before the gate's own timer
+    is on record, the exact race the pin exists to close (be2-reviewer, T226 round 1)."""
+    resolved = [
+        _timer_with_id(7, _TIMER_STARTED, "1"),
+        _timer_with_id(9, _TIMER_CANCELED, "1"),
+        _timer_with_id(12, _TIMER_STARTED, "2"),
+        _timer_with_id(14, _TIMER_CANCELED, "2"),
+    ]
+    assert scenarios._pending_remind_timer(resolved, notify_anchor=False) == (0, None)
+
+
+def test_an_id_bearing_history_reports_the_oldest_timer_still_pending() -> None:
+    """A cancel resolves ITS timer only: the gate's remind timer stays pending while a
+    later watchdog timer comes and goes."""
+    events = [
+        _timer_with_id(7, _TIMER_STARTED, "gate"),
+        _timer_with_id(12, _TIMER_STARTED, "watchdog"),
+        _timer_with_id(14, _TIMER_CANCELED, "watchdog"),
+    ]
+    assert scenarios._pending_remind_timer(events, notify_anchor=False) == (0, 7)
+
+
+def test_an_id_bearing_cancel_of_an_unknown_timer_resolves_nothing() -> None:
+    """A cancel whose timer started before the anchor (dropped there) or was never seen
+    resolves nothing: the gate's pending timer is untouched."""
+    events = [
+        _timer_with_id(3, _TIMER_STARTED, "old"),
+        _Event(6, _SCHEDULED, "notify"),
+        _timer_with_id(8, _TIMER_STARTED, "gate"),
+        _timer_with_id(10, _TIMER_CANCELED, "old"),
+    ]
+    assert scenarios._pending_remind_timer(events, notify_anchor=True) == (6, 8)

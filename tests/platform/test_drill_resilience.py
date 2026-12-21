@@ -133,13 +133,6 @@ R03_REASON = (
     "under O2a. The demo's scripted model activities take milliseconds, so a kill that misses "
     "the flight lets the run complete and XPASSes; handled by the r02 re-run discipline."
 )
-R05_REASON = (
-    "R9 (T118 contract 2.3): start_graph_run (src/sdlc/graph/start.py:78) passes an id and a "
-    "task queue alone and the graph workflow has no stall watchdog, so a run blocked on a "
-    "step stays open until its starter gives up. Waits for O4's watchdog (stall_s, default "
-    "30 min, lowered here through the run input; execution_timeout 7 days as the backstop). "
-    "Fixed by T226, whose Files were ruled to include the demo input plumbing."
-)
 
 
 # --- the fixtures of section 8, this module's own: one stack, torn down always, T108's guard
@@ -395,29 +388,21 @@ def test_r04_rustfs_down_through_the_merge_gate_the_run_is_never_deployed_withou
 
 @pytest.mark.docker
 @DOCKER_ROW
-@pytest.mark.xfail(strict=True, raises=EXPECTED, reason=R05_REASON)
 def test_r05_a_run_stalled_by_a_blocked_step_closes_with_the_stall_reason_within_the_bound(
     stack: Install,
 ) -> None:
-    """R9, T226. The block: rustfs is paused at the start of the code stage, so the store
-    call in get_task_diff hangs on an open connection; the S3 client's 60 s read timeout
-    makes every attempt crawl, so no step completes and no gate is open. With the stall
-    bound lowered to STALL_S through the run input, the watchdog must fail the run with
-    STALL_REASON within STALL_S + SLACK_S — well before the S3 chain resolves, so the
-    watchdog is what closes the run (chaos B4). Today nothing carries the bound: the row's
-    capability check fails in seconds with the reason named (the demo takes only --out and
-    --timeout; see the docstring's T226 note). The demo's own --timeout is set past the
-    bound, so the demo's timeout is never what ends the run inside the row."""
+    """R9, T226 (flipped). The block: rustfs is paused at the start of the code stage, so
+    the store call in get_task_diff hangs on an open connection; the S3 client's 10 s
+    connect timeout makes every attempt crawl, so no step completes and no gate is open.
+    With the stall bound lowered to STALL_S through the run input (the demo's --stall-s,
+    T226's ruled plumbing), the watchdog fails the run with STALL_REASON within
+    STALL_S + SLACK_S — well before the store's own chain resolves, so the watchdog is
+    what closes the run. Before T226 nothing carried the bound and nothing ended the run
+    but the demo's own timer. The demo's --timeout is set past the bound, so the demo's
+    timeout is never what ends the run inside the row."""
     from sdlc.demo.__main__ import build_parser
 
-    try:
-        build_parser().parse_args([STALL_FLAG, str(STALL_S)])
-    except SystemExit:
-        pytest.fail(
-            f"the run cannot be given a stall bound: `python -m sdlc.demo {STALL_FLAG}` does "
-            "not exist and no run input carries one (R9: no stall limit anywhere; T226, "
-            "Files widened by the 2026-12-18 ruling)"
-        )
+    assert build_parser().parse_args([STALL_FLAG, str(STALL_S)]).stall_s == STALL_S
     paused = False
     try:
         bound = STALL_S + SLACK_S

@@ -137,7 +137,7 @@ Engine behavior changes are the owner's (inbox card "Owner sign-off needed"; `do
   - After: T223
   - Verify: `pytest -m temporal tests/retro/test_export_failure.py -q && pytest -m docker tests/platform/test_drill_resilience.py -q -k r04`
 
-- [ ] T226 [BE] [US1] **A run has a ceiling** (R9, O4): `start_graph_run` (`graph/start.py:78`) sets the absolute
+- [x] T226 [BE] [US1] **A run has a ceiling** (R9, O4): `start_graph_run` (`graph/start.py:78`) sets the absolute
       `execution_timeout` from O4; the graph workflow runs the stall watchdog (a durable timer reset on every completed
       step, paused while a human gate is open) and fails with a named reason. Both numbers come from the pipeline's
       limits with O4's defaults. Changes to the start input stay inside `GraphRunInput`; if a frozen contract

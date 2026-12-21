@@ -102,38 +102,65 @@ async def wait_for(handle: Handle, target: str, timeout_s: float = 30.0) -> None
 
 
 def _pending_remind_timer(events: Any, notify_anchor: bool) -> tuple[int, int | None]:
-    """(anchor, pending remind-timer id) for the gate-timer pin (bug
+    """(anchor, pending remind-timer start event id) for the gate-timer pin (bug
     golden-tick-race). The anchor is the latest OPENED ``notify`` scheduling
     -- every awaiting gate schedules one in the same workflow task that sets
     ``awaiting:<gate>``, so the latest on record belongs to the gate the
     driver is about to decide (or 0, to accept any timer: the clarify
     question wait). A timer qualifies when it starts after the anchor and no
-    later TIMER_CANCELED/TIMER_FIRED resolves it. Why pending matters: a
+    later TIMER_CANCELED/TIMER_FIRED resolves IT. Why pending matters: a
     remind timer the driver's signal beats out of the history leaves NO
     TIMER_STARTED at all -- core elides a start+cancel pair issued within
     one workflow-task completion -- and the capture lands one ``timer`` short
     of the golden (SG-3). Holding the signal until a pending timer exists
-    pins the interleaving every recorded golden carries."""
+    pins the interleaving every recorded golden carries.
+
+    Timers are paired by ``timer_id`` where the events carry one (a real
+    history). The run's stall watchdog (O4, 027 T226) starts and cancels
+    timers of its own beside the gates' -- while a gate is open it holds
+    none, so a pending timer after the anchor is still the gate's -- and a
+    last-started heuristic would mistake a watchdog cancel for the gate's
+    remind timer resolving. The duck-typed slices of the pin's own tests
+    carry no ids; for those the start/resolved order pairing stands."""
     anchor = 0
-    timer: int | None = None
+    started: dict[str, int] = {}  # timer id -> start event id (real histories)
+    last_started: int | None = None  # the pairing the id-less slices rely on
     for ev in events:
         if ev.event_type == EventType.EVENT_TYPE_ACTIVITY_TASK_SCHEDULED:
             if notify_anchor and (
                 ev.activity_task_scheduled_event_attributes.activity_type.name == "notify"
             ):
                 anchor = ev.event_id
-                if timer is not None and timer < anchor:
-                    timer = None  # that timer predates this gate's opening
+                started = {tid: at for tid, at in started.items() if at > anchor}
+                if last_started is not None and last_started < anchor:
+                    last_started = None  # that timer predates this gate's opening
         elif ev.event_type == EventType.EVENT_TYPE_TIMER_STARTED:
             if ev.event_id > anchor:
-                timer = ev.event_id
-        elif (
-            ev.event_type in (EventType.EVENT_TYPE_TIMER_CANCELED, EventType.EVENT_TYPE_TIMER_FIRED)
-            and timer is not None
-            and ev.event_id > timer
+                attrs = getattr(ev, "timer_started_event_attributes", None)
+                timer_id = getattr(attrs, "timer_id", None)
+                if timer_id is not None:
+                    started[timer_id] = ev.event_id
+                else:
+                    last_started = ev.event_id  # an id-less slice: order is all it has
+        elif ev.event_type in (
+            EventType.EVENT_TYPE_TIMER_CANCELED,
+            EventType.EVENT_TYPE_TIMER_FIRED,
         ):
-            timer = None  # resolved (a previous gate's remind timer)
-    return anchor, timer
+            canceled = ev.event_type == EventType.EVENT_TYPE_TIMER_CANCELED
+            attrs = getattr(
+                ev,
+                "timer_canceled_event_attributes" if canceled else "timer_fired_event_attributes",
+                None,
+            )
+            timer_id = getattr(attrs, "timer_id", None)
+            if timer_id is not None and timer_id in started:
+                del started[timer_id]  # resolved: this very timer
+            elif timer_id is None and last_started is not None and ev.event_id > last_started:
+                last_started = None  # resolved (a previous gate's remind timer)
+    if started:
+        return anchor, min(started.values())  # the oldest still-pending after the anchor
+    # an id-bearing history with nothing pending, or an id-less slice's own pairing
+    return anchor, last_started
 
 
 async def _await_gate_timer_pin(handle: Handle, label: str, *, notify_anchor: bool) -> None:

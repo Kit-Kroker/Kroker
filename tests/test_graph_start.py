@@ -23,7 +23,9 @@ class _Client:
     def __init__(self) -> None:
         self.started: list[tuple] = []
 
-    async def start_workflow(self, run, arg, *, id, task_queue):
+    async def start_workflow(self, run, arg, *, id, task_queue, execution_timeout=None):
+        # execution_timeout (O4, 027 T226) rides every client start; recorded, not asserted,
+        # here — tests/graph/test_graph_start.py pins its value.
         self.started.append((run, arg, id, task_queue))
         return f"handle:{id}"
 

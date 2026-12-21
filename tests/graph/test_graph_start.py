@@ -9,6 +9,7 @@ at the call, not assumed after it.
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -35,12 +36,14 @@ class _Client:
         self.root = root
         self.started: list[tuple] = []
         self.tree_at_start: list[str] = []
+        self.execution_timeouts: list = []  # O4 (027 T226): the absolute ceiling per start
 
-    async def start_workflow(self, run, arg, *, id, task_queue):
+    async def start_workflow(self, run, arg, *, id, task_queue, execution_timeout=None):
         self.tree_at_start = sorted(
             str(p.relative_to(self.root)) for p in self.root.rglob("*") if p.is_file()
         )
         self.started.append((run, arg, id, task_queue))
+        self.execution_timeouts.append(execution_timeout)
         return f"handle:{id}"
 
 
@@ -56,6 +59,9 @@ async def test_identity_layout_registry_and_pointer_exist_before_start_workflow(
     sha = inp.graph.content_sha()
     await start_graph_run(client, _run_fn, inp, id="feature-add-sso", task_queue="q", store=store)
     assert client.started  # the run did start
+    # O4 (027 T226): the absolute ceiling rides every client start — here from the
+    # default, since this input carries no cfg
+    assert client.execution_timeouts == [timedelta(hours=168)]
     # normalized to forward slashes: Windows rglob yields backslash separators
     tree = [p.replace("\\", "/") for p in client.tree_at_start]
     assert f"{sha}.yaml" in tree  # graph identity

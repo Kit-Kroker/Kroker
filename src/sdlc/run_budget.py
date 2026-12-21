@@ -89,3 +89,26 @@ def budget_notice(cfg: PipelineConfig) -> str | None:
     if unpriced:
         text += f" No price found for: {', '.join(unpriced)}."
     return text
+
+
+STALL_LIMIT_HINT = (
+    "stall_timeout_s must be at least 1 second and shorter than the run's "
+    "execution_timeout_hours: the watchdog needs its whole bound inside the ceiling"
+)
+EXECUTION_LIMIT_HINT = (
+    "execution_timeout_hours must be at least 1 hour; O4's backstop is 7 days (168)"
+)
+
+
+def check_run_limits(cfg: PipelineConfig) -> None:
+    """O4's two limits, validated where a run is started (027 T226).
+
+    Client code like the rest of this module: never imported by a workflow module.
+    The model already refuses zero and negative values; this rules out the one
+    pair that would make the watchdog unreachable — a stall bound the run can
+    never wait out because its absolute ceiling comes first.
+    """
+    if cfg.execution_timeout_hours < 1:
+        raise ValueError(EXECUTION_LIMIT_HINT)
+    if cfg.stall_timeout_s < 1 or cfg.stall_timeout_s >= cfg.execution_timeout_hours * 3600:
+        raise ValueError(STALL_LIMIT_HINT)

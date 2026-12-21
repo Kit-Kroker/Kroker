@@ -106,6 +106,7 @@ async def run_demo(
     emit: Emit = print,
     timeout_s: float = 120.0,
     run_id: str | None = None,
+    stall_s: int | None = None,
 ) -> DemoResult:
     """Run the scripted pipeline to completion on `client`'s Temporal.
 
@@ -116,7 +117,11 @@ async def run_demo(
     wf_id = run_id or demo_run_id()
     task_queue = f"kroker-demo-{uuid.uuid4().hex[:8]}"
     idea = demo_idea()
-    run_input = build_run_input(idea, demo_config())
+    cfg = demo_config()
+    if stall_s is not None:
+        # O4's bound, lowered through the run input: the drill's r05 waits minutes, not 30.
+        cfg.stall_timeout_s = stall_s
+    run_input = build_run_input(idea, cfg)
 
     async with Worker(
         client,

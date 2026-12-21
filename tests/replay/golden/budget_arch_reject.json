@@ -1,24 +1,29 @@
 {
  "close": "rejected:architecture",
  "commands": [
+  "timer",
   "activity:classify_repo",
   "activity:setup_integration_branch",
   "activity:agent__clarify_agent__model_request",
+  "timer",
   "activity:price_usage",
   "timer",
   "activity:publish_artifact_version",
+  "timer",
+  "timer",
   "activity:agent__architect_agent__model_request",
   "activity:price_usage",
   "activity:notify",
   "timer",
   "activity:notify",
   "timer",
+  "timer",
   "activity:publish_artifact_version",
   "activity:export_run_artifacts",
   "activity:apply_session_retention",
   "activity:cleanup_run_worktrees"
  ],
- "source_commit": "8c2b2ac0f7bd91080000770c0faea98cb36a4b07",
+ "source_commit": "18aebcb66d963d542746ccb1742d59e99c7e4d55",
  "trace": [
   [
    "stage",

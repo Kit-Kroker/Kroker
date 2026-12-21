@@ -27,6 +27,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--out", default=None, help="where to write the run report (default: $SDLC_EXPORT_ROOT)"
     )
     p.add_argument("--timeout", type=float, default=120.0, help="seconds before giving up")
+    p.add_argument(
+        "--stall-s",
+        type=int,
+        default=None,
+        help=(
+            "lower O4's stall bound for this run: with no step completed and no human gate "
+            "open for this many seconds, the run fails as RunStalled (default 1800)"
+        ),
+    )
     return p
 
 
@@ -79,7 +88,7 @@ async def main() -> int:
         print("start it with: docker compose up -d temporal   (or: temporal server start-dev)")
         return 1
     try:
-        result = await run_demo(client, timeout_s=args.timeout)
+        result = await run_demo(client, timeout_s=args.timeout, stall_s=args.stall_s)
     except TimeoutError:
         print(f"the dry run did not finish within {args.timeout:.0f}s; it was terminated")
         return 1

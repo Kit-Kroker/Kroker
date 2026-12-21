@@ -15,7 +15,7 @@ a storage hiccup warns and the run still starts; `latest` is never written.
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from .store import GraphStore, RunGraphPointer
@@ -75,4 +75,13 @@ async def start_graph_run(
         )
     except Exception:  # noqa: BLE001 -- the pointer is never fatal (FR-012)
         _log.warning("run pointer write failed for %s", id, exc_info=True)
-    return await client.start_workflow(run, run_input, id=id, task_queue=task_queue)
+    # O4 (027 T226): the absolute ceiling. Every limit of the run lives on the pipeline's
+    # config; a caller whose input predates the field gets O4's default.
+    hours = getattr(getattr(run_input, "cfg", None), "execution_timeout_hours", 168)
+    return await client.start_workflow(
+        run,
+        run_input,
+        id=id,
+        task_queue=task_queue,
+        execution_timeout=timedelta(hours=hours),
+    )
