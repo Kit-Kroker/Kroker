@@ -1,61 +1,62 @@
-"""027 T222 (stage BE-2, the resilience rows): the drill's window widens past the pin, RED first.
+"""027 T222/T230 (stage BE-2): the drill's window, widened past BE-1's pin.
 
 BE-1's drill (T118, `test_exit_be1.py`) kills a service and restarts it 1 second later. That
 gap, GAP_S = 1, is defined there and stays BE-1's floor: Docker's own restart policy brings a
-crashed container back after about that long. This file does not redefine it. Past the pin, the
-T118 contract (section 2.3) recorded the findings D1, D2, D3a, D3b and R9 (the labels follow
-the contract, not the inbox card, which swaps D1 and D2). BE-2 writes the rows that pin the
-widened window the fixed engine must survive — a strict xfail naming its finding and its
-fixing task, except r02, which the 2026-12-19 ruling made non-strict on the measured
-survival coin — until T230 removes the markers:
+crashed container back after about that long. This file does not redefine it. It widens the
+window: WIDE_GAP_S = 6, which O1's store retry budget allows and which is past the 5-6 s cells
+T118 measured as failing (contract section 2.2). T118 recorded what failed there as the
+findings D1, D2, D3a, D3b and R9 (the labels follow the contract's section 2.3, not the inbox
+card, which swaps D1 and D2). The owner signed their fixes on 2026-12-18
+(`be2-owner-gate.md`, O1-O4); each row here is one of them, retired by its task:
 
-- r01, D3a: rustfs killed for WIDE_GAP_S = 6 s in the code stage — the run must end like the
-  reference. FLIPPED by T223 (O1's STORE_RETRY landed; the row runs unmarked and must pass).
-  It was the one strict xfail: rustfs failed deterministically pre-fix (5 of 5 moments
-  across the record and this suite). RULINGS that shaped it (orchestrator): strict on rustfs
-  only (2026-12-18); the postgres/temporal survival guard cells were dropped (2026-12-19) —
-  postgres survival at this gap measured 3 of 4, temporal 1 of 2 drew D1's dns-error —
-  coins, not pins; temporal's survival is r02's to pin, and after T227 flips, r02 is the
-  guard.
-- r02, D1: temporal killed at the plan gate, the driver does not end the run. FLIPPED by
-  T227: the driver retries an RPC outage within O1's budget, so the run ends like the
-  reference and the row runs unmarked. Before the fix survival at this gap was a measured
-  coin (the record drew 1 of 2 cells; this suite's driver survived 2 of 3), which is why
-  the row sat as a non-strict xfail (orchestrator ruling, 2026-12-19) until T227 made it
-  deterministic.
-- r03, D2: postgres (Temporal's own store) killed at WIDE_GAP_S right after the architecture
-  approval, the planner's model request next; the step must come back within O2's 30 s
-  heartbeat bound measured from the reference run's duration, not wait its 600 s
-  start_to_close. Flipped by T224 only under the open O2a ruling (be2-owner-gate.md); until
-  then it stays an xfail as a recorded limit (FR-019). RULING (orchestrator, 2026-12-18):
-  written per the task letter — the demo's scripted model activities take milliseconds, so a
-  kill that misses the flight makes the run complete and XPASSes; the risk is recorded here
-  and handled by the same re-run discipline as r02.
-- r04, D3b: rustfs down through the export at the merge gate — the run is never `deployed`
-  with the export missing. The row holds a `docker pause` from the merge-gate line until the
-  demo ends, so the export meets a down store whatever the driver's timing (the kill-and-gap
-  shape raced the ~0.5 s answer-to-export window). FLIPPED by T225 (O3): the export runs
-  under O1's budget and its exhaustion raises `RunExportLost`, which fails the run through
-  the existing failure path — the row runs unmarked and must pass.
-- r05, R9: a run stalled by a blocked step closes with the stall reason within O4's bound.
-  The block is a paused rustfs at the start of the code stage; STALL_S = 120 s sits above the
-  S3 client's own timeouts so the watchdog is what ends the run, not the store call. The
-  stall bound is lowered through the run input (the demo's --stall-s: T226's Files were
-  ruled on 2026-12-18 to include the demo input plumbing). FLIPPED by T226: the watchdog
-  fails the run as RunStalled at the bound; the row runs unmarked and must pass.
+- r01 retired D3a (a step's retries end before a store is back): T223. rustfs is killed for
+  WIDE_GAP_S in the code stage and the run ends like the reference, because O1's one store
+  retry policy (1, 2, 4, 8, 10, 10 s; seven attempts) outlasts the restart. It was the one
+  strict xfail of this file: rustfs failed deterministically before the fix (5 of 5 moments).
+- r02 retired D1 (the demo driver ends a healthy run on an RPC error): T227. temporal is
+  killed at the plan gate and the driver does not end the run: it retries an outage within
+  O1's budget. Before the fix survival at this gap was a measured coin (the record drew 1 of
+  2 cells), so the row sat as a non-strict xfail until the budget made it deterministic.
+- r03 is D2's other half (a step in flight is orphaned), and it is NOT retired. postgres,
+  which is Temporal's own store, is killed right after the architecture approval, the
+  planner's model request next; the step must come back within O2's 30 s heartbeat bound, not
+  wait its 600 s start_to_close. O2 as signed covers step activities, and T224 gave them the
+  heartbeat; a model-request activity is covered only if O2a is ruled (`be2-owner-gate.md`:
+  open, back to the owner, FR-019 strict neutrality). So r03 stays a recorded limit in this
+  file, an xfail: D2's model-request half is not retired. It is non-strict by ruling
+  (orchestrator, 2026-12-21, as r02 was): the scripted model request takes milliseconds, so
+  the kill hits its flight only on some draws and a miss lets the run complete. Before T227
+  the row xfailed for another reason, the driver's D1. It flips the day a ruling on O2a is
+  recorded.
+- r04 retired D3b (the export is lost under a `deployed` outcome): T225. rustfs is held down
+  through the export at the merge gate, and the run is never `deployed` with the export
+  missing: under O3 the export runs on O1's budget and its exhaustion fails the run as
+  `RunExportLost`. Held by a `docker pause`, not a kill: a kill-and-restart raced the ~0.5 s
+  answer-to-export window.
+- r05 retired R9 (nothing ends a stalled run but its starter): T226. rustfs is paused at the
+  start of the code stage so no step completes, and the run closes with the stall reason
+  (RunStalled) within O4's bound, lowered to STALL_S for the row through the run input (the
+  demo's --stall-s).
 
-Every row fails fast pre-fix at its named bound: none waits out a 600 s start_to_close, a 30
-minute stall default, or the demo's own timeout as if it were the finding. `docker pause` is
-a second door in this file on purpose (the kit's one kill door is `kill_and_restart`); h09
-polices the kit, this comment polices the pause.
+What stays a limit is stated, not hidden: one xfail, r03, non-strict, for D2's model-request
+half (c08 pins that it is the only one, and why). The window itself is pinned by c06, the way
+test_c05 pins GAP_S in `test_exit_be1.py`. The rows were written failing first (T222) and
+flipped one by one; the rulings that shaped them along the way are in the record of each task.
+
+Two things a reader of the rows should know. Every row fails fast at its named bound: none
+waits out a 600 s start_to_close, a 30 minute stall default, or the demo's own timeout as if
+it were the finding. And `docker pause` is a second door in this file on purpose (the kit's
+one kill door is `kill_and_restart`; h09 of the exit suite polices the kit, this sentence
+polices the pause).
 
 The stack, the reference run and every kill, read and comparison come from `drill_kit`
-(T221). The fixtures are this module's own (the contract's section 8), so the reference run —
-and its duration, which bounds r03 — is taken on this suite's own stack.
+(T221). The fixtures are this module's own (the contract's section 8), so the reference run,
+and its duration, which bounds r03, is taken on this suite's own stack.
 """
 
 from __future__ import annotations
 
+import ast
 import shutil
 import subprocess
 import time
@@ -101,7 +102,7 @@ SLACK_S = 60  # a bound's margin: Temporal's ~5 s boot, a replay, a slow host
 STALL_S = 120  # O4's stall_s for the row: above the S3 client's 60 s read timeout (chaos B4)
 EXPORT_EXHAUSTION_S = 420  # O1's budget spent against a paused store: 7 x ~33 s + backoff + slack
 STALL_REASON = "stalled"  # T226 names the reason; the row pins the word it looks for
-STALL_FLAG = "--stall-s"  # T226's demo plumbing; absent today (the row's capability check)
+STALL_FLAG = "--stall-s"  # T226's demo plumbing: the run input's stall bound
 
 IMAGE = "ghcr.io/kit-kroker/kroker-worker"  # T117's image name, as in the exit suite
 DOCKER_ROW = pytest.mark.skipif(shutil.which("docker") is None, reason="needs docker")
@@ -118,10 +119,13 @@ R03_REASON = (
     "Temporal's store is down waits its 600 s start_to_close (AGENT_ACTIVITY_CONFIG, "
     "src/sdlc/agents/roles.py:41-44) before attempt 2. Waits for O2's heartbeat_timeout=30s. "
     "O2a is OPEN (be2-owner-gate.md): agents/loader.py:583-592 refuses a heartbeat on a model "
-    "activity (FR-019 strict neutrality), so T224 covers ACT and the stage activities only "
-    "and this row stays XFAIL as a recorded limit without that ruling. Fixed by T224 only "
-    "under O2a. The demo's scripted model activities take milliseconds, so a kill that misses "
-    "the flight lets the run complete and XPASSes; handled by the r02 re-run discipline."
+    "activity (FR-019 strict neutrality), so T224 covers ACT and the stage activities only and "
+    "this row stays XFAIL as a recorded limit without that ruling. Fixed by T224 only under O2a. "
+    "strict=False by ruling (orchestrator, 2026-12-21, as r02 was on 2026-12-19): the demo's "
+    "scripted model request takes milliseconds and the kill lands 0.2-0.5 s after the "
+    "architecture approval, so it hits the flight only on some draws; a miss lets the run "
+    "complete and a strict xfail fails the suite on it (T230's first full run: XPASS(strict)). "
+    "Before T227 the row xfailed only because the driver died first (D1)."
 )
 
 
@@ -290,7 +294,7 @@ def test_r02_temporal_killed_at_the_plan_gate_does_not_make_the_driver_end_the_r
 
 @pytest.mark.docker
 @DOCKER_ROW
-@pytest.mark.xfail(strict=True, raises=EXPECTED, reason=R03_REASON)
+@pytest.mark.xfail(strict=False, raises=EXPECTED, reason=R03_REASON)
 def test_r03_postgres_killed_under_a_model_request_the_step_returns_within_the_heartbeat_bound(
     stack: Install, reference: dict[str, Any]
 ) -> None:
@@ -422,3 +426,67 @@ def test_r05_a_run_stalled_by_a_blocked_step_closes_with_the_stall_reason_within
     finally:
         if paused:
             _heal(stack, "rustfs")
+
+
+# --- the fast rows: what this file pins, without Docker (c06-c08; T230) -------------------
+
+
+def _module() -> ast.Module:
+    return ast.parse(Path(__file__).read_text(encoding="utf-8"))
+
+
+def _marked_rows() -> dict[str, dict[str, ast.expr]]:
+    """Row name -> the keyword dict of its xfail marker, for every row that carries one."""
+    found: dict[str, dict[str, ast.expr]] = {}
+    for node in _module().body:
+        if not isinstance(node, ast.FunctionDef) or not node.name.startswith("test_r"):
+            continue
+        for deco in node.decorator_list:
+            if isinstance(deco, ast.Call) and getattr(deco.func, "attr", "") == "xfail":
+                found[node.name] = {kw.arg: kw.value for kw in deco.keywords if kw.arg}
+    return found
+
+
+def test_c06_the_wide_gap_is_six_seconds():
+    """The pin of this file, the way test_c05 pins GAP_S in the exit suite: O1's store budget
+    allows a 6 s restart, past the 5-6 s cells T118 measured."""
+    assert WIDE_GAP_S == 6
+
+
+def test_c07_the_docstring_states_the_window_what_each_row_retired_and_bE1s_floor():
+    doc = __doc__ or ""
+    for phrase in (
+        "WIDE_GAP_S = 6",  # the new window
+        "GAP_S = 1",  # BE-1's floor, which stays where it was
+        "test_exit_be1.py",
+        "D3a",  # and which task retired each finding:
+        "T223",
+        "D1",
+        "T227",
+        "D3b",
+        "T225",
+        "R9",
+        "T226",
+        "O2a",  # and what is not retired:
+        "model-request",
+        "recorded limit",
+    ):
+        assert phrase in doc, phrase
+    assert "RED first" not in doc.splitlines()[0], "the docstring still opens as a RED file"
+
+
+def test_c08_only_r03_keeps_a_marker_and_it_is_o2as_recorded_limit():
+    """Every xfail T223-T227 owned is removed. The one left is D2's model-request half, which
+    stays for as long as O2a is open (FR-019). It is non-strict by ruling (2026-12-21): the
+    kill hits the scripted model request's flight only on some draws, so a miss would fail a
+    strict marker on a healthy run."""
+    marked = _marked_rows()
+    assert sorted(marked) == [
+        "test_r03_postgres_killed_under_a_model_request_the_step_returns_within_the_heartbeat_bound"
+    ], sorted(marked)
+    keywords = marked[next(iter(marked))]
+    strict = keywords["strict"]
+    assert isinstance(strict, ast.Constant) and strict.value is False
+    reason = keywords["reason"]
+    assert isinstance(reason, ast.Name) and reason.id == "R03_REASON"
+    assert "O2a" in R03_REASON and "recorded limit" in R03_REASON and "2026-12-21" in R03_REASON

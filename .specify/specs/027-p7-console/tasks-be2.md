@@ -184,7 +184,7 @@ Engine behavior changes are the owner's (inbox card "Owner sign-off needed"; `do
 
 ### Part E — the stage exit takes the widened window
 
-- [ ] T230 [BE] [US1] **The window widens in the stage exit**: every `strict=True` xfail of
+- [x] T230 [BE] [US1] **The window widens in the stage exit**: every `strict=True` xfail of
       `test_drill_resilience.py` is removed (T223–T227 flipped them); `WIDE_GAP_S` is pinned by its own `c` row the
       way `test_c05` pins `GAP_S`; the module docstring states the new window, which finding each row retired, and that
       `GAP_S = 1` remains BE-1's floor. `test_exit_be1.py`'s docstring (h12) says D1–D3 and R9 are retired by BE-2,

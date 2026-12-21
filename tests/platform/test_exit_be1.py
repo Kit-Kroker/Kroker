@@ -12,13 +12,17 @@ survivable for every service is 3 seconds, and it is an edge, not a margin: ther
 store-touching step's last retry and the store's return coincide, and in this suite that edge
 failed two runs in seven (the object store once, the board's store once). The pin sits about two
 seconds inside it, and no row goes beyond the pin. So a red row on this pin is a regression,
-unless the host is a slower host by two seconds. The four failure modes past the edge are
-recorded findings (D1 to D3), not fixed.
+unless the host is a slower host by two seconds. The four failure modes past the edge were
+recorded findings of this task (D1 to D3), not fixed by it; BE-2 retired them, below.
 
-The findings measured beside it are recorded, not fixed: a driver that ends a healthy run on an
-RPC error, a step in flight that is orphaned, a store whose retries end before it is back, an
-export lost under a deployed outcome, and a stalled run that nothing ends but its starter. They
-belong to one follow-up task, which the owner is told about.
+The findings measured beside it were recorded here, not fixed here: a driver that ends a
+healthy run on an RPC error (D1), a step in flight that is orphaned (D2), a store whose retries
+end before it is back (D3a), an export lost under a deployed outcome (D3b), and a stalled run
+that nothing ends but its starter (R9). BE-2 retires them in
+`tests/platform/test_drill_resilience.py`, which widens the window to 6 seconds: D1 by T227,
+D3a by T223, D3b by T225, R9 by T226. D2 is retired for step activities (T224), but its
+model-request half remains a recorded limit there until the owner rules on O2a. This suite
+keeps its own pin: GAP_S = 1 is still the floor a red row is a regression against.
 
 The trigger is the driver's own line, approved gate 'plan': the plan gate has just been answered,
 so a kill timed by that line lands at the start of the code stage. Every demo run has one failed
@@ -330,6 +334,14 @@ def test_h12_the_docstring_states_the_window_the_findings_and_the_exemption():
         "margin",
         "slower host",
         "graph store",
+        # T230: what became of the findings this suite recorded
+        "tests/platform/test_drill_resilience.py",
+        "retired",
+        "D1",
+        "D3",
+        "R9",
+        "O2a",
+        "model-request",
     ):
         assert phrase in doc, phrase
 

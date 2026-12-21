@@ -63,8 +63,10 @@ in this file, and the ruling **states its effect on attempts and spend** (FR-014
 `spec.md:125`; the effect is named at `:89`).
 
 Until such a ruling is recorded: T224 covers `ACT` and the stage activities only; T222's row
-`r03` stays a `strict=True` xfail carrying exactly that reason; T230 records D2's model-request
-half as a limit that remains, not a finding retired.
+`r03` stays an xfail carrying exactly that reason; T230 records D2's model-request half as a
+limit that remains, not a finding retired. (`r03` is non-strict since the orchestrator's ruling
+of 2026-12-21: the demo's scripted model request takes milliseconds, so the row's kill hits its
+flight only on some draws, and a strict marker fails the suite on a miss.)
 
 ## Signature
 
