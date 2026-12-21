@@ -293,8 +293,7 @@ def materialize_base(repo_wt: str, base_sha: str, dest: str) -> BaseWorktree:
     return BaseWorktree(None, f"could not clear or create a base worktree near {root}")
 
 
-@activity.defn
-async def prepare_base_worktree(inp: BaseWorktreeInput) -> BaseWorktree:
+def _prepare_base_worktree(inp: BaseWorktreeInput) -> BaseWorktree:
     """DS2/DS3: a disposable DETACHED worktree at the pinned base commit.
 
     Never raises on a git failure: the merge gate must fail CLOSED on an
@@ -309,6 +308,14 @@ async def prepare_base_worktree(inp: BaseWorktreeInput) -> BaseWorktree:
         return BaseWorktree(None, "no pinned base_sha was supplied to the merge gate")
     root = os.path.join(_worktrees_root(), inp.run_id or "local", "base")
     return materialize_base(inp.integration_wt, inp.base_sha, root)
+
+
+@activity.defn
+async def prepare_base_worktree(inp: BaseWorktreeInput) -> BaseWorktree:
+    """O2 (T233): the blocking body runs in a thread under `heartbeat_while`,
+    so the 30 s heartbeat bound measures a dead worker, not a slow git call."""
+    async with heartbeat_while(activity.heartbeat):
+        return await asyncio.to_thread(_prepare_base_worktree, inp)
 
 
 @activity.defn

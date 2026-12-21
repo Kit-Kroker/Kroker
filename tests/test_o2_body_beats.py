@@ -66,11 +66,25 @@ async def beats_while_blocked(
 
 
 # The bodies that shed their blocking work to a thread under heartbeat_while: (module, inner work,
-# activity). T232's three were wrapped by T224; T233's close O2's recorded remainder.
+# activity).
+# The first three were wrapped by T224 (bounded in T232); the rest close O2's recorded
+# remainder (T233).
 THREAD_BODIES = [
     ("sdlc.vcs.worktree", "_create_worktree", "create_worktree"),
     ("sdlc.vcs.integration", "_setup_integration_branch", "setup_integration_branch"),
     ("sdlc.vcs.integration", "_merge_into_integration", "merge_into_integration"),
+    ("sdlc.vcs.integration", "_prepare_base_worktree", "prepare_base_worktree"),
+    ("sdlc.stages.merge.activities", "_measure_coverage", "measure_coverage"),
+    ("sdlc.stages.merge.activities", "_open_pull_request", "open_pull_request"),
+    ("sdlc.stages.qa.activities", "_scoped_security_scan", "scoped_security_scan"),
+    ("sdlc.stages.analyze.activities", "_build_trace_inventory", "build_trace_inventory"),
+]
+
+# The bodies that keep the loop (they await a subprocess or a helper) and beat between their
+# awaits: the whole body runs inside heartbeat_while, as it is.
+AWAITED_BODIES = [
+    ("sdlc.stages.qa.activities", "_run_lint", "run_lint"),
+    ("sdlc.stages.merge.activities", "_run_integration_checks", "run_integration_checks"),
 ]
 
 
@@ -81,6 +95,21 @@ async def test_a_thread_body_beats_while_its_work_is_blocked(
 ) -> None:
     module = importlib.import_module(module_name)
     beats = await beats_while_blocked(monkeypatch, module, inner, getattr(module, wrapper_name))
+    assert len(beats) >= 2, (
+        f"{wrapper_name} sent {len(beats)} beat(s) while blocked for {BLOCK_S:.2f}s; O2's bound "
+        f"needs a beat every 10 s or Temporal retries the step"
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("module_name", "inner", "wrapper_name"), AWAITED_BODIES)
+async def test_an_awaiting_body_beats_while_its_work_is_blocked(
+    monkeypatch: pytest.MonkeyPatch, module_name: str, inner: str, wrapper_name: str
+) -> None:
+    module = importlib.import_module(module_name)
+    beats = await beats_while_blocked(
+        monkeypatch, module, inner, getattr(module, wrapper_name), awaited=True
+    )
     assert len(beats) >= 2, (
         f"{wrapper_name} sent {len(beats)} beat(s) while blocked for {BLOCK_S:.2f}s; O2's bound "
         f"needs a beat every 10 s or Temporal retries the step"

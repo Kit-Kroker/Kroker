@@ -608,8 +608,7 @@ def _diagnostic_slice(out: str, limit: int = _QA_OUTPUT_MAX) -> str:
     return failures[-max(limit - len(summary), 0) :] + summary
 
 
-@activity.defn
-async def run_lint(inp: LintInput) -> tuple[bool, str]:
+async def _run_lint(inp: LintInput) -> tuple[bool, str]:
     """Run a linter; return (clean, detail). P1 runs the repo's configured
     linter; non-zero exit = not clean. `detail` is the tail of stdout for
     the gate's CheckResult.detail. Bounded by timeout_s — see
@@ -639,6 +638,14 @@ async def run_lint(inp: LintInput) -> tuple[bool, str]:
     if provisioning and proc.returncode != 0:
         detail = f"{provisioning}\n{detail}"
     return proc.returncode == 0, detail
+
+
+@activity.defn
+async def run_lint(inp: LintInput) -> tuple[bool, str]:
+    """O2 (T233): the body beats between its awaits (`heartbeat_while`), so the
+    30 s heartbeat bound measures a dead worker, not a slow lint."""
+    async with heartbeat_while(_safe_heartbeat):
+        return await _run_lint(inp)
 
 
 # Minimal deterministic security ruleset (FR-106 absolute floor). Each entry
@@ -758,8 +765,7 @@ def _not_collected(reason: str) -> ScopedSecurityReport:
     return ScopedSecurityReport(state=CollectionState.NOT_COLLECTED, reason=reason)
 
 
-@activity.defn
-async def scoped_security_scan(inp: ScopedSecurityScanInput) -> ScopedSecurityReport:
+def _scoped_security_scan(inp: ScopedSecurityScanInput) -> ScopedSecurityReport:
     """DS4: tracked content at both points, then the DS3 multiset delta.
 
     Git lives here and not in scan_paths: both trees are fixed commits (the
@@ -785,6 +791,14 @@ async def scoped_security_scan(inp: ScopedSecurityScanInput) -> ScopedSecurityRe
     return ScopedSecurityReport(
         state=CollectionState.MEASURED, introduced=introduced, preexisting=pre, resolved=res
     )
+
+
+@activity.defn
+async def scoped_security_scan(inp: ScopedSecurityScanInput) -> ScopedSecurityReport:
+    """O2 (T233): the blocking body runs in a thread under `heartbeat_while`,
+    so the 30 s heartbeat bound measures a dead worker, not a slow scan."""
+    async with heartbeat_while(_safe_heartbeat):
+        return await asyncio.to_thread(_scoped_security_scan, inp)
 
 
 ACTIVITIES = [run_test_suite, run_lint, scoped_security_scan]

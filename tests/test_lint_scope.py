@@ -419,8 +419,12 @@ def test_parity_both_paths_resolve_the_same_adapter_and_command(parity_repo):
     assert qa_act.scoped_lint is lint_scope.scoped_lint
     assert merge_act.scoped_lint is lint_scope.scoped_lint
 
+    # O2 (T233) split run_integration_checks into a heartbeat wrapper and its body: the parity
+    # is the body's, and the wrapper is pinned to delegate to that body.
+    wrapper_src = inspect.getsource(merge_act.run_integration_checks)
+    assert "await _run_integration_checks(inp)" in wrapper_src
     qa_src = inspect.getsource(qa_act._task_scoped_lint)
-    merge_src = inspect.getsource(merge_act.run_integration_checks)
+    merge_src = inspect.getsource(merge_act._run_integration_checks)
     assert "detect(inp.worktree)" in qa_src
     assert "detect(inp.worktree)" in merge_src
     assert "scoped_lint(" in qa_src and "scoped_lint(" in merge_src
@@ -541,7 +545,7 @@ def test_parity_report_only_filter_lives_only_in_attempt_failure():
     import sdlc.stages.qa.activities as qa_act
 
     assert "lint_report_only" not in inspect.getsource(qa_act._task_scoped_lint)
-    assert "report_only" not in inspect.getsource(merge_act.run_integration_checks)
+    assert "report_only" not in inspect.getsource(merge_act._run_integration_checks)
     merge_file = Path(merge_act.__file__).read_text(encoding="utf-8")
     assert "report_only" not in merge_file
 

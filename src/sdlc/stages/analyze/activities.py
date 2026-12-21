@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import ast
+import asyncio
 import logging
 from pathlib import Path
 
 from pydantic import BaseModel, Field
 from temporalio import activity
 
+from ...harness.base import heartbeat_while
 from ...vcs.git import _git
 from .models import TraceInventory
 
@@ -64,8 +66,7 @@ def _scan_tests_ast(root: Path) -> tuple[list[str], int]:
     return sorted(tests), parse_errors
 
 
-@activity.defn
-async def build_trace_inventory(inp: InventoryInput) -> TraceInventory:
+def _build_trace_inventory(inp: InventoryInput) -> TraceInventory:
     """Build static inventories for trace enforcement (contract C-1, research D-3)."""
     # 1. Inventory (a): changed_files via git diff --name-only <base_sha>
     diff_proc = _git(["diff", "--name-only", inp.base_sha], cwd=inp.integration_wt)
@@ -141,6 +142,14 @@ async def build_trace_inventory(inp: InventoryInput) -> TraceInventory:
         task_files=task_files,
         truncated=truncated,
     )
+
+
+@activity.defn
+async def build_trace_inventory(inp: InventoryInput) -> TraceInventory:
+    """O2 (T233): the blocking body runs in a thread under `heartbeat_while`,
+    so the 30 s heartbeat bound measures a dead worker, not a large tree."""
+    async with heartbeat_while(activity.heartbeat):
+        return await asyncio.to_thread(_build_trace_inventory, inp)
 
 
 ACTIVITIES = [build_trace_inventory]

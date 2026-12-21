@@ -73,6 +73,7 @@ async def _exec_activity(activity_fn: Any, arg: Any, **kwargs: Any) -> Any:
 
 _ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(minutes=10),
+    heartbeat_timeout=pools.O2_HEARTBEAT,  # O2 (T233): every user beats (T224, T233)
     retry_policy=RetryPolicy(maximum_attempts=3),
 )
 

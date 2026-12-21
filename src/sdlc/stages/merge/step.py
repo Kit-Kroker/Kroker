@@ -69,11 +69,13 @@ DEFAULT_LINT_CMD = "ruff check ."
 
 _ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(minutes=10),
+    heartbeat_timeout=pools.O2_HEARTBEAT,  # O2 (T233): every user beats or returns at once
     retry_policy=RetryPolicy(maximum_attempts=3),
 )
 
 _INTEG_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(minutes=30),
+    heartbeat_timeout=pools.O2_HEARTBEAT,  # O2 (T233): the body beats between its awaits
     retry_policy=RetryPolicy(maximum_attempts=2),
 )
 

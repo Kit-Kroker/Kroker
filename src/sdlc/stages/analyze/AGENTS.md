@@ -17,6 +17,9 @@ file carries only what is true *here*.
 ## Temporal notes for this slice
 
 - `ACTIVITIES = [build_trace_inventory]`.
+- O2 (027 T233): `_ACT` carries the 30 s heartbeat bound. `build_trace_inventory` runs its git
+  and AST work in a thread under `heartbeat_while`; the store reads scheduled on `_ACT` carry
+  the bound through `store_act`.
 - Rule 3 passthrough set: this slice passes through `core/models.py`, `workflows/models.py`, and upstream artifact models.
 
 ## State

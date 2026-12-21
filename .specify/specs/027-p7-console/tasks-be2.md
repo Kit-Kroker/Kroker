@@ -276,7 +276,7 @@ land, and the stage exit verifies them with the rest.
   - After: T224
   - Verify: `pytest -m temporal tests/graph_workflow/test_step_heartbeat.py -q && pytest -m docker tests/platform/test_drill_resilience.py -q -k r01`
 
-- [ ] T233 [P] [BE] [US1] **The recorded remainder of O2 closes: every stage step config over two minutes carries
+- [x] T233 [P] [BE] [US1] **The recorded remainder of O2 closes: every stage step config over two minutes carries
       the bound** per T224 / O2 (`partial`, HIGH): the four configs in `NOT_YET_BEATING`
       (`tests/graph_workflow/test_step_heartbeat.py`: merge `_ACT` and `_INTEG_ACT`, analyze `_ACT`, review
       `ACT`) get `heartbeat_timeout` in the same diff that makes their long users beat. Seven bodies:

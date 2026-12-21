@@ -37,6 +37,7 @@ _LOGGER = logging.getLogger(__name__)
 
 ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(minutes=5),
+    heartbeat_timeout=pools.O2_HEARTBEAT,  # O2 (T233): its one user, load_session, beats (T224)
     retry_policy=RetryPolicy(maximum_attempts=3),
 )
 
