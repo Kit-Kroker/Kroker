@@ -71,5 +71,55 @@ export default defineProfiles({
         ],
       },
     },
+    {
+      // 027 T1701: the shape the Work board gives it — a stage line under
+      // each header, a need-you count, a waiting card, an empty column's text.
+      name: 'stage-board',
+      summary: 'A stage board: stage lines, a need-you count, a waiting card, an empty column.',
+      props: {
+        columns: [
+          {
+            id: 'swarms',
+            title: 'Swarms',
+            status: 'swarms',
+            count: 1,
+            stages: 'goal · claims · evidence',
+            cards: [
+              {
+                id: 'run_swarm_01',
+                title: 'Sweep the retry guard',
+                meta: 'criteria 2/3 · 1 agents · claims 1/2',
+              },
+            ],
+          },
+          {
+            id: 'building',
+            title: 'Building',
+            status: 'building',
+            count: 2,
+            stages: 'code',
+            needYou: 1,
+            cards: [
+              {
+                id: 'run_wait_01',
+                title: 'Repair the export hook',
+                meta: 'waiting on you',
+                waiting: true,
+              },
+              { id: 'run_code_01', title: 'Guard the nightly retry', meta: 'running' },
+            ],
+          },
+          {
+            id: 'reviewing',
+            title: 'Reviewing',
+            status: 'reviewing',
+            count: 0,
+            stages: 'analyze · quality_gate · deploy',
+            emptyText: 'Nothing here',
+            cards: [],
+          },
+        ],
+      },
+    },
   ],
 })

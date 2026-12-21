@@ -1,52 +1,54 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ModeChip } from '@kroker/ui'
+import { Kanban, ModeChip, SegmentedControl } from '@kroker/ui'
+import type { KanbanColumn, SegmentOption } from '@kroker/ui'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
 import { useShellStore } from '../../app/shell.store'
 import { useUiStore } from '../../app/ui.store'
 import { decodeClassB } from '../../shared/classB'
-import { resolveOpenEnum } from '../../shared/openEnum'
+import { elapsedLabel } from '../../shared/elapsed'
+import WorkCard from './WorkCard.vue'
+import {
+  columnForRun,
+  costLabel,
+  isWaiting,
+  outcomeLabel,
+  sourceLabel,
+  type BoardColumnId,
+} from './workCopy'
+
+// T1701 (v14 §4.1; P:1755-1809): the Work board. Every work item the
+// factory holds, in the stage it has reached, the ones that wait on a
+// person outlined. Every filter goes to the server (FR-WRK-008), and the
+// counts are the server's for the whole project: the counters take no
+// filter, and the prototype counts its pills over every item too.
 
 type RunCard = components['schemas']['RunCard']
 type RunCounters = components['schemas']['RunCounters']
-type BoardColumnId = 'swarms' | 'triage' | 'planning' | 'building' | 'reviewing' | 'closed'
 type StatusFilter = 'all' | 'needs_me' | 'in_progress' | 'closed'
+type ModeFilter = 'all' | 'chain' | 'swarm'
+type ViewMode = 'board' | 'table'
 
-const BOARD_COLUMNS: ReadonlyArray<{ id: BoardColumnId; label: string }> = [
-  { id: 'swarms', label: 'Swarms' },
-  { id: 'triage', label: 'Triage' },
-  { id: 'planning', label: 'Planning' },
-  { id: 'building', label: 'Building' },
-  { id: 'reviewing', label: 'Reviewing' },
-  { id: 'closed', label: 'Closed' },
+// The six columns and the stages each stands for.
+const BOARD_COLUMNS: ReadonlyArray<{ id: BoardColumnId; title: string; stages: string }> = [
+  { id: 'swarms', title: 'Swarms', stages: 'goal · claims · evidence' },
+  { id: 'triage', title: 'Triage', stages: 'queued · intake · context' },
+  { id: 'planning', title: 'Planning', stages: 'research · clarify · architecture · planning' },
+  { id: 'building', title: 'Building', stages: 'code' },
+  { id: 'reviewing', title: 'Reviewing', stages: 'analyze · quality_gate · deploy' },
+  { id: 'closed', title: 'Closed', stages: 'completed · rejected · failed · escalated' },
 ]
 
-const OUTCOME_LABELS: Readonly<Record<string, string>> = {
-  running: 'running',
-  queued: 'queued',
-  completed: 'completed',
-  failed: 'failed',
-  rejected: 'rejected',
-  escalated: 'escalated',
-}
-
-const SOURCE_LABELS: Readonly<Record<string, string>> = {
-  console: 'Console',
-  chat: 'Chat',
-  cli: 'CLI',
-  linear: 'Linear',
-  github: 'GitHub',
-  slack: 'Slack',
-  sentry: 'Sentry',
-  agent: 'Agent',
-  benchmark: 'Benchmark',
-  automation: 'Automation',
-}
-
-const CLOSED_OUTCOMES = new Set(['completed', 'failed', 'rejected', 'escalated'])
+// Each pill keeps the hook it has always carried.
+const STATUS_FILTERS: ReadonlyArray<{ id: StatusFilter; label: string; hook: string }> = [
+  { id: 'all', label: 'All', hook: 'work-status-all' },
+  { id: 'needs_me', label: 'Needs you', hook: 'work-status-needs-me' },
+  { id: 'in_progress', label: 'In progress', hook: 'work-status-in-progress' },
+  { id: 'closed', label: 'Closed', hook: 'work-status-closed' },
+]
 
 const auth = useAuthStore()
 const shell = useShellStore()
@@ -57,84 +59,81 @@ const runs = ref<RunCard[]>([])
 const counters = ref<RunCounters | null>(null)
 const loading = ref(false)
 const loadError = ref<string | null>(null)
-
-const modeFilter = ref<'all' | 'chain' | 'swarm'>('all')
+const modeFilter = ref<ModeFilter>('all')
 const statusFilter = ref<StatusFilter>('all')
-const sourceFilter = ref<string>('all')
-const viewMode = ref<'board' | 'table'>('board')
+const sourceFilter = ref('all')
+const viewMode = ref<ViewMode>('board')
 
-function formatCost(costUsd: number | null): string {
-  if (costUsd === null) return 'unpriced'
-  return `$${costUsd.toFixed(2)}`
+const modeOptions: SegmentOption[] = [
+  { value: 'all', label: 'All modes' },
+  { value: 'chain', label: 'Chain' },
+  { value: 'swarm', label: 'Swarm' },
+]
+const viewOptions: SegmentOption[] = [
+  { value: 'board', label: 'Board' },
+  { value: 'table', label: 'Table' },
+]
+
+function onMode(value: string): void {
+  if (value === 'all' || value === 'chain' || value === 'swarm') modeFilter.value = value
 }
 
-function formatElapsed(seconds: number): string {
-  if (seconds < 60) return `${Math.round(seconds)}s`
-  const mins = Math.floor(seconds / 60)
-  if (mins < 60) return `${mins}m`
-  const hours = Math.floor(mins / 60)
-  return `${hours}h ${mins % 60}m`
+function onView(value: string): void {
+  if (value === 'board' || value === 'table') viewMode.value = value
 }
 
-function sourceLabel(source: string): string {
-  return resolveOpenEnum(source, SOURCE_LABELS).label
+// The pills read the server's counters for the project, whatever the
+// filters: the counters take none, and the prototype counts its pills
+// over every item too (P:4441).
+function pillCount(id: StatusFilter): number {
+  const counted = counters.value?.[id]
+  if (counted !== undefined) return counted
+  return id === 'all' ? runs.value.length : 0
 }
 
-function outcomeLabel(outcome: string): string {
-  return resolveOpenEnum(outcome, OUTCOME_LABELS).label
-}
+const statusOptions = computed(() =>
+  STATUS_FILTERS.map((filter) => ({ ...filter, count: pillCount(filter.id) })),
+)
 
-function columnForRun(run: RunCard): BoardColumnId {
-  if (CLOSED_OUTCOMES.has(run.outcome)) return 'closed'
-  if (run.mode === 'swarm') return 'swarms'
-  const stage = (run.where[0] ?? '').toLowerCase()
-  if (
-    stage.includes('review') ||
-    stage.includes('qa') ||
-    stage.includes('merge') ||
-    stage.includes('deploy')
-  ) {
-    return 'reviewing'
-  }
-  if (stage.includes('code') || stage.includes('build')) {
-    return 'building'
-  }
-  if (
-    stage.includes('clarify') ||
-    stage.includes('research') ||
-    stage.includes('arch') ||
-    stage.includes('plan')
-  ) {
-    return 'planning'
-  }
-  return 'triage'
-}
-
-const sourceOptions = computed(() => {
-  const bySource = counters.value?.by_source ?? {}
-  return Object.entries(bySource)
+// Each source the project holds, as the counters count it (FR-WRK-003).
+const sourceOptions = computed(() =>
+  Object.entries(counters.value?.by_source ?? {})
     .filter(([, count]) => typeof count === 'number' && count > 0)
-    .map(([key, count]) => ({
-      id: key,
-      label: sourceLabel(key),
-      count: count as number,
-    }))
-})
+    .map(([id, count]) => ({ id, label: sourceLabel(id), count: count as number })),
+)
 
-const boardColumns = computed(() => {
-  const countMap = new Map((counters.value?.board ?? []).map((entry) => [entry.column, entry]))
-  return BOARD_COLUMNS.map((col) => {
-    const colRuns = runs.value.filter((run) => columnForRun(run) === col.id)
-    const meta = countMap.get(col.id)
+const runOf = computed(() => new Map(runs.value.map((run) => [run.id, run])))
+
+const boardCounters = computed(
+  () => new Map((counters.value?.board ?? []).map((entry) => [entry.column, entry])),
+)
+
+// A column lists the items that wait on a person first. Its count and its
+// need-you are the server's for that column, falling back to the items
+// loaded when the counters carry no entry for it.
+const columns = computed<KanbanColumn[]>(() =>
+  BOARD_COLUMNS.map((column) => {
+    const items = runs.value
+      .filter((run) => columnForRun(run) === column.id)
+      .sort((a, b) => Number(isWaiting(b)) - Number(isWaiting(a)))
+    const meta = boardCounters.value.get(column.id)
     return {
-      id: col.id,
-      label: col.label,
-      count: meta?.count ?? colRuns.length,
-      needYou: meta?.need_you ?? colRuns.filter((r) => r.needs_me).length,
-      items: colRuns,
+      id: column.id,
+      title: column.title,
+      status: column.id,
+      count: meta?.count ?? items.length,
+      cards: items.map((run) => ({
+        id: run.id,
+        waiting: isWaiting(run),
+        hook: `work-card-${run.id}`,
+      })),
+      stages: column.stages,
+      needYou: meta?.need_you ?? items.filter((run) => run.needs_me).length,
+      emptyText: statusFilter.value === 'all' ? 'Nothing here' : 'Nothing matches the filter',
+      hook: `work-col-${column.id}`,
     }
-  })
-})
+  }),
+)
 
 function openRun(run: RunCard): void {
   if (run.mode === 'swarm' || run.graph_sha) {
@@ -144,6 +143,13 @@ function openRun(run: RunCard): void {
   void router.push('/chat')
 }
 
+function openById(runId: string): void {
+  const run = runs.value.find((r) => r.id === runId)
+  if (run) openRun(run)
+}
+
+// Every filter goes to the server (FR-WRK-008). The list takes one outcome,
+// so In progress asks for running and Closed for completed, as before.
 async function loadWork(): Promise<void> {
   loading.value = true
   loadError.value = null
@@ -161,11 +167,8 @@ async function loadWork(): Promise<void> {
       controlPlane.GET('/runs/counters', {
         params: { query: project ? { project } : {} },
       }),
-      controlPlane.GET('/runs', {
-        params: { query },
-      }),
+      controlPlane.GET('/runs', { params: { query } }),
     ])
-
     if (!countersRes.response.ok || !runsRes.response.ok) {
       loadError.value = 'Could not load Work.'
     }
@@ -203,36 +206,63 @@ onMounted(() => {
 <template>
   <section class="p7-work" data-testid="p7-work-view">
     <header class="work-header">
-      <div>
-        <h1 class="heading">Work</h1>
-        <p class="subtitle">Every chain and swarm run with its provenance.</p>
+      <div class="work-heading">
+        <h1 class="work-title" data-testid="work-title">Work</h1>
+        <p class="work-subtitle" data-testid="work-subtitle">
+          Every work item the factory holds, in the stage it has reached. Items that wait on a
+          person are outlined.
+        </p>
       </div>
-      <div class="header-actions">
-        <div class="segmented" role="group" aria-label="View mode">
+      <!-- the controls travel together: a row that cannot hold them drops
+           them, right-aligned, under the heading instead of crushing them -->
+      <div class="work-controls">
+        <SegmentedControl
+          class="work-mode"
+          :options="modeOptions"
+          :model-value="modeFilter"
+          label="Mode filter"
+          @update:model-value="onMode"
+        />
+        <div class="status-pills">
           <button
+            v-for="status in statusOptions"
+            :key="status.id"
             type="button"
-            class="seg-btn"
-            :class="{ active: viewMode === 'board' }"
-            data-testid="work-view-board"
-            @click="viewMode = 'board'"
+            class="status-pill"
+            :class="{
+              'is-active': statusFilter === status.id,
+              'is-waiting': status.id === 'needs_me' && status.count > 0,
+            }"
+            :aria-pressed="statusFilter === status.id"
+            :data-testid="status.hook"
+            @click="statusFilter = status.id"
           >
-            Board
-          </button>
-          <button
-            type="button"
-            class="seg-btn"
-            :class="{ active: viewMode === 'table' }"
-            data-testid="work-view-table"
-            @click="viewMode = 'table'"
-          >
-            Table
+            {{ status.label }}<span class="count">{{ status.count }}</span>
           </button>
         </div>
-
+        <!-- FR-WRK-003: the source filter is an addition to v14 section 4.1 -->
+        <select
+          v-model="sourceFilter"
+          class="source-select"
+          aria-label="Filter by source"
+          data-testid="work-source-filter"
+        >
+          <option value="all">All sources</option>
+          <option v-for="src in sourceOptions" :key="src.id" :value="src.id">
+            {{ src.label }} ({{ src.count }})
+          </option>
+        </select>
+        <SegmentedControl
+          class="work-view"
+          :options="viewOptions"
+          :model-value="viewMode"
+          label="View"
+          @update:model-value="onView"
+        />
         <button
           v-if="auth.canStartWork"
           type="button"
-          class="primary-btn"
+          class="new-work"
           data-testid="work-new-btn"
           @click="ui.openNewWork({ mode: 'chain' })"
         >
@@ -241,154 +271,16 @@ onMounted(() => {
       </div>
     </header>
 
-    <div class="filters" data-testid="work-filters">
-      <div class="filter-group">
-        <button
-          type="button"
-          class="filter-pill"
-          :class="{ active: modeFilter === 'all' }"
-          data-testid="work-mode-all"
-          @click="modeFilter = 'all'"
-        >
-          All modes ({{ counters?.all ?? runs.length }})
-        </button>
-        <button
-          type="button"
-          class="filter-pill"
-          :class="{ active: modeFilter === 'chain' }"
-          data-testid="work-mode-chain"
-          @click="modeFilter = 'chain'"
-        >
-          Chain ({{ counters?.by_mode.chain ?? 0 }})
-        </button>
-        <button
-          type="button"
-          class="filter-pill"
-          :class="{ active: modeFilter === 'swarm' }"
-          data-testid="work-mode-swarm"
-          @click="modeFilter = 'swarm'"
-        >
-          Swarm ({{ counters?.by_mode.swarm ?? 0 }})
-        </button>
-      </div>
-
-      <div class="filter-group">
-        <button
-          type="button"
-          class="filter-pill"
-          :class="{ active: statusFilter === 'all' }"
-          data-testid="work-status-all"
-          @click="statusFilter = 'all'"
-        >
-          All ({{ counters?.all ?? runs.length }})
-        </button>
-        <button
-          type="button"
-          class="filter-pill"
-          :class="{ active: statusFilter === 'needs_me' }"
-          data-testid="work-status-needs-me"
-          @click="statusFilter = 'needs_me'"
-        >
-          Needs you ({{ counters?.needs_me ?? 0 }})
-        </button>
-        <button
-          type="button"
-          class="filter-pill"
-          :class="{ active: statusFilter === 'in_progress' }"
-          data-testid="work-status-in-progress"
-          @click="statusFilter = 'in_progress'"
-        >
-          In progress ({{ counters?.in_progress ?? 0 }})
-        </button>
-        <button
-          type="button"
-          class="filter-pill"
-          :class="{ active: statusFilter === 'closed' }"
-          data-testid="work-status-closed"
-          @click="statusFilter = 'closed'"
-        >
-          Closed ({{ counters?.closed ?? 0 }})
-        </button>
-      </div>
-
-      <select
-        v-model="sourceFilter"
-        class="source-select"
-        aria-label="Filter by source"
-        data-testid="work-source-filter"
-      >
-        <option value="all">All sources</option>
-        <option v-for="src in sourceOptions" :key="src.id" :value="src.id">
-          {{ src.label }} ({{ src.count }})
-        </option>
-      </select>
-    </div>
-
     <div v-if="loadError" class="error-banner" data-testid="work-load-error">{{ loadError }}</div>
 
-    <div v-else-if="viewMode === 'board'" class="board-grid" data-testid="work-board">
-      <section
-        v-for="col in boardColumns"
-        :key="col.id"
-        class="board-column"
-        :data-testid="`work-col-${col.id}`"
-      >
-        <header class="col-header">
-          <span class="col-title">{{ col.label }} ({{ col.count }})</span>
-          <span v-if="col.needYou > 0" class="need-you-badge">◉ {{ col.needYou }} need you</span>
-        </header>
-
-        <div class="col-cards">
-          <article
-            v-for="run in col.items"
-            :key="run.id"
-            class="run-card"
-            :class="{ 'needs-me': run.needs_me }"
-            :data-testid="`work-card-${run.id}`"
-          >
-            <div class="card-top">
-              <ModeChip :mode="run.mode" />
-              <span class="source-tag">
-                {{ sourceLabel(run.source) }}
-                <template v-if="run.external_reference"> · {{ run.external_reference }}</template>
-              </span>
-            </div>
-
-            <div class="card-id">
-              {{ run.id }}
-              <span v-if="run.rerun_of" class="rerun">re-run of {{ run.rerun_of }}</span>
-            </div>
-            <div class="card-title">{{ decodeClassB(run.title) }}</div>
-
-            <div v-if="run.mode === 'swarm'" class="card-meta">
-              criteria {{ run.criteria_verified }}/{{ run.criteria_total }} ·
-              {{ run.agents_active }} agents · claims {{ run.claims_used }}/{{ run.claims_max }}
-            </div>
-
-            <div class="card-meta">
-              {{ outcomeLabel(run.outcome) }}
-              <template v-if="run.where.length > 0"> · {{ run.where.join(', ') }}</template>
-            </div>
-
-            <div v-if="run.waiting_on" class="waiting-line">Waiting on {{ run.waiting_on }}</div>
-
-            <footer class="card-footer">
-              <span
-                >{{ run.started_by.display_name ?? run.started_by.id }} ·
-                {{ formatCost(run.cost_usd) }} · {{ formatElapsed(run.elapsed_s) }}</span
-              >
-              <button
-                type="button"
-                class="open-btn"
-                :data-testid="`work-open-${run.id}`"
-                @click="openRun(run)"
-              >
-                {{ run.mode === 'swarm' ? 'Open swarm' : 'Open' }}
-              </button>
-            </footer>
-          </article>
-        </div>
-      </section>
+    <div v-else-if="viewMode === 'board'" class="work-board" data-testid="work-board">
+      <!-- six usable columns: a main area too narrow for them scrolls the
+           board inside itself, never the page -->
+      <Kanban :columns="columns" min-column="240px">
+        <template #card="{ card }">
+          <WorkCard v-if="runOf.get(card.id)" :run="runOf.get(card.id)!" @open="openById" />
+        </template>
+      </Kanban>
     </div>
 
     <div v-else class="table-wrap" data-testid="work-table">
@@ -417,8 +309,8 @@ onMounted(() => {
             <td>{{ run.started_by.display_name ?? run.started_by.id }}</td>
             <td>{{ outcomeLabel(run.outcome) }}</td>
             <td>{{ run.where.join(', ') || '—' }}</td>
-            <td>{{ formatCost(run.cost_usd) }}</td>
-            <td>{{ formatElapsed(run.elapsed_s) }}</td>
+            <td>{{ costLabel(run.cost_usd) }}</td>
+            <td>{{ elapsedLabel(run.elapsed_s) }}</td>
             <td>
               <button type="button" class="open-btn" @click="openRun(run)">Open</button>
             </td>
@@ -431,173 +323,112 @@ onMounted(() => {
 
 <style scoped>
 .p7-work {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-5);
+  padding: 28px 36px 40px;
   color: var(--ink-primary);
 }
 
 .work-header {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3);
   flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+  margin-bottom: 20px;
 }
 
-.heading {
+/* the heading takes what the controls leave, and is never squeezed below
+   this before the controls drop to a row of their own */
+.work-heading {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+/* the controls live at the right, on whichever row they land */
+.work-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 14px;
+  margin-left: auto;
+}
+
+/* below about 1600px of main area the board scrolls inside itself, never
+   the page; the bar it gets is the base style's (tokens/base.css) */
+.work-board {
+  overflow-x: auto;
+}
+
+.work-title {
   margin: 0;
-  font-size: var(--text-xl);
+  font-size: var(--text-24);
+  font-weight: 600;
 }
 
-.subtitle {
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-sm);
+.work-subtitle {
+  margin: 6px 0 0;
+  font-size: var(--text-13-5);
   color: var(--ink-secondary);
+  /* when it must wrap, into two even lines rather than an orphan word */
+  text-wrap: balance;
 }
 
-.header-actions,
-.filters,
-.filter-group {
+.status-pills {
+  display: flex;
+  gap: 6px;
+}
+
+.status-pill {
+  cursor: pointer;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.segmented {
-  display: inline-flex;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  padding: 2px;
-  background: var(--ground-raised);
-}
-
-.seg-btn,
-.filter-pill {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: var(--radius-16);
+  border: 1px solid var(--line);
   background: transparent;
   color: var(--ink-secondary);
-  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.status-pill .count {
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
-.filter-pill {
-  border-color: var(--line-strong);
+.status-pill.is-active {
   background: var(--ground-raised);
-}
-
-.seg-btn.active,
-.filter-pill.active {
-  border-color: var(--ink-primary);
+  border-color: var(--line-strong);
   color: var(--ink-primary);
 }
 
-.primary-btn {
+/* a count that needs the person outweighs the active look */
+.status-pill.is-waiting {
+  color: var(--status-waiting);
+}
+
+/* the source filter reads as one more filter chip (FR-WRK-003) */
+.source-select {
+  padding: 6px 12px;
+  border-radius: var(--radius-16);
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.new-work {
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--ink-primary);
   border-radius: var(--radius-sm);
   background: var(--ground-raised);
   color: var(--ink-primary);
   cursor: pointer;
+  font-family: inherit;
   font-size: var(--text-sm);
-}
-
-.source-select {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-  font-size: var(--text-xs);
-}
-
-.board-grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(210px, 1fr));
-  gap: var(--space-3);
-  overflow-x: auto;
-}
-
-.board-column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
-  min-height: 240px;
-}
-
-.col-header {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: var(--text-xs);
-}
-
-.col-title {
-  font-weight: 600;
-}
-
-.need-you-badge {
-  color: var(--ink-primary);
-}
-
-.col-cards {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.run-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-}
-
-.run-card.needs-me {
-  border-color: var(--ink-primary);
-}
-
-.card-top,
-.card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1);
-  flex-wrap: wrap;
-}
-
-.source-tag,
-.card-id,
-.card-meta,
-.card-footer {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-}
-
-.card-id,
-.mono {
-  font-family: var(--font-mono);
-}
-
-.card-title {
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
-
-.waiting-line {
-  font-size: var(--text-xs);
-  color: var(--ink-primary);
 }
 
 .open-btn {
@@ -627,6 +458,10 @@ onMounted(() => {
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--line);
   text-align: left;
+}
+
+.mono {
+  font-family: var(--font-mono);
 }
 
 .error-banner {

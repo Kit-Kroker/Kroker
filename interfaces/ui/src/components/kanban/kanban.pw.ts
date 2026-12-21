@@ -35,6 +35,36 @@ test('the tag carries its wire-status kind as a class; a bare card never says un
   await expect(sparse.locator('[data-testid="kanban-tag"]').nth(1)).toHaveClass(/failed/)
 })
 
+test('the stage board: stage lines, need-you, a waiting shell and the empty text', async ({
+  page,
+}) => {
+  // clause: KANBAN-4
+  // clause: KANBAN-2
+  // clause: KANBAN-5
+  const board = page.locator(at('stage-board'))
+  const columns = board.locator('[data-testid="kanban-column"]')
+  await expect(columns).toHaveCount(3)
+  await expect(columns.nth(0).locator('[data-testid="kanban-stages"]')).toHaveText(
+    'goal · claims · evidence',
+  )
+  await expect(columns.nth(1).locator('[data-testid="kanban-stages"]')).toHaveText('code')
+  await expect(columns.nth(2).locator('[data-testid="kanban-stages"]')).toHaveText(
+    'analyze · quality_gate · deploy',
+  )
+  await expect(columns.nth(1).locator('[data-testid="kanban-need"]')).toHaveText('◉ 1 need you')
+  await expect(columns.nth(0).locator('[data-testid="kanban-need"]')).toHaveCount(0)
+  await expect(columns.nth(2).locator('[data-testid="kanban-need"]')).toHaveCount(0)
+  await expect(columns.nth(1).locator('[data-testid="kanban-card"]').nth(0)).toHaveClass(
+    /is-waiting/,
+  )
+  await expect(columns.nth(1).locator('[data-testid="kanban-card"]').nth(1)).not.toHaveClass(
+    /is-waiting/,
+  )
+  const empties = board.locator('[data-testid="kanban-empty"]')
+  await expect(empties).toHaveCount(1)
+  await expect(columns.nth(2).locator('[data-testid="kanban-empty"]')).toHaveText('Nothing here')
+})
+
 test('the link renders only when one is given', async ({ page }) => {
   // clause: KANBAN-3
   await expect(page.locator(`${at('run-board')} [data-testid="kanban-link"]`)).toHaveCount(1)

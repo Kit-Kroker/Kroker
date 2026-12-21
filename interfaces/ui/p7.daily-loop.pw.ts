@@ -25,10 +25,10 @@ test.describe('P7 v14 console (MSW)', () => {
     await page.getByTestId('sidebar-nav-work').click()
     await expect(page.getByTestId('p7-work-view')).toBeVisible()
     await expect(page.getByTestId('work-board')).toBeVisible()
-    await expect(page.locator('.board-column')).toHaveCount(6)
+    await expect(page.locator('[data-testid^="work-col-"]')).toHaveCount(6)
 
     // Switch to Table view
-    await page.getByTestId('work-view-table').click()
+    await page.getByTestId('segment-table').click()
     await expect(page.getByTestId('work-table')).toBeVisible()
 
     // Open NewWorkModal and test validation + Swarm mode toggle
