@@ -17,8 +17,8 @@ test.describe('P7 v14 console (MSW)', () => {
     // Navigate to Inbox
     await page.getByTestId('sidebar-nav-inbox').click()
     await expect(page.getByTestId('p7-inbox-view')).toBeVisible()
-    await expect(page.getByTestId('inbox-tab-for-me')).toBeVisible()
-    await expect(page.getByTestId('inbox-tab-my-projects')).toBeVisible()
+    await expect(page.getByTestId('segment-for_me')).toBeVisible()
+    await expect(page.getByTestId('segment-my_projects')).toBeVisible()
     await expect(page.getByTestId('inbox-proposals-section')).toBeVisible()
 
     // Navigate to Work

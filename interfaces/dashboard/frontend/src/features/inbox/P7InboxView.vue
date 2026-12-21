@@ -3,11 +3,13 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
+import { SegmentedControl, type SegmentOption } from '@kroker/ui'
 import { useAuthStore } from '../../app/auth.store'
 import { useShellStore } from '../../app/shell.store'
 import { useUiStore } from '../../app/ui.store'
 import { decodeClassB } from '../../shared/classB'
 import { resolveOpenEnum } from '../../shared/openEnum'
+import { ageSince } from '../../shared/age'
 import P7DecisionCard from '../../shared/P7DecisionCard.vue'
 
 type Decision = components['schemas']['Decision']
@@ -25,8 +27,13 @@ const shell = useShellStore()
 const ui = useUiStore()
 const router = useRouter()
 
-const activeTab = ref<'for_me' | 'my_projects'>('for_me')
-const decisions = ref<Decision[]>([])
+type Tab = 'for_me' | 'my_projects'
+
+const activeTab = ref<Tab>('for_me')
+// Both lists are read on every load so the tabs can count them; the pane
+// shows the active tab's (T1601).
+const lists = ref<Record<Tab, Decision[]>>({ for_me: [], my_projects: [] })
+const decisions = computed(() => lists.value[activeTab.value])
 const proposals = ref<Proposal[]>([])
 const selectedKind = ref<'decision' | 'proposal' | null>(null)
 const selectedId = ref<string | null>(null)
@@ -47,6 +54,31 @@ const selectedProposal = computed(() =>
     ? (proposals.value.find((p) => p.id === selectedId.value) ?? null)
     : null,
 )
+
+// The For me count is the sidebar badge's own number (FR-DEC-031); the My
+// projects count is the rows that list loaded.
+const tabs = computed<SegmentOption[]>(() => [
+  { value: 'for_me', label: 'For me', count: shell.inboxForMeCount },
+  { value: 'my_projects', label: 'My projects', count: lists.value.my_projects.length },
+])
+
+function onSelectTab(value: string): void {
+  if (value === 'for_me' || value === 'my_projects') selectTab(value)
+}
+
+// "<project> · <work item>", or the run when the decision names no work item.
+function whereOf(decision: Decision): string {
+  return `${decision.project.name} · ${decision.work_item ?? decision.run_id}`
+}
+
+// On My projects a row also says who the decision waits on (FR-DEC-002).
+function waitingOf(decision: Decision): string {
+  if (activeTab.value !== 'my_projects') return ''
+  const names = decision.waiting_on.map((w) => w.display_name ?? w.id)
+  return names.length > 0
+    ? ` · waiting on ${names.join(', ')}`
+    : ` · no one holds ${decision.routed_role}`
+}
 
 function proposalTitle(proposal: Proposal): string {
   const firstLine = decodeClassB(proposal.proposed).split('\n')[0]?.trim()
@@ -80,19 +112,19 @@ async function loadData(): Promise<void> {
   loadError.value = null
   const project = auth.selectedProjectId ?? undefined
   try {
-    const [decRes, propRes] = await Promise.all([
-      controlPlane.GET('/decisions', {
-        params: { query: { tab: activeTab.value, ...(project ? { project } : {}) } },
-      }),
+    const decisionQuery = (tab: Tab) => ({ tab, ...(project ? { project } : {}) })
+    const [forMeRes, projectsRes, propRes] = await Promise.all([
+      controlPlane.GET('/decisions', { params: { query: decisionQuery('for_me') } }),
+      controlPlane.GET('/decisions', { params: { query: decisionQuery('my_projects') } }),
       controlPlane.GET('/proposals', {
         params: { query: project ? { project } : {} },
       }),
     ])
 
-    if (!decRes.response.ok || !decRes.data) {
+    if (!forMeRes.response.ok || !forMeRes.data || !projectsRes.response.ok || !projectsRes.data) {
       loadError.value = 'Could not load decisions.'
     } else {
-      decisions.value = decRes.data.items
+      lists.value = { for_me: forMeRes.data.items, my_projects: projectsRes.data.items }
     }
 
     if (propRes.response.ok && propRes.data) {
@@ -294,106 +326,100 @@ onMounted(() => {
 
 <template>
   <section class="p7-inbox" data-testid="p7-inbox-view">
-    <header class="inbox-header">
-      <div>
-        <h1 class="heading">Inbox</h1>
-        <p class="subtitle">Decisions that wait on you. The same card is in the task's chat.</p>
-      </div>
-      <div class="tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn"
-          :class="{ active: activeTab === 'for_me' }"
-          :aria-selected="activeTab === 'for_me'"
-          data-testid="inbox-tab-for-me"
-          @click="selectTab('for_me')"
-        >
-          For me
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn"
-          :class="{ active: activeTab === 'my_projects' }"
-          :aria-selected="activeTab === 'my_projects'"
-          data-testid="inbox-tab-my-projects"
-          @click="selectTab('my_projects')"
-        >
-          My projects
-        </button>
-      </div>
-    </header>
-
-    <div v-if="loading && decisions.length === 0 && proposals.length === 0" class="state">
+    <div
+      v-if="loading && decisions.length === 0 && proposals.length === 0"
+      class="state inbox-state"
+    >
       Loading Inbox…
     </div>
-    <div v-else-if="loadError" class="state error" data-testid="inbox-load-error">
+    <div v-else-if="loadError" class="state error inbox-state" data-testid="inbox-load-error">
       {{ loadError }}
     </div>
 
     <div v-else class="inbox-panes">
-      <div class="list-pane">
-        <div v-if="decisions.length === 0" class="empty-state" data-testid="inbox-decisions-empty">
-          {{
-            activeTab === 'for_me'
-              ? 'Nothing waiting on you.'
-              : 'No open decisions in your projects.'
-          }}
-        </div>
+      <aside class="list-pane" data-testid="inbox-list-pane">
+        <h1 class="inbox-title" data-testid="inbox-title">Inbox</h1>
+        <p class="inbox-subtitle" data-testid="inbox-subtitle">
+          Decisions that wait on you. The same card is in the task's chat.
+        </p>
+        <SegmentedControl
+          class="inbox-tabs"
+          :options="tabs"
+          :model-value="activeTab"
+          label="Inbox lists"
+          @update:model-value="onSelectTab"
+        />
 
-        <ul v-else class="item-list" data-testid="inbox-decision-list">
+        <div v-if="decisions.length === 0" class="inbox-empty" data-testid="inbox-decisions-empty">
+          Nothing waiting on you.
+        </div>
+        <ul v-else class="inbox-list" data-testid="inbox-decision-list">
           <li v-for="decision in decisions" :key="decision.id">
             <button
               type="button"
-              class="list-row"
-              :class="{ selected: selectedKind === 'decision' && selectedId === decision.id }"
+              class="inbox-row"
+              :class="{
+                'is-selected': selectedKind === 'decision' && selectedId === decision.id,
+              }"
               :data-testid="`inbox-decision-row-${decision.id}`"
               @click="selectDecision(decision.id)"
             >
-              <span class="row-top">
-                <span class="row-kind">{{ decision.label }}</span>
-                <span class="row-project">{{ decision.project.name }}</span>
+              <span class="row-head">
+                <span class="row-kind" data-testid="inbox-row-kind">{{ decision.label }}</span>
+                <span class="row-grow"></span>
+                <span class="row-age" data-testid="inbox-row-age">{{
+                  ageSince(decision.opened_at)
+                }}</span>
               </span>
-              <span class="row-title">{{ decodeClassB(decision.title) }}</span>
-              <span v-if="activeTab === 'my_projects'" class="row-waiting">
-                {{
-                  decision.waiting_on.length > 0
-                    ? `waiting on ${decision.waiting_on.map((w) => w.display_name ?? w.id).join(', ')}`
-                    : `no one holds ${decision.routed_role}`
-                }}
-              </span>
+              <span class="row-title" data-testid="inbox-row-title">{{
+                decodeClassB(decision.title)
+              }}</span>
+              <span class="row-where" data-testid="inbox-row-where"
+                >{{ whereOf(decision)
+                }}<span
+                  v-if="waitingOf(decision)"
+                  class="row-waiting"
+                  data-testid="inbox-row-waiting"
+                  >{{ waitingOf(decision) }}</span
+                ></span
+              >
             </button>
           </li>
         </ul>
 
-        <section class="proposals-section" data-testid="inbox-proposals-section">
+        <section
+          v-if="proposals.length > 0"
+          class="proposals-section"
+          data-testid="inbox-proposals-section"
+        >
           <header class="proposals-header">
-            <h2>Proposals</h2>
-            <p>ideas to improve the factory · nothing changes until you apply</p>
+            <h2 data-testid="inbox-proposals-title">Proposals</h2>
+            <p data-testid="inbox-proposals-note">
+              ideas to improve the factory · nothing changes until you apply
+            </p>
           </header>
-
-          <p v-if="proposals.length === 0" class="empty-state">No proposals yet.</p>
-
-          <ul v-else class="item-list" data-testid="inbox-proposal-list">
+          <ul class="inbox-list" data-testid="inbox-proposal-list">
             <li v-for="proposal in proposals" :key="proposal.id">
               <button
                 type="button"
-                class="list-row"
-                :class="{ selected: selectedKind === 'proposal' && selectedId === proposal.id }"
+                class="inbox-row"
+                :class="{
+                  'is-selected': selectedKind === 'proposal' && selectedId === proposal.id,
+                }"
                 :data-testid="`inbox-proposal-row-${proposal.id}`"
                 @click="selectProposal(proposal.id)"
               >
-                <span class="row-top">
-                  <span class="row-kind">{{ proposal.definition_change }}</span>
-                  <span class="row-project">{{ proposalStateLabel(proposal) }}</span>
-                </span>
-                <span class="row-title">{{ proposalTitle(proposal) }}</span>
+                <span class="row-title" data-testid="inbox-row-title">{{
+                  proposalTitle(proposal)
+                }}</span>
+                <span class="row-state" data-testid="inbox-row-state">{{
+                  proposalStateLabel(proposal)
+                }}</span>
               </button>
             </li>
           </ul>
         </section>
-      </div>
+      </aside>
 
       <div class="detail-pane" data-testid="inbox-detail-pane">
         <P7DecisionCard
@@ -503,136 +529,167 @@ onMounted(() => {
 
 <style scoped>
 .p7-inbox {
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  color: var(--ink-primary);
+}
+
+.inbox-state {
   padding: var(--space-5);
-  color: var(--ink-primary);
 }
 
-.inbox-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-
-.heading {
-  margin: 0;
-  font-size: var(--text-xl);
-}
-
-.subtitle {
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-sm);
-  color: var(--ink-secondary);
-}
-
-.tabs {
-  display: inline-flex;
-  gap: var(--space-1);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  padding: 2px;
-  background: var(--ground-raised);
-}
-
-.tab-btn {
-  padding: var(--space-1) var(--space-3);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--ink-secondary);
-  cursor: pointer;
-  font-size: var(--text-sm);
-}
-
-.tab-btn.active {
-  background: var(--ground-canvas);
-  color: var(--ink-primary);
-}
-
+/* the two panes fill the main area and each scrolls on its own (P:2023) */
 .inbox-panes {
-  display: grid;
-  grid-template-columns: minmax(280px, 380px) 1fr;
-  gap: var(--space-4);
-  align-items: start;
+  flex: 1;
+  min-height: 0;
+  display: flex;
 }
 
 .list-pane {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  flex: none;
+  width: 460px;
+  overflow: auto;
+  padding: 28px 24px 40px;
+  border-right: 1px solid var(--line);
 }
 
-.item-list {
+.inbox-title {
+  margin: 0;
+  font-size: var(--text-24);
+  font-weight: 600;
+}
+
+.inbox-subtitle {
+  margin: 6px 0 20px;
+  font-size: var(--text-13-5);
+  color: var(--ink-secondary);
+}
+
+.inbox-tabs {
+  display: flex;
+  margin-bottom: 12px;
+}
+
+.inbox-tabs :deep(.cmp-segmented-control) {
+  flex: 1;
+  display: flex;
+}
+
+.inbox-tabs :deep(.segment) {
+  flex: 1;
+  justify-content: center;
+}
+
+.inbox-empty {
+  padding: 16px;
+  border-radius: var(--radius-10);
+  border: 1px dashed var(--line);
+  font-size: var(--text-md);
+  color: var(--ink-muted);
+}
+
+.inbox-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 6px;
 }
 
-.list-row {
+.inbox-row {
   width: 100%;
   text-align: left;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: transparent;
   color: var(--ink-primary);
+  font-family: inherit;
   cursor: pointer;
 }
 
-.list-row.selected {
-  border-color: var(--ink-primary);
+.inbox-row.is-selected {
+  border-color: var(--status-waiting);
+  background: var(--status-waiting-tint);
 }
 
-.row-top {
+.row-head {
   display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
+  align-items: center;
+  gap: 8px;
   font-size: var(--text-xs);
 }
 
 .row-kind {
-  font-family: var(--font-mono);
-  color: var(--ink-primary);
+  padding: 2px 7px;
+  border-radius: var(--radius-5);
+  background: var(--status-waiting-tint);
+  color: var(--status-waiting);
+  font-weight: 600;
 }
 
-.row-project,
-.row-waiting {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
+.row-grow {
+  flex: 1;
+}
+
+.row-age {
+  color: var(--ink-muted);
 }
 
 .row-title {
-  font-size: var(--text-sm);
+  font-size: var(--text-14);
   font-weight: 500;
+  line-height: 1.35;
 }
 
-.proposals-section {
-  border-top: 1px solid var(--line);
-  padding-top: var(--space-3);
+.row-where,
+.row-state {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.row-where {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.proposals-header {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  align-items: baseline;
+  gap: 8px;
+  margin: 22px 2px 4px;
 }
 
 .proposals-header h2 {
   margin: 0;
   font-size: var(--text-md);
+  font-weight: 600;
 }
 
 .proposals-header p {
-  margin: var(--space-1) 0 0;
+  margin: 0;
   font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.empty-state {
+  font-size: var(--text-sm);
   color: var(--ink-secondary);
+}
+
+.detail-pane {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 28px 36px 40px;
+  background: var(--ground-shell);
 }
 
 .proposal-detail {

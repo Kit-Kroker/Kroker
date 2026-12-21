@@ -237,10 +237,32 @@ function decision(spec: Spec): Decision {
   }
 }
 
+// T1601: one open proposal so the Proposals group renders with its note
+// and a row (P:2042-2046).
+const inboxProposal = {
+  id: 'prp_inbox_01',
+  project: BILLING,
+  definition_change: 'chg_inbox_01',
+  now: 'The reviewer approves every change itself.',
+  proposed: 'Route the review to an independent checker before merge.',
+  why: 'Removes the self-approval bias the retro pass found.',
+  state: 'not_measured',
+  verdict: null,
+  metrics: [],
+  measurement_run_id: null,
+  applied_version: null,
+  dismissed_by: null,
+}
+
 const decisions: Decision[] = SPECS.map(decision)
 
 const inboxOk: Scenario = {
   'GET /decisions': { status: 200, body: { items: decisions, next_cursor: null } },
+  // T1601: one open proposal feeds the Proposals group
+  'GET /proposals': {
+    status: 200,
+    body: { items: [inboxProposal], page_info: { next_cursor: null } },
+  },
 }
 
 const inboxEmptyList: Scenario = {

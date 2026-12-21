@@ -6,12 +6,16 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import type { components } from '../../api/generated/control-plane/schema'
 import { useMswServer } from '../../api/msw.node'
 import { useAuthStore } from '../../app/auth.store'
+import { useShellStore } from '../../app/shell.store'
 import P7InboxView from './P7InboxView.vue'
 
 type Decision = components['schemas']['Decision']
 type Proposal = components['schemas']['Proposal']
 
 const server = useMswServer()
+
+const ANN = { id: 'usr_ann_01', kind: 'person' as const, display_name: 'Ann Martin' }
+const DANA = { id: 'usr_dana_01', kind: 'person' as const, display_name: 'Dana Reed' }
 
 function makeDecision(overrides: Partial<Decision> = {}): Decision {
   return {
@@ -103,15 +107,17 @@ function mountInbox(principalKind: 'person' | 'agent_session' = 'person') {
 
 describe('P7InboxView', () => {
   it('loads For me decisions, switches tabs, and answers with won/late/409 handling', async () => {
-    let tabSeen: string | null = null
+    const tabsSeen = new Set<string>()
     server.use(
       http.get('*/api/v1/decisions', ({ request }) => {
-        tabSeen = new URL(request.url).searchParams.get('tab')
+        const tab = new URL(request.url).searchParams.get('tab')
+        if (tab) tabsSeen.add(tab)
+        const shown = tab
         return HttpResponse.json({
           items: [
             makeDecision({
-              id: tabSeen === 'my_projects' ? 'dec_02' : 'dec_01',
-              title: tabSeen === 'my_projects' ? 'Project decision' : 'Approve billing retry plan',
+              id: shown === 'my_projects' ? 'dec_02' : 'dec_01',
+              title: shown === 'my_projects' ? 'Project decision' : 'Approve billing retry plan',
             }),
           ],
           next_cursor: null,
@@ -147,7 +153,7 @@ describe('P7InboxView', () => {
     const wrapper = mountInbox('person')
     await flushPromises()
 
-    expect(tabSeen).toBe('for_me')
+    expect(tabsSeen.has('for_me'), 'the first load reads for_me').toBe(true)
     expect(wrapper.get('[data-testid="decision-title"]').text()).toBe('Approve billing retry plan')
 
     await wrapper.get('[data-testid="decision-answer-approve"]').trigger('click')
@@ -156,9 +162,9 @@ describe('P7InboxView', () => {
       'Already decided by Pat · approve',
     )
 
-    await wrapper.get('[data-testid="inbox-tab-my-projects"]').trigger('click')
+    await wrapper.get('[data-testid="segment-my_projects"]').trigger('click')
     await flushPromises()
-    expect(tabSeen).toBe('my_projects')
+    expect(tabsSeen.has('my_projects'), 'the switch reads my_projects').toBe(true)
     expect(wrapper.get('[data-testid="decision-title"]').text()).toBe('Project decision')
 
     await wrapper.get('[data-testid="decision-answer-approve"]').trigger('click')
@@ -166,6 +172,11 @@ describe('P7InboxView', () => {
     expect(wrapper.get('[data-testid="decision-error-banner"]').text()).toContain(
       'Decision already closed.',
     )
+
+    // the second switch back to For me
+    await wrapper.get('[data-testid="segment-for_me"]').trigger('click')
+    await flushPromises()
+    expect(tabsSeen.has('for_me'), 'the second switch reads for_me').toBe(true)
   })
 
   it('renders proposals and enforces Measure before Apply', async () => {
@@ -214,6 +225,189 @@ describe('P7InboxView', () => {
     expect(wrapper.get('[data-testid="inbox-proposal-row-prp_02"]').text()).toContain(
       'Applied · ver_02',
     )
+  })
+
+  // T1601 RED: the rebuilt list pane (v14 §3; P:2022-2052; FR-DEC-002,
+  // FR-DEC-030, FR-DEC-031, FR-DEC-040).
+  describe('the inbox list pane', () => {
+    const NOW = Date.parse('2026-01-15T12:00:00Z')
+    const ago = (seconds: number) => new Date(NOW - seconds * 1000).toISOString()
+
+    function decisionsFor(tab: string | null): Decision[] {
+      if (tab === 'my_projects') {
+        return [
+          makeDecision({
+            id: 'dec_mp_waited',
+            work_item: null,
+            waiting_on: [ANN, DANA],
+            opened_at: ago(3600),
+          }),
+          makeDecision({
+            id: 'dec_mp_nobody',
+            work_item: 'WI-77',
+            waiting_on: [],
+            routed_role: 'tech_lead',
+            opened_at: ago(90),
+          }),
+        ]
+      }
+      return [
+        makeDecision({ id: 'dec_fm_1', opened_at: ago(95) }),
+        makeDecision({
+          id: 'dec_fm_2',
+          work_item: null,
+          opened_at: ago(59),
+          label: 'Question',
+          title: 'Which currency do credit notes use?',
+        }),
+      ]
+    }
+
+    function seedLists(): { forMe: number; myProjects: number } {
+      const seen = { forMe: 0, myProjects: 0 }
+      server.use(
+        http.get('*/api/v1/decisions', ({ request }) => {
+          const tab = new URL(request.url).searchParams.get('tab') ?? 'for_me'
+          if (tab === 'my_projects') seen.myProjects += 1
+          else seen.forMe += 1
+          return HttpResponse.json({
+            items: decisionsFor(tab),
+            next_cursor: null,
+          })
+        }),
+      )
+      return seen
+    }
+
+    it('loads both lists on every load and the tabs show their counts', async () => {
+      const seen = seedLists()
+      const w = mountInbox('person')
+      // seed AFTER mountInbox: the fresh pinia must hold the shell count
+      useShellStore().inboxForMeCount = 3
+      await flushPromises()
+
+      // both lists were requested, not just the active tab's
+      expect(seen.forMe).toBeGreaterThan(0)
+      expect(seen.myProjects).toBeGreaterThan(0)
+
+      const forMe = w.get('[data-testid="segment-for_me"]')
+      expect(forMe.text()).toContain('For me')
+      // the For me count is the shell store's inboxForMeCount
+      expect(forMe.get('.count').text()).toBe('3')
+      const myProjects = w.get('[data-testid="segment-my_projects"]')
+      expect(myProjects.text()).toContain('My projects')
+      // the My projects count is the number of rows that list loaded
+      expect(myProjects.get('.count').text()).toBe('2')
+      w.unmount()
+    })
+
+    it('a row shows the kind pill, a non-empty age, the title and the where line', async () => {
+      seedLists()
+      const w = mountInbox('person')
+      await flushPromises()
+
+      const row = w.get('[data-testid="inbox-decision-row-dec_fm_1"]')
+      expect(row.get('[data-testid="inbox-row-kind"]').text()).toBe('Review')
+      const age = row.get('[data-testid="inbox-row-age"]').text()
+      expect(age).toMatch(/^(now|\d+[mhd])$/)
+      expect(age.length).toBeGreaterThan(0)
+      expect(row.get('[data-testid="inbox-row-title"]').text()).toBe('Approve billing retry plan')
+      // work_item present: the where line names the work item
+      expect(row.get('[data-testid="inbox-row-where"]').text()).toBe('Billing · WI-10')
+      w.unmount()
+
+      // work_item null: the where line falls back to the run id
+      const runRow = w.get('[data-testid="inbox-decision-row-dec_fm_2"]')
+      expect(runRow.get('[data-testid="inbox-row-where"]').text()).toBe('Billing · run_01')
+      w.unmount()
+    })
+
+    it('only My projects rows carry the waiting part', async () => {
+      seedLists()
+      const w = mountInbox('person')
+      await flushPromises()
+
+      // switch to My projects: rows end with the waiting part
+      await w.get('[data-testid="segment-my_projects"]').trigger('click')
+      await flushPromises()
+      const waited = w.get('[data-testid="inbox-decision-row-dec_mp_waited"]')
+      expect(waited.get('[data-testid="inbox-row-where"]').text()).toBe(
+        'Billing · run_01 · waiting on Ann Martin, Dana Reed',
+      )
+      const nobody = w.get('[data-testid="inbox-decision-row-dec_mp_nobody"]')
+      expect(nobody.get('[data-testid="inbox-row-where"]').text()).toBe(
+        'Billing · WI-77 · no one holds tech_lead',
+      )
+
+      // back to For me: no row carries the waiting part
+      await w.get('[data-testid="segment-for_me"]').trigger('click')
+      await flushPromises()
+      const fm = w.get('[data-testid="inbox-decision-row-dec_fm_1"]')
+      expect(fm.get('[data-testid="inbox-row-where"]').text()).not.toContain('waiting on')
+      expect(fm.find('[data-testid="inbox-row-waiting"]').exists()).toBe(false)
+      w.unmount()
+    })
+
+    it('the empty box reads the same sentence on both tabs', async () => {
+      server.use(
+        http.get('*/api/v1/decisions', () => HttpResponse.json({ items: [], next_cursor: null })),
+      )
+      const w = mountInbox('person')
+      await flushPromises()
+      expect(w.get('[data-testid="inbox-decisions-empty"]').text()).toBe('Nothing waiting on you.')
+
+      await w.get('[data-testid="segment-my_projects"]').trigger('click')
+      await flushPromises()
+      expect(w.get('[data-testid="inbox-decisions-empty"]').text()).toBe('Nothing waiting on you.')
+      expect(w.get('[data-testid="inbox-decisions-empty"]').text()).not.toContain(
+        'No open decisions',
+      )
+      w.unmount()
+    })
+
+    it('the selected row carries is-selected', async () => {
+      seedLists()
+      const w = mountInbox('person')
+      await flushPromises()
+      const rows = w.findAll('[data-testid^="inbox-decision-row-"]')
+      expect(rows[0].classes()).toContain('is-selected')
+      expect(rows[1].classes()).not.toContain('is-selected')
+
+      await rows[1].trigger('click')
+      await flushPromises()
+      expect(rows[1].classes()).toContain('is-selected')
+      expect(rows[0].classes()).not.toContain('is-selected')
+      w.unmount()
+    })
+  })
+
+  it('the proposals section renders only when there are proposals, with note, title and state', async () => {
+    server.use(
+      http.get('*/api/v1/decisions', () => HttpResponse.json({ items: [], next_cursor: null })),
+      http.get('*/api/v1/proposals', () => HttpResponse.json({ items: [], next_cursor: null })),
+    )
+    const w = mountInbox('person')
+    await flushPromises()
+    expect(w.find('[data-testid="inbox-proposals-section"]').exists()).toBe(false)
+    w.unmount()
+
+    const withProposal = mountInbox('person')
+    server.use(
+      http.get('*/api/v1/proposals', () =>
+        HttpResponse.json({ items: [makeProposal()], next_cursor: null }),
+      ),
+    )
+    const w2 = mountInbox('person')
+    await flushPromises()
+    expect(w2.get('[data-testid="inbox-proposals-section"]').exists()).toBe(true)
+    expect(w2.get('[data-testid="inbox-proposals-note"]').text()).toBe(
+      'ideas to improve the factory · nothing changes until you apply',
+    )
+    expect(w2.get('[data-testid="inbox-proposal-row-prp_01"]').text()).toContain(
+      'Add dependency check before task split.',
+    )
+    expect(w2.get('[data-testid="inbox-row-state"]').text()).toContain('Not measured yet')
+    w2.unmount()
   })
 
   it('hides answer and proposal actions for agent principals (rule 15)', async () => {

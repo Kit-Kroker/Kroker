@@ -37,6 +37,12 @@ export const SCREENS: Record<string, Screen> = {
     route: 'chat/thr_retry_linear',
     scenario: chat.ok,
   },
+  'inbox-list': {
+    label: 'Inbox',
+    steps: [],
+    route: 'inbox',
+    scenario: inbox.ok,
+  },
   'chat-dock': {
     label: 'Chat',
     steps: [],
