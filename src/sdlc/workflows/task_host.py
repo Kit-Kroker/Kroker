@@ -49,7 +49,9 @@ with workflow.unsafe.imports_passed_through():
     from .models import TaskResult
 
 ACT = workflow.ActivityConfig(
-    start_to_close_timeout=timedelta(minutes=10), retry_policy=RetryPolicy(maximum_attempts=3)
+    start_to_close_timeout=timedelta(minutes=10),
+    heartbeat_timeout=pools.O2_HEARTBEAT,  # O2 (T232): both bodies beat (heartbeat_while, T224)
+    retry_policy=RetryPolicy(maximum_attempts=3),
 )
 
 # O2: the 30 s heartbeat replaces the old 60-minute default (see stages/code/acts.py).

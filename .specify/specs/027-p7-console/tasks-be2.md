@@ -264,7 +264,7 @@ land, and the stage exit verifies them with the rest.
   - After: T224
   - Verify: `pytest -m temporal tests/graph_workflow/test_step_heartbeat.py -q`
 
-- [ ] T232 [P] [BE] [US1] **O2's bound lands on the two graph-node configs whose bodies already beat** per
+- [x] T232 [P] [BE] [US1] **O2's bound lands on the two graph-node configs whose bodies already beat** per
       T224 / O2 (`partial`, HIGH): `workflows/task_host.py:51` `ACT` (schedules `create_worktree` and
       `merge_into_integration`) and `workflows/graph_nodes/precode.py:41` `ACT` (schedules
       `setup_integration_branch`) are 10-minute configs with no `heartbeat_timeout`, while T224 wrapped all

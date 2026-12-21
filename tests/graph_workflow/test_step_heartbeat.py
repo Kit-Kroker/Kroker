@@ -10,8 +10,9 @@ keep their timeout. Model-request activities are out of scope: O2a is OPEN, and 
 Two tests:
 - `test_every_step_config_over_two_minutes_carries_a_30s_heartbeat`: the inventory. It reads the
   ActivityConfig calls of the step modules (`stages/*/step.py` except `retro/`, which is T225's,
-  plus `stages/code/acts.py`) by AST, evaluates each config, and fails naming each one that lacks
-  the bound.
+  plus `stages/code/acts.py`, and since T232 the two graph-node modules `workflows/task_host.py`
+  and `workflows/graph_nodes/precode.py`, whose activities are run steps too) by AST, evaluates
+  each config, and fails naming each one that lacks the bound.
 - `test_a_step_whose_worker_stops_reporting_is_retried_within_the_heartbeat_bound`: the behaviour.
   The real `ACT` config runs a step whose body returns and then goes silent; the test kills that
   worker; the step must be retried within the heartbeat bound, with a HEARTBEAT timeout, and
@@ -45,10 +46,11 @@ runs. "Loop" means an `await` point where an asyncio heartbeat task can run.
 | `draft_constitution` | `DRAFT_ACT` 10 min (`stages/constitution/step.py:42-45`) | awaited LLM role call (`stages/constitution/stage.py:217`) | **loop**: asyncio heartbeat task (O2a applies to its model call) |
 | `draft_requirements` | `DRAFT_ACT` 10 min (`stages/requirements/step.py:43-46`) | awaited LLM role call (`stages/requirements/stage.py:225`) | **loop**: as `draft_constitution` |
 
-Not in scope, by the gate: `retro/step.py` (T225's; all its configs are at or under 2 minutes, and
-`_EXPORT_ACT` goes to `STORE_RETRY`), `agents/roles.py` (model-request activities, O2a), and
-`workflows/deployment.py` and `workflows/crew.py` (their own workflows, not stage steps). Configs
-exactly at 2 minutes (`architecture/step.py:47`, `intake/step.py:23`) are not over the threshold.
+Not in the inventory's scope: `retro/step.py` (T225's; all its configs are at or under 2 minutes,
+and `_EXPORT_ACT` goes to `STORE_RETRY`), `agents/roles.py` (model-request activities, O2a),
+`workflows/crew.py` (its own workflow, not stage steps) and `workflows/deployment.py` (T224 put
+the bound on its three configs; the file is simply not read here). Configs exactly at 2 minutes
+(`architecture/step.py:47`, `intake/step.py:23`) are not over the threshold.
 
 Flagged for the owner, not decided here: `RESEARCH_SQ_ACT` already has a 60 s heartbeat, which is
 above the 30 s O2 names, and the inventory test fails on it. Role-level overrides of
@@ -94,9 +96,16 @@ pytestmark = pytest.mark.temporal
 
 
 def _scope() -> list[Path]:
-    """The stage step modules, retro excepted (T225's), and the code stage's configs."""
+    """The stage step modules, retro excepted (T225's), the code stage's configs, and (T232) the two
+    graph-node modules whose activities are run steps too: TaskHost's worktree and merge, precode's
+    integration branch."""
     steps = [p for p in sorted((SRC / "stages").glob("*/step.py")) if p.parent.name != "retro"]
-    return [*steps, SRC / "stages" / "code" / "acts.py"]
+    return [
+        *steps,
+        SRC / "stages" / "code" / "acts.py",
+        SRC / "workflows" / "task_host.py",
+        SRC / "workflows" / "graph_nodes" / "precode.py",
+    ]
 
 
 def _module(path: Path) -> Any:
