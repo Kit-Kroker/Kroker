@@ -16,6 +16,8 @@ export interface CardField {
   v: string
   mono?: boolean
   zone?: 'agent' | 'system'
+  /** Prose: the value keeps its line breaks instead of collapsing them. */
+  pre?: boolean
 }
 
 export interface CardText {
@@ -167,7 +169,7 @@ function onToggleRow(e: MouseEvent): void {
     <div class="facts" :data-testid="hook('fields')">
       <div v-for="(f, i) in plain" :key="`p${i}-${f.k}`" class="field" data-testid="card-field">
         <span class="k">{{ f.k }}</span>
-        <span class="v" :class="{ mono: f.mono }">{{ f.v }}</span>
+        <span class="v" :class="{ mono: f.mono, 'is-pre': f.pre }">{{ f.v }}</span>
       </div>
       <TrustZoneFrame v-for="z in zones" :key="z.zone" :zone="z.zone" class="zone">
         <div class="zone-grid">
@@ -178,7 +180,7 @@ function onToggleRow(e: MouseEvent): void {
             data-testid="card-field"
           >
             <span class="k">{{ f.k }}</span>
-            <span class="v" :class="{ mono: f.mono }">{{ f.v }}</span>
+            <span class="v" :class="{ mono: f.mono, 'is-pre': f.pre }">{{ f.v }}</span>
           </div>
         </div>
       </TrustZoneFrame>
@@ -367,6 +369,10 @@ function onToggleRow(e: MouseEvent): void {
 
 .v.mono {
   font-family: var(--font-mono);
+}
+
+.v.is-pre {
+  white-space: pre-wrap;
 }
 
 .text-block {

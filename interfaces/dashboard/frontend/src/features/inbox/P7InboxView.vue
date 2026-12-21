@@ -8,19 +8,13 @@ import { useAuthStore } from '../../app/auth.store'
 import { useShellStore } from '../../app/shell.store'
 import { useUiStore } from '../../app/ui.store'
 import { decodeClassB } from '../../shared/classB'
-import { resolveOpenEnum } from '../../shared/openEnum'
 import { ageSince } from '../../shared/age'
 import P7DecisionCard from '../../shared/P7DecisionCard.vue'
+import ProposalDetail from './ProposalDetail.vue'
+import { proposalStateLabel, proposalTitle } from './proposalCopy'
 
 type Decision = components['schemas']['Decision']
 type Proposal = components['schemas']['Proposal']
-
-const VERDICT_LABELS: Readonly<Record<string, string>> = {
-  helped: 'helped',
-  hurt: 'hurt',
-  no_observed_effect: 'no observed effect',
-  confounded: 'confounded',
-}
 
 const auth = useAuthStore()
 const shell = useShellStore()
@@ -78,26 +72,6 @@ function waitingOf(decision: Decision): string {
   return names.length > 0
     ? ` · waiting on ${names.join(', ')}`
     : ` · no one holds ${decision.routed_role}`
-}
-
-function proposalTitle(proposal: Proposal): string {
-  const firstLine = decodeClassB(proposal.proposed).split('\n')[0]?.trim()
-  return firstLine || proposal.definition_change
-}
-
-function proposalStateLabel(proposal: Proposal): string {
-  if (proposal.state === 'not_measured') return 'Not measured yet'
-  if (proposal.state === 'measuring') return 'Measuring…'
-  if (proposal.state === 'measured') {
-    const verdict = proposal.verdict
-      ? resolveOpenEnum(proposal.verdict, VERDICT_LABELS).label
-      : 'done'
-    return `Measured · ${verdict}`
-  }
-  if (proposal.state === 'applied') {
-    return `Applied · ${proposal.applied_version ?? 'new version'}`
-  }
-  return 'Dismissed'
 }
 
 function nextKey(prefix: string): string {
@@ -433,94 +407,19 @@ onMounted(() => {
           @open-chat="openChat"
         />
 
-        <article
+        <ProposalDetail
           v-else-if="selectedProposal"
-          class="proposal-detail"
-          data-testid="inbox-proposal-detail"
-        >
-          <header class="proposal-detail-header">
-            <span class="row-kind">{{ selectedProposal.definition_change }}</span>
-            <span class="row-project">{{ proposalStateLabel(selectedProposal) }}</span>
-          </header>
-          <h2 class="proposal-heading">{{ proposalTitle(selectedProposal) }}</h2>
-
-          <div v-if="actionError" class="error-banner" data-testid="proposal-error">
-            {{ actionError }}
-          </div>
-
-          <dl class="proposal-fields">
-            <dt>Now</dt>
-            <dd data-testid="proposal-now">{{ decodeClassB(selectedProposal.now) }}</dd>
-            <dt>Proposed</dt>
-            <dd data-testid="proposal-proposed">{{ decodeClassB(selectedProposal.proposed) }}</dd>
-            <dt>Why</dt>
-            <dd data-testid="proposal-why">{{ decodeClassB(selectedProposal.why) }}</dd>
-          </dl>
-
-          <div
-            v-if="selectedProposal.metrics.length > 0"
-            class="metrics-block"
-            data-testid="proposal-metrics"
-          >
-            <h3>Benchmark comparison</h3>
-            <table class="metrics-table">
-              <thead>
-                <tr>
-                  <th>Metric</th>
-                  <th>Before</th>
-                  <th>After</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="m in selectedProposal.metrics" :key="m.metric">
-                  <td>{{ m.metric }}</td>
-                  <td>{{ m.before ?? '—' }}</td>
-                  <td>{{ m.after ?? '—' }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div
-            v-if="
-              auth.canJudge &&
-              (selectedProposal.state === 'not_measured' || selectedProposal.state === 'measured')
-            "
-            class="proposal-actions"
-            data-testid="proposal-actions"
-          >
-            <button
-              v-if="selectedProposal.state === 'not_measured'"
-              type="button"
-              class="action-btn primary"
-              data-testid="proposal-measure-btn"
-              :disabled="actionBusy"
-              @click="measureProposal(selectedProposal.id)"
-            >
-              Measure on benchmark
-            </button>
-            <button
-              v-if="selectedProposal.state === 'measured'"
-              type="button"
-              class="action-btn primary"
-              data-testid="proposal-apply-btn"
-              :disabled="actionBusy"
-              @click="applyProposal(selectedProposal.id)"
-            >
-              Apply as new version
-            </button>
-            <button
-              type="button"
-              class="action-btn"
-              data-testid="proposal-dismiss-btn"
-              :disabled="actionBusy"
-              @click="dismissProposal(selectedProposal.id)"
-            >
-              Dismiss
-            </button>
-          </div>
-        </article>
-
+          :proposal="selectedProposal"
+          :can-act="
+            auth.canJudge &&
+            (selectedProposal.state === 'not_measured' || selectedProposal.state === 'measured')
+          "
+          :busy="actionBusy"
+          :error="actionError"
+          @measure="measureProposal"
+          @apply="applyProposal"
+          @dismiss="dismissProposal"
+        />
         <div v-else class="empty-state">Select a decision or proposal to inspect it.</div>
       </div>
     </div>
@@ -692,86 +591,6 @@ onMounted(() => {
   background: var(--ground-shell);
 }
 
-.proposal-detail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
-}
-
-.proposal-detail-header {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-size: var(--text-xs);
-}
-
-.proposal-heading {
-  margin: 0;
-  font-size: var(--text-md);
-}
-
-.proposal-fields {
-  display: grid;
-  grid-template-columns: 90px 1fr;
-  gap: var(--space-2) var(--space-3);
-  margin: 0;
-  font-size: var(--text-sm);
-}
-
-.proposal-fields dt {
-  color: var(--ink-secondary);
-  font-weight: 500;
-}
-
-.proposal-fields dd {
-  margin: 0;
-  white-space: pre-wrap;
-}
-
-.metrics-block h3 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-sm);
-}
-
-.metrics-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-xs);
-}
-
-.metrics-table th,
-.metrics-table td {
-  padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-}
-
-.proposal-actions {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.action-btn {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-  color: var(--ink-primary);
-  cursor: pointer;
-  font-size: var(--text-sm);
-}
-
-.action-btn.primary {
-  border-color: var(--ink-primary);
-  color: var(--ink-primary);
-}
-
-.empty-state,
 .state {
   font-size: var(--text-sm);
   color: var(--ink-secondary);

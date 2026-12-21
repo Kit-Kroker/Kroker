@@ -35,9 +35,11 @@ only when given. [FR-DEC-020]
 
 The facts lay out as a 130px / minmax(0,1fr) grid with 10px row and 16px
 column gaps at 13.5px/1.5 — keys in `--ink-muted`, values in
-`--ink-primary`, mono-flagged values in `--font-mono`. Facts that carry a
+`--ink-primary`, mono-flagged values in `--font-mono`. A field flagged
+`pre` is prose and keeps its line breaks (a proposal's Now, Proposed and
+Why). Facts that carry a
 zone group inside one TrustZoneFrame per zone present, in zone order.
-[FR-DEC-022, FR-DEC-023]
+[FR-DEC-022, FR-DEC-023, FR-DEC-045]
 
 ### DECISION_CARD-5
 

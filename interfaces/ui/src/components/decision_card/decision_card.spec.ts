@@ -107,6 +107,29 @@ describe('DecisionCard', () => {
     overridden.unmount()
   })
 
+  it('a field with pre renders its value with the line breaks kept', () => {
+    // clause: DECISION_CARD-4
+    const w = mountCard({
+      fields: [
+        {
+          k: 'Proposed',
+          v: 'First paragraph.\n\nSecond paragraph.',
+          pre: true,
+        },
+      ],
+    })
+    const value = w.get('[data-testid="card-field"] .v')
+    expect(value.classes()).toContain('is-pre')
+    // the line breaks survive in the text
+    expect(value.text()).toContain('\n')
+    w.unmount()
+
+    // plain fields stay without the class
+    const plain = mountCard({ fields: [{ k: 'Round', v: 'r1' }] })
+    expect(plain.get('[data-testid="card-field"] .v').classes()).not.toContain('is-pre')
+    plain.unmount()
+  })
+
   it('renders the text block only when text is given, with the required marker', () => {
     // clause: DECISION_CARD-5
     const withText = mountCard({

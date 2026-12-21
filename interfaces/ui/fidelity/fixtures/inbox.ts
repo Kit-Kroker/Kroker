@@ -256,12 +256,65 @@ const inboxProposal = {
 
 const decisions: Decision[] = SPECS.map(decision)
 
+// T1603: the proposal detail opens each of these — one per state family:
+// unmeasured, measured+helped (two metrics), measured+no_observed_effect
+// (one metric whose after side is null), and measuring (no buttons).
+const proposalsForDetail = [
+  inboxProposal,
+  {
+    id: 'prp_helped_01',
+    project: BILLING,
+    definition_change: 'chg_helped_01',
+    now: 'The planner skips the dependency check.',
+    proposed: 'Add a dependency check before the task split.',
+    why: 'It reduces rework on multi-file tasks.',
+    state: 'measured',
+    verdict: 'helped',
+    metrics: [
+      { metric: 'pass_rate', before: 0.61, after: 0.72 },
+      { metric: 'latency_ms', before: 210, after: 180 },
+    ],
+    measurement_run_id: 'run_measure_01',
+    applied_version: null,
+    dismissed_by: null,
+  },
+  {
+    id: 'prp_flat_01',
+    project: BILLING,
+    definition_change: 'chg_flat_01',
+    now: 'The export retries forever on a 4xx.',
+    proposed: 'Stop retrying client errors after three attempts.',
+    why: 'A 4xx will never succeed on retry.',
+    state: 'measured',
+    verdict: 'no_observed_effect',
+    metrics: [{ metric: 'error_rate', before: 0.05, after: null }],
+    measurement_run_id: 'run_measure_02',
+    applied_version: null,
+    dismissed_by: null,
+  },
+  {
+    id: 'prp_measuring_01',
+    project: BILLING,
+    definition_change: 'chg_measuring_01',
+    now: 'The summaries repeat the ticket title.',
+    proposed: 'Summaries cite the decision and the evidence links.',
+    why: 'Readers follow the reasoning instead of guessing.',
+    state: 'measuring',
+    verdict: null,
+    metrics: [],
+    measurement_run_id: 'run_measure_03',
+    applied_version: null,
+    dismissed_by: null,
+  },
+]
+
 const inboxOk: Scenario = {
   'GET /decisions': { status: 200, body: { items: decisions, next_cursor: null } },
-  // T1601: one open proposal feeds the Proposals group
+  // T1601: one open proposal feeds the Proposals group; T1603: the detail
+  // opens each of the four
   'GET /proposals': {
     status: 200,
-    body: { items: [inboxProposal], page_info: { next_cursor: null } },
+    body: { items: proposalsForDetail, page_info: { next_cursor: null } },
   },
 }
 

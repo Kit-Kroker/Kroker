@@ -209,9 +209,11 @@ describe('P7InboxView', () => {
     const wrapper = mountInbox('person')
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="proposal-now"]').text()).toBe(
-      'Planner skips dependency check.',
-    )
+    // T1603: Now reads by its card-field row (the first of Now/Proposed/Why)
+    const fields = wrapper.findAll('[data-testid="card-field"]')
+    expect(fields[0].text()).toContain('Now')
+    expect(fields[0].text()).toContain('Planner skips dependency check.')
+    // FR-DEC-043: Apply is never offered for a proposal that is not measured
     expect(wrapper.find('[data-testid="proposal-apply-btn"]').exists()).toBe(false)
     await wrapper.get('[data-testid="proposal-measure-btn"]').trigger('click')
     await flushPromises()
@@ -219,7 +221,13 @@ describe('P7InboxView', () => {
 
     await wrapper.get('[data-testid="inbox-proposal-row-prp_02"]').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[data-testid="proposal-metrics"]').text()).toContain('pass_rate')
+    // the measured metrics read by their card-field rows
+    const metricRows = wrapper
+      .findAll('[data-testid="card-field"]')
+      .filter((f) => f.text().includes('measured · pass_rate'))
+    expect(metricRows).toHaveLength(1)
+    expect(metricRows[0].text()).toContain('0.72')
+    expect(metricRows[0].text()).toContain('0.89')
     await wrapper.get('[data-testid="proposal-apply-btn"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-testid="inbox-proposal-row-prp_02"]').text()).toContain(
@@ -426,6 +434,9 @@ describe('P7InboxView', () => {
     expect(wrapper.find('[data-testid="decision-controls"]').exists()).toBe(false)
     await wrapper.get('[data-testid="inbox-proposal-row-prp_01"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-testid="proposal-actions"]').exists()).toBe(false)
+    // T1603: none of the three proposal action hooks render for an agent
+    expect(wrapper.find('[data-testid="proposal-measure-btn"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="proposal-apply-btn"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="proposal-dismiss-btn"]').exists()).toBe(false)
   })
 })
