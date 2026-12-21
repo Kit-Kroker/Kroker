@@ -149,7 +149,7 @@ Engine behavior changes are the owner's (inbox card "Owner sign-off needed"; `do
 
 ### Part C — the driver and the stack (no owner gate beyond T221)
 
-- [ ] T227 [P] [BE] [US1] **The demo driver survives a Temporal restart** (D1): in `run_demo`, an RPC `Unavailable`
+- [x] T227 [P] [BE] [US1] **The demo driver survives a Temporal restart** (D1): in `run_demo`, an RPC `Unavailable`
       (or a deadline) from `handle.result()` or from `_drive`'s query/submit is retried within O1's budget; only the
       run's own failure, the demo's `--timeout` or Ctrl-C reach `terminate`. Unit test with a handle fake that raises
       `Unavailable` twice, then returns. Flips `r02`.

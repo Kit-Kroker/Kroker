@@ -17,13 +17,12 @@ survival coin — until T230 removes the markers:
   postgres survival at this gap measured 3 of 4, temporal 1 of 2 drew D1's dns-error —
   coins, not pins; temporal's survival is r02's to pin, and after T227 flips, r02 is the
   guard.
-- r02, D1: temporal killed at the plan gate, the driver does not end the run. Flipped by
-  T227. RULING (orchestrator, 2026-12-19): strict=False — the letter's strict premise
-  assumed the driver's death was the norm, but the measurement says the survival coin lands
-  both ways (record 1 of 2; this suite's driver survived 2 of 2), so a strict xfail here
-  fails the suite on the good draw. The row still documents D1; xfail marks the window
-  where survival is not yet guaranteed by a budget; T230 removes the marker once T227's
-  retry makes survival deterministic.
+- r02, D1: temporal killed at the plan gate, the driver does not end the run. FLIPPED by
+  T227: the driver retries an RPC outage within O1's budget, so the run ends like the
+  reference and the row runs unmarked. Before the fix survival at this gap was a measured
+  coin (the record drew 1 of 2 cells; this suite's driver survived 2 of 3), which is why
+  the row sat as a non-strict xfail (orchestrator ruling, 2026-12-19) until T227 made it
+  deterministic.
 - r03, D2: postgres (Temporal's own store) killed at WIDE_GAP_S right after the architecture
   approval, the planner's model request next; the step must come back within O2's 30 s
   heartbeat bound measured from the reference run's duration, not wait its 600 s
@@ -114,15 +113,6 @@ EXPECTED = (AssertionError, pytest.fail.Exception, subprocess.TimeoutExpired)
 
 # --- the strict-xfail reasons: the finding, the owner-gate bound it waits for, the fixing task
 
-R02_REASON = (
-    "D1 (T118 contract 2.3): the demo driver treats an RPC error from handle.result() or "
-    "_drive's query/submit during a Temporal restart like a failed run and terminates it "
-    "(src/sdlc/demo/run.py:135-143). strict=False by ruling (orchestrator, 2026-12-19): "
-    "survival at this gap is a measured coin — the record drew 1 of 2 cells, this suite's "
-    "driver survived 2 of 2 — so a strict xfail fails the suite on the good draw. The marker "
-    "says the window is not yet guaranteed by a retry budget; T227 adds the budget and T230 "
-    "removes the marker."
-)
 R03_REASON = (
     "D2 (T118 contract 2.3): a model-request activity whose completion report is lost while "
     "Temporal's store is down waits its 600 s start_to_close (AGENT_ACTIVITY_CONFIG, "
@@ -263,15 +253,16 @@ def test_r01_rustfs_killed_at_the_wide_gap_in_the_code_stage_ends_the_run_like_t
 
 @pytest.mark.docker
 @DOCKER_ROW
-@pytest.mark.xfail(strict=False, raises=EXPECTED, reason=R02_REASON)
 def test_r02_temporal_killed_at_the_plan_gate_does_not_make_the_driver_end_the_run(
     stack: Install, reference: dict[str, Any]
 ) -> None:
-    """D1, T227. The kill lands at the plan gate: the driver's next query or its submit
-    meets a Temporal that is down for about WIDE_GAP_S + boot. Today the driver either dies
-    on the RPC and terminates a healthy run (the demo exits nonzero), or _drive dies and
-    nothing answers the gate, so the run never completes in the row's wait. Post-fix the
-    driver retries within O1's budget and the run ends like the reference."""
+    """D1, T227 (flipped). The kill lands at the plan gate: the driver's next query or its
+    submit meets a Temporal that is down for about WIDE_GAP_S + boot. Before T227 the driver
+    either died on the RPC and terminated a healthy run (the demo exited nonzero), or _drive
+    died and nothing answered the gate, so the run never completed in the row's wait. Now
+    every call of the driver goes through one outage retry on O1's schedule (the same numbers
+    as the store policy), so the run ends like the reference. Only the run's own failure, the
+    demo's --timeout, Ctrl-C, or an outage that outlasts the budget still reaches terminate."""
     try:
         demo = start_demo(stack)
         _started(demo, TRIGGER, "temporal")
