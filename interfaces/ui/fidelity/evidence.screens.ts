@@ -37,6 +37,12 @@ export const SCREENS: Record<string, Screen> = {
     route: 'chat/thr_retry_linear',
     scenario: chat.ok,
   },
+  'chat-dock': {
+    label: 'Chat',
+    steps: [],
+    route: 'home',
+    scenario: chat.ok,
+  },
   inbox: { label: 'Inbox', steps: [nav('Inbox')], route: 'inbox', scenario: inbox.ok },
   work: { label: 'Work', steps: [nav('Work')], route: 'work' },
   artifacts: { label: 'Artifacts', steps: [nav('Artifacts')], route: 'artifacts' },

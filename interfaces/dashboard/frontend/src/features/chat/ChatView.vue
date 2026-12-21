@@ -567,7 +567,9 @@ watch(
 
     <div v-else-if="thread" class="chat-layout">
       <div class="chat-main">
+        <!-- in the dock the slim dock header carries the title (T1506) -->
         <ChatHeader
+          v-if="!compact"
           :title="decodeClassB(thread.title ?? 'Untitled chat')"
           :visibility="thread.visibility"
           :project-name="projectName"
@@ -665,6 +667,15 @@ watch(
 
 .chat-compact .chat-layout {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* the dock pads the thread and the composer itself (T1506; P:2532, P:2575) */
+.chat-compact .chat-messages {
+  padding: 16px 16px 8px;
+}
+
+.chat-compact :deep(.composer) {
+  padding: 8px 14px 14px;
 }
 
 .chat-main {

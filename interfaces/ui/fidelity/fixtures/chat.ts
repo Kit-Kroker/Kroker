@@ -125,6 +125,12 @@ const peopleRead: Scenario = {
 }
 
 const threadOk: Scenario = {
+  // T1506: thr_retry_linear first in the sidebar list — the dock shows the
+  // first thread of the list
+  'GET /chat/threads': {
+    status: 200,
+    body: { items: [thread], page_info: { next_cursor: null } },
+  },
   'GET /chat/threads/{thread_id}': { status: 200, body: thread },
   'GET /chat/threads/{thread_id}/messages': {
     status: 200,

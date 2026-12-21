@@ -1,15 +1,26 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { decodeClassB } from '../../shared/classB'
 import { useShellStore } from '../../app/shell.store'
 import { useUiStore } from '../../app/ui.store'
 import ChatView from './ChatView.vue'
+
+// T1506 (v14 §2.2; P:2526-2532): the chat dock. The same thread as a
+// floating panel over any screen: a slim header with the thread's title,
+// Open full and a close, then the thread and the composer under it.
 
 const ui = useUiStore()
 const shell = useShellStore()
 const router = useRouter()
 
 const activeThreadId = computed(() => ui.chatDockThreadId ?? shell.threads[0]?.id ?? null)
+
+// The thread's title as the sidebar lists it; "Chat" when there is none.
+const title = computed(() => {
+  const listed = shell.threads.find((thread) => thread.id === activeThreadId.value)
+  return decodeClassB(listed?.title ?? '') || 'Chat'
+})
 
 function openFull(): void {
   const id = activeThreadId.value
@@ -23,71 +34,96 @@ function closeDock(): void {
 </script>
 
 <template>
-  <aside v-if="ui.chatDockOpen" class="chat-dock" aria-label="Chat dock" data-testid="chat-dock">
-    <header class="chat-dock-header">
-      <span class="chat-dock-title">Chat</span>
-      <div class="chat-dock-actions">
-        <button type="button" class="dock-btn" data-testid="chat-dock-open-full" @click="openFull">
-          Open full
-        </button>
-        <button type="button" class="dock-btn" data-testid="chat-dock-close" @click="closeDock">
-          Close
-        </button>
-      </div>
+  <section v-if="ui.chatDockOpen" class="chat-dock" aria-label="Chat" data-testid="chat-dock">
+    <header class="chat-dock-header" data-testid="chat-dock-header">
+      <span class="chat-dock-title" data-testid="chat-dock-title">{{ title }}</span>
+      <button type="button" class="dock-open" data-testid="chat-dock-open-full" @click="openFull">
+        Open full
+      </button>
+      <button
+        type="button"
+        class="dock-close"
+        aria-label="Close chat"
+        data-testid="chat-dock-close"
+        @click="closeDock"
+      >
+        ×
+      </button>
     </header>
     <div class="chat-dock-body">
       <ChatView :thread-id="activeThreadId" compact />
     </div>
-  </aside>
+  </section>
 </template>
 
 <style scoped>
 .chat-dock {
   position: fixed;
-  top: 0;
   right: 0;
-  bottom: 0;
-  width: min(440px, 92vw);
-  background: var(--ground-shell);
-  border-left: 1px solid var(--line);
+  top: 52px;
+  bottom: 30px;
+  width: 460px;
+  max-width: 100vw;
+  z-index: 30;
   display: flex;
   flex-direction: column;
-  z-index: 40;
+  background: var(--ground-shell);
+  border-left: 1px solid var(--line-strong);
   box-shadow: var(--shadow-overlay);
 }
 
 .chat-dock-header {
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-4);
+  gap: 10px;
+  padding: 12px 14px 12px 18px;
   border-bottom: 1px solid var(--line);
 }
 
 .chat-dock-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-md);
   font-weight: 600;
-  font-size: var(--text-sm);
-  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.chat-dock-actions {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.dock-btn {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-  font-size: var(--text-xs);
+.dock-open {
   cursor: pointer;
+  padding: 4px 9px;
+  border-radius: var(--radius-6);
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+}
+
+.dock-close {
+  cursor: pointer;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-6);
+  border: none;
+  background: none;
+  color: var(--ink-muted);
+  font-family: inherit;
+  font-size: var(--text-18);
+  line-height: 1;
 }
 
 .chat-dock-body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-dock-body :deep(.chat-view) {
+  flex: 1;
+  min-height: 0;
 }
 </style>

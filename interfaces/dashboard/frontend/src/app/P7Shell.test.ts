@@ -288,6 +288,22 @@ describe('P7Shell', () => {
     w.unmount()
   })
 
+  it('T1506: Mod+J toggles the chat dock', async () => {
+    const wrapper = mount(P7Shell, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="chat-dock"]').exists()).toBe(false)
+    window.dispatchEvent(new KeyboardEvent('keydown', { ctrlKey: true, key: 'j' }))
+    await flushPromises()
+    const dock = wrapper.get('[data-testid="chat-dock"]')
+    expect(dock.attributes('aria-label')).toBe('Chat')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { ctrlKey: true, key: 'j' }))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="chat-dock"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('shows the loading console while identity is pending', async () => {
     // never resolves: the shell stays in its loading state
     server.use(http.get('*/api/v1/me', () => new Promise(() => {})))
