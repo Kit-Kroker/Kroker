@@ -57,7 +57,7 @@ PRICE_ACT = workflow.ActivityConfig(
 # C7: a calibration read that cannot answer must not fail the stage. Three
 # attempts, then the caller degrades to INSUFFICIENT and the human waits.
 CALIB_ACT = workflow.ActivityConfig(
-    start_to_close_timeout=timedelta(seconds=30), retry_policy=RetryPolicy(maximum_attempts=3)
+    start_to_close_timeout=timedelta(seconds=30), retry_policy=pools.STORE_RETRY
 )
 
 StageT = TypeVar("StageT", bound=BaseModel)

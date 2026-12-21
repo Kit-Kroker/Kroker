@@ -109,7 +109,7 @@ Engine behavior changes are the owner's (inbox card "Owner sign-off needed"; `do
 
 ### Part B — the engine fixes (owner-gated: T221 signed)
 
-- [ ] T223 [BE] [US1] **One store retry policy** (D3a, O1): `STORE_RETRY` and `store_act(...)` in `src/sdlc/pools.py`
+- [x] T223 [BE] [US1] **One store retry policy** (D3a, O1): `STORE_RETRY` and `store_act(...)` in `src/sdlc/pools.py`
       beside the queue classes, with O1's numbers; every activity that touches the board, ledger, artifact or memory
       store schedules through it, including `ACT` (`stages/code/acts.py:25`, the config `get_task_diff` runs on), `FS_ACT` (`workflows/crew.py:60`), `_LEDGER_ACT` and `_MEM_ACT`
       (`stages/retro/step.py:36-47`). Unit test: for every store-touching activity name in `pools.py`, the policy's

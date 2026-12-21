@@ -114,12 +114,6 @@ EXPECTED = (AssertionError, pytest.fail.Exception, subprocess.TimeoutExpired)
 
 # --- the strict-xfail reasons: the finding, the owner-gate bound it waits for, the fixing task
 
-R01_REASON = (
-    "D3a (T118 contract 2.3): a store-touching step's RetryPolicy(maximum_attempts=3) with the "
-    "default backoff gives up at 0, 1, 3 s, before rustfs restarted after {gap} s is back "
-    "(measured 0 of 2 at 4 s, failed 4 of 4 moments at 5-6 s). Waits for O1's STORE_RETRY "
-    "(initial 1 s, coefficient 2, max 10 s, >= 30 s cumulative backoff). Fixed by T223."
-)
 R02_REASON = (
     "D1 (T118 contract 2.3): the demo driver treats an RPC error from handle.result() or "
     "_drive's query/submit during a Temporal restart like a failed run and terminates it "
@@ -253,7 +247,6 @@ def _heal(stack: Install, service: str) -> None:
 
 @pytest.mark.docker
 @DOCKER_ROW
-@pytest.mark.xfail(strict=True, raises=EXPECTED, reason=R01_REASON.format(gap=WIDE_GAP_S))
 def test_r01_rustfs_killed_at_the_wide_gap_in_the_code_stage_ends_the_run_like_the_reference(
     stack: Install, reference: dict[str, Any]
 ) -> None:

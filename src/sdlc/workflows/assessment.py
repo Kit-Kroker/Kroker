@@ -202,7 +202,7 @@ DISCOVER_ACT = workflow.ActivityConfig(
 # assessment wrote first, and a retry re-reads the registry and re-matches
 # (E-47a's loser behaviour) rather than replaying computed attachments.
 LOCK_ACT = workflow.ActivityConfig(
-    start_to_close_timeout=timedelta(minutes=2), retry_policy=RetryPolicy(maximum_attempts=3)
+    start_to_close_timeout=timedelta(minutes=2), retry_policy=pools.STORE_RETRY
 )
 
 ASSESS_ACT = workflow.ActivityConfig(
@@ -465,7 +465,7 @@ class AssessmentWorkflow(GateHost):
         hit = await run_or_degrade(
             discover_memo_load,
             memo_key,
-            pools.on_light(DISCOVER_ACT, inp.light_queue),
+            pools.on_light(pools.store_act(DISCOVER_ACT), inp.light_queue),
             fallback=_memo_miss,
         )
         if hit is not None:
@@ -595,7 +595,7 @@ class AssessmentWorkflow(GateHost):
             DiscoverMemoStoreInput(
                 key=memo_key, registry_version=lock.registry_version, out=capability_map
             ),
-            pools.on_light(DISCOVER_ACT, inp.light_queue),
+            pools.on_light(pools.store_act(DISCOVER_ACT), inp.light_queue),
             fallback=lambda: False,
         )
         return DiscoverOutcome(
@@ -644,7 +644,7 @@ class AssessmentWorkflow(GateHost):
         hit = await run_or_degrade(
             risk_memo_load,
             memo_key,
-            pools.on_light(ASSESS_ACT, inp.light_queue),
+            pools.on_light(pools.store_act(ASSESS_ACT), inp.light_queue),
             fallback=_risk_memo_miss,
         )
         if hit is not None:
@@ -666,7 +666,7 @@ class AssessmentWorkflow(GateHost):
         await run_or_degrade(
             risk_memo_store,
             RiskMemoStoreInput(key=memo_key, out=final),
-            pools.on_light(ASSESS_ACT, inp.light_queue),
+            pools.on_light(pools.store_act(ASSESS_ACT), inp.light_queue),
             fallback=lambda: False,
         )
         return self._assessed(final)
@@ -791,7 +791,7 @@ class AssessmentWorkflow(GateHost):
         dispositions = await run_or_degrade(
             load_dispositions,
             LoadDispositionsInput(project=inp.project_key),
-            pools.on_light(ASSESS_ACT, inp.light_queue),
+            pools.on_light(pools.store_act(ASSESS_ACT), inp.light_queue),
             fallback=lambda: (),
         )
         report = evaluate(assess_out.risk, discover_out.map, dispositions)

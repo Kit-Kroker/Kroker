@@ -18,8 +18,11 @@ research R2):
 
 When unsure, route to harness: a misplaced read costs one harness slot,
 while a misplaced write breaks the split (advisor D2). This module is a
-leaf — it imports only the standard library, so workflow code may import
-it freely (it must never import ``sdlc.worker`` or any stage).
+leaf — at module level it imports only the standard library, so workflow
+code and the pure validators may import it freely (it must never import
+``sdlc.worker``, any stage, or any other ``sdlc`` package). ``temporalio.common``
+(``RetryPolicy``, plain data, for ``STORE_RETRY``) and ``temporalio.api`` are
+imported lazily inside the functions that use them.
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ import re
 import socket
 import time
 from collections.abc import Mapping
+from datetime import timedelta
 from typing import Any
 
 HARNESS_QUEUE_DEFAULT = "ai-sdlc-harness"
@@ -152,6 +156,127 @@ LIGHT_ACTIVITIES: frozenset[str] = frozenset(
     }
 )
 """The 61 activity names in the ``kroker-light`` class (``docs/data-model/queues.md``)."""
+
+# ------------------------------------------------------------- one store retry policy (027 T223)
+#
+# O1 (be2-owner-gate.md, signed 2026-12-18): a store-touching activity retries with initial
+# interval 1 s, backoff coefficient 2, maximum interval 10 s, and at least 30 s of cumulative
+# backoff before its last attempt. The intervals 1, 2, 4, 8, 10, 10 s sum to 35 s at the
+# seventh attempt (25 s at the sixth), so ``maximum_attempts`` is the derived count, not a
+# hand-set number — tests/test_store_retry.py recomputes the derivation from the policy's
+# fields. The budget outruns a 6 s store restart (the drill's WIDE_GAP_S) with room for
+# Temporal's own ~5 s boot. Known caveat, recorded for the owner: a server-side retry jitter
+# could shave the nominal 35 s; the drill rows measure the budget's effect, not the arithmetic.
+
+STORE_ACTIVITIES: frozenset[str] = frozenset(
+    {
+        # board store writes (BoardStore; board_host.py BOARD_ACT)
+        "attach_task_evidence",
+        "publish_artifact_version",
+        "set_task_authoritative",
+        "sync_plan_tasks",
+        # board identity, dispositions and the discover/risk memo caches
+        "discover_lock",
+        "discover_memo_load",
+        "discover_memo_store",
+        "load_dispositions",
+        "risk_memo_load",
+        "risk_memo_store",
+        # the scan memo cache (assessment/activities.py memo.load/memo.store)
+        "cache_get",
+        "cache_put",
+        "scan_ci",
+        "scan_config_infra",
+        "scan_coverage",
+        "scan_entrypoints",
+        "scan_frontend",
+        "scan_packages",
+        "scan_schema",
+        "scan_security_static",
+        "scan_sensitivity",
+        "scan_testability",
+        "scan_tests_inventory",
+        # the calibration ledger
+        "calibration_verdict",
+        "record_calibration_samples",
+        # the artifact store (patches, sessions, retention deletes, run exports)
+        "apply_session_retention",
+        "export_run_artifacts",
+        "get_task_diff",
+        "load_diff",
+        "load_session",
+        # the benchmark record store and its report writer
+        "finalize_benchmark_report",
+        "record_benchmark",
+        "summarize_cell",
+        # the Hindsight memory store (the kroker-memory rows)
+        "capture_watermark",
+        "promote_org_learnings",
+        "recall_snapshot",
+        "reflect",
+        "retain",
+    }
+)
+"""The 38 activity names whose schedule touches the board, ledger, artifact or memory store
+(``docs/data-model/queues.md``, the store-holding rows of ``kroker-light`` and
+``kroker-memory``, plus the harness-class ``get_task_diff``, which claim-checks git's diff
+into the artifact store). Not in the set: git/worktree and layout-file reads (``FS_ACT``'s
+users), checkpoint commits (``GIT_ACT``), control-plane lookups and pure compute."""
+
+
+def _store_retry() -> Any:
+    """O1's one store retry policy, built fresh per call.
+
+    ``temporalio.common.RetryPolicy`` is imported here, lazily, because this module is a
+    leaf that pure modules import (``sdlc.core.models`` takes its queue-name validators
+    from here, and ``sdlc.validators`` must load without temporalio in ``sys.modules``).
+    ``STORE_RETRY`` is exposed through the module ``__getattr__`` below.
+    """
+    from temporalio.common import RetryPolicy
+
+    return RetryPolicy(
+        initial_interval=timedelta(seconds=1),
+        backoff_coefficient=2.0,
+        maximum_interval=timedelta(seconds=10),
+        maximum_attempts=7,
+    )
+
+
+def __getattr__(name: str) -> Any:
+    """``pools.STORE_RETRY``: the policy, built on first access (see :func:`_store_retry`)."""
+    if name == "STORE_RETRY":
+        return _store_retry()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+O2_HEARTBEAT = timedelta(seconds=30)
+"""O2's heartbeat bound for step activities whose ``start_to_close`` exceeds 2 minutes
+(``be2-owner-gate.md``). ``store_act`` stamps it on a store config only above that
+threshold — a short store step keeps its own timeout, per O2's own exemption."""
+
+_LONG_STEP = timedelta(minutes=2)
+
+
+def store_act(config: Any) -> Any:
+    """Make a store activity's config: the given ``ActivityConfig`` under :data:`STORE_RETRY`,
+    carrying :data:`O2_HEARTBEAT` when its ``start_to_close`` exceeds 2 minutes.
+
+    ``ActivityConfig`` is a TypedDict, so the result is a NEW dict — the input is not
+    touched, and the retry policy is a fresh copy per call, so no caller can mutate the
+    canonical policy through the config it holds. Queue routing stays with the caller's
+    ``on_light`` / ``on_harness``: ``**pools.on_light(store_act(ACT), cfg.light_queue)``.
+    Shared configs (``ACT`` serves git operations and store reads alike) must attach the
+    store policy per call site, never by redefining the config: a git merge or a worktree
+    create is not idempotent, and O1's budget is for stores. A heartbeat bound lands only
+    on a body that actually beats — the store sites above the threshold are wrapped with
+    ``harness.base.heartbeat_while`` (T224).
+    """
+    out = {**config, "retry_policy": _store_retry()}
+    start_to_close = out.get("start_to_close_timeout")
+    if isinstance(start_to_close, timedelta) and start_to_close > _LONG_STEP:
+        out["heartbeat_timeout"] = O2_HEARTBEAT
+    return out
+
 
 _QUEUE_NAME_RE = re.compile(r"[A-Za-z0-9._-]{1,200}")
 

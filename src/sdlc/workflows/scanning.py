@@ -62,8 +62,12 @@ with workflow.unsafe.imports_passed_through():
 
 # Deterministic given a tree; the retry covers FS/git blips only. Mirrors
 # triage's SIGNAL_ACT, which these signals are the Tier 2 analogue of.
+# O2 (T224): the 30 s heartbeat is RECORDED, NOT APPLIED here — the scan
+# bodies' compute is sync (a beat task could not fire during it), so a bound
+# without a body beat would false-timeout healthy scans. They keep the
+# 10-minute start_to_close until their bodies shed the compute to a thread.
 SCAN_ACT = workflow.ActivityConfig(
-    start_to_close_timeout=timedelta(minutes=10), retry_policy=RetryPolicy(maximum_attempts=2)
+    start_to_close_timeout=timedelta(minutes=10), retry_policy=pools.STORE_RETRY
 )
 TREE_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(minutes=2), retry_policy=RetryPolicy(maximum_attempts=3)

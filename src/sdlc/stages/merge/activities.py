@@ -191,7 +191,7 @@ async def open_pull_request(inp: PROpenInput) -> str:
 
     Preconditions first, and both non-retryable: a worker image without `gh`
     and a worktree without an `origin` are misconfigurations, not blips, so
-    ACT's six attempts with backoff only delay a failure that is already
+    ACT's three attempts with backoff only delay a failure that is already
     decided. Checking `gh` *before* the push also keeps a missing binary from
     leaving a pushed branch on the remote with no PR pointing at it.
 

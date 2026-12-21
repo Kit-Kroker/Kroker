@@ -33,7 +33,7 @@ with workflow.unsafe.imports_passed_through():
     from ..stages.plan.models import PlanDrift
 
 RECORD_ACT = workflow.ActivityConfig(
-    start_to_close_timeout=timedelta(seconds=30), retry_policy=RetryPolicy(maximum_attempts=5)
+    start_to_close_timeout=timedelta(seconds=30), retry_policy=pools.STORE_RETRY
 )
 
 # The judge is model calls, not a record write: two staged calls plus the

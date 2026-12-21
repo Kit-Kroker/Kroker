@@ -613,7 +613,7 @@ async def step(
                     calibration = await _exec_activity(
                         calibration_verdict,
                         VerdictInput(gate="merge", bucket_key=bucket_key(merge_model, source)),
-                        **pools.on_light(_ACT, cfg.light_queue),
+                        **pools.on_light(pools.store_act(_ACT), cfg.light_queue),
                     )
                 except Exception:
                     calibration = INSUFFICIENT

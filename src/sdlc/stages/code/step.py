@@ -374,7 +374,7 @@ async def _run_handoff(
         loaded = await workflow.execute_activity(
             load_session,
             LoadSessionInput(ref=run.session_ref),
-            **pools.on_light(ACT, cfg.light_queue),
+            **pools.on_light(pools.store_act(ACT), cfg.light_queue),
         )
         model = resolve_role_model(cfg, "handoff")
         spend = RoleUsage(role="handoff", model=model)
@@ -704,13 +704,15 @@ async def step(
         art = await workflow.execute_activity(
             get_task_diff,
             DiffInput(worktree=worktree, branch_point=branch_point, label=f"{task.id}-a{attempt}"),
-            **pools.on_harness(ACT, cfg.harness_queue),
+            **pools.on_harness(pools.store_act(ACT), cfg.harness_queue),
         )
         art = as_code_artifact(art)
         run.diff_ref = art.patch_ref
         patch = (
             await workflow.execute_activity(
-                load_diff, LoadDiffInput(ref=art.patch_ref), **pools.on_light(ACT, cfg.light_queue)
+                load_diff,
+                LoadDiffInput(ref=art.patch_ref),
+                **pools.on_light(pools.store_act(ACT), cfg.light_queue),
             )
             if art.patch_ref
             else None

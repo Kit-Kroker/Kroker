@@ -11,7 +11,6 @@ from __future__ import annotations
 from datetime import timedelta
 
 from temporalio import workflow
-from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
     from .. import pools
@@ -34,7 +33,7 @@ with workflow.unsafe.imports_passed_through():
 # writes are idempotent (sync uses ON CONFLICT DO NOTHING), so retrying is
 # safe.
 BOARD_ACT = workflow.ActivityConfig(
-    start_to_close_timeout=timedelta(seconds=30), retry_policy=RetryPolicy(maximum_attempts=5)
+    start_to_close_timeout=timedelta(seconds=30), retry_policy=pools.STORE_RETRY
 )
 
 
