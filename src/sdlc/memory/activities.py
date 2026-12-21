@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from temporalio import activity
 
 from ..artifacts.store import LocalFileStore
+from ..harness.base import heartbeat_while
 from .fake import FakeMemory
 from .models import (
     MemoryKind,
@@ -101,7 +102,8 @@ async def recall_snapshot(inp: RecallInput) -> RecallSnapshot:
     (021 FR-001/FR-005): the file bytes are the hashed bytes."""
     try:
         memory = _backend(inp.base_url, inp.backend)
-        snap = await memory.recall(inp.bank, inp.query, inp.filters, inp.watermark)
+        async with heartbeat_while(activity.heartbeat):
+            snap = await memory.recall(inp.bank, inp.query, inp.filters, inp.watermark)
         # Rebuild (not model_copy) so the validator re-hashes the SCRUBBED
         # content: hash, persisted bytes and what the stage saw all agree.
         scrubbed = RecallSnapshot(
@@ -141,7 +143,8 @@ async def retain(inp: RetainInput) -> None:
     RetryPolicy retries in the background, per ARCHITECTURE.md §12."""
     memory = _backend(inp.base_url, inp.backend)
     scrubbed = inp.item.model_copy(update={"text": scrub(inp.item.text)})
-    await memory.retain(scrubbed)
+    async with heartbeat_while(activity.heartbeat):
+        await memory.retain(scrubbed)
 
 
 @dataclass
@@ -154,7 +157,8 @@ class WatermarkInput:
 @activity.defn
 async def capture_watermark(inp: WatermarkInput) -> str:
     memory = _backend(inp.base_url, inp.backend)
-    return await memory.current_watermark(inp.bank)
+    async with heartbeat_while(activity.heartbeat):
+        return await memory.current_watermark(inp.bank)
 
 
 @dataclass
@@ -167,7 +171,8 @@ class ReflectInput:
 @activity.defn
 async def reflect(inp: ReflectInput) -> None:
     memory = _backend(inp.base_url, inp.backend)
-    await memory.reflect(inp.bank)
+    async with heartbeat_while(activity.heartbeat):
+        await memory.reflect(inp.bank)
 
 
 @dataclass
@@ -188,11 +193,12 @@ async def promote_org_learnings(inp: PromoteInput) -> int:
     may predate scrubbing or come from another writer, so promoted text is
     scrubbed at this boundary too (same policy as retain)."""
     memory = _backend(inp.base_url, inp.backend)
-    items_by_bank: dict[str, list[str]] = {}
-    for bank in inp.project_banks:
-        snap = await memory.recall(bank, GOTCHA_QUERY, {"kind": MemoryKind.GOTCHA.value}, None)
-        items_by_bank[bank] = snap.items
-    promoted = promotions(items_by_bank, org_bank=inp.org_bank, min_projects=inp.min_projects)
-    for item in promoted:
-        await memory.retain(item.model_copy(update={"text": scrub(item.text)}))
+    async with heartbeat_while(activity.heartbeat):
+        items_by_bank: dict[str, list[str]] = {}
+        for bank in inp.project_banks:
+            snap = await memory.recall(bank, GOTCHA_QUERY, {"kind": MemoryKind.GOTCHA.value}, None)
+            items_by_bank[bank] = snap.items
+        promoted = promotions(items_by_bank, org_bank=inp.org_bank, min_projects=inp.min_projects)
+        for item in promoted:
+            await memory.retain(item.model_copy(update={"text": scrub(item.text)}))
     return len(promoted)

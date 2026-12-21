@@ -119,7 +119,7 @@ Engine behavior changes are the owner's (inbox card "Owner sign-off needed"; `do
   - After: T221, T222, T202 (the same `pools.py`; take T202 first)
   - Verify: `pytest tests/test_store_retry.py tests/test_pools.py tests/test_pools_call_sites.py -q && pytest -m temporal tests/graph_workflow -q && pytest -m docker tests/platform/test_drill_resilience.py -q -k r01`
 
-- [ ] T224 [P] [BE] [US1] **A finished step is not orphaned** (D2, O2): per O2, every step activity whose
+- [x] T224 [P] [BE] [US1] **A finished step is not orphaned** (D2, O2): per O2, every step activity whose
       `start_to_close` exceeds 2 minutes heartbeats and carries `heartbeat_timeout`; a lost completion is retried
       within that bound. Model-request activities (`AGENT_ACTIVITY_CONFIG`, guarded by `agents/loader.py:583-592`)
       are in scope only if O2a rules so: then the guard admits 30 s for them and its test records the ruling. Temporal-tier test: a worker killed after the activity's body returns re-runs the step within

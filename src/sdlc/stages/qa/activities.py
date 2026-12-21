@@ -10,11 +10,13 @@ import re
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from temporalio import activity
 
 from ...artifacts.generated import GENERATED_DIRS
 from ...change_scope import FindingKey, delta, normalize_line, normalize_path, rename_map
+from ...harness.base import heartbeat_while
 from ...measurement import CollectionState
 from ...process import kill_process_tree
 from ...toolchain.adapters import ToolchainKind, detect
@@ -386,16 +388,26 @@ async def _ensure_worktree_env(
     return env, None
 
 
+def _safe_heartbeat(*args: Any) -> None:
+    """activity.heartbeat() outside a real Temporal activity execution (a plain
+    unit-test call) raises — swallow that so a liveness signal never breaks the
+    activity. Mirrors stages/deploy/activities.py's helper."""
+    try:
+        activity.heartbeat(*args)
+    except Exception:  # noqa: BLE001 -- not in an activity context
+        pass
+
+
 @activity.defn
 async def run_test_suite(inp: QAInput) -> QAReport:
     """Bounded by timeout_s (default 10 min): a contract-specified command
     can accidentally chain in a long-running process (e.g. `npm run dev`,
     which never exits) instead of a one-shot test run. Without a bound
     here, that hang is only caught by the activity's heartbeat_timeout
-    (60 min by default) — and since run_test_suite never heartbeats, a
-    genuine hang burns the full hour AND, once retries are exhausted,
-    fails as an uncaught activity error that crashes the whole workflow
-    rather than being handled as a normal (fixable) task failure.
+    (O2's 30 s since T224; the body beats through heartbeat_while, so the
+    bound measures a dead worker, not a long suite) and, once retries are
+    exhausted, fails as an uncaught activity error that crashes the whole
+    workflow rather than being handled as a normal (fixable) task failure.
 
     Runs against a provisioned per-worktree venv (`_ensure_python_env`),
     exactly like run_integration_checks -- this is the per-TASK QA gate, so
@@ -406,73 +418,76 @@ async def run_test_suite(inp: QAInput) -> QAReport:
     bench-cat-cafe-monitoring-1785186777: 45/45 code-stage attempts failed
     this way while the same worktrees passed cleanly once re-run against a
     real venv)."""
-    provisioning = await _ensure_py_launcher_versions(inp.test_cmd, inp.worktree)
-    if provisioning:
-        _log.info("run_test_suite: %s", provisioning)
-    env = None
-    adapter = detect(inp.worktree)
-    if adapter is not None and adapter.kind is ToolchainKind.PYTHON:
-        env, setup_error = await _ensure_python_env(inp.worktree, inp.timeout_s)
-        if setup_error:
-            issues = [setup_error]
-            if provisioning:
-                issues.insert(0, provisioning)
-            return QAReport(tests_passed=False, failing_tests=[], issues=issues)
-    proc = await asyncio.create_subprocess_shell(
-        inp.test_cmd,
-        cwd=inp.worktree,
-        env=env,
-        stdin=asyncio.subprocess.DEVNULL,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.STDOUT,
-        start_new_session=True,  # C6: whole tree killable as a group
-    )
-    try:
-        out_b, _ = await asyncio.wait_for(proc.communicate(), timeout=inp.timeout_s)
-    except TimeoutError:
-        await asyncio.shield(kill_process_tree(proc))
-        return QAReport(
-            tests_passed=False,
-            failing_tests=[],
-            issues=[
-                f"test command timed out after {inp.timeout_s}s "
-                f"(cmd: {inp.test_cmd!r}) — likely hung on a "
-                "long-running process (e.g. a dev server) rather "
-                "than exiting after a one-shot test run"
-            ],
+    # O2 (T224): beat across the whole body — venv provisioning, the suite itself and
+    # the scoped lint — so LONG_ACT's 30 s heartbeat bound measures a dead worker.
+    async with heartbeat_while(_safe_heartbeat):
+        provisioning = await _ensure_py_launcher_versions(inp.test_cmd, inp.worktree)
+        if provisioning:
+            _log.info("run_test_suite: %s", provisioning)
+        env = None
+        adapter = detect(inp.worktree)
+        if adapter is not None and adapter.kind is ToolchainKind.PYTHON:
+            env, setup_error = await _ensure_python_env(inp.worktree, inp.timeout_s)
+            if setup_error:
+                issues = [setup_error]
+                if provisioning:
+                    issues.insert(0, provisioning)
+                return QAReport(tests_passed=False, failing_tests=[], issues=issues)
+        proc = await asyncio.create_subprocess_shell(
+            inp.test_cmd,
+            cwd=inp.worktree,
+            env=env,
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+            start_new_session=True,  # C6: whole tree killable as a group
         )
-    except asyncio.CancelledError:
-        await asyncio.shield(kill_process_tree(proc))
-        raise
-    out = out_b.decode(errors="replace")
-    failing = [ln.split(" ")[0] for ln in out.splitlines() if ln.startswith("FAILED")]
-    # pytest's dedicated exit code for "collected zero tests" (distinct from
-    # 1 = tests ran and some failed). A task whose own scope doesn't add
-    # tests yet (e.g. an early module task in a task-per-commit greenfield
-    # build, before the dedicated test-writing tasks land) legitimately has
-    # nothing to fail — scoring that identically to a real test failure
-    # makes the task's QA gate unpassable no matter what the agent writes.
-    # Gated on the exit code AND pytest's own "no tests ran" text so an
-    # unrelated non-pytest command that happens to also exit 5 is never
-    # mistaken for this case.
-    if proc.returncode == 5 and "no tests ran" in out:
-        report = QAReport(tests_passed=True, failing_tests=[], issues=[])
-    else:
-        issues = []
-        if proc.returncode != 0:
-            issues = [_diagnostic_slice(out)]
-            if provisioning:
-                issues.insert(0, provisioning)
-        report = QAReport(
-            tests_passed=proc.returncode == 0,
-            failing_tests=failing[:50],
-            issues=issues,
-            stopped_early=_stopped_early(out),
-        )
-    # 026 FR-010: the tests ran first and their verdict is ground truth;
-    # the scoped lint rides beside it and never touches tests_passed.
-    report.lint = await _task_scoped_lint(inp, env)
-    return report
+        try:
+            out_b, _ = await asyncio.wait_for(proc.communicate(), timeout=inp.timeout_s)
+        except TimeoutError:
+            await asyncio.shield(kill_process_tree(proc))
+            return QAReport(
+                tests_passed=False,
+                failing_tests=[],
+                issues=[
+                    f"test command timed out after {inp.timeout_s}s "
+                    f"(cmd: {inp.test_cmd!r}) — likely hung on a "
+                    "long-running process (e.g. a dev server) rather "
+                    "than exiting after a one-shot test run"
+                ],
+            )
+        except asyncio.CancelledError:
+            await asyncio.shield(kill_process_tree(proc))
+            raise
+        out = out_b.decode(errors="replace")
+        failing = [ln.split(" ")[0] for ln in out.splitlines() if ln.startswith("FAILED")]
+        # pytest's dedicated exit code for "collected zero tests" (distinct from
+        # 1 = tests ran and some failed). A task whose own scope doesn't add
+        # tests yet (e.g. an early module task in a task-per-commit greenfield
+        # build, before the dedicated test-writing tasks land) legitimately has
+        # nothing to fail — scoring that identically to a real test failure
+        # makes the task's QA gate unpassable no matter what the agent writes.
+        # Gated on the exit code AND pytest's own "no tests ran" text so an
+        # unrelated non-pytest command that happens to also exit 5 is never
+        # mistaken for this case.
+        if proc.returncode == 5 and "no tests ran" in out:
+            report = QAReport(tests_passed=True, failing_tests=[], issues=[])
+        else:
+            issues = []
+            if proc.returncode != 0:
+                issues = [_diagnostic_slice(out)]
+                if provisioning:
+                    issues.insert(0, provisioning)
+            report = QAReport(
+                tests_passed=proc.returncode == 0,
+                failing_tests=failing[:50],
+                issues=issues,
+                stopped_early=_stopped_early(out),
+            )
+        # 026 FR-010: the tests ran first and their verdict is ground truth;
+        # the scoped lint rides beside it and never touches tests_passed.
+        report.lint = await _task_scoped_lint(inp, env)
+        return report
 
 
 async def _task_scoped_lint(inp: QAInput, env: dict[str, str] | None) -> ScopedLintReport | None:

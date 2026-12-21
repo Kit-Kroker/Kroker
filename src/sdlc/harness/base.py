@@ -14,6 +14,7 @@ import os
 import shutil
 import time
 from abc import ABC, abstractmethod
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
 from ..core.models import HarnessKind
@@ -296,12 +297,15 @@ class CodingHarness(ABC):
             # printing": a reasoning model behind a slow proxy can produce
             # no stdout for many minutes without being dead. Beat on a
             # timer so a silent-but-working harness keeps the activity
-            # alive; the loop stops when the run ends.
+            # alive; the loop stops when the run ends. The cadence is a
+            # third of O2's 30 s heartbeat bound (be2-owner-gate.md): a
+            # beat that late by loop latency must never be mistaken for
+            # a dead worker.
             while not beat_stop.is_set():
                 if heartbeat:
                     heartbeat()
                 try:
-                    await asyncio.wait_for(beat_stop.wait(), timeout=30)
+                    await asyncio.wait_for(beat_stop.wait(), timeout=10)
                 except TimeoutError:
                     pass
 
@@ -355,3 +359,42 @@ class CodingHarness(ABC):
                 stderr_s,
             )
         return result
+
+
+# O2 (be2-owner-gate.md, signed 2026-12-18): a step activity whose start_to_close
+# exceeds 2 minutes carries heartbeat_timeout=30s and heartbeats from its loop. The
+# cadence is a third of the bound: a beat late by event-loop latency must never be
+# mistaken for a dead worker.
+BEAT_INTERVAL_S = 10
+
+
+@asynccontextmanager
+async def heartbeat_while(heartbeat=None, interval_s: float = BEAT_INTERVAL_S):
+    """Beat ``heartbeat`` on a timer around any awaitable, from the activity's loop.
+
+    The harness run already beats (its own loop over the subprocess streams); this
+    extends the same guarantee to the rest of a long activity's body — the git work
+    after a harness run, a store call, an in-process model call — where nothing
+    would otherwise beat while the activity holds the slot. Async bodies keep the
+    loop free, so the beat task fires during long awaits. A sync body must shed its
+    blocking work with ``asyncio.to_thread`` first or no beat can fire.
+    """
+    if heartbeat is None:
+        yield None
+        return
+    stop = asyncio.Event()
+
+    async def _beat_loop() -> None:
+        while not stop.is_set():
+            heartbeat()
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=interval_s)
+            except TimeoutError:
+                pass
+
+    task = asyncio.create_task(_beat_loop())
+    try:
+        yield task
+    finally:
+        stop.set()
+        task.cancel()

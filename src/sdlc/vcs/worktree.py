@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import subprocess
 import tempfile
@@ -9,6 +10,7 @@ from dataclasses import dataclass, field
 
 from temporalio import activity
 
+from ..harness.base import heartbeat_while
 from .git import _git, _rmtree_with_retry
 
 
@@ -193,8 +195,7 @@ class WorktreeHandle:
     branch_point: str  # SHA the task branched from (diff anchor)
 
 
-@activity.defn
-async def create_worktree(inp: WorktreeInput) -> WorktreeHandle:
+def _create_worktree(inp: WorktreeInput) -> WorktreeHandle:
     """Run-scoped worktree + branch, cut from the integration head.
     Idempotent across Temporal retries (see ``_ensure_worktree``).
 
@@ -213,6 +214,14 @@ async def create_worktree(inp: WorktreeInput) -> WorktreeHandle:
         errors="replace",
     ).stdout.strip()
     return WorktreeHandle(path=actual, branch=branch, branch_point=point)
+
+
+@activity.defn
+async def create_worktree(inp: WorktreeInput) -> WorktreeHandle:
+    """O2 (T224): the blocking body runs in a thread under `heartbeat_while`,
+    so the 30 s heartbeat bound measures a dead worker, not a slow git call."""
+    async with heartbeat_while(activity.heartbeat):
+        return await asyncio.to_thread(_create_worktree, inp)
 
 
 @dataclass

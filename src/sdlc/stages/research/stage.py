@@ -22,6 +22,7 @@ from ...agents.model_ids import single_retry_layer
 from ...core.models import (
     RoleUsage,
 )
+from ...harness.base import heartbeat_while
 from .budget_store import append_dead_attempt, read_dead_attempts
 from .deps import BudgetExceeded, ResearchDeps
 from .merge import merge_briefs
@@ -166,7 +167,10 @@ async def plan_research(inp: PlanInput) -> ResearchPlan:
     serialization) keeps the registered activity's signature exactly what
     real callers send.
     """
-    return await _plan_research_impl(inp)
+    # O2 (T224): the model call can run for minutes; beat while it does, so the
+    # 30 s heartbeat bound measures a dead worker, not a slow answer.
+    async with heartbeat_while(activity.heartbeat):
+        return await _plan_research_impl(inp)
 
 
 # Comfortably below the workflow's heartbeat_timeout (see feature.py's
@@ -520,4 +524,5 @@ async def synthesize_brief(inp: SynthesizeInput) -> tuple[ResearchBrief, RoleUsa
     """Thin activity wrapper -- see `plan_research`'s wrapper docstring for
     why the `_model` test seam cannot live on the registered activity's own
     signature."""
-    return await _synthesize_brief_impl(inp)
+    async with heartbeat_while(activity.heartbeat):  # O2 (T224), as plan_research
+        return await _synthesize_brief_impl(inp)

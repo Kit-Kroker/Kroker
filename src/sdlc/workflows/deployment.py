@@ -41,6 +41,9 @@ with workflow.unsafe.imports_passed_through():
     )
 
 # Read-only and idempotent -- retrying is free.
+# O2 (be2-owner-gate.md): the heartbeat bound for step activities over 2 minutes.
+O2_HEARTBEAT = timedelta(seconds=30)
+
 VERSION_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(minutes=2), retry_policy=RetryPolicy(maximum_attempts=3)
 )
@@ -48,19 +51,20 @@ VERSION_ACT = workflow.ActivityConfig(
 # exists for registry/network blips.
 APPLY_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(hours=1),
-    heartbeat_timeout=timedelta(minutes=10),
+    heartbeat_timeout=O2_HEARTBEAT,  # O2; the body beats during the subprocess (T224)
     retry_policy=RetryPolicy(maximum_attempts=2),
 )
 # ONE attempt on purpose: retrying a smoke check would mask the very reading
 # being collected. Readiness polling is the activity's own job.
 SMOKE_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(minutes=15),
-    heartbeat_timeout=timedelta(minutes=2),
+    heartbeat_timeout=O2_HEARTBEAT,  # O2; readiness polling beats (T224)
     retry_policy=RetryPolicy(maximum_attempts=1),
 )
 # The safety operation, retried hardest.
 ROLLBACK_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(hours=1),
+    heartbeat_timeout=O2_HEARTBEAT,  # O2; the rollback subprocess beats (T224)
     retry_policy=RetryPolicy(maximum_attempts=5, initial_interval=timedelta(seconds=2)),
 )
 

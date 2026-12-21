@@ -104,10 +104,11 @@ def builds_a_row_outside_harness(root: Path, text: str) -> str:
 
 
 def drops_a_harness_build(root: Path, text: str) -> str:
-    """build_verification_branch is a HARNESS_ACTIVITIES literal, but its By cites no build."""
-    return edit_row(
-        text, "build_verification_branch", "built: src/sdlc/pools.py:54", "design: docs/adr.md:103"
-    )
+    """build_verification_branch is a HARNESS_ACTIVITIES literal, but its By cites no build.
+    The built cell is read from the live map, so a re-anchored pools.py cannot stale this."""
+    built = re.search(r"built: src/sdlc/pools\.py:\d+", row(text, "build_verification_branch"))
+    assert built is not None, "build_verification_branch's row cites no build"
+    return edit_row(text, "build_verification_branch", built.group(0), "design: docs/adr.md:103")
 
 
 # (the case's id, the error's kind, the change put on the copy, the names the error must hold)
@@ -134,19 +135,37 @@ def test_the_trees_own_map_is_already_anchored() -> None:
     assert mod().reanchor(original, ROOT) == original
 
 
+_CITED = re.compile(r"`(src/[^`]+?):(\d+)`")
+
+
+def _shifted(line: str) -> str:
+    """The row as it must read once every line of the three stale files moved down by
+    one; every other citation stays. Derived from the LIVE row, so a re-anchored tree
+    cannot stale this expectation."""
+
+    def bump(match: re.Match[str]) -> str:
+        path, number = match.group(1), int(match.group(2))
+        return f"`{path}:{number + 1 if path in STALE_FILES else number}`"
+
+    line = _CITED.sub(bump, line)
+    built = POOLS_LINE.search(line)
+    if built is not None:
+        line = line.replace(built.group(0), f"built: src/sdlc/pools.py:{int(built.group(1)) + 1}")
+    return line
+
+
 def test_stale_defined_in_cells_cite_the_walks_lines_with_fakes_last(tmp_path: Path) -> None:
     root = repo(tmp_path)
     original = text_of(root)
     stale_src(root)
     result = mod().reanchor(original, root)
-    assert row(result, "build_verification_branch") == (
-        "| `build_verification_branch` | `src/sdlc/vcs/integration.py:145` | kroker-sandbox "
-        "| built: src/sdlc/pools.py:55 |"
+    assert row(result, "build_verification_branch") == _shifted(
+        row(original, "build_verification_branch")
     )
-    assert row(result, "apply_session_retention") == (
-        "| `apply_session_retention` | `src/sdlc/artifacts/retention.py:35`, "
-        "`src/sdlc/demo/fakes.py:226` | kroker-light | design: docs/adr.md:103 |"
-    )
+    retention = row(result, "apply_session_retention")
+    assert retention == _shifted(row(original, "apply_session_retention"))
+    # fakes last: the real definition is cited before the demo fake
+    assert retention.index("retention.py") < retention.index("demo/fakes.py")
 
 
 def test_stale_built_cells_cite_the_pools_literal_lines(tmp_path: Path) -> None:
@@ -515,7 +534,9 @@ def test_a_malformed_built_cell_is_replaced_by_the_literals_line(
 ) -> None:
     root = repo(tmp_path)
     original = text_of(root)
-    text = edit_row(original, "build_verification_branch", "built: src/sdlc/pools.py:54", stale)
+    built = re.search(r"built: src/sdlc/pools\.py:\d+", row(original, "build_verification_branch"))
+    assert built is not None
+    text = edit_row(original, "build_verification_branch", built.group(0), stale)
     assert mod().reanchor(text, root) == original
 
 
@@ -550,13 +571,18 @@ def test_a_moved_anchor_leaves_the_rows_odd_spacing_as_it_was(tmp_path: Path) ->
     original = text_of(root)
     stale_src(root)
     plain = row(original, "build_verification_branch")
-    odd = (
-        "| `build_verification_branch` |   `src/sdlc/vcs/integration.py:144`|kroker-sandbox  "
-        "|built: src/sdlc/pools.py:54    |  "
-    )
+    # the odd row is built from the LIVE anchors, so a re-anchored tree cannot stale it
+    integ = re.search(r"src/sdlc/vcs/integration\.py:\d+", plain).group(0)
+    pools = re.search(r"built: src/sdlc/pools\.py:\d+", plain).group(0)
+    odd = "| `build_verification_branch` |   `" + integ + "`|kroker-sandbox  |" + pools + "    |  "
     result = mod().reanchor(original.replace(plain, odd), root)
-    expected = odd.replace("integration.py:144", "integration.py:145")
-    assert expected.replace("pools.py:54", "pools.py:55") in result.split("\n")
+
+    def bumped(cell: str) -> str:
+        path, number = cell.rsplit(":", 1)
+        return f"{path}:{int(number) + 1}"
+
+    expected = odd.replace(integ, bumped(integ)).replace(pools, bumped(pools))
+    assert expected in result.split("\n")
 
 
 def test_crlf_line_endings_survive_a_rewrite(tmp_path: Path) -> None:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
@@ -11,7 +12,7 @@ from temporalio import activity
 
 from ...artifacts.capture import capture_session
 from ...core.models import HarnessKind
-from ...harness.base import HarnessRequest, provider_env
+from ...harness.base import HarnessRequest, heartbeat_while, provider_env
 from ...harness.containment import (
     ContainmentError,
     has_repair_rule,
@@ -153,70 +154,78 @@ async def run_coding_task(inp: CodingTaskInput) -> HarnessRunResult:
     policy, report = _resolve_containment(harness, inp, req)
     with span("harness.run", harness=inp.harness.value, task_id=inp.task_id, attempt=inp.attempt):
         result = await harness.run(req, heartbeat=activity.heartbeat)
-    result.containment = report
-    try:
-        result.denials = harness.normalise_denials(result._raw_stdout)
-        result.deferred = harness.normalise_deferral(result._raw_stdout)
-    except Exception:  # noqa: BLE001
-        # Best-effort, exactly like capture_session: losing the RECORD of a
-        # denial must never fail a task whose denial was already enforced.
-        # A lost deferral simply means no escalation is raised — the call
-        # was already suspended by the hook, not allowed.
-        _log.warning("denial normalisation failed", exc_info=True)
-    # E-38: capture the transcript. Raw stdout rides a PrivateAttr — it
-    # exists only inside this activity and is never written unscrubbed.
-    # Best-effort: a failure here (incl. running outside an activity context
-    # in tests) must never break the coding task itself.
-    try:
-        run_id = activity.info().workflow_run_id
-    except RuntimeError:
-        run_id = "local"
-    run_id = run_id or "local"  # temporalio types the field as Optional
-    with span("session.capture", task_id=inp.task_id, stdout_bytes=len(result._raw_stdout)):
-        ref, digest = capture_session(
-            harness, result._raw_stdout, run_id=run_id, task_id=inp.task_id, attempt=inp.attempt
-        )
-        result.session_ref = ref
-        result.session_digest = digest
-    # 026 FR-011: safe lint autofix rides inside the checkpoint commit, so
-    # the fix reaches the task branch and the C2 anchor with no workflow
-    # logic. Only this attempt's changed *.py files; on a repair attempt the
-    # policy's fenced paths are never touched. A failure is a WARNING: the
-    # checkpoint commits unfixed (a checkpoint failure never raises).
-    result.lint_autofix = await _autofix_before_checkpoint(inp, policy)
-    # Checkpoint commit — the resume point if anything downstream fails.
-    add = _git(["add", "-A"], inp.worktree)
-    if add.returncode != 0:
-        # Surface git's actual diagnostic (e.g. "dubious ownership", a
-        # locked index, a corrupt repo) instead of a bare CalledProcessError
-        # that loses stderr when Temporal serializes the exception.
-        detail = add.stderr.strip() or add.stdout.strip()
-        hint = ""
-        if "not a git repository" in detail:
-            # create_worktree only returns after `git worktree add` succeeds,
-            # so `.git` existed when this activity started. The coding agent
-            # itself must have deleted/overwritten it (e.g. ran `git init`
-            # on a "greenfield" task) — this is agent misbehavior, not a
-            # worktree-setup bug.
-            hint = (
-                " (the worktree's .git was intact when this task started; "
-                "the coding agent likely deleted or reinitialized it)"
+    # O2: the beat that covers the post-harness work (transcript capture, lint
+    # autofix, the checkpoint commit) — the harness run beats itself, nothing
+    # else in the body did, and a lost completion report must be detectable at
+    # the 30 s bound, not the 4 h start_to_close.
+    async with heartbeat_while(activity.heartbeat):
+        result.containment = report
+        try:
+            result.denials = harness.normalise_denials(result._raw_stdout)
+            result.deferred = harness.normalise_deferral(result._raw_stdout)
+        except Exception:  # noqa: BLE001
+            # Best-effort, exactly like capture_session: losing the RECORD of a
+            # denial must never fail a task whose denial was already enforced.
+            # A lost deferral simply means no escalation is raised — the call
+            # was already suspended by the hook, not allowed.
+            _log.warning("denial normalisation failed", exc_info=True)
+        # E-38: capture the transcript. Raw stdout rides a PrivateAttr — it
+        # exists only inside this activity and is never written unscrubbed.
+        # Best-effort: a failure here (incl. running outside an activity context
+        # in tests) must never break the coding task itself.
+        try:
+            run_id = activity.info().workflow_run_id
+        except RuntimeError:
+            run_id = "local"
+        run_id = run_id or "local"  # temporalio types the field as Optional
+        with span("session.capture", task_id=inp.task_id, stdout_bytes=len(result._raw_stdout)):
+            ref, digest = capture_session(
+                harness, result._raw_stdout, run_id=run_id, task_id=inp.task_id, attempt=inp.attempt
             )
-        raise RuntimeError(f"git add failed in {inp.worktree}: {detail}{hint}")
-    commit = _git(
-        ["commit", "-m", f"sdlc checkpoint (exit={result.exit_code})", "--allow-empty"],
-        inp.worktree,
-    )
-    if commit.returncode == 0:
-        result.commit_sha = _git(["rev-parse", "HEAD"], inp.worktree).stdout.strip()
-    else:
-        _log.warning(
-            "checkpoint commit failed in %s (exit %s); the C2 test-freeze "
-            "anchor will not advance: %s",
+            result.session_ref = ref
+            result.session_digest = digest
+        # 026 FR-011: safe lint autofix rides inside the checkpoint commit, so
+        # the fix reaches the task branch and the C2 anchor with no workflow
+        # logic. Only this attempt's changed *.py files; on a repair attempt the
+        # policy's fenced paths are never touched. A failure is a WARNING: the
+        # checkpoint commits unfixed (a checkpoint failure never raises).
+        result.lint_autofix = await _autofix_before_checkpoint(inp, policy)
+        # Checkpoint commit — the resume point if anything downstream fails.
+        add = await asyncio.to_thread(_git, ["add", "-A"], inp.worktree)
+        if add.returncode != 0:
+            # Surface git's actual diagnostic (e.g. "dubious ownership", a
+            # locked index, a corrupt repo) instead of a bare CalledProcessError
+            # that loses stderr when Temporal serializes the exception.
+            detail = add.stderr.strip() or add.stdout.strip()
+            hint = ""
+            if "not a git repository" in detail:
+                # create_worktree only returns after `git worktree add` succeeds,
+                # so `.git` existed when this activity started. The coding agent
+                # itself must have deleted/overwritten it (e.g. ran `git init`
+                # on a "greenfield" task) — this is agent misbehavior, not a
+                # worktree-setup bug.
+                hint = (
+                    " (the worktree's .git was intact when this task started; "
+                    "the coding agent likely deleted or reinitialized it)"
+                )
+            raise RuntimeError(f"git add failed in {inp.worktree}: {detail}{hint}")
+        commit = await asyncio.to_thread(
+            _git,
+            ["commit", "-m", f"sdlc checkpoint (exit={result.exit_code})", "--allow-empty"],
             inp.worktree,
-            commit.returncode,
-            commit.stderr.strip() or commit.stdout.strip(),
         )
+        if commit.returncode == 0:
+            result.commit_sha = (
+                await asyncio.to_thread(_git, ["rev-parse", "HEAD"], inp.worktree)
+            ).stdout.strip()
+        else:
+            _log.warning(
+                "checkpoint commit failed in %s (exit %s); the C2 test-freeze "
+                "anchor will not advance: %s",
+                inp.worktree,
+                commit.returncode,
+                commit.stderr.strip() or commit.stdout.strip(),
+            )
     return result
 
 

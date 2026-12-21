@@ -40,8 +40,13 @@ with workflow.unsafe.imports_passed_through():
     from .stage import DraftInput, draft_requirements
     from .verify import FreezeMode, freeze
 
+# O2 (be2-owner-gate.md): the heartbeat bound for step activities over 2 minutes.
+O2_HEARTBEAT = timedelta(seconds=30)
+
 DRAFT_ACT = workflow.ActivityConfig(
-    start_to_close_timeout=timedelta(minutes=10), retry_policy=RetryPolicy(maximum_attempts=3)
+    start_to_close_timeout=timedelta(minutes=10),
+    heartbeat_timeout=O2_HEARTBEAT,  # O2 (T224): the role body beats (heartbeat_while)
+    retry_policy=RetryPolicy(maximum_attempts=3),
 )
 
 PRICE_ACT = workflow.ActivityConfig(
