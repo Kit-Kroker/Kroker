@@ -185,6 +185,8 @@ async function loadThread(id: string): Promise<void> {
     thread.value = threadRes.data
     threadEtag.value = threadRes.response.headers.get('etag') ?? '"0"'
     messages.value = messagesRes.response.ok && messagesRes.data ? messagesRes.data.items : []
+    // roles in the right panel need the people; do not hold the thread for them
+    void loadPeople()
     if (loadedThreadId !== threadRes.data.id) {
       answeredHere.value = {}
       loadedThreadId = threadRes.data.id
@@ -252,11 +254,15 @@ async function setVisibility(visibility: 'project' | 'participants_only'): Promi
 
 async function openAddPerson(): Promise<void> {
   showAddPerson.value = !showAddPerson.value
-  if (showAddPerson.value && people.value.length === 0) {
-    const { data, response } = await controlPlane.GET('/people')
-    if (response.ok && data) {
-      people.value = data.items
-    }
+  if (showAddPerson.value) await loadPeople()
+}
+
+// The project's people, read for the roles in the right panel (T1505).
+async function loadPeople(): Promise<void> {
+  if (people.value.length > 0) return
+  const { data, response } = await controlPlane.GET('/people')
+  if (response.ok && data) {
+    people.value = data.items
   }
 }
 
@@ -617,6 +623,7 @@ watch(
         :can-write-chat="canWriteChat"
         :show-add-person="showAddPerson"
         :available-people="availablePeople"
+        :people="people"
         @open-graph="openRunGraph"
         @toggle-add-person="openAddPerson"
         @add-participant="addParticipant"
@@ -651,7 +658,7 @@ watch(
 
 .chat-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 290px;
+  grid-template-columns: minmax(0, 1fr) 340px;
   height: 100%;
   min-height: 0;
 }
@@ -721,15 +728,6 @@ watch(
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   resize: vertical;
-}
-
-.chat-right-panel {
-  border-left: 1px solid var(--line);
-  padding-left: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  overflow-y: auto;
 }
 
 .panel-section {

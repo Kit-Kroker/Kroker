@@ -100,6 +100,30 @@ const sentMessage: Message = {
   created_at: '2026-01-15T12:01:00Z',
 }
 
+// T1505: the people of the Billing project — GET /people. Their roles in
+// the thread's project feed the panel's per-participant role read.
+const people: Body<'/people'> = {
+  items: [
+    {
+      id: ANN.id,
+      email: 'ann@kroker.dev',
+      display_name: 'Ann Martin',
+      projects: [{ project: BILLING, role: 'tech_lead' }],
+    },
+    {
+      id: 'usr_dana_01',
+      email: 'dana@kroker.dev',
+      display_name: 'Dana Reed',
+      projects: [{ project: BILLING, role: 'developer' }],
+    },
+  ],
+  next_cursor: null,
+}
+
+const peopleRead: Scenario = {
+  'GET /people': { status: 200, body: people },
+}
+
 const threadOk: Scenario = {
   'GET /chat/threads/{thread_id}': { status: 200, body: thread },
   'GET /chat/threads/{thread_id}/messages': {
@@ -107,6 +131,7 @@ const threadOk: Scenario = {
     body: { items: messages, page_info: { next_cursor: null } },
   },
   'POST /chat/threads/{thread_id}/messages': { status: 200, body: sentMessage },
+  ...peopleRead,
 }
 
 const threadEmpty: Scenario = {
@@ -239,7 +264,7 @@ const cardMessages: Message[] = [
 // GET /runs/{run_id} — the `ok` example body of the generated handler
 // (src/api/generated/msw/handlers.ts, work_getRun).
 const runOk: Body<'/runs/{run_id}'> = {
-  id: 'feature-billing-rate-limit',
+  id: 'run_cards_01',
   project: { id: 'prj_billing_01', name: 'Billing', colour: '#4C6FFF' },
   mode: 'chain',
   source: 'chat',
@@ -360,6 +385,7 @@ const cardsOk: Scenario = {
     status: 200,
     body: { items: cardsDecisions, page_info: { next_cursor: null } },
   },
+  ...peopleRead,
 }
 
 /** T1504 cards states: the cards thread, and the empty thread column. */

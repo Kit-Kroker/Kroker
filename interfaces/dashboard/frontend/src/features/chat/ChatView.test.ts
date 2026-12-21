@@ -118,6 +118,55 @@ describe('ChatView', () => {
     expect(wrapper.findAll('[data-testid="chat-message"]').length).toBeGreaterThanOrEqual(3)
   })
 
+  it('T1505: participant roles render on load, before + Add is opened', async () => {
+    seedAuth('developer', 'person')
+    server.use(
+      http.get('*/api/v1/chat/threads/:thread_id', () =>
+        HttpResponse.json({
+          id: 'thr_billing_export',
+          project_id: 'prj_billing_01',
+          title: 'Billing export',
+          visibility: 'project',
+          pinned: false,
+          participants: [
+            {
+              thread_id: 'thr_billing_export',
+              person: { id: 'usr_eve_01', kind: 'person', display_name: 'Eve' },
+            },
+          ],
+          run_id: null,
+          created_at: '2026-12-03T09:00:00Z',
+          last_message_at: '2026-12-03T09:01:00Z',
+        }),
+      ),
+      http.get('*/api/v1/people', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'usr_eve_01',
+              email: 'eve@kroker.dev',
+              display_name: 'Eve',
+              projects: [{ project: { id: 'prj_billing_01', name: 'Billing' }, role: 'developer' }],
+            },
+          ],
+          page_info: { next_cursor: null },
+        }),
+      ),
+    )
+
+    const wrapper = mount(ChatView, { props: { threadId: 'thr_billing_export' } })
+    await flushPromises()
+
+    // no chat-add-person-btn click: the roles must come from the on-load read
+    expect(wrapper.find('[data-testid="chat-add-person-btn"]').exists()).toBe(true)
+    const eveRow = wrapper
+      .findAll('[data-testid="chat-participant"]')
+      .find((r) => r.text().includes('Eve'))
+    expect(eveRow, 'Eve is on the thread').toBeTruthy()
+    expect(eveRow!.get('[data-testid="chat-participant-role"]').text()).toBe('developer')
+    wrapper.unmount()
+  })
+
   it('handles card confirm 200, 409 already-confirmed, and card cancel', async () => {
     seedAuth('developer', 'person')
     server.use(
@@ -231,6 +280,41 @@ describe('ChatView', () => {
     seedAuth('developer', 'person')
     let capturedIfMatch: string | null = null
     server.use(
+      http.get('*/api/v1/people', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'usr_eve_01',
+              email: 'eve@kroker.dev',
+              display_name: 'Eve',
+              projects: [{ project: { id: 'prj_billing_01', name: 'Billing' }, role: 'developer' }],
+            },
+          ],
+          page_info: { next_cursor: null },
+        }),
+      ),
+      http.put('*/api/v1/chat/threads/:thread_id/participants/:user_id', ({ params }) =>
+        HttpResponse.json({
+          id: 'thr_billing_export',
+          project_id: 'prj_billing_01',
+          title: 'Billing export',
+          visibility: 'project',
+          pinned: false,
+          participants: [
+            {
+              thread_id: 'thr_billing_export',
+              person: { id: 'usr_pat_01', kind: 'person', display_name: 'Pat' },
+            },
+            {
+              thread_id: 'thr_billing_export',
+              person: { id: String(params.user_id), kind: 'person', display_name: 'Eve' },
+            },
+          ],
+          run_id: 'feature-csv-export',
+          created_at: '2026-12-03T09:00:00Z',
+          last_message_at: '2026-12-03T09:01:00Z',
+        }),
+      ),
       http.patch('*/api/v1/chat/threads/:thread_id', async ({ request }) => {
         capturedIfMatch = request.headers.get('if-match')
         const body = (await request.json()) as { visibility?: 'project' | 'participants_only' }
@@ -270,6 +354,13 @@ describe('ChatView', () => {
     await addButtons[0].trigger('click')
     await flushPromises()
     expect(wrapper.findAll('[data-testid="chat-participant"]').length).toBeGreaterThanOrEqual(1)
+    // T1505: the participant's role element reads the role GET /people gives
+    // that person in this thread's project
+    const eveRow = wrapper
+      .findAll('[data-testid="chat-participant"]')
+      .find((r) => r.text().includes('Eve'))
+    expect(eveRow, 'Eve joined the thread').toBeTruthy()
+    expect(eveRow!.get('[data-testid="chat-participant-role"]').text()).toBe('developer')
   })
 
   // T1504: thread decisions are messages in the thread, not a block under it

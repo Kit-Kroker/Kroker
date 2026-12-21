@@ -31,6 +31,12 @@ export const SCREENS: Record<string, Screen> = {
     route: 'chat/thr_cards',
     scenario: chatCards.ok,
   },
+  'chat-panel': {
+    label: 'Chat',
+    steps: [],
+    route: 'chat/thr_retry_linear',
+    scenario: chat.ok,
+  },
   inbox: { label: 'Inbox', steps: [nav('Inbox')], route: 'inbox', scenario: inbox.ok },
   work: { label: 'Work', steps: [nav('Work')], route: 'work' },
   artifacts: { label: 'Artifacts', steps: [nav('Artifacts')], route: 'artifacts' },
