@@ -94,7 +94,7 @@ Engine behavior changes are the owner's (inbox card "Owner sign-off needed"; `do
   - After: T118
   - Verify: `grep -qE '^Signed \(Owner\): .+' .specify/specs/027-p7-console/be2-owner-gate.md && pytest tests/platform/test_exit_be1.py -q -m "not docker" && pytest -m docker tests/platform/test_exit_be1.py -q`
 
-- [ ] T222 [BE] [US1] **The resilience rows, written failing** (`strict=True` xfail, each naming its finding and its fixing task):
+- [x] T222 [BE] [US1] **The resilience rows, written failing** (`strict=True` xfail, each naming its finding and its fixing task):
       `r01[service]` a kill with `WIDE_GAP_S` (O1's budget allows it; recommended 6 s, past the 5–6 s cells) in the code stage
       ends the run like the reference (D3a; postgres, temporal, rustfs); `r02` temporal killed at the plan gate with
       `WIDE_GAP_S`, the driver does not end the run (D1); `r03` Postgres (Temporal's store) killed with `WIDE_GAP_S` while a
