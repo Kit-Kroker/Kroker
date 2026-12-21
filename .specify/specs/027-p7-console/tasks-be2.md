@@ -243,3 +243,54 @@ T213 + T403 + T424 + T425 + T713 ─ T229   (outside the stage exit)
   harness activity that blocks on one subprocess call needs a heartbeat thread. T224's executor confirms which
   activities that applies to before its RED. The model-request half is O2a.
 - Q3: **resolved 2026-12-18** (fact 3): the card's D1 is the pass-6 capture the record calls D2. No fifth row.
+
+## Phase 1: Convergence
+
+Appended by `/speckit.converge` on 2026-12-21 (pass 1 over this file, after T230's gate). Three findings: one
+stale line pair that T224's diff should have moved, and the two halves of O2 that T224 recorded or missed. They
+close O2 as signed; none needs a new owner decision. Who executes: as T224's row for T232 and T233 (engine
+behavior under O2, already signed); T231 is documents. T229 is **not** repeated here: it stands as written,
+blocked on its `After` set (O6). Amendment 2 to `tasks-be.md` (T218's `After`) reads `T230, T231–T233` once these
+land, and the stage exit verifies them with the rest.
+
+- [ ] T231 [BE] [US1] **The draft slices' `AGENTS.md` say what their activity does now** per Constitution VIII
+      (`contradicts`, CRITICAL): `src/sdlc/stages/constitution/AGENTS.md:29-30` and
+      `src/sdlc/stages/requirements/AGENTS.md:33-34` still read "10 min start-to-close, 3 attempts; no
+      heartbeat — the run is short". T224 put O2's 30 s `heartbeat_timeout` on both `DRAFT_ACT`s, so the two
+      files deny a bound their code carries. Each line states the bound and where the beat comes from
+      (`heartbeat_while` around the role call). One row in the O2 inventory file pins it: a stage whose draft
+      config carries the bound is not described as having no heartbeat.
+  - Files: `src/sdlc/stages/constitution/AGENTS.md`, `src/sdlc/stages/requirements/AGENTS.md`, `tests/graph_workflow/test_step_heartbeat.py`
+  - After: T224
+  - Verify: `pytest -m temporal tests/graph_workflow/test_step_heartbeat.py -q`
+
+- [ ] T232 [P] [BE] [US1] **O2's bound lands on the two graph-node configs whose bodies already beat** per
+      T224 / O2 (`partial`, HIGH): `workflows/task_host.py:51` `ACT` (schedules `create_worktree` and
+      `merge_into_integration`) and `workflows/graph_nodes/precode.py:41` `ACT` (schedules
+      `setup_integration_branch`) are 10-minute configs with no `heartbeat_timeout`, while T224 wrapped all
+      three bodies in `heartbeat_while`: the beat is sent and nothing enforces it, so a lost completion report
+      still waits 600 s there (D2's gap). Both configs carry `heartbeat_timeout=pools.O2_HEARTBEAT`, and the
+      inventory test's `_scope()` reads the two modules so the bound cannot be dropped again. No body changes:
+      a body that beats is what a bound needs, and these three already do.
+  - Files: `src/sdlc/workflows/task_host.py`, `src/sdlc/workflows/graph_nodes/precode.py`, `tests/graph_workflow/test_step_heartbeat.py`
+  - After: T224
+  - Verify: `pytest -m temporal tests/graph_workflow/test_step_heartbeat.py -q && pytest -m docker tests/platform/test_drill_resilience.py -q -k r01`
+
+- [ ] T233 [P] [BE] [US1] **The recorded remainder of O2 closes: every stage step config over two minutes carries
+      the bound** per T224 / O2 (`partial`, HIGH): the four configs in `NOT_YET_BEATING`
+      (`tests/graph_workflow/test_step_heartbeat.py`: merge `_ACT` and `_INTEG_ACT`, analyze `_ACT`, review
+      `ACT`) get `heartbeat_timeout` in the same diff that makes their long users beat. Seven bodies:
+      `prepare_base_worktree` (`vcs/integration.py`), `measure_coverage`, `open_pull_request` and
+      `run_integration_checks` (`stages/merge/activities.py`), `run_lint` and `scoped_security_scan`
+      (`stages/qa/activities.py`), `build_trace_inventory` (`stages/analyze/activities.py`). A body with no
+      `await` sheds its blocking work to a thread under `harness.base.heartbeat_while`, as T224 did three times
+      in `vcs/`; a body that awaits is wrapped. `evaluate_gate` stays bare (pure, three lines).
+      `review/step.py`'s `ACT` takes the bound as it is: its one user, `load_session`, already beats and already
+      carries the bound through `store_act`. With that the exemption list and its two branches go, the store-site
+      row covers review, the `START_TO_CLOSE_S` comment that still says `ACT` has no heartbeat goes, and the
+      merge, analyze and review slices' `AGENTS.md` say which of their activities beat. Each wrapped body gets a
+      unit row that it beats while its work is blocked. Retry semantics do not change: the bound only shortens a
+      lost report's wait from 600 s (1800 s for the integration checks) to 30 s.
+  - Files: `src/sdlc/stages/merge/{step,activities}.py`, `src/sdlc/stages/qa/activities.py`, `src/sdlc/stages/analyze/{step,activities}.py`, `src/sdlc/stages/review/step.py`, `src/sdlc/vcs/integration.py`, `src/sdlc/stages/{merge,analyze,review}/AGENTS.md`, `tests/graph_workflow/test_step_heartbeat.py`, the bodies' unit suites (`tests/test_vcs_activities.py`, `tests/test_scoped_lint.py`, `tests/test_measure_coverage.py`, `tests/test_scoped_security_scan.py`, `tests/test_open_pull_request.py`, `tests/test_integration_checks.py`, `tests/analyze/test_trace_inventory.py`)
+  - After: T224, T232 (one executor takes the shared test file in this order; the edits are disjoint)
+  - Verify: `pytest -m temporal tests/graph_workflow/test_step_heartbeat.py -q && pytest tests/replay -m "temporal or not temporal" -q && pytest -m docker tests/platform/test_drill_resilience.py -q -k r04`
