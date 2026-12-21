@@ -233,6 +233,37 @@ def test_the_inventory_covers_the_code_stage_long_and_override_configs() -> None
     assert "_long_act(override)" in labels, labels
 
 
+# --- the documents: a slice does not deny the bound its config carries (T231, Constitution VIII) ---
+
+
+@pytest.mark.parametrize("stage", ["constitution", "requirements"])
+def test_the_draft_slices_agents_md_state_the_bound_their_draft_config_carries(stage: str) -> None:
+    """T224 put O2's 30 s on both DRAFT_ACTs; their AGENTS.md went on saying "no heartbeat — the
+    run is short" until T231 (Constitution VIII: a document moves with its code). The row reads the
+    file beside the config, so the claim cannot drift back. The bullet is read flattened, because
+    the stale claim was split across its two lines ("... attempts; no" / "heartbeat — ...")."""
+    config = _module(SRC / "stages" / stage / "step.py").DRAFT_ACT
+    assert _seconds(config["heartbeat_timeout"]) == O2_HEARTBEAT.total_seconds()
+    lines = (SRC / "stages" / stage / "AGENTS.md").read_text(encoding="utf-8").splitlines()
+    starts = [i for i, ln in enumerate(lines) if ln.lstrip().startswith("- Activities:")]
+    assert len(starts) == 1, (
+        f"{stage}/AGENTS.md needs one '- Activities:' bullet; found {len(starts)}"
+    )
+    bullet: list[str] = [lines[starts[0]]]
+    for ln in lines[starts[0] + 1 :]:
+        if not ln.startswith((" ", "\t")):
+            break
+        bullet.append(ln)
+    said = " ".join(" ".join(bullet).split())
+    assert "no heartbeat" not in said, (
+        f"{stage}/AGENTS.md still says its draft activity has no heartbeat; DRAFT_ACT carries "
+        f"O2's bound: {said!r}"
+    )
+    assert "heartbeat" in said and "30 s" in said, (
+        f"{stage}/AGENTS.md does not state the bound its draft activity runs under: {said!r}"
+    )
+
+
 # --- the behaviour: a silent worker's step is retried at the bound, not at start_to_close --
 
 

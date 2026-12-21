@@ -253,7 +253,7 @@ behavior under O2, already signed); T231 is documents. T229 is **not** repeated 
 blocked on its `After` set (O6). Amendment 2 to `tasks-be.md` (T218's `After`) reads `T230, T231–T233` once these
 land, and the stage exit verifies them with the rest.
 
-- [ ] T231 [BE] [US1] **The draft slices' `AGENTS.md` say what their activity does now** per Constitution VIII
+- [x] T231 [BE] [US1] **The draft slices' `AGENTS.md` say what their activity does now** per Constitution VIII
       (`contradicts`, CRITICAL): `src/sdlc/stages/constitution/AGENTS.md:29-30` and
       `src/sdlc/stages/requirements/AGENTS.md:33-34` still read "10 min start-to-close, 3 attempts; no
       heartbeat — the run is short". T224 put O2's 30 s `heartbeat_timeout` on both `DRAFT_ACT`s, so the two
