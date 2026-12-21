@@ -157,7 +157,7 @@ Engine behavior changes are the owner's (inbox card "Owner sign-off needed"; `do
   - After: T221, T222
   - Verify: `pytest tests/test_demo_driver_rpc.py -q && pytest -m docker tests/platform/test_drill_resilience.py -q -k r02`
 
-- [ ] T228 [P] [BE] [US1] **The namespace job waits for the frontend, not the port** (inbox card 2026-12-17, O5):
+- [x] T228 [P] [BE] [US1] **The namespace job waits for the frontend, not the port** (inbox card 2026-12-17, O5):
       `setup.sh namespace` retries its first call on "Frontend is not healthy yet" (and on a refused connection)
       once a second until `TEMPORAL_SETUP_TIMEOUT`, then fails with the last answer. The healthcheck and its comment
       stay (fact 6). Script test with a `temporal` CLI fake that answers "not healthy" three times; the
