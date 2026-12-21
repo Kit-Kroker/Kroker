@@ -133,14 +133,6 @@ R03_REASON = (
     "under O2a. The demo's scripted model activities take milliseconds, so a kill that misses "
     "the flight lets the run complete and XPASSes; handled by the r02 re-run discipline."
 )
-R04_REASON = (
-    "D3b (T118 contract 2.3): export_run_artifacts has maximum_attempts=1 and an "
-    "'except Exception: pass' call site (src/sdlc/stages/retro/step.py:40-43, :88-101), so an "
-    "object store down at the export leaves the run 'deployed' with the export missing (44 of "
-    "45 steps measured). Waits for O3 (the export under O1's budget; exhaustion fails the run "
-    "through the existing failure path, no new outcome value). Fixed by T225."
-)
-
 R05_REASON = (
     "R9 (T118 contract 2.3): start_graph_run (src/sdlc/graph/start.py:78) passes an id and a "
     "task queue alone and the graph workflow has no stall watchdog, so a run blocked on a "
@@ -354,7 +346,6 @@ def test_r03_postgres_killed_under_a_model_request_the_step_returns_within_the_h
 
 @pytest.mark.docker
 @DOCKER_ROW
-@pytest.mark.xfail(strict=True, raises=EXPECTED, reason=R04_REASON)
 def test_r04_rustfs_down_through_the_merge_gate_the_run_is_never_deployed_without_its_export(
     stack: Install, reference: dict[str, Any]
 ) -> None:

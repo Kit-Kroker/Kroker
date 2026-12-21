@@ -128,7 +128,7 @@ Engine behavior changes are the owner's (inbox card "Owner sign-off needed"; `do
   - After: T223
   - Verify: `pytest -m temporal tests/graph_workflow/test_step_heartbeat.py -q && pytest -m docker tests/platform/test_drill_resilience.py -q -k r03`
 
-- [ ] T225 [P] [BE] [US1] **A lost export fails the run** (D3b, O3): `export_run_artifacts` uses `STORE_RETRY`; the
+- [x] T225 [P] [BE] [US1] **A lost export fails the run** (D3b, O3): `export_run_artifacts` uses `STORE_RETRY`; the
       `except Exception: pass` around it (`stages/retro/step.py:88-101`) goes, and exhaustion fails the run through
       the existing failure path. The other best-effort calls beside it (memory reflect, retention downgrade) keep
       their behavior and say why in one comment each. Temporal-tier test with a failing export fake: outcome is not

@@ -1,6 +1,6 @@
 import inspect
 import pathlib
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -69,7 +69,7 @@ async def test_retro_step_emits_run_finished_and_retains_summary():
         RunEvent(seq=1, kind=RunEventKind.STAGE_STARTED, at="2026-09-04T12:00:00Z", stage="intake")
     ]
 
-    with patch("temporalio.workflow.execute_activity"):
+    with patch("temporalio.workflow.execute_activity", new=AsyncMock()):
         await retro.step(ctx, cfg=cfg, summary=summary, session_refs=session_refs, trace=trace)
 
     kinds = [kind for kind, _ in ctx.emitted]
@@ -98,7 +98,7 @@ async def test_retro_step_with_memory_disabled_skips_retention():
     cfg = PipelineConfig(memory=MemoryConfig(enabled=False))
     summary = _make_summary("run-2", "rejected:budget", memory_enabled=False)
 
-    with patch("temporalio.workflow.execute_activity"):
+    with patch("temporalio.workflow.execute_activity", new=AsyncMock()):
         await retro.step(ctx, cfg=cfg, summary=summary, session_refs=[], trace=[])
 
     kinds = [kind for kind, _ in ctx.emitted]
@@ -108,8 +108,11 @@ async def test_retro_step_with_memory_disabled_skips_retention():
 
 
 @pytest.mark.clause("RETRO-1.4")
+@pytest.mark.clause("RETRO-1.5")
 @pytest.mark.asyncio
-async def test_retro_step_never_raises_on_activity_failure():
+async def test_retro_step_never_raises_on_a_best_effort_failure():
+    """emit, retain and every best-effort side effect may fail; the step still returns."""
+
     class _FailingCtx:
         def emit(self, kind: RunEventKind, **kwargs) -> None:
             raise RuntimeError("emit exploded")
@@ -117,9 +120,42 @@ async def test_retro_step_never_raises_on_activity_failure():
         async def retain(self, *args, **kwargs) -> None:
             raise RuntimeError("retain exploded")
 
+    async def _failing_side_effects(activity, *args, **kwargs):
+        if getattr(activity, "__name__", "") == "export_run_artifacts":
+            return "exported"
+        raise RuntimeError("side effect exploded")
+
     ctx = _FailingCtx()
     cfg = PipelineConfig()
     summary = _make_summary("run-3", "deployed:v1", memory_enabled=False)
 
-    # Best-effort contract: step MUST never raise
-    await retro.step(ctx, cfg=cfg, summary=summary, session_refs=[], trace=[])
+    with patch("temporalio.workflow.execute_activity", new=_failing_side_effects):
+        await retro.step(ctx, cfg=cfg, summary=summary, session_refs=[], trace=[])
+
+
+@pytest.mark.clause("RETRO-1.4")
+@pytest.mark.asyncio
+async def test_retro_step_raises_run_export_lost_when_the_export_is_lost():
+    """O3 (T225): the export is the one side effect that is not best-effort."""
+
+    class _Ctx:
+        def emit(self, kind: RunEventKind, **kwargs) -> None:
+            pass
+
+        async def retain(self, *args, **kwargs) -> None:
+            pass
+
+    async def _lost_export(activity, *args, **kwargs):
+        if getattr(activity, "__name__", "") == "export_run_artifacts":
+            raise RuntimeError("object store unreachable")
+        return "ok"
+
+    with patch("temporalio.workflow.execute_activity", new=_lost_export):
+        with pytest.raises(retro.RunExportLost, match="export"):
+            await retro.step(
+                _Ctx(),
+                cfg=PipelineConfig(),
+                summary=_make_summary("run-4"),
+                session_refs=[],
+                trace=[],
+            )

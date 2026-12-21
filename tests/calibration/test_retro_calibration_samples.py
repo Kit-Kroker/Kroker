@@ -96,18 +96,22 @@ async def test_retro_skips_the_ledger_when_there_is_nothing_to_record():
 
 @pytest.mark.asyncio
 async def test_a_ledger_failure_does_not_change_the_run_outcome():
-    """RETRO-1.4 still holds. A storage outage must not turn a deployed run
-    into a failed one."""
+    """RETRO-1.4 still holds. A ledger outage must not turn a deployed run
+    into a failed one. (The run export is the one exception, O3 since T225: a
+    lost export fails the run — tests/retro/test_export_failure.py. So the
+    outage here is the ledger's alone.)"""
     cfg = PipelineConfig(memory=MemoryConfig(enabled=False))
     summary = _summary(
         [_auto_plan_gate()],
         [StageOutcome(stage="code", role="dev", outcome="pass", duration_s=1.0, plan_drift=0.25)],
     )
-    with patch(
-        "temporalio.workflow.execute_activity",
-        new_callable=AsyncMock,
-        side_effect=RuntimeError("ledger down"),
-    ):
+
+    async def _ledger_down(activity, *args, **kwargs):
+        if getattr(activity, "__name__", "") == "record_calibration_samples":
+            raise RuntimeError("ledger down")
+        return "ok"
+
+    with patch("temporalio.workflow.execute_activity", new=_ledger_down):
         await retro.step(_StubCtx(), cfg=cfg, summary=summary, session_refs=[], trace=[])
 
 

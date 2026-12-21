@@ -3,6 +3,6 @@
 from __future__ import annotations
 
 from .activities import ACTIVITIES
-from .step import step
+from .step import RunExportLost, step
 
-__all__ = ["ACTIVITIES", "step"]
+__all__ = ["ACTIVITIES", "RunExportLost", "step"]
