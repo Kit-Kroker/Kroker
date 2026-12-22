@@ -38,7 +38,7 @@ from tests.fakes.canned import (
     QUESTION_IDS,
     greenfield_idea,
 )
-from tests.fakes.fake_activities import GIT_FAKES
+from tests.fakes.fake_activities import EXPORT_FAKES, GIT_FAKES
 from tests.fakes.fake_deploy import DEPLOY_FAKES
 from tests.fakes.fake_deploy import reset as reset_deploy
 
@@ -161,6 +161,7 @@ async def test_research_stage_runs_and_hands_off():
         verify_brief_activity,
         *GIT_FAKES,
         *DEPLOY_FAKES,
+        *EXPORT_FAKES,
         *_research_fake_activities(),
         *fake_agent_activities(AGENT_SPECS),
     ]
@@ -232,6 +233,7 @@ async def test_research_stage_degrades_instead_of_blocking_on_grounding_violatio
         verify_brief_activity,
         *GIT_FAKES,
         *DEPLOY_FAKES,
+        *EXPORT_FAKES,
         *_research_fake_activities(_RESEARCH_WITH_VIOLATION),
         *fake_agent_activities(AGENT_SPECS),
     ]
@@ -292,6 +294,7 @@ async def test_research_stage_degrades_instead_of_crashing_on_usage_limit_exceed
         verify_brief_activity,
         *GIT_FAKES,
         *DEPLOY_FAKES,
+        *EXPORT_FAKES,
         *_research_fake_activities(),
         *fake_agent_activities(AGENT_SPECS),
     ]

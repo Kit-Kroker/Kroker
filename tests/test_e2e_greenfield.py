@@ -27,7 +27,7 @@ from tests.fakes.canned import (
     e2e_config,
     greenfield_idea,
 )
-from tests.fakes.fake_activities import GIT_FAKES
+from tests.fakes.fake_activities import EXPORT_FAKES, GIT_FAKES
 from tests.fakes.fake_deploy import DEPLOY_FAKES
 from tests.fakes.fake_deploy import reset as reset_deploy
 
@@ -85,7 +85,13 @@ async def test_greenfield_run_ships_end_to_end():
     reset_deploy()
     cfg = e2e_config()
     cfg.deploy.enabled = True
-    activities = [evaluate_gate, *GIT_FAKES, *DEPLOY_FAKES, *fake_agent_activities(AGENT_SPECS)]
+    activities = [
+        evaluate_gate,
+        *GIT_FAKES,
+        *DEPLOY_FAKES,
+        *EXPORT_FAKES,
+        *fake_agent_activities(AGENT_SPECS),
+    ]
     async with await WorkflowEnvironment.start_time_skipping(
         data_converter=sdlc_data_converter
     ) as env:
@@ -133,7 +139,13 @@ async def test_untraced_criterion_is_advisory_not_blocking():
     reset_deploy()
     cfg = e2e_config()
     cfg.deploy.enabled = True
-    activities = [evaluate_gate, *GIT_FAKES, *DEPLOY_FAKES, *fake_agent_activities(specs)]
+    activities = [
+        evaluate_gate,
+        *GIT_FAKES,
+        *DEPLOY_FAKES,
+        *EXPORT_FAKES,
+        *fake_agent_activities(specs),
+    ]
     async with await WorkflowEnvironment.start_time_skipping(
         data_converter=sdlc_data_converter
     ) as env:

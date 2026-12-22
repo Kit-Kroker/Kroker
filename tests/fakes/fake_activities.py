@@ -25,6 +25,7 @@ from sdlc.core.models import (
 from sdlc.gate import CheckClass, CheckResult, build_check
 from sdlc.harness.models import HarnessRunResult
 from sdlc.measurement import CollectionState, Measurement
+from sdlc.observability.activities import RunExportInput
 from sdlc.pricing import price_usage
 from sdlc.stages.analyze.activities import InventoryInput
 from sdlc.stages.analyze.models import TraceInventory
@@ -225,6 +226,23 @@ BOARD_FAKES = [
     fake_set_task_authoritative,
     fake_attach_task_evidence,
 ]
+
+
+# O3 (027 T225): the run's export is a required step. A worker that does not
+# register `export_run_artifacts` fails its run with RunExportLost, where the
+# old best-effort export swallowed the not-found activity. The e2e workers
+# that run GraphWorkflow to its end therefore carry this fake: it writes
+# nothing (the real one writes the run's export directory, or uploads it when
+# a store backend is configured) and answers with a path-shaped string, which
+# the workflow discards. Exported on its own, and it must stay out of
+# GIT_FAKES: lists that already carry the real activity (scenarios.py, the
+# demo) would register the name twice, and Worker() refuses that.
+@activity.defn(name="export_run_artifacts")
+async def fake_export_run_artifacts(inp: RunExportInput) -> str:
+    return f"fake-export://{inp.run_id}"
+
+
+EXPORT_FAKES = [fake_export_run_artifacts]
 
 GIT_FAKES = [
     fake_setup_integration_branch,
