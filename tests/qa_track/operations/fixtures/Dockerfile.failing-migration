@@ -1,0 +1,17 @@
+# Q502 fixture: the release image plus one versioned SQL file that raises, so the migration job fails.
+#
+#   docker build -f tests/qa_track/operations/fixtures/Dockerfile.failing-migration \
+#     --build-arg RELEASE_IMAGE=<release image reference> \
+#     -t kroker-worker:qa-failing-migration tests/qa_track/operations/fixtures
+#
+# The raise is a PL/pgSQL DO block: RAISE EXCEPTION aborts the statement, and psql under
+# ON_ERROR_STOP=1 exits non-zero, which is what makes the migration job fail. The migrator's own
+# naming convention is not in the tree (there is no migrations directory yet; T116 pins it), so the
+# file follows the Flyway-style `V<version>__<name>.sql` and lands in MIGRATIONS_DIR. T116 overrides
+# that argument if its migrator reads another directory.
+ARG RELEASE_IMAGE
+FROM ${RELEASE_IMAGE}
+ARG MIGRATIONS_DIR=/app/migrations
+RUN mkdir -p "${MIGRATIONS_DIR}" \
+ && printf '%s\n' "DO \$\$ BEGIN RAISE EXCEPTION 'qa: deliberate failing migration V9999'; END \$\$;" \
+    > "${MIGRATIONS_DIR}/V9999__qa_failing_migration.sql"
