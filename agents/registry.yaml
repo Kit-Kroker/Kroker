@@ -1,6 +1,13 @@
 # FR-202: the default validated-output retry count for every role that
 # emits schema-validated artifacts. Per-role override lives in the role's
 # own agent.yaml (validation_retries); 1..5, enforced by the loader.
+#
+# ADR-9's amendment (027 T202, FR-PLT-030): the queue class of every role's
+# own activities (agent__<agent>__<kind>), read by pools.class_of at the
+# worker's boot. A role's agent.yaml may name another of kroker-llm,
+# kroker-repo-read and kroker-sandbox; the loader refuses any other, and a
+# system-zone queue above all.
 version: 1
 defaults:
   validation_retries: 1
+  queue_class: kroker-llm

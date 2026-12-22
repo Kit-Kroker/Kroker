@@ -35,7 +35,7 @@ import os
 import re
 import socket
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import timedelta
 from typing import Any
 
@@ -156,6 +156,156 @@ LIGHT_ACTIVITIES: frozenset[str] = frozenset(
     }
 )
 """The 61 activity names in the ``kroker-light`` class (``docs/data-model/queues.md``)."""
+
+# ------------------------------------------------- eight queue classes (027 T202, FR-PLT-030)
+#
+# ADR-9's amendment (docs/adr.md, 2026-11-24): eight task queues, and this module the single
+# authority mapping EVERY activity to exactly one queue class. The frozen map is the document
+# (docs/data-model/queues.md, gate 2); tests/contracts/test_pools_equal_queue_map.py holds the
+# two equal, name by name. ``HARNESS_ACTIVITIES`` stays the literal set of the sandbox class,
+# under its 024 name: the queue is renamed (kroker-sandbox), the set is not.
+#
+# The roles' own activities carry no ``@activity.defn`` and are not in the map: the worker
+# builds ``agent__<agent>__<kind>`` names at boot, and each takes its class from the role its
+# agent belongs to (``roles.AGENT_ROLE``, then ``RoleConfig.queue_class``). The caller hands
+# that in as ``agent_classes`` (agent name to class): this module is a leaf and reads no
+# registry.
+
+
+class QueueClass(enum.StrEnum):
+    """The eight queue classes of ADR-9's amendment, by task-queue name.
+
+    ``kroker-orchestrator`` is workflows only and holds no activity. ``kroker-eval`` and
+    ``kroker-hidden`` are the Lab's system-zone queues: empty here until the Lab's activities are
+    built (BE-7), and no role may name either for its own.
+    """
+
+    ORCHESTRATOR = "kroker-orchestrator"
+    LIGHT = "kroker-light"
+    LLM = "kroker-llm"
+    REPO_READ = "kroker-repo-read"
+    SANDBOX = "kroker-sandbox"
+    MEMORY = "kroker-memory"
+    EVAL = "kroker-eval"
+    HIDDEN = "kroker-hidden"
+
+
+ROLE_CLASSES: frozenset[QueueClass] = frozenset(
+    {QueueClass.LLM, QueueClass.REPO_READ, QueueClass.SANDBOX}
+)
+"""The classes a role's own activities may run on: the agent and boundary zones of the queue table.
+The system zone (orchestrator, light, eval, hidden) is polled by system credentials, and an
+agent-zone credential cannot schedule on it (ADR-9); ``kroker-memory`` is an activity class."""
+
+LLM_ACTIVITIES: frozenset[str] = frozenset(
+    {
+        "draft_constitution",
+        "draft_requirements",
+        "judge_artifact",
+        "plan_research",
+        "research_subquestion",
+        "synthesize_brief",
+    }
+)
+"""The 6 activity names in the ``kroker-llm`` class: tool-less LLM role calls."""
+
+MEMORY_ACTIVITIES: frozenset[str] = frozenset(
+    {"capture_watermark", "promote_org_learnings", "recall_snapshot", "reflect", "retain"}
+)
+"""The 5 activity names in the ``kroker-memory`` class: recall, retain, reflect, ingestion."""
+
+REPO_READ_ACTIVITIES: frozenset[str] = frozenset()
+"""``kroker-repo-read``, ReAct roles with read-only, commit-pinned repo tools: no activity yet."""
+
+EVAL_ACTIVITIES: frozenset[str] = frozenset()
+"""``kroker-eval``, the Lab evaluator: no activity until the Lab's (BE-7)."""
+
+HIDDEN_ACTIVITIES: frozenset[str] = frozenset()
+"""``kroker-hidden``, the hidden evaluator: no activity until the Lab's (BE-7)."""
+
+CLASS_SETS: tuple[tuple[QueueClass, frozenset[str]], ...] = (
+    (QueueClass.LIGHT, LIGHT_ACTIVITIES),
+    (QueueClass.LLM, LLM_ACTIVITIES),
+    (QueueClass.REPO_READ, REPO_READ_ACTIVITIES),
+    (QueueClass.SANDBOX, HARNESS_ACTIVITIES),
+    (QueueClass.MEMORY, MEMORY_ACTIVITIES),
+    (QueueClass.EVAL, EVAL_ACTIVITIES),
+    (QueueClass.HIDDEN, HIDDEN_ACTIVITIES),
+)
+"""Each class with the literal set of its names. The orchestrator class has none and is absent."""
+
+AGENT_ACTIVITY_PREFIX = "agent__"
+"""How the worker names a role's own activities: ``agent__<agent>__<kind>``."""
+
+
+class UnknownActivity(ValueError):
+    """An activity name with no queue class, or with two: this module refuses both."""
+
+
+def _class_table() -> dict[str, QueueClass]:
+    """Name → class, from ``CLASS_SETS``. A name in two classes refuses the module itself, so a
+    worker built on it never boots: one authority cannot give two answers."""
+    table: dict[str, QueueClass] = {}
+    for cls, names in CLASS_SETS:
+        for name in names:
+            other = table.get(name)
+            if other is not None and other is not cls:
+                raise UnknownActivity(
+                    f"{name} is in two queue classes: {other.value} and {cls.value}"
+                )
+            table[name] = cls
+    return table
+
+
+_CLASS_OF: dict[str, QueueClass] = _class_table()
+
+
+def known_activities() -> frozenset[str]:
+    """Every activity name this authority classes, the roles' own activities aside."""
+    return frozenset(_CLASS_OF)
+
+
+def class_of(activity: str, agent_classes: Mapping[str, QueueClass] | None = None) -> QueueClass:
+    """The one queue class of ``activity``.
+
+    A name in ``CLASS_SETS`` answers from the table. A role's own activity
+    (``agent__<agent>__<kind>``) answers from ``agent_classes`` (agent name to class). Anything
+    else raises :class:`UnknownActivity`.
+    """
+    cls = _CLASS_OF.get(activity)
+    if cls is not None:
+        return cls
+    if agent_classes and activity.startswith(AGENT_ACTIVITY_PREFIX):
+        matches = {
+            agent_class
+            for agent, agent_class in agent_classes.items()
+            if activity.startswith(f"{AGENT_ACTIVITY_PREFIX}{agent}__")
+        }
+        if len(matches) == 1:
+            return matches.pop()
+        if matches:
+            raise UnknownActivity(
+                f"{activity}: named after agents of two queue classes, "
+                f"{', '.join(sorted(c.value for c in matches))}"
+            )
+    raise UnknownActivity(f"{activity}: no queue class; pools.py is the authority (FR-PLT-030)")
+
+
+def classification_problems(
+    names: Iterable[str], agent_classes: Mapping[str, QueueClass] | None = None
+) -> list[str]:
+    """One line per name in ``names`` that has no class, or two: the worker's boot refusal
+    (FR-PLT-030). Each line is the refusal's own message, the name first. Empty means every
+    name has exactly one class, which is the only state a worker boots in.
+    """
+    problems: list[str] = []
+    for name in names:
+        try:
+            class_of(name, agent_classes)
+        except UnknownActivity as refused:
+            problems.append(str(refused))
+    return problems
+
 
 # ------------------------------------------------------------- one store retry policy (027 T223)
 #

@@ -24,13 +24,13 @@ line of its `def`, a fake last.
 
 The `Class` cell is bare and names one of the eight. The `By` cell names the
 authority that gives the row its class: `built:` cites the line of
-`src/sdlc/pools.py` holding the name in `HARNESS_ACTIVITIES` (`:45-81`);
+`src/sdlc/pools.py` holding the name in `HARNESS_ACTIVITIES` (`:49-84`);
 `design:` cites a line of ADR-9's amendment holding the class name. A class's
 `Activities` cell counts the live rows of that class.
 
 The class of a row follows five rules, the first that matches:
 
-- (a) The name is in `HARNESS_ACTIVITIES` (`src/sdlc/pools.py:49-85`):
+- (a) The name is in `HARNESS_ACTIVITIES` (`src/sdlc/pools.py:49-84`):
   `kroker-sandbox` (28 rows), today's harness class renamed
   (`docs/adr.md:105-106`).
 
@@ -213,14 +213,15 @@ invents none. The map freezes at gate 2 with the programme's other contracts
 ## What the table does not hold
 
 The roles' own activities. The worker registers 223 activity names
-(`get_worker_activities()`, `src/sdlc/worker.py:145`); 100 of them are the
+(`get_worker_activities()`, `src/sdlc/worker.py:159`); 100 of them are the
 definitions' and stand in the live table, and the other 123 are
 `agent__<role>__<kind>` names built at boot for 19 roles. No `@activity.defn`
 line defines them. By last segment they are `model_cancel_suspended_response`
 19, `model_compact_messages` 19, `model_request` 19, `model_request_stream`
 19, `call_tool` 22, `validate_args` 22, `deep_search` 1, `get_page` 1,
 `web_search` 1. By ADR-9 they take their class from `RoleSpec`
-(`docs/adr.md:112-113`).
+(`docs/adr.md:112-113`); the tree carries that as `RoleConfig.queue_class`, by
+way of `roles.AGENT_ROLE` (027 T202).
 
 The workflows. 10 classes under `src/` carry a `workflow.defn` decorator;
 `kroker-orchestrator` is theirs (`docs/adr.md:102-103`).
@@ -228,18 +229,26 @@ The workflows. 10 classes under `src/` carry a `workflow.defn` decorator;
 ## What is built
 
 Two task queues are in the tree: `ai-sdlc` (`src/sdlc/task_queue.py:10`) and
-`ai-sdlc-harness` (`src/sdlc/pools.py:42`). The harness pool is routed only
-when `KROKER_HARNESS_QUEUE` is set; unset or blank means a single pool with
-routing off (`src/sdlc/pools.py:127-149`). The one class the tree holds is the
-harness class: `HARNESS_ACTIVITIES`, 28 names (`src/sdlc/pools.py:49-85`),
-each among the live rows, routed at 36 `on_harness(` lines in 15 files.
+`ai-sdlc-harness` (`src/sdlc/pools.py:42`), and `kroker-light` since 027 T112
+(`src/sdlc/pools.py:87`). The harness pool is routed only when
+`KROKER_HARNESS_QUEUE` is set; unset or blank means a single pool with routing
+off (`src/sdlc/pools.py:518-540`).
 
-Nothing routes by this table. BE-2
-(`.specify/specs/027-p7-console/plan.md:266`) tests `pools.py` equal to it;
-until then the test holds the table to the `@activity.defn` names and, for the
-harness class, to `HARNESS_ACTIVITIES`. The plan's principle for that step is
-that the queue map freezes the activity to class mapping only
-(`.specify/specs/027-p7-console/plan.md:98`).
+The class authority is `pools.py`, and since 027 T202 it holds all eight
+classes (`src/sdlc/pools.py:160-307`): a literal set for each class that has
+names (`LIGHT_ACTIVITIES` 61, `LLM_ACTIVITIES` 6, `HARNESS_ACTIVITIES` 28, the
+sandbox class under its 024 name, and `MEMORY_ACTIVITIES` 5), and an empty set
+for `kroker-repo-read`, `kroker-eval` and `kroker-hidden` until their
+activities exist. This table and `pools.py` are tested equal, name by name
+(`tests/contracts/test_pools_equal_queue_map.py`). A role's own activities
+take their class from the role's spec (`RoleConfig.queue_class`: the
+registry's `defaults:` block, or the role's own `agent.yaml`). The worker
+refuses to boot while an activity it registers has no class
+(`src/sdlc/worker.py:338`). The `By` cells keep their history: `built:` still
+cites the sandbox class's lines, the first class the tree held.
+
+Nothing routes by this table. The queue map freezes the activity to class
+mapping only (`.specify/specs/027-p7-console/plan.md:98`).
 
 ## Where the rules come from
 
@@ -262,7 +271,8 @@ that the queue map freezes the activity to class mapping only
   (`:243`); BE-2 (`:266`).
 
 - The tree's class authority today: `src/sdlc/pools.py:3-25` (the rule of the
-  harness class), `:38` and `:45-81`.
+  harness class), `:49-84` (the sandbox class's set) and `:160-307` (the eight
+  classes).
 
 - The documentation rules (`docs/documentation-rules.md:159-167`), and the
   rule that a document changes in the commit of the code it describes

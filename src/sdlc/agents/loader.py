@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from ..core.models import RoleConfig
+from ..pools import ROLE_CLASSES, QueueClass
 from .model_ids import route_layer, single_retry_layer
 
 if TYPE_CHECKING:  # pydantic_ai import is not free
@@ -166,10 +167,11 @@ def _parse(path: str | os.PathLike | None = None) -> dict[str, RoleConfig]:
     if version != 1:
         raise RegistryError(f"unsupported registry version {version!r} in {reg}; expected 1")
     default_retries = _defaults_validation_retries(declared, reg)
+    default_class = _defaults_queue_class(declared, reg)
 
     roles: dict[str, RoleConfig] = {}
     for d in sorted(p for p in root.iterdir() if p.is_dir()):
-        roles[d.name] = _parse_role(d.name, d, default_retries)
+        roles[d.name] = _parse_role(d.name, d, default_retries, default_class)
     return roles
 
 
@@ -189,12 +191,12 @@ def _defaults_validation_retries(declared: dict, reg: Path) -> int | None:
             f"{reg}: defaults must be a mapping of role-config defaults, "
             f"got {type(defaults).__name__}"
         )
-    unknown = sorted(key for key in defaults if key != "validation_retries")
+    unknown = sorted(key for key in defaults if key not in ("validation_retries", "queue_class"))
     if unknown:
         raise RegistryError(
             f"{reg}: unknown key(s) in defaults: {', '.join(unknown)} — a "
             f"default no site reads is silent dead config. "
-            f"Known keys: validation_retries"
+            f"Known keys: validation_retries, queue_class"
         )
     raw = defaults.get("validation_retries")
     if raw is None:
@@ -207,7 +209,55 @@ def _defaults_validation_retries(declared: dict, reg: Path) -> int | None:
     return raw
 
 
-def _parse_role(name: str, d: Path, default_retries: int | None = None) -> RoleConfig:
+def _defaults_queue_class(declared: dict, reg: Path) -> str | None:
+    """027 T202 (FR-PLT-030): ``defaults.queue_class``, the queue class of every role's own
+    activities (``agent__<agent>__<kind>``, the agent's Temporal name) unless a role's
+    agent.yaml names another. None when the block or the key is absent: ``RoleConfig`` then
+    carries its own default, which ``_check_role_class`` still judges. Fail-closed like the
+    rest of this block: a class no role may run on would route every role's work onto a queue
+    its credentials cannot poll."""
+    defaults = declared.get("defaults")
+    if not isinstance(defaults, dict):
+        return None
+    raw = defaults.get("queue_class")
+    if raw is None:
+        return None
+    if not isinstance(raw, str) or raw not in {cls.value for cls in ROLE_CLASSES}:
+        raise RegistryError(
+            f"{reg}: defaults.queue_class must be one of "
+            f"{', '.join(cls.value for cls in sorted(ROLE_CLASSES, key=lambda c: c.value))}, "
+            f"got {raw!r}"
+        )
+    return raw
+
+
+def _check_role_class(role: str, declared: str) -> QueueClass:
+    """The class of a role's own activities: one of ``pools.ROLE_CLASSES`` or a ``RegistryError``.
+
+    ADR-9: an agent-zone credential cannot schedule on a system-zone queue. ``kroker-memory`` is
+    an activity class. So a role names ``kroker-llm``, ``kroker-repo-read`` or ``kroker-sandbox``.
+    """
+    try:
+        cls = QueueClass(declared)
+    except ValueError:
+        cls = None
+    if cls not in ROLE_CLASSES:
+        reason = (
+            "kroker-memory is an activity class, not a role's"
+            if cls is QueueClass.MEMORY
+            else "the system zone is polled by system credentials (ADR-9)"
+        )
+        raise RegistryError(
+            f"role '{role}': queue_class {declared!r} is not one a role's own activities may run "
+            f"on ({', '.join(sorted(c.value for c in ROLE_CLASSES))}); {reason}"
+        )
+    assert cls is not None  # narrowed by the membership test above
+    return cls
+
+
+def _parse_role(
+    name: str, d: Path, default_retries: int | None = None, default_class: str | None = None
+) -> RoleConfig:
     if name not in KNOWN_ROLES:
         raise RegistryError(
             f"unknown role directory '{name}' in {d.parent}: the directory name "
@@ -246,6 +296,20 @@ def _parse_role(name: str, d: Path, default_retries: int | None = None) -> RoleC
             f"Known keys: {', '.join(sorted(known))}"
         )
     cfg = RoleConfig(**data)
+    # 027 T202 (FR-PLT-030): the class of the role's own activities. Undeclared in the role's
+    # file, it is the registry default (VR-1: None never survives parsing); declared or not, it is
+    # judged here, so no registry with a class a role cannot run on escapes this module.
+    if "queue_class" not in data and default_class is not None:
+        cfg = cfg.model_copy(update={"queue_class": default_class})
+    # A harness role builds no agent, so its class is never read (VR-1b, the rule
+    # validation_retries gets below): an explicit declaration is silent dead config. The
+    # registry default is materialized all the same and is simply unread.
+    if cfg.kind == "harness" and "queue_class" in data:
+        raise RegistryError(
+            f"role '{name}' is kind=harness and declares queue_class, which would never be "
+            f"read (harness roles run CLIs and build no agent): silent dead config"
+        )
+    _check_role_class(name, cfg.queue_class)
     # FR-202 (VR-1b): the knob is legal only on roles that emit validated
     # artifacts (proposer/research). A harness role runs a CLI and would
     # never read it — the same silent-dead-config rule as the unread files

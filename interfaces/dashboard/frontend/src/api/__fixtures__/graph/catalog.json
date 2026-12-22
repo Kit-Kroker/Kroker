@@ -1522,21 +1522,12 @@
           "type": "object"
         },
         "GatePolicy": {
-          "enum": [
-            "hard",
-            "soft",
-            "off"
-          ],
+          "enum": ["hard", "soft", "off"],
           "title": "GatePolicy",
           "type": "string"
         },
         "HarnessKind": {
-          "enum": [
-            "claude_code",
-            "opencode",
-            "cursor",
-            "crew"
-          ],
+          "enum": ["claude_code", "opencode", "cursor", "crew"],
           "title": "HarnessKind",
           "type": "string"
         },
@@ -1553,10 +1544,7 @@
               "type": "number"
             }
           },
-          "required": [
-            "x",
-            "y"
-          ],
+          "required": ["x", "y"],
           "title": "NodePosition",
           "type": "object"
         },
@@ -1565,11 +1553,7 @@
           "properties": {
             "kind": {
               "default": "harness",
-              "enum": [
-                "proposer",
-                "harness",
-                "research"
-              ],
+              "enum": ["proposer", "harness", "research"],
               "title": "Kind",
               "type": "string"
             },
@@ -1622,11 +1606,7 @@
             "provider": {
               "anyOf": [
                 {
-                  "enum": [
-                    "tavily",
-                    "exa",
-                    "fake"
-                  ],
+                  "enum": ["tavily", "exa", "fake"],
                   "type": "string"
                 },
                 {
@@ -1704,6 +1684,11 @@
               ],
               "default": null,
               "title": "Validation Retries"
+            },
+            "queue_class": {
+              "default": "kroker-llm",
+              "title": "Queue Class",
+              "type": "string"
             }
           },
           "title": "RoleConfig",
@@ -1711,11 +1696,7 @@
         },
         "TimeoutAction": {
           "description": "What an expired gate does (FR-303). REJECT is today's behaviour and\nthe default everywhere except `merge` -- see PipelineConfig.gates.",
-          "enum": [
-            "reject",
-            "approve",
-            "hold"
-          ],
+          "enum": ["reject", "approve", "hold"],
           "title": "TimeoutAction",
           "type": "string"
         }
@@ -1779,10 +1760,7 @@
           "title": "Label"
         }
       },
-      "required": [
-        "id",
-        "type"
-      ],
+      "required": ["id", "type"],
       "title": "GraphNode",
       "type": "object"
     },
@@ -1836,12 +1814,7 @@
           "title": "Label"
         }
       },
-      "required": [
-        "source",
-        "source_port",
-        "target",
-        "target_port"
-      ],
+      "required": ["source", "source_port", "target", "target_port"],
       "title": "GraphEdge",
       "type": "object"
     }

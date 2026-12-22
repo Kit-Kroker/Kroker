@@ -288,6 +288,18 @@ PROMPT_SHAS: dict[str, str] = {
 # the module-level names are the import surface feature.py, assessment.py
 # and the worker rely on, kept verbatim. Note role name != agent name for
 # two of them.
+# 027 T202 (FR-PLT-030): the registry role behind each Temporal agent, by the agent's Temporal
+# name. A role's own activities (``agent__<name>__<kind>``) take their class from the role's spec
+# (``RoleConfig.queue_class``), and this mapping is where an agent says which role it belongs to:
+# the two clarify fan-out agents are built here from the clarify role, the rest by build_agents.
+AGENT_ROLE: dict[str, str] = {
+    agent.name: role
+    for role, agent in AGENTS.items()
+    if agent is not None and agent.name is not None
+}
+AGENT_ROLE["clarify_route_agent"] = "clarify"
+AGENT_ROLE["clarify_probe_agent"] = "clarify"
+
 t_clarify = clarify_agent
 t_clarify_route = clarify_route_agent
 t_clarify_probe = clarify_probe_agent

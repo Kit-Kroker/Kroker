@@ -335,6 +335,33 @@ def graph_boot_problems() -> list[str]:
     return problems
 
 
+def pool_boot_problems() -> list[str]:
+    """027 T202 (FR-PLT-030): every activity this worker registers has exactly one queue class.
+
+    ``pools.py`` is the authority: a table name answers from the class sets, a role's own
+    ``agent__<agent>__<kind>`` from the role its agent belongs to (``roles.AGENT_ROLE``, then the
+    role's ``queue_class``), and anything else is a problem. One line per name without a class,
+    and one per Temporal agent with no role behind it; empty is the only state a worker boots in.
+    """
+    from .agents.loader import load_registry
+    from .agents.roles import AGENT_ROLE, ALL_TEMPORAL_AGENTS
+    from .pools import QueueClass, classification_problems
+
+    roles = load_registry()
+    problems = [
+        f"{agent.name}: a Temporal agent with no registry role behind it (roles.AGENT_ROLE)"
+        for agent in ALL_TEMPORAL_AGENTS
+        if agent.name not in AGENT_ROLE
+    ]
+    agent_classes = {
+        agent.name: QueueClass(roles[AGENT_ROLE[agent.name]].queue_class)
+        for agent in ALL_TEMPORAL_AGENTS
+        if agent.name in AGENT_ROLE
+    }
+    names = [getattr(act, "__temporal_activity_definition").name for act in get_worker_activities()]
+    return [*problems, *classification_problems(names, agent_classes)]
+
+
 _ALL_WORKFLOWS = [
     GraphWorkflow,
     BenchmarkWorkflow,
@@ -460,6 +487,11 @@ async def main() -> None:
     graph_problems = graph_boot_problems()
     if graph_problems:
         raise SystemExit("graph registry unhealthy: " + "; ".join(graph_problems))
+    # 027 T202 (FR-PLT-030): an activity with no queue class is one no worker can route; refuse
+    # it here, in every pool mode, before any poller starts.
+    class_problems = pool_boot_problems()
+    if class_problems:
+        raise SystemExit("pool classification unhealthy: " + "; ".join(class_problems))
     # E-24 (via E-35): warn — not fail — on harness CLI version drift.
     # These boot checks run in every pool mode (worker-boot G-1). The two store checks, above,
     # run only in a worker that registers the core pool.

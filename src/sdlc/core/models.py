@@ -222,6 +222,12 @@ class RoleConfig(BaseModel):
     activity_heartbeat_minutes: int | None = None
     # FR-202: validated-output retries; None inherits registry defaults.validation_retries.
     validation_retries: int | None = Field(default=None, ge=1, le=5)
+    # ADR-9's amendment (027 T202, FR-PLT-030): the queue class of the role's own activities
+    # (``agent__<agent>__<kind>``, the agent's Temporal name), which ``pools.class_of`` reads
+    # at the worker's boot. The
+    # registry's ``defaults:`` block sets it for every role; a role's agent.yaml may name another
+    # of the three a role may run on: kroker-llm, kroker-repo-read, kroker-sandbox.
+    queue_class: str = "kroker-llm"
 
 
 class ExecutionMode(StrEnum):
