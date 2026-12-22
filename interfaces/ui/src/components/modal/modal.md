@@ -12,7 +12,9 @@ close affordances and the focus contract.
 With `open` false the component renders nothing. With `open` true it renders
 a root backdrop (`cmp-modal`, `data-testid="modal-backdrop"`) with
 `background: var(--backdrop)`, fixed to cover the viewport, whose content is
-top-aligned with 150px of top padding (P:2422-2425).
+top-aligned with 150px of top padding (P:2422-2425), or with the `top` prop's
+pixels when a caller gives one — a taller form sits higher (027 T1704,
+P:5215).
 
 ### MODAL-2
 

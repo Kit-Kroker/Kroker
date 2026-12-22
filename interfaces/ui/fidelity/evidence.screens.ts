@@ -67,6 +67,12 @@ export const SCREENS: Record<string, Screen> = {
     route: 'work',
     scenario: work.ok,
   },
+  'new-swarm': {
+    label: 'Work',
+    steps: [{ button: /^New work item/ }, { button: /^Swarm/ }],
+    route: 'work',
+    scenario: work.ok,
+  },
   'chat-dock': {
     label: 'Chat',
     steps: [],

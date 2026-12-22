@@ -7,11 +7,12 @@ import { useAuthStore } from '../../app/auth.store'
 import { useShellStore } from '../../app/shell.store'
 import { useUiStore } from '../../app/ui.store'
 import ChainOptions from './ChainOptions.vue'
+import SwarmOptions from './SwarmOptions.vue'
 
 // T1703 (v14 §4.2; AS-WRK-01/02; FR-WRK-010, FR-WRK-011, FR-WRK-013;
 // P:2421-2493): New work item. The design system's Modal is the dialog; the
 // form offers the goal and five ways to run it. A chain adds its options
-// (ChainOptions); a swarm keeps its own form until T1704.
+// (ChainOptions); a swarm shows SwarmOptions, which sits higher on the window.
 
 type Run = components['schemas']['Run']
 type ChainStartRequest = components['schemas']['ChainStartRequest']
@@ -41,11 +42,11 @@ const runChoice = ref<RunChoice>('triage')
 const budgetUsd = ref<number | null>(null)
 const projectId = ref('')
 
-const criteria = ref<string[]>(['All unit and integration tests pass'])
+const criteria = ref<string[]>([''])
 const rosterTemplate = ref<'standard' | 'lean' | 'research_heavy'>('standard')
-const swarmBudget = ref<20 | 40 | 80>(20)
-const swarmMaxClaims = ref<20 | 30 | 60>(20)
-const swarmWallClock = ref<2 | 4 | 8>(2)
+const swarmBudget = ref<20 | 40 | 80>(40)
+const swarmMaxClaims = ref<20 | 30 | 60>(30)
+const swarmWallClock = ref<2 | 4 | 8>(4)
 const swarmJoin = ref<'internal_only' | 'also_connected_agents'>('internal_only')
 
 const busy = ref(false)
@@ -75,6 +76,12 @@ function syncFromStore(): void {
   goal.value = ui.newWorkGoal
   runChoice.value = ui.newWorkMode === 'swarm' ? 'swarm' : 'triage'
   budgetUsd.value = null
+  criteria.value = ['']
+  rosterTemplate.value = 'standard'
+  swarmBudget.value = 40
+  swarmMaxClaims.value = 30
+  swarmWallClock.value = 4
+  swarmJoin.value = 'internal_only'
   projectId.value = auth.projects[0]?.project.id ?? ''
   goalError.value = null
   submitError.value = null
@@ -95,15 +102,6 @@ watch(
   },
   { immediate: true, flush: 'post' },
 )
-
-function addCriterion(): void {
-  criteria.value.push('')
-}
-
-function removeCriterion(index: number): void {
-  if (criteria.value.length <= 1) return
-  criteria.value.splice(index, 1)
-}
 
 function nextKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -186,6 +184,7 @@ async function submitForm(): Promise<void> {
 <template>
   <Modal
     :open="ui.newWorkOpen"
+    :top="isSwarm ? 40 : undefined"
     title="New work item"
     size="lg"
     data-testid="new-work-modal"
@@ -198,7 +197,7 @@ async function submitForm(): Promise<void> {
       novalidate
       @submit.prevent="submitForm"
     >
-      <div v-if="needsProjectPick" class="field">
+      <div v-if="needsProjectPick" class="field field-row">
         <label class="field-label" for="new-work-project">Project</label>
         <select
           id="new-work-project"
@@ -254,82 +253,15 @@ async function submitForm(): Promise<void> {
 
       <ChainOptions v-if="!isSwarm" v-model:budget="budgetUsd" />
 
-      <!-- the swarm form as it stands; T1704 rebuilds it -->
-      <div v-else class="swarm-form">
-        <div class="field">
-          <span class="field-label">Acceptance criteria</span>
-          <div class="criteria-list">
-            <div v-for="(_, idx) in criteria" :key="idx" class="criteria-row">
-              <input
-                v-model="criteria[idx]"
-                type="text"
-                class="input"
-                :data-testid="`swarm-criterion-${idx}`"
-                placeholder="Criterion of done…"
-              />
-              <button
-                v-if="criteria.length > 1"
-                type="button"
-                class="choice-pill"
-                @click="removeCriterion(idx)"
-              >
-                Remove
-              </button>
-            </div>
-            <button
-              type="button"
-              class="choice-pill"
-              data-testid="swarm-add-criterion"
-              @click="addCriterion"
-            >
-              + Add criterion
-            </button>
-          </div>
-        </div>
-
-        <div class="swarm-grid">
-          <label class="field">
-            <span class="field-label">Roster</span>
-            <select v-model="rosterTemplate" class="input" data-testid="swarm-roster">
-              <option value="standard">Standard</option>
-              <option value="lean">Lean</option>
-              <option value="research_heavy">Research heavy</option>
-            </select>
-          </label>
-          <label class="field">
-            <span class="field-label">Budget</span>
-            <select v-model.number="swarmBudget" class="input" data-testid="swarm-budget">
-              <option :value="20">$20</option>
-              <option :value="40">$40</option>
-              <option :value="80">$80</option>
-            </select>
-          </label>
-          <label class="field">
-            <span class="field-label">Max claims</span>
-            <select v-model.number="swarmMaxClaims" class="input" data-testid="swarm-claims">
-              <option :value="20">20</option>
-              <option :value="30">30</option>
-              <option :value="60">60</option>
-            </select>
-          </label>
-          <label class="field">
-            <span class="field-label">Wall clock</span>
-            <select v-model.number="swarmWallClock" class="input" data-testid="swarm-wall-clock">
-              <option :value="2">2h</option>
-              <option :value="4">4h</option>
-              <option :value="8">8h</option>
-            </select>
-          </label>
-        </div>
-
-        <label class="field">
-          <span class="field-label">Who may join</span>
-          <select v-model="swarmJoin" class="input" data-testid="swarm-join">
-            <option value="internal_only">Internal agents only</option>
-            <option value="also_connected_agents">Internal + connected agents</option>
-          </select>
-        </label>
-      </div>
+      <SwarmOptions
+        v-else
+        v-model:criteria="criteria"
+        v-model:roster="rosterTemplate"
+        v-model:budget="swarmBudget"
+        v-model:claims="swarmMaxClaims"
+        v-model:wall-clock="swarmWallClock"
+        v-model:join="swarmJoin"
+      />
 
       <p v-if="submitError" class="field-error" data-testid="new-work-submit-error">
         {{ submitError }}
@@ -363,8 +295,7 @@ async function submitForm(): Promise<void> {
 </template>
 
 <style scoped>
-.new-work-form,
-.swarm-form {
+.new-work-form {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -407,6 +338,30 @@ async function submitForm(): Promise<void> {
   outline-offset: 2px;
 }
 
+/* the Project select, shown when several projects exist and none is selected:
+   the dialog's own label-and-control row, as the spending limit (P:2466) */
+.field-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.field-row .input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+
+.input {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--ground-canvas);
+  color: var(--ink-primary);
+  font-size: var(--text-sm);
+}
+
 .how {
   gap: 8px;
 }
@@ -445,44 +400,6 @@ async function submitForm(): Promise<void> {
   font-size: var(--text-xs);
   line-height: 1.4;
   color: var(--ink-muted);
-}
-
-/* the swarm form as it stood before this task (T1704 redraws it) */
-.input {
-  width: 100%;
-  padding: var(--space-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-  color: var(--ink-primary);
-  font-size: var(--text-sm);
-}
-
-.choice-pill {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-  color: var(--ink-secondary);
-  cursor: pointer;
-  font-size: var(--text-xs);
-}
-
-.criteria-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.criteria-row {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.swarm-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--space-2);
 }
 
 .field-error {

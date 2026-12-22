@@ -8,6 +8,7 @@ import {
   type SidebarProject,
 } from '@kroker/ui'
 import { chatRows } from './shellChats'
+import type { components } from '../api/generated/control-plane/schema'
 import { formatShortcut } from '../shared/shortcuts'
 import { useAuthStore } from './auth.store'
 import { useCapabilitiesStore } from './capabilities.store'
@@ -205,9 +206,10 @@ function runCommand(id: string): void {
   else if (id === 'start-swarm') ui.openNewWork({ mode: 'swarm' })
 }
 
-function onRunCreated(): void {
+function onRunCreated(run: components['schemas']['Run']): void {
   void refreshShell()
-  void router.push('/work')
+  // FR-SWM-005: a swarm opens its own view; a chain shows in Work.
+  void router.push(run.mode === 'swarm' ? `/runs/${run.id}` : '/work')
 }
 
 function onKeydown(e: KeyboardEvent): void {

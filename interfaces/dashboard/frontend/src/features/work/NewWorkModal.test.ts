@@ -370,7 +370,117 @@ describe('NewWorkModal', () => {
     wrapper.unmount()
   })
 
-  it('Swarm hides the chain options and reads Start swarm; Code only brings them back', async () => {
+  it('opened on Swarm the form starts with one empty criterion', () => {
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'swarm', goal: '' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+    const rows = wrapper.findAll('[data-testid^="swarm-row-"]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].attributes('data-testid')).toBe('swarm-row-1')
+    expect(
+      (wrapper.get('[data-testid="swarm-criterion-1"]').element as HTMLInputElement).value,
+    ).toBe('')
+    expect(wrapper.get('[data-testid="swarm-criteria-note"]').text()).toBe(
+      'The swarm is done when Kroker or a person verifies every one. Agents only say "done".',
+    )
+    wrapper.unmount()
+  })
+
+  it('Start swarm with only the empty row shows the sentence and sends nothing', async () => {
+    let posted = 0
+    server.use(
+      http.post('*/api/v1/runs', () => {
+        posted += 1
+        return HttpResponse.json({}, { status: 500 })
+      }),
+    )
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'swarm', goal: 'Refactor auth middleware' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+
+    await wrapper.find('form').trigger('submit')
+    expect(wrapper.get('[data-testid="new-work-submit-error"]').text()).toBe(
+      'Add at least one acceptance criterion.',
+    )
+    expect(posted, 'nothing is sent').toBe(0)
+    expect(ui.newWorkOpen).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('a typed criterion sends the swarm body of the contract, at the new defaults', async () => {
+    let bodySeen: Record<string, unknown> | null = null
+    let idempotencyKey: string | null = null
+    server.use(
+      http.post('*/api/v1/runs', async ({ request }) => {
+        bodySeen = (await request.json()) as Record<string, unknown>
+        idempotencyKey = request.headers.get('Idempotency-Key')
+        return runSwarmOk()
+      }),
+    )
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'swarm', goal: '  Refactor auth middleware  ' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+
+    await wrapper.get('[data-testid="swarm-criterion-1"]').setValue('  Every test passes  ')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(bodySeen).toMatchObject({
+      project: 'prj_billing_01',
+      mode: 'swarm',
+      goal: 'Refactor auth middleware',
+      source: 'console',
+      criteria: ['Every test passes'],
+      roster: { template: 'standard' },
+      bounds: { budget_usd: 40, max_claims: 30, wall_clock_h: 4 },
+      join: 'internal_only',
+    })
+    expect(Object.keys(bodySeen).sort()).toEqual([
+      'bounds',
+      'criteria',
+      'goal',
+      'join',
+      'mode',
+      'project',
+      'roster',
+      'source',
+    ])
+    expect(idempotencyKey, 'the request stays idempotent').toBeTruthy()
+    expect(ui.newWorkOpen).toBe(false)
+    expect(wrapper.emitted('created')).toHaveLength(1)
+  })
+
+  it('picking Lean, $20, 60 and 8h and the other join rides along in the same body', async () => {
+    let bodySeen: Record<string, unknown> | null = null
+    server.use(
+      http.post('*/api/v1/runs', async ({ request }) => {
+        bodySeen = (await request.json()) as Record<string, unknown>
+        return runSwarmOk()
+      }),
+    )
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'swarm', goal: 'Refactor auth middleware' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+
+    await wrapper.get('[data-testid="swarm-roster-lean"]').trigger('click')
+    await wrapper.get('[data-testid="swarm-budget-20"]').trigger('click')
+    await wrapper.get('[data-testid="swarm-claims-60"]').trigger('click')
+    await wrapper.get('[data-testid="swarm-wall-clock-8"]').trigger('click')
+    await wrapper.get('[data-testid="swarm-join-also_connected_agents"]').trigger('click')
+    await wrapper.get('[data-testid="swarm-criterion-1"]').setValue('Family check passes')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(bodySeen).toMatchObject({
+      mode: 'swarm',
+      criteria: ['Family check passes'],
+      roster: { template: 'lean' },
+      bounds: { budget_usd: 20, max_claims: 60, wall_clock_h: 8 },
+      join: 'also_connected_agents',
+    })
+  })
+
+  it('Swarm hides the chain options, sits 40px from the top, and Code only restores it', async () => {
     const { pinia, ui } = setupStores()
     ui.openNewWork({ mode: 'chain', goal: '' })
     const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
@@ -381,10 +491,32 @@ describe('NewWorkModal', () => {
     expect(wrapper.find('[data-testid="new-work-budget"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="new-work-gates"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="new-work-submit"]').text()).toBe('Start swarm')
+    // the taller form sits 40px below the window's top (P:5215)
+    const backdrop = wrapper.get('[data-testid="modal-backdrop"]')
+    expect((backdrop.element as HTMLElement).style.paddingTop).toBe('40px')
 
     await wrapper.get('[data-testid="new-work-mode-seeded"]').trigger('click')
     expect(wrapper.get('[data-testid="new-work-budget"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="new-work-submit"]').text()).toBe('Queue run')
+    expect((backdrop.element as HTMLElement).style.paddingTop).toBe('')
+    wrapper.unmount()
+  })
+
+  it('the created event carries the swarm run', async () => {
+    server.use(http.post('*/api/v1/runs', () => runSwarmOk()))
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'swarm', goal: 'Refactor auth middleware' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+
+    await wrapper.get('[data-testid="swarm-criterion-1"]').setValue('Every test passes')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    const emitted = wrapper.emitted('created') ?? []
+    expect(emitted).toHaveLength(1)
+    const run = emitted[0][0] as { id: string; mode: string }
+    expect(run.id).toBe('swm_new_01')
+    expect(run.mode).toBe('swarm')
     wrapper.unmount()
   })
 
@@ -409,6 +541,7 @@ describe('NewWorkModal', () => {
     const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
 
     expect(wrapper.get('[data-testid="new-work-submit"]').text()).toBe('Start swarm')
+    await wrapper.get('[data-testid="swarm-criterion-1"]').setValue('Family check passes')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
@@ -417,3 +550,33 @@ describe('NewWorkModal', () => {
     )
   })
 })
+
+// a swarm-shaped POST /runs response for the created event
+function runSwarmOk(): HttpResponse {
+  return HttpResponse.json({
+    id: 'swm_new_01',
+    project: { id: 'prj_billing_01', name: 'Billing', colour: 'accent' },
+    mode: 'swarm',
+    source: 'console',
+    outcome: 'running',
+    external_reference: null,
+    title: 'Refactor auth middleware',
+    where: ['build'],
+    graph_sha: null,
+    graph_name: null,
+    started_by: { id: 'usr_dana', kind: 'person', display_name: 'Dana' },
+    started_at: '2026-12-13T10:00:00Z',
+    ended_at: null,
+    elapsed_s: 0,
+    cost_usd: null,
+    budget_usd: 40,
+    needs_me: false,
+    waiting_on: null,
+    rerun_of: null,
+    criteria: ['Every test passes'],
+    roster: { template: 'standard' },
+    bounds: { budget_usd: 40, max_claims: 30, wall_clock_h: 4 },
+    join: 'internal_only',
+    agents: [],
+  })
+}

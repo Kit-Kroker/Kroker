@@ -59,6 +59,26 @@ describe('Modal', () => {
     w.unmount()
   })
 
+  it("top sets the backdrop's top padding", () => {
+    // clause: MODAL-1
+    const w = mount(Modal, {
+      props: { open: true, title: 'Abort the run', top: 40 },
+      attachTo: document.body,
+    })
+    const backdrop = w.get('[data-testid="modal-backdrop"]')
+    expect((backdrop.element as HTMLElement).style.paddingTop).toBe('40px')
+    w.unmount()
+
+    const plain = mount(Modal, {
+      props: { open: true, title: 'Abort the run' },
+      attachTo: document.body,
+    })
+    expect(
+      (plain.get('[data-testid="modal-backdrop"]').element as HTMLElement).style.paddingTop,
+    ).toBe('')
+    plain.unmount()
+  })
+
   it('carries the size class for lg', () => {
     // clause: MODAL-2
     const w = inBody({ open: true, title: 't', size: 'lg' })

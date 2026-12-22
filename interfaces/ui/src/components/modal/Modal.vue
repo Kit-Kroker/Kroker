@@ -13,7 +13,14 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
-  defineProps<{ open: boolean; title: string; size?: ModalSize; inline?: boolean }>(),
+  defineProps<{
+    open: boolean
+    title: string
+    size?: ModalSize
+    inline?: boolean
+    /** The backdrop's top padding in pixels; a taller form sits higher (027 T1704, P:5215). */
+    top?: number
+  }>(),
   { size: 'md', inline: false },
 )
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -75,7 +82,9 @@ onBeforeUnmount(release)
     v-if="open"
     class="cmp-modal"
     :class="{ 'is-inline': inline }"
-    :style="inline ? { position: 'relative' } : undefined"
+    :style="
+      inline ? { position: 'relative' } : top !== undefined ? { paddingTop: `${top}px` } : undefined
+    "
     data-testid="modal-backdrop"
     @click.self="emit('close')"
   >

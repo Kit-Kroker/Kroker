@@ -305,6 +305,15 @@ async function dialogSweep(page: Page, attempt: Attempt): Promise<void> {
       'Search',
     ])
   })
+  await attempt('the Project select carries the field look (P:2444)', async () => {
+    const select = page.locator(sid('new-work-project'))
+    await resolvesTo(select, 'padding', 'var(--space-2)')
+    const borderWidth = await select.evaluate((el) => getComputedStyle(el).borderTopWidth)
+    expect(borderWidth, 'the select keeps a 1px rule').toBe('1px')
+    await resolvesTo(select, 'border-top-color', 'var(--line-strong)')
+    await resolvesTo(select, 'background-color', 'var(--ground-canvas)')
+    await resolvesTo(select, 'font-size', 'var(--text-sm)')
+  })
 }
 
 async function smallSweep(page: Page, attempt: Attempt): Promise<void> {

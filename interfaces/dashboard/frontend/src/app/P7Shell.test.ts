@@ -5,9 +5,11 @@ import { http, HttpResponse } from 'msw'
 import { useMswServer } from '../api/msw.node'
 import { useAuthStore } from './auth.store'
 import { useShellStore } from './shell.store'
+import { useUiStore } from './ui.store'
 import { formatShortcut } from '../shared/shortcuts'
 import { router } from './router'
 import P7Shell from './P7Shell.vue'
+import NewWorkModal from '../features/work/NewWorkModal.vue'
 
 const server = useMswServer()
 
@@ -336,6 +338,58 @@ describe('P7Shell', () => {
     expect(err.exists()).toBe(true)
     expect(err.attributes('role')).toBe('alert')
     expect(err.text()).not.toBe('')
+    w.unmount()
+  })
+
+  it('T1704: a created swarm run opens its view; a chain run goes to Work', async () => {
+    const swarmRun = {
+      id: 'swm_new_01',
+      project: { id: 'prj_billing_01', name: 'Billing', colour: 'accent' },
+      mode: 'swarm',
+      source: 'console',
+      outcome: 'running',
+      external_reference: null,
+      title: 'Refactor auth middleware',
+      where: ['build'],
+      graph_sha: null,
+      graph_name: null,
+      started_by: { id: 'usr_dana', kind: 'person', display_name: 'Dana' },
+      started_at: '2026-12-13T10:00:00Z',
+      ended_at: null,
+      elapsed_s: 0,
+      cost_usd: null,
+      budget_usd: 40,
+      needs_me: false,
+      waiting_on: null,
+      rerun_of: null,
+    }
+    const chainRun = {
+      ...swarmRun,
+      id: 'run_new_01',
+      mode: 'chain',
+      outcome: 'queued',
+      title: 'Add tax invoice PDF',
+    }
+
+    const w = mount(P7Shell, { global: { plugins: [router] } })
+    await flushPromises()
+
+    const ui = useUiStore()
+    ui.openNewWork({ mode: 'swarm', goal: 'Refactor auth middleware' })
+    await flushPromises()
+    const modal = w.findComponent(NewWorkModal)
+    expect(modal.exists()).toBe(true)
+    modal.vm.$emit('created', swarmRun)
+    await flushPromises()
+    // FR-SWM-005: a swarm opens its own view
+    expect(router.currentRoute.value.path).toBe('/runs/swm_new_01')
+
+    ui.openNewWork({ mode: 'chain', goal: 'Add tax invoice PDF' })
+    await flushPromises()
+    w.getComponent(NewWorkModal).vm.$emit('created', chainRun)
+    await flushPromises()
+    // a chain keeps going to Work
+    expect(router.currentRoute.value.path).toBe('/work')
     w.unmount()
   })
 
