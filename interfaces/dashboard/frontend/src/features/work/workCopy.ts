@@ -48,10 +48,8 @@ export function isWaiting(run: RunCard): boolean {
   return run.needs_me || run.waiting_on !== null
 }
 
-/** The cost as the lists write it; a run without a price says so (FR-X-018). */
-export function costLabel(costUsd: number | null): string {
-  return costUsd === null ? 'unpriced' : `$${costUsd.toFixed(2)}`
-}
+// The cost's words are shared with the run rail now (T1801).
+export { costLabel } from '../../shared/cost'
 
 export const DASH = '—'
 

@@ -1,6 +1,6 @@
 // How each v14 screen is reached: in the prototype by its own buttons (and the
 // Ctrl+K palette where the sidebar has no entry), in the console by route.
-import { home, chat, chatCards, inbox, work } from './fixtures'
+import { home, chat, chatCards, inbox, work, run } from './fixtures'
 import type { Scenario } from './fixtures'
 
 export type Step = { button: RegExp } | { palette: RegExp }
@@ -95,11 +95,17 @@ export const SCREENS: Record<string, Screen> = {
     route: 'graphs',
   },
   settings: { label: 'Settings', steps: [{ button: /^Settings$/ }], route: 'settings' },
-  board: { label: 'Board', steps: [palette('Open run board')], route: 'runs/r-4182?tab=board' },
+  board: {
+    label: 'Board',
+    steps: [palette('Open run board')],
+    route: 'runs/run_cards_01?tab=board',
+    scenario: run.running,
+  },
   run: {
     label: 'Run graph',
     steps: [palette('Switch to Design'), palette('Switch to Observe')],
-    route: 'runs/r-4182?tab=graph',
+    route: 'runs/run_cards_01?tab=graph',
+    scenario: run.running,
   },
   design: { label: 'Run graph', steps: [palette('Switch to Design')], route: 'graphs/default' },
 }

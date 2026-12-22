@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { ModeChip } from '@kroker/ui'
+import { useRouter } from 'vue-router'
 import { controlPlane, dataPlane, getGatewayToken } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
 import type { components as DataPlaneComponents } from '../../api/generated/data-plane/schema'
@@ -8,11 +8,13 @@ import { useAuthStore } from '../../app/auth.store'
 import { useShellStore } from '../../app/shell.store'
 import { useUiStore } from '../../app/ui.store'
 import P7DecisionCard from '../../shared/P7DecisionCard.vue'
-import RecallPanel from '../../shared/RecallPanel.vue'
 import { decodeClassB } from '../../shared/classB'
+import { formatShortcut } from '../../shared/shortcuts'
 import P7RunBoardTab from './P7RunBoardTab.vue'
 import P7RunLiveSession from './P7RunLiveSession.vue'
 import SwarmRunView from './SwarmRunView.vue'
+import RunHeader from './RunHeader.vue'
+import RunRail from './RunRail.vue'
 
 type Run = components['schemas']['Run']
 type RunGraph = components['schemas']['RunGraph']
@@ -28,7 +30,7 @@ const props = withDefaults(
     tab?: string
   }>(),
   {
-    tab: 'observe',
+    tab: 'graph',
   },
 )
 
@@ -36,9 +38,7 @@ const auth = useAuthStore()
 const shell = useShellStore()
 const ui = useUiStore()
 
-const activeTab = ref<'observe' | 'board' | 'recall'>(
-  props.tab === 'board' || props.tab === 'recall' ? props.tab : 'observe',
-)
+const activeTab = ref<'graph' | 'board'>(props.tab === 'board' ? 'board' : 'graph')
 
 const run = ref<Run | null>(null)
 const graph = ref<RunGraph | null>(null)
@@ -72,6 +72,49 @@ const isActiveRun = computed(
 )
 const openDecisions = computed(() => decisions.value.filter((d) => d.state === 'open'))
 
+const router = useRouter()
+const decisionsList = ref<HTMLElement | null>(null)
+
+// T1801: what the frame needs. The switch to Design needs a graph; the rail's
+// button needs the decision the run waits on; the Chat button needs the run's
+// thread, which the shell holds.
+const hasGraph = computed(() => Boolean(graph.value?.graph_sha))
+const graphLabel = computed(() => {
+  const g = graph.value
+  if (!g) return '—'
+  return g.graph_name ?? (g.graph_sha ? g.graph_sha.slice(0, 7) : '—')
+})
+const railDecision = computed(() => {
+  const waiting = run.value?.waiting_decision
+  if (!waiting) return null
+  return decisions.value.find((d) => d.id === waiting.id) ?? null
+})
+const chatShortcut = formatShortcut('Mod+J')
+
+function goBack(): void {
+  void router.push('/work')
+}
+
+// The v14 Design mode comes with T1805; until then the pinned graph opens in
+// the editor that exists.
+function goDesign(): void {
+  const sha = graph.value?.graph_sha
+  if (sha) void router.push(`/graphs/${sha}`)
+}
+
+function toggleChat(): void {
+  const thread = shell.threads.find((t) => t.run_id === run.value?.id)
+  ui.toggleChatDock(thread?.id ?? null)
+}
+
+// The rail's button brings the decision's region into view and moves focus to it.
+function focusDecision(id: string): void {
+  const region = decisionsList.value?.querySelector<HTMLElement>(`[data-decision-id="${id}"]`)
+  if (!region) return
+  region.scrollIntoView({ block: 'nearest' })
+  region.focus()
+}
+
 const selectedNode = computed<RunNode | null>(() => {
   const nodes = graph.value?.nodes ?? []
   if (nodes.length === 0) return null
@@ -102,24 +145,11 @@ function newIdempotencyKey(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 }
 
-function formatCost(cost: number | null): string {
-  if (cost === null) return 'unpriced'
-  return `$${cost.toFixed(2)}`
-}
-
-function formatElapsed(seconds: number): string {
-  if (seconds < 60) return `${Math.round(seconds)}s`
-  const mins = Math.floor(seconds / 60)
-  if (mins < 60) return `${mins}m`
-  const hrs = Math.floor(mins / 60)
-  return `${hrs}h ${mins % 60}m`
-}
-
 function selectNode(nodeId: string): void {
   selectedNodeId.value = nodeId
 }
 
-function switchTab(tab: 'observe' | 'board' | 'recall'): void {
+function switchTab(tab: 'graph' | 'board'): void {
   activeTab.value = tab
   if (tab === 'board' && boardTasks.value.length === 0) {
     void loadBoardTasks()
@@ -224,6 +254,8 @@ async function loadRun(): Promise<void> {
     }
 
     void loadSessionEvents(props.id)
+    // The Chat button reads the shell's threads; the page may be the first to need them.
+    void shell.refresh(auth.visibleProjectIds, auth.selectedProjectId)
     if (activeTab.value === 'board') {
       void loadBoardTasks()
     }
@@ -440,263 +472,199 @@ watch(
     />
 
     <template v-else-if="run">
-      <header class="run-header" data-testid="run-header">
-        <div class="run-header-top">
-          <div class="run-title-group">
-            <ModeChip :mode="run.mode" />
-            <span class="run-id mono">{{ run.id }}</span>
-            <h1 class="run-title" data-testid="run-title">
-              {{ decodeClassB(run.title ?? 'untitled') }}
-            </h1>
-          </div>
-          <div class="run-header-actions">
-            <span class="run-badge" data-testid="run-outcome">{{ run.outcome }}</span>
-            <span v-if="graph?.graph_sha" class="run-pinned" data-testid="run-pinned">
-              {{ graph.graph_name ?? 'graph' }} · pinned · {{ graph.graph_sha.slice(0, 7) }}
-            </span>
-            <button
-              v-if="canMutate && isActiveRun"
-              type="button"
-              class="btn-danger"
-              data-testid="run-cancel-btn"
-              :disabled="cancellingRun"
-              @click="cancelRun"
-            >
-              Cancel run
-            </button>
-          </div>
-        </div>
-
-        <nav class="run-tabs" aria-label="Run tabs">
-          <button
-            type="button"
-            class="tab-btn"
-            :class="{ active: activeTab === 'observe' }"
-            data-testid="run-tab-observe"
-            @click="switchTab('observe')"
-          >
-            Observe
-          </button>
-          <button
-            type="button"
-            class="tab-btn"
-            :class="{ active: activeTab === 'board' }"
-            data-testid="run-tab-board"
-            @click="switchTab('board')"
-          >
-            Board
-          </button>
-          <button
-            type="button"
-            class="tab-btn"
-            :class="{ active: activeTab === 'recall' }"
-            data-testid="run-tab-recall"
-            @click="switchTab('recall')"
-          >
-            Recall
-          </button>
-        </nav>
-      </header>
-
-      <div v-if="activeTab === 'observe'" class="observe-layout" data-testid="run-observe-tab">
-        <aside class="run-rail" data-testid="run-rail">
-          <h2 class="rail-heading">Run status</h2>
-          <dl class="rail-list">
-            <div>
-              <dt>State</dt>
-              <dd>{{ run.state }}</dd>
-            </div>
-            <div v-if="run.mode === 'chain' && 'progress' in run">
-              <dt>Progress</dt>
-              <dd>{{ run.progress.done }} / {{ run.progress.total }}</dd>
-            </div>
-            <div>
-              <dt>Spend</dt>
-              <dd>
-                {{ formatCost(run.cost_usd) }}
-                <span v-if="run.budget_usd !== null"> / ${{ run.budget_usd }}</span>
-              </dd>
-            </div>
-            <div>
-              <dt>Elapsed</dt>
-              <dd>{{ formatElapsed(run.elapsed_s) }}</dd>
-            </div>
-            <div v-if="'dev_note' in run && run.dev_note">
-              <dt>Dev note</dt>
-              <dd class="mono">{{ run.dev_note }}</dd>
-            </div>
-            <div v-if="run.waiting_on">
-              <dt>Waiting on</dt>
-              <dd>{{ run.waiting_on }}</dd>
-            </div>
-          </dl>
-
-          <div class="outcome-legend" data-testid="run-outcome-legend">
-            <span class="legend-item">done</span>
-            <span class="legend-item">running</span>
-            <span class="legend-item">waiting</span>
-            <span class="legend-item">failed</span>
-            <span class="legend-item">not reached</span>
-          </div>
-        </aside>
-
-        <div class="observe-center">
-          <section class="graph-canvas" data-testid="run-graph-canvas">
-            <div class="section-head">
-              <h2 class="section-heading">Graph (read-only)</h2>
-              <span v-if="graph?.active_path?.length" class="active-path">
-                Active path: {{ graph.active_path.join(' → ') }}
-              </span>
-            </div>
-
-            <div v-if="graph && graph.nodes.length > 0" class="nodes-grid">
-              <button
-                v-for="node in graph.nodes"
-                :key="node.id"
-                type="button"
-                class="graph-node"
-                :class="[
-                  `node-${node.status}`,
-                  {
-                    selected: selectedNode?.id === node.id,
-                    'on-active-path': graph.active_path.includes(node.id),
-                  },
-                ]"
-                :data-testid="`run-node-${node.id}`"
-                @click="selectNode(node.id)"
-              >
-                <span class="node-id mono">{{ node.id }}</span>
-                <span class="node-status">{{ nodeStatusLabel(node.status) }}</span>
-              </button>
-            </div>
-            <p v-else class="run-muted">No graph attached to this run.</p>
-
-            <div v-if="graph && graph.edges.length > 0" class="edges-list">
-              <span
-                v-for="(edge, idx) in graph.edges"
-                :key="idx"
-                class="edge-chip"
-                :class="{ 'edge-revise': edge.kind === 'revise', traversed: edge.traversed }"
-              >
-                {{ edge.from }} → {{ edge.to }}
-                <template v-if="edge.kind === 'revise'">(revise)</template>
-              </span>
-            </div>
-
-            <div v-if="graph && graph.outcome_sinks.length > 0" class="sinks-line">
-              Outcome sinks: {{ graph.outcome_sinks.join(', ') }}
-            </div>
-          </section>
-
-          <P7RunLiveSession
-            :session-id="sessionId"
-            :session-events="sessionEvents"
-            :session-error="sessionError"
-            :can-mutate="canMutate"
-            :steering="steering"
-            :steer-status="steerStatus"
-            :steer-error="steerError"
-            @open-board="switchTab('board')"
-            @steer="sendSteer"
-          />
-
-          <section
-            v-if="openDecisions.length > 0"
-            class="inline-decisions"
-            data-testid="run-inline-decisions"
-          >
-            <h2 class="section-heading">Open decisions</h2>
-            <P7DecisionCard
-              v-for="dec in openDecisions"
-              :key="dec.id"
-              :decision="dec"
-              :can-judge="auth.canJudge"
-              :busy="decisionBusyId === dec.id"
-              :error="decisionErrors[dec.id] ?? null"
-              @answer="answerDecision"
-            />
-          </section>
-        </div>
-
-        <aside v-if="selectedNode" class="node-inspector" data-testid="run-node-inspector">
-          <h2 class="rail-heading">Node: {{ selectedNode.id }}</h2>
-          <dl class="rail-list">
-            <div>
-              <dt>Kind</dt>
-              <dd>{{ selectedNode.kind }}</dd>
-            </div>
-            <div>
-              <dt>Type</dt>
-              <dd>{{ selectedNode.type }}</dd>
-            </div>
-            <div>
-              <dt>Status</dt>
-              <dd>{{ nodeStatusLabel(selectedNode.status) }}</dd>
-            </div>
-            <div v-if="selectedNode.purpose">
-              <dt>Purpose</dt>
-              <dd>{{ decodeClassB(selectedNode.purpose) }}</dd>
-            </div>
-            <div>
-              <dt>Activations</dt>
-              <dd>{{ selectedNode.activations.attempts }}</dd>
-            </div>
-            <div>
-              <dt>Model on this node</dt>
-              <dd class="mono" data-testid="inspector-model">
-                {{ selectedNode.model.configured }} / {{ selectedNode.model.answered }}
-              </dd>
-            </div>
-          </dl>
-
-          <p
-            v-if="
-              selectedNode.model.defect_note ||
-              selectedNode.model.configured !== selectedNode.model.answered
-            "
-            class="defect-note"
-            data-testid="inspector-defect-note"
-          >
-            {{
-              selectedNode.model.defect_note ??
-              `Configured ${selectedNode.model.configured} but ${selectedNode.model.answered} answered.`
-            }}
-          </p>
-
-          <div v-if="selectedNode.artifacts.length > 0" class="inspector-group">
-            <span class="inspector-label">Artifacts</span>
-            <ul class="inspector-list">
-              <li v-for="art in selectedNode.artifacts" :key="art" class="mono">{{ art }}</li>
-            </ul>
-          </div>
-
-          <div v-if="selectedNode.ports.length > 0" class="inspector-group">
-            <span class="inspector-label">Ports</span>
-            <ul class="inspector-list">
-              <li v-for="port in selectedNode.ports" :key="port" class="mono">{{ port }}</li>
-            </ul>
-          </div>
-        </aside>
-      </div>
-
-      <P7RunBoardTab
-        v-else-if="activeTab === 'board'"
-        :loading="boardLoading"
-        :error="boardError"
-        :tasks="boardTasks"
-        :task-locks="taskLocks"
-        :lock-busy-task-id="lockBusyTaskId"
-        :can-mutate="canMutate"
-        @pull="pullTask"
-        @push="pushTask"
-        @release="releaseTask"
+      <RunHeader
+        :run="run"
+        :tab="activeTab"
+        :has-graph="hasGraph"
+        :can-cancel="canMutate && isActiveRun"
+        :cancelling="cancellingRun"
+        :shortcut="chatShortcut"
+        @back="goBack"
+        @update:tab="switchTab"
+        @design="goDesign"
+        @chat="toggleChat"
+        @cancel="cancelRun"
       />
 
-      <div v-else class="recall-tab" data-testid="run-recall-tab">
-        <RecallPanel
-          :project-id="run.project.id"
-          :run-id="run.id"
-          :ensure-token="auth.ensureGatewayToken"
+      <div class="run-body">
+        <div v-if="activeTab === 'graph'" class="run-graph-tab" data-testid="run-graph-tab">
+          <RunRail
+            :run="run"
+            :graph-name="graph?.graph_name ?? null"
+            :decision="railDecision"
+            @open-decision="focusDecision"
+          />
+
+          <main class="run-main">
+            <div class="run-main-head">
+              <span class="run-graph-name" data-testid="run-graph-name">{{ graphLabel }}</span>
+              <span v-if="graph?.graph_sha" class="run-pinned" data-testid="run-pinned">
+                pinned · {{ graph.graph_sha.slice(0, 7) }}
+              </span>
+              <span class="run-readonly" data-testid="run-readonly">read-only in Observe</span>
+            </div>
+
+            <div class="run-main-body">
+              <div class="observe-center">
+                <section class="graph-canvas" data-testid="run-graph-canvas">
+                  <div v-if="graph?.active_path?.length" class="section-head">
+                    <span class="active-path">
+                      Active path: {{ graph.active_path.join(' → ') }}
+                    </span>
+                  </div>
+
+                  <div v-if="graph && graph.nodes.length > 0" class="nodes-grid">
+                    <button
+                      v-for="node in graph.nodes"
+                      :key="node.id"
+                      type="button"
+                      class="graph-node"
+                      :class="[
+                        `node-${node.status}`,
+                        {
+                          selected: selectedNode?.id === node.id,
+                          'on-active-path': graph.active_path.includes(node.id),
+                        },
+                      ]"
+                      :data-testid="`run-node-${node.id}`"
+                      @click="selectNode(node.id)"
+                    >
+                      <span class="node-id mono">{{ node.id }}</span>
+                      <span class="node-status">{{ nodeStatusLabel(node.status) }}</span>
+                    </button>
+                  </div>
+                  <p v-else class="run-muted">No graph attached to this run.</p>
+
+                  <div v-if="graph && graph.edges.length > 0" class="edges-list">
+                    <span
+                      v-for="(edge, idx) in graph.edges"
+                      :key="idx"
+                      class="edge-chip"
+                      :class="{ 'edge-revise': edge.kind === 'revise', traversed: edge.traversed }"
+                    >
+                      {{ edge.from }} → {{ edge.to }}
+                      <template v-if="edge.kind === 'revise'">(revise)</template>
+                    </span>
+                  </div>
+
+                  <div v-if="graph && graph.outcome_sinks.length > 0" class="sinks-line">
+                    Outcome sinks: {{ graph.outcome_sinks.join(', ') }}
+                  </div>
+                </section>
+
+                <P7RunLiveSession
+                  :session-id="sessionId"
+                  :session-events="sessionEvents"
+                  :session-error="sessionError"
+                  :can-mutate="canMutate"
+                  :steering="steering"
+                  :steer-status="steerStatus"
+                  :steer-error="steerError"
+                  @open-board="switchTab('board')"
+                  @steer="sendSteer"
+                />
+
+                <section
+                  v-if="openDecisions.length > 0"
+                  ref="decisionsList"
+                  class="inline-decisions"
+                  data-testid="run-inline-decisions"
+                >
+                  <h2 class="section-heading">Open decisions</h2>
+                  <div
+                    v-for="dec in openDecisions"
+                    :key="dec.id"
+                    class="inline-decision"
+                    tabindex="-1"
+                    role="group"
+                    :aria-label="`Decision: ${decodeClassB(dec.title)}`"
+                    :data-decision-id="dec.id"
+                  >
+                    <P7DecisionCard
+                      :decision="dec"
+                      :can-judge="auth.canJudge"
+                      :busy="decisionBusyId === dec.id"
+                      :error="decisionErrors[dec.id] ?? null"
+                      @answer="answerDecision"
+                    />
+                  </div>
+                </section>
+              </div>
+
+              <aside v-if="selectedNode" class="node-inspector" data-testid="run-node-inspector">
+                <h2 class="rail-heading">Node: {{ selectedNode.id }}</h2>
+                <dl class="rail-list">
+                  <div>
+                    <dt>Kind</dt>
+                    <dd>{{ selectedNode.kind }}</dd>
+                  </div>
+                  <div>
+                    <dt>Type</dt>
+                    <dd>{{ selectedNode.type }}</dd>
+                  </div>
+                  <div>
+                    <dt>Status</dt>
+                    <dd>{{ nodeStatusLabel(selectedNode.status) }}</dd>
+                  </div>
+                  <div v-if="selectedNode.purpose">
+                    <dt>Purpose</dt>
+                    <dd>{{ decodeClassB(selectedNode.purpose) }}</dd>
+                  </div>
+                  <div>
+                    <dt>Activations</dt>
+                    <dd>{{ selectedNode.activations.attempts }}</dd>
+                  </div>
+                  <div>
+                    <dt>Model on this node</dt>
+                    <dd class="mono" data-testid="inspector-model">
+                      {{ selectedNode.model.configured }} / {{ selectedNode.model.answered }}
+                    </dd>
+                  </div>
+                </dl>
+
+                <p
+                  v-if="
+                    selectedNode.model.defect_note ||
+                    selectedNode.model.configured !== selectedNode.model.answered
+                  "
+                  class="defect-note"
+                  data-testid="inspector-defect-note"
+                >
+                  {{
+                    selectedNode.model.defect_note ??
+                    `Configured ${selectedNode.model.configured} but ${selectedNode.model.answered} answered.`
+                  }}
+                </p>
+
+                <div v-if="selectedNode.artifacts.length > 0" class="inspector-group">
+                  <span class="inspector-label">Artifacts</span>
+                  <ul class="inspector-list">
+                    <li v-for="art in selectedNode.artifacts" :key="art" class="mono">{{ art }}</li>
+                  </ul>
+                </div>
+
+                <div v-if="selectedNode.ports.length > 0" class="inspector-group">
+                  <span class="inspector-label">Ports</span>
+                  <ul class="inspector-list">
+                    <li v-for="port in selectedNode.ports" :key="port" class="mono">{{ port }}</li>
+                  </ul>
+                </div>
+              </aside>
+            </div>
+          </main>
+        </div>
+
+        <P7RunBoardTab
+          v-else-if="activeTab === 'board'"
+          :loading="boardLoading"
+          :error="boardError"
+          :tasks="boardTasks"
+          :task-locks="taskLocks"
+          :lock-busy-task-id="lockBusyTaskId"
+          :can-mutate="canMutate"
+          @pull="pullTask"
+          @push="pushTask"
+          @release="releaseTask"
         />
       </div>
     </template>
@@ -704,97 +672,106 @@ watch(
 </template>
 
 <style scoped>
+/* The page fills the shell's main area: a fixed bar over a body whose parts
+   scroll inside themselves (P:97, P:149). The centre is as it was; T1802 and
+   T1803 rebuild it. */
 .run-view {
-  padding: var(--space-4);
+  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  min-height: 0;
+  color: var(--ink-primary);
 }
 
 .run-state,
 .run-muted {
   margin: 0;
+  padding: var(--space-4);
   color: var(--ink-secondary);
   font-size: var(--text-sm);
 }
 
 .run-error {
   margin: 0;
+  padding: var(--space-4);
   color: var(--status-failed);
   font-size: var(--text-sm);
 }
 
-.run-header {
+.run-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.run-graph-tab {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.run-main {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  border-bottom: 1px solid var(--line);
-  padding-bottom: var(--space-3);
+  min-width: 0;
+  min-height: 0;
 }
 
-.run-header-top {
+/* P:274-279: the canvas's own top bar */
+.run-main-head {
+  flex: none;
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: var(--space-3);
-  flex-wrap: wrap;
+  height: 56px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--ground-canvas);
 }
 
-.run-title-group,
-.run-header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
+.run-graph-name {
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  font-weight: 600;
 }
 
-.run-title {
-  margin: 0;
-  font-size: var(--text-lg);
-  color: var(--ink-primary);
-}
-
-.run-id,
-.run-pinned,
-.run-badge {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-}
-
-.run-badge {
-  padding: 2px var(--space-2);
+.run-pinned {
+  padding: 3px 8px;
+  border-radius: var(--radius-6);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-11-5);
+  color: var(--ink-muted);
 }
 
-.run-tabs {
-  display: flex;
-  gap: var(--space-2);
+.run-readonly {
+  font-size: 12.5px;
+  color: var(--ink-muted);
 }
 
-.tab-btn {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-raised);
-  color: var(--ink-secondary);
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-
-.tab-btn.active {
-  border-color: var(--accent);
-  color: var(--ink-primary);
-}
-
-.observe-layout {
+.run-main-body {
+  flex: 1;
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 260px;
+  grid-template-columns: minmax(0, 1fr) 260px;
   gap: var(--space-4);
   align-items: start;
+  padding: var(--space-4);
+  min-height: 0;
+  overflow: auto;
 }
 
-.run-rail,
+.inline-decision {
+  display: flex;
+  flex-direction: column;
+}
+
+.inline-decision:focus-visible {
+  outline: 2px solid var(--ink-secondary);
+  outline-offset: 2px;
+}
+
 .node-inspector,
 .graph-canvas,
 .live-session,
@@ -829,43 +806,6 @@ watch(
   justify-content: space-between;
   align-items: center;
   gap: var(--space-2);
-}
-
-.rail-list {
-  margin: 0;
-  display: grid;
-  gap: var(--space-2);
-}
-
-.rail-list > div {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-size: var(--text-xs);
-}
-
-.rail-list dt {
-  color: var(--ink-secondary);
-}
-
-.rail-list dd {
-  margin: 0;
-  color: var(--ink-primary);
-  text-align: right;
-}
-
-.outcome-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.legend-item {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-  padding: 2px var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
 }
 
 .nodes-grid {
