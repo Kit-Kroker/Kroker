@@ -53,6 +53,56 @@ export function costLabel(costUsd: number | null): string {
   return costUsd === null ? 'unpriced' : `$${costUsd.toFixed(2)}`
 }
 
+export const DASH = '—'
+
+/** Who started the run: the display name, or the id when there is none. */
+export function ownerLabel(run: RunCard): string {
+  return run.started_by.display_name ?? run.started_by.id
+}
+
+/** The graph's shipped name, else its digest's first seven characters (as the run view writes it), else a dash. */
+export function graphLabel(run: RunCard): string {
+  if (run.graph_name !== null) return run.graph_name
+  return run.graph_sha !== null ? run.graph_sha.slice(0, 7) : DASH
+}
+
+/** How the item stands: a waiting one says whom it waits on; the rest their outcome. */
+export function outcomeText(run: RunCard): string {
+  if (isWaiting(run)) return run.needs_me ? 'waiting on you' : `waiting on ${run.waiting_on}`
+  return outcomeLabel(run.outcome)
+}
+
+export type OutcomeTone = 'is-waiting' | 'is-running' | 'is-done' | 'is-failed' | 'is-queued' | ''
+
+/** The colour class of the outcome line; an outcome the build does not know carries none. */
+export function outcomeTone(run: RunCard): OutcomeTone {
+  if (isWaiting(run) || run.outcome === 'escalated') return 'is-waiting'
+  if (run.outcome === 'completed') return 'is-done'
+  if (run.outcome === 'failed' || run.outcome === 'rejected') return 'is-failed'
+  if (run.outcome === 'queued') return 'is-queued'
+  if (run.outcome === 'running') return 'is-running'
+  return ''
+}
+
+/** Only a queued run's dot is hollow. */
+export function hasHollowDot(run: RunCard): boolean {
+  return run.outcome === 'queued' && !isWaiting(run)
+}
+
+/** Where it is: a swarm says how far its criteria, roster and claims are; a chain names its nodes. */
+export function whereText(run: RunCard): string {
+  if (run.mode === 'swarm') {
+    return `criteria ${run.criteria_verified}/${run.criteria_total} · ${run.agents_active} agents · claims ${run.claims_used}/${run.claims_max}`
+  }
+  return run.where.join(' · ')
+}
+
+/** The way in follows the item: a person it waits on decides; a swarm opens its swarm view; anything else opens its chat. */
+export function openLabel(run: RunCard): string {
+  if (run.needs_me) return 'Decide'
+  return run.mode === 'swarm' ? 'Open swarm' : 'Open chat'
+}
+
 /** The board column a run has reached: closed runs and finished swarms first, then by stage. */
 export function columnForRun(run: RunCard): BoardColumnId {
   if (CLOSED_OUTCOMES.has(run.outcome)) return 'closed'

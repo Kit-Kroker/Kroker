@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { modeLabel } from '../../index'
 import ModeChip from './ModeChip.vue'
 
 describe('ModeChip', () => {
+  it('modeLabel names the mode: Chain, Swarm, and an unknown one as it came', () => {
+    // clause: MODE_CHIP-1
+    expect(modeLabel('chain')).toBe('Chain')
+    expect(modeLabel('swarm')).toBe('Swarm')
+    expect(modeLabel('hybrid_graph')).toBe('hybrid_graph')
+  })
+
   it('renders Chain for chain mode', () => {
     // clause: MODE_CHIP-1
     const w = mount(ModeChip, { props: { mode: 'chain' } })

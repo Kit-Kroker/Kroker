@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-
-export type RunMode = 'chain' | 'swarm'
+import { modeLabel, type RunMode } from './modeLabel'
 
 const props = defineProps<{
   mode: RunMode | string
@@ -12,11 +11,7 @@ const kind = computed<'chain' | 'swarm' | 'unknown'>(() => {
   return 'unknown'
 })
 
-const label = computed(() => {
-  if (kind.value === 'chain') return 'Chain'
-  if (kind.value === 'swarm') return 'Swarm'
-  return props.mode
-})
+const label = computed(() => modeLabel(props.mode))
 </script>
 
 <template>

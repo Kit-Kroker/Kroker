@@ -429,17 +429,72 @@ describe('WorkView', () => {
     expect(last.includes('mode=swarm')).toBe(true)
 
     await wrapper.get('[data-testid="segment-table"]').trigger('click')
-    const headers = wrapper.findAll('.work-table th').map((th) => th.text())
-    expect(headers).toEqual([
-      'Run',
-      'Work item',
-      'Graph',
-      'Arm',
-      'Outcome',
-      'Where / reason',
-      'Cost',
-      'Elapsed',
-      'Open',
-    ])
+    // the table carries the loaded runs, one row each; the board is gone
+    expect(wrapper.get('[data-testid="work-table"]').isVisible()).toBe(true)
+    expect(wrapper.find('[data-testid="work-board"]').exists()).toBe(false)
+    expect(
+      wrapper.findAll('[data-testid^="work-row-"]').map((row) => row.attributes('data-testid')),
+    ).toEqual(['work-row-run_chn_01', 'work-row-run_swm_01'])
+  })
+
+  it('Open in the table follows FR-WRK-007', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/work', component: WorkView },
+        { path: '/runs/:id', component: { template: '<div />' } },
+        { path: '/chat', component: { template: '<div />' } },
+      ],
+    })
+    server.use(
+      http.get('*/api/v1/runs/counters', () => HttpResponse.json(makeCounters())),
+      http.get('*/api/v1/runs', () =>
+        HttpResponse.json({
+          items: [
+            makeSwarmRun(),
+            makeChainRun(),
+            { ...makeChainRun(), id: 'run_nograph', graph_sha: null, graph_name: null },
+          ],
+          next_cursor: null,
+        }),
+      ),
+    )
+
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const auth = useAuthStore()
+    auth.status = 'authenticated'
+    auth.me = {
+      principal: { id: 'usr_dana', kind: 'person', display_name: 'Dana' },
+      projects: [
+        {
+          project: { id: 'prj_billing_01', name: 'Billing', colour: 'accent' },
+          description: 'Billing',
+          role: 'tech_lead',
+        },
+      ],
+      preferences: { theme: 'dark', pinned_threads: [] },
+    }
+    auth.selectedProjectId = 'prj_billing_01'
+
+    const wrapper = mount(WorkView, { global: { plugins: [pinia, router] } })
+    await flushPromises()
+    await wrapper.get('[data-testid="segment-table"]').trigger('click')
+
+    // a swarm opens the swarm view
+    await wrapper.get('[data-testid="work-open-run_swm_01"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/runs/run_swm_01')
+
+    // a chain with a live graph opens the run view
+    await wrapper.get('[data-testid="work-open-run_chn_01"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/runs/run_chn_01')
+
+    // a chain with no graph opens the chat
+    await wrapper.get('[data-testid="work-open-run_nograph"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/chat')
+    wrapper.unmount()
   })
 })

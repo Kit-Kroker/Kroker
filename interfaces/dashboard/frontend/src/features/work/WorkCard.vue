@@ -4,11 +4,23 @@ import { ModeChip } from '@kroker/ui'
 import type { components } from '../../api/generated/control-plane/schema'
 import { decodeClassB } from '../../shared/classB'
 import { elapsedLabel } from '../../shared/elapsed'
-import { isWaiting, outcomeLabel, sourceLabel } from './workCopy'
+import {
+  DASH,
+  costLabel,
+  hasHollowDot,
+  isWaiting,
+  openLabel,
+  outcomeText,
+  outcomeTone,
+  ownerLabel,
+  sourceLabel,
+  whereText,
+} from './workCopy'
 
 // T1701 (v14 §4.1; P:1786-1799): one work item on the board. The board
 // draws the shell; this is what the card says: the mode first, where the
 // item came from, its title, how it stands, where it is, and the way in.
+// What it says about a run lives in workCopy.ts, shared with the table.
 
 type RunCard = components['schemas']['RunCard']
 
@@ -16,50 +28,11 @@ const props = defineProps<{ run: RunCard }>()
 
 const emit = defineEmits<{ open: [runId: string] }>()
 
-const DASH = '—'
-
 const waiting = computed(() => isWaiting(props.run))
-const decide = computed(() => waiting.value && props.run.needs_me)
-
-// How the item stands: a waiting one says whom it waits on; the rest
-// their outcome, a queued one with a hollow dot.
-const outcomeText = computed(() => {
-  if (waiting.value) {
-    return props.run.needs_me ? 'waiting on you' : `waiting on ${props.run.waiting_on}`
-  }
-  return outcomeLabel(props.run.outcome)
-})
-
-const outcomeClass = computed(() => {
-  if (waiting.value || props.run.outcome === 'escalated') return 'is-waiting'
-  if (props.run.outcome === 'completed') return 'is-done'
-  if (props.run.outcome === 'failed' || props.run.outcome === 'rejected') return 'is-failed'
-  if (props.run.outcome === 'queued') return 'is-queued'
-  if (props.run.outcome === 'running') return 'is-running'
-  return ''
-})
 
 // A swarm says how far its criteria, roster and claims are; a chain says
 // where it is, or its graph, or nothing.
-const whereText = computed(() => {
-  const run = props.run
-  if (run.mode === 'swarm') {
-    return `criteria ${run.criteria_verified}/${run.criteria_total} · ${run.agents_active} agents · claims ${run.claims_used}/${run.claims_max}`
-  }
-  if (run.where.length > 0) return run.where.join(' · ')
-  return run.graph_name ?? DASH
-})
-
-const cost = computed(() =>
-  props.run.cost_usd === null ? 'unpriced' : `$${props.run.cost_usd.toFixed(2)}`,
-)
-
-// The way in follows the item: a person it waits on decides; a swarm
-// opens its swarm view; anything else opens its chat.
-const openLabel = computed(() => {
-  if (decide.value) return 'Decide'
-  return props.run.mode === 'swarm' ? 'Open swarm' : 'Open chat'
-})
+const whereLine = computed(() => whereText(props.run) || props.run.graph_name || DASH)
 </script>
 
 <template>
@@ -76,26 +49,26 @@ const openLabel = computed(() => {
 
     <div class="work-card-title" data-testid="work-card-title">{{ decodeClassB(run.title) }}</div>
 
-    <div class="work-card-outcome" :class="outcomeClass" data-testid="work-card-outcome">
-      <span class="dot" :class="{ 'is-hollow': run.outcome === 'queued' && !waiting }"></span>
-      <span>{{ outcomeText }}</span>
+    <div class="work-card-outcome" :class="outcomeTone(run)" data-testid="work-card-outcome">
+      <span class="dot" :class="{ 'is-hollow': hasHollowDot(run) }"></span>
+      <span>{{ outcomeText(run) }}</span>
     </div>
 
-    <div class="work-card-where" data-testid="work-card-where">{{ whereText }}</div>
+    <div class="work-card-where" data-testid="work-card-where">{{ whereLine }}</div>
 
     <footer class="work-card-footer" data-testid="work-card-footer">
-      <span>{{ run.started_by.display_name ?? run.started_by.id }}</span>
+      <span>{{ ownerLabel(run) }}</span>
       <span class="grow"></span>
-      <span class="mono">{{ cost }}</span>
+      <span class="mono">{{ costLabel(run.cost_usd) }}</span>
       <span class="mono">{{ elapsedLabel(run.elapsed_s) }}</span>
       <button
         type="button"
         class="open"
-        :class="{ 'is-waiting': decide }"
+        :class="{ 'is-waiting': run.needs_me }"
         :data-testid="`work-open-${run.id}`"
         @click="emit('open', run.id)"
       >
-        {{ openLabel }}
+        {{ openLabel(run) }}
       </button>
     </footer>
   </div>

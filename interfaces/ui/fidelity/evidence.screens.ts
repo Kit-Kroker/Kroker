@@ -55,6 +55,12 @@ export const SCREENS: Record<string, Screen> = {
     route: 'work',
     scenario: work.ok,
   },
+  'work-table': {
+    label: 'Work',
+    steps: [{ button: /^Table/ }],
+    route: 'work',
+    scenario: work.ok,
+  },
   'chat-dock': {
     label: 'Chat',
     steps: [],

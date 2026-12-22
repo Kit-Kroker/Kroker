@@ -1,26 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Kanban, ModeChip, SegmentedControl } from '@kroker/ui'
+import { Kanban, SegmentedControl } from '@kroker/ui'
 import type { KanbanColumn, SegmentOption } from '@kroker/ui'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
 import { useShellStore } from '../../app/shell.store'
 import { useUiStore } from '../../app/ui.store'
-import { decodeClassB } from '../../shared/classB'
-import { elapsedLabel } from '../../shared/elapsed'
 import WorkCard from './WorkCard.vue'
-import {
-  columnForRun,
-  costLabel,
-  isWaiting,
-  outcomeLabel,
-  sourceLabel,
-  type BoardColumnId,
-} from './workCopy'
+import WorkTable from './WorkTable.vue'
+import { columnForRun, isWaiting, sourceLabel, type BoardColumnId } from './workCopy'
 
-// T1701 (v14 §4.1; P:1755-1809): the Work board. Every work item the
+// T1701 (v14 §4.1; P:1755-1809): the Work board, and T1702 its table (P:1811-1836,
+// drawn by WorkTable.vue). Every work item the
 // factory holds, in the stage it has reached, the ones that wait on a
 // person outlined. Every filter goes to the server (FR-WRK-008), and the
 // counts are the server's for the whole project: the counters take no
@@ -283,41 +276,7 @@ onMounted(() => {
       </Kanban>
     </div>
 
-    <div v-else class="table-wrap" data-testid="work-table">
-      <table class="work-table">
-        <thead>
-          <tr>
-            <th>Run</th>
-            <th>Work item</th>
-            <th>Graph</th>
-            <th>Arm</th>
-            <th>Outcome</th>
-            <th>Where / reason</th>
-            <th>Cost</th>
-            <th>Elapsed</th>
-            <th>Open</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="run in runs" :key="run.id" :data-testid="`work-row-${run.id}`">
-            <td class="mono">
-              <ModeChip :mode="run.mode" />
-              <span>{{ run.id }}</span>
-            </td>
-            <td>{{ decodeClassB(run.title) }}</td>
-            <td>{{ run.graph_name ?? '—' }}</td>
-            <td>{{ run.started_by.display_name ?? run.started_by.id }}</td>
-            <td>{{ outcomeLabel(run.outcome) }}</td>
-            <td>{{ run.where.join(', ') || '—' }}</td>
-            <td>{{ costLabel(run.cost_usd) }}</td>
-            <td>{{ elapsedLabel(run.elapsed_s) }}</td>
-            <td>
-              <button type="button" class="open-btn" @click="openRun(run)">Open</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <WorkTable v-else :runs="runs" @open="openRun" />
   </section>
 </template>
 
@@ -429,39 +388,6 @@ onMounted(() => {
   cursor: pointer;
   font-family: inherit;
   font-size: var(--text-sm);
-}
-
-.open-btn {
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--ink-primary);
-  cursor: pointer;
-  font-size: var(--text-xs);
-}
-
-.table-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
-}
-
-.work-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-xs);
-}
-
-.work-table th,
-.work-table td {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-}
-
-.mono {
-  font-family: var(--font-mono);
 }
 
 .error-banner {

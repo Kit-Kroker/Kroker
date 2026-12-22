@@ -2,6 +2,8 @@
 
 Displays a run's execution mode wherever a run appears (FR-X-008, v14 §0):
 Chain (neutral) or Swarm (running), with safe fallback for unknown modes.
+The words come from `modeLabel.ts`; a surface that writes the mode as plain
+text (the Work table, 027 T1702) imports `modeLabel` instead of repeating them.
 
 ## Requirements
 
