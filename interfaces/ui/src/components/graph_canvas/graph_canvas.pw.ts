@@ -112,3 +112,154 @@ test('the grid prop toggles the dot-grid class on the canvas', async ({ page }) 
   await expect(page.locator(`${at('sink-completed')} .cmp-graph-canvas--grid`)).toHaveCount(1)
   await expect(page.locator(`${at('run-mid-flight')} .cmp-graph-canvas--grid`)).toHaveCount(0)
 })
+
+// --- T1802 RED: the run look (v14 §5.1; FR-RUN-001; P:341-419) --------------
+// The node is 172px on the raised ground; a gate rounds at 16px; the sink is
+// 170x52 at radius 26; run edges stroke their state colours; the tooltip is
+// 270px; the legend and the controls sit at the canvas's bottom corners.
+// 'run-live' is the profile whose stage edges carry run states, a tooltip,
+// and the legend + controls content — it lands with the production.
+
+test('the run node carries the canvas look and the gate node the gate class', async ({ page }) => {
+  // clause: GRAPH_CANVAS-14
+  // clause: GRAPH_CANVAS-1
+  // structure and stable classes here; the pixel geometry lives in
+  // fidelity/run-canvas.pw.ts
+  const node = page.locator(`${at('run-mid-flight')} [data-testid="graph-node"][data-key="intake"]`)
+  await expect(node).toBeVisible()
+  await expect(node).toHaveClass(/cmp-graph-node/)
+  const gate = page
+    .locator(`${at('run-gate-pending')} [data-testid="graph-node"][data-key="architecture"]`)
+    .first()
+  await expect(gate).toBeVisible()
+  await expect(gate).toHaveClass(/cmp-graph-node-gate/)
+  // the custom properties the look consumes resolve to non-empty values
+  const tokens = await page.evaluate(() =>
+    ['--radius-9', '--ground-raised', '--line-strong'].map((name) =>
+      getComputedStyle(document.documentElement).getPropertyValue(name).trim(),
+    ),
+  )
+  for (const value of tokens) {
+    expect(value, 'the token resolves').not.toBe('')
+  }
+})
+
+test('a sink pill carries the sink classes with its outcome and sub', async ({ page }) => {
+  // clause: GRAPH_CANVAS-14
+  // clause: GRAPH_CANVAS-10
+  const sink = page.locator(`${at('sink-failed')} [data-testid="graph-node"].cmp-graph-sink`)
+  await expect(sink).toBeVisible()
+  await expect(sink).toHaveClass(/cmp-graph-sink/)
+  await expect(sink.locator('[data-testid="sink-outcome"]')).toHaveText('failed')
+  await expect(sink.locator('[data-testid="sink-sub"]')).toHaveText('failed:quarantined-tasks')
+})
+
+test('run edges stroke their state colours; the active one animates', async ({ page }) => {
+  // clause: GRAPH_CANVAS-15
+  // clause: GRAPH_CANVAS-2
+  // a computed stroke comes back as a resolved colour while the token is
+  // written hex, so resolve the token on a probe path and compare two reads
+  // resolve the token on a probe path; and target .vue-flow__edge-path, the
+  // edge's own path, not the first path in the group (the marker's is one)
+  const strokeOf = async (key: string, declaration: string) =>
+    page
+      .locator(
+        `${at('run-live')} [data-testid="graph-edge"][data-key="${key}"] .vue-flow__edge-path`,
+      )
+      .first()
+      .evaluate((el, decl) => {
+        const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+        probe.style.stroke = decl
+        el.appendChild(probe)
+        const wanted = getComputedStyle(probe).stroke
+        probe.remove()
+        return { got: getComputedStyle(el).stroke, wanted }
+      }, declaration)
+  const active = await strokeOf('plan>code', 'var(--status-running)')
+  expect(active.got, 'the active edge strokes the running colour').toBe(active.wanted)
+  const animation = await page
+    .locator(
+      `${at('run-live')} [data-testid="graph-edge"][data-key="plan>code"] .vue-flow__edge-path`,
+    )
+    .first()
+    .evaluate((el) => getComputedStyle(el).animationName)
+  expect(animation, 'the active edge animates').not.toBe('none')
+  const done = await strokeOf('intake>plan', 'var(--status-done)')
+  expect(done.got, 'the done edge strokes the done colour').toBe(done.wanted)
+  const idleOpacity = await page
+    .locator(
+      `${at('run-live')} [data-testid="graph-edge"][data-key="review>merge"] .vue-flow__edge-path`,
+    )
+    .first()
+    .evaluate((el) => getComputedStyle(el).opacity)
+  expect(idleOpacity, 'the idle edge sits back at 0.45').toBe('0.45')
+})
+
+test('hovering an edge with a tooltip shows its card and leaves it', async ({ page }) => {
+  // clause: GRAPH_CANVAS-16
+  // clause: GRAPH_CANVAS-2
+  // an SVG group of stroked paths has no area for Playwright's actionability
+  // check; walk the edge's own path for a point that is on it and not
+  // covered, then move the real pointer there. The showcase stacks every
+  // story on one long page, and two later stories leave position:fixed
+  // backdrops over it — the story also starts off-screen — so bring the
+  // story into view and neutralise those backdrops before any pointer work.
+  await page.locator(`${at('run-live')} [data-testid="graph-canvas"]`).scrollIntoViewIfNeeded()
+  await page.evaluate(() => {
+    // the showcase's overlays are more than the two backdrops — other
+    // stories' labels and cards sit over the page too — so silence every
+    // other story wholesale (pointer-events is inherited, so a story's
+    // fixed backdrop goes with it)
+    const edge = document.querySelector(
+      '[data-testid="run-live"] [data-testid="graph-edge"][data-key="plan>code"]',
+    )
+    document.querySelectorAll('.showcase-stage').forEach((stage) => {
+      if (!(stage as HTMLElement).contains(edge))
+        (stage as HTMLElement).style.pointerEvents = 'none'
+    })
+  })
+  const points = await page
+    .locator(
+      `${at('run-live')} [data-testid="graph-edge"][data-key="plan>code"] .vue-flow__edge-path`,
+    )
+    .first()
+    .evaluate((el) => {
+      const path = el as SVGPathElement
+      const ctm = path.getScreenCTM()
+      if (!ctm) return []
+      const group = path.closest('[data-testid="graph-edge"]')
+      const found: Array<{ x: number; y: number }> = []
+      for (let f = 0.1; f <= 0.95; f += 0.05) {
+        const at = path.getPointAtLength(path.getTotalLength() * f)
+        const screen = new DOMPoint(at.x, at.y).matrixTransform(ctm)
+        const hit = document.elementFromPoint(screen.x, screen.y)
+        if (group && hit && group.contains(hit)) found.push({ x: screen.x, y: screen.y })
+      }
+      return found
+    })
+  expect(points.length, 'a hoverable point lies on the edge').toBeGreaterThan(0)
+  await page.mouse.move(points[0].x, points[0].y)
+  const tooltip = page.locator(`${at('run-live')} [data-testid="graph-edge-tooltip"]`)
+  await expect(tooltip).toBeVisible()
+  await expect(tooltip.locator('[data-testid="edge-tooltip-title"]')).toHaveText('stage')
+  await page.mouse.move(10, 10)
+  await expect(tooltip).toHaveCount(0)
+})
+
+test('the legend and the controls sit at the canvas bottom corners', async ({ page }) => {
+  // clause: GRAPH_CANVAS-17
+  // clause: GRAPH_CANVAS-1
+  const canvas = page.locator(`${at('run-live')} [data-testid="graph-canvas"]`)
+  const canvasBox = await canvas.boundingBox()
+  const legend = page.locator(`${at('run-live')} [data-testid="graph-legend"]`)
+  const legendBox = await legend.boundingBox()
+  expect(legendBox?.y, 'the legend sits at the bottom').toBeGreaterThan(
+    (canvasBox?.y ?? 0) + (canvasBox?.height ?? 0) / 2,
+  )
+  const controls = page.locator(`${at('run-live')} [data-testid="graph-controls"]`)
+  const controlsBox = await controls.boundingBox()
+  expect(controlsBox?.y, 'the controls sit at the bottom').toBeGreaterThan(
+    (canvasBox?.y ?? 0) + (canvasBox?.height ?? 0) / 2,
+  )
+  await expect(controls.locator('[data-testid="graph-zoom-fit"]')).toContainText('%')
+})

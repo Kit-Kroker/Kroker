@@ -1,6 +1,6 @@
-// What the Run screens say about a run's state, and the outcomes the rail's
-// legend lists (v14 §5.1; FR-RUN-001). One copy for the page bar, the rail and
-// the surfaces to come.
+// What the Run screens say about a run's state, the outcomes the rail's
+// legend lists and the node states the canvas's legend lists (v14 §5.1;
+// FR-RUN-001). One copy for the page bar, the rail and the canvas.
 
 import type { components } from '../../api/generated/control-plane/schema'
 
@@ -59,4 +59,22 @@ export const OUTCOME_LEGEND: ReadonlyArray<{ outcome: string; tone: Tone }> = [
   { outcome: 'escalated', tone: 'is-waiting' },
   { outcome: 'failed', tone: 'is-failed' },
   { outcome: 'rejected', tone: 'is-failed' },
+]
+
+/** What a decision's card hands back when it is answered (the shared card's payload). */
+export type DecisionAnswer = {
+  decisionId: string
+  version: number
+  outcome: string
+  text?: string
+  thawTests?: boolean
+}
+
+/** The canvas's legend: the five node states in the spec's words (v14 section 5.1). */
+export const NODE_LEGEND: ReadonlyArray<{ id: string; glyph: string; word: string; tone: Tone }> = [
+  { id: 'done', glyph: '✓', word: 'done', tone: 'is-done' },
+  { id: 'running', glyph: '●', word: 'running', tone: 'is-running' },
+  { id: 'waiting', glyph: '◉', word: 'waiting', tone: 'is-waiting' },
+  { id: 'failed', glyph: '✕', word: 'failed', tone: 'is-failed' },
+  { id: 'not-reached', glyph: '○', word: 'not reached', tone: 'is-idle' },
 ]

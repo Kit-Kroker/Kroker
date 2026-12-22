@@ -46,52 +46,73 @@ function runFrame(overrides: Record<string, unknown>): Run {
   } as Run
 }
 
-const graph: RunGraph = {
-  run_id: RUN_ID,
-  graph_sha: SHA,
-  graph_name: 'standard',
+function node(
+  id: string,
+  type: string,
+  kind: string,
+  status: RunGraph['nodes'][number]['status'],
+  ports: string[] = [],
+  purpose: string | null = null,
+): RunGraph['nodes'][number] {
+  return {
+    id,
+    type,
+    kind,
+    status,
+    purpose,
+    activations: { attempts: status === 'pending' ? 0 : 1, durations_s: [4] },
+    model: { configured: 'glm', answered: 'glm', defect_note: null },
+    artifacts: [],
+    ports,
+  } as RunGraph['nodes'][number]
+}
+
+// The whole canvas per state (v14 §5.1; the contract holds NODE IDS in
+// outcome_sinks). A gate node, a revise edge back into code, a blocked node
+// in the waiting state, a traversed stage edge into the active code node in
+// the running state; the completed state closes the run into 'completed'.
+function graphFor(state: 'running' | 'waiting' | 'completed'): RunGraph {
+  const codeStatus = state === 'running' ? 'active' : state === 'waiting' ? 'blocked' : 'done'
+  return {
+    run_id: RUN_ID,
+    graph_sha: SHA,
+    graph_name: 'standard',
+    nodes: [
+      node('intake', 'intake', 'kroker', 'done', [], 'Read the task and pick the stage'),
+      node('plan', 'plan', 'kroker', 'done', [], 'Draft the plan'),
+      node('code', 'code', 'harness', codeStatus, [], 'Write the export endpoint'),
+      node('gate.merge', 'gate.merge', 'gate', state === 'completed' ? 'done' : 'pending'),
+      node('review', 'review', 'kroker', 'pending', ['done']),
+    ],
+    edges: [
+      { from: 'intake', to: 'plan', kind: 'stage', traversed: true },
+      { from: 'plan', to: 'code', kind: 'stage', traversed: true },
+      { from: 'code', to: 'review', kind: 'stage', traversed: state === 'completed' },
+      { from: 'code', to: 'gate.merge', kind: 'stage', traversed: state === 'completed' },
+      { from: 'review', to: 'code', kind: 'revise', traversed: state === 'waiting' },
+    ],
+    outcome_sinks: ['review'],
+    active_path: state === 'completed' ? [] : ['intake', 'plan', 'code'],
+    execution_closed: state === 'completed',
+    close_status: state === 'completed' ? 'completed' : null,
+  } as RunGraph
+}
+
+const pinnedDoc = {
+  sha: SHA,
   nodes: [
-    {
-      id: 'intake',
-      type: 'intake',
-      kind: 'kroker',
-      status: 'done',
-      purpose: 'Read the task and pick the stage',
-      activations: { attempts: 1, durations_s: [4] },
-      model: { configured: 'glm', answered: 'glm', defect_note: null },
-      artifacts: [],
-      ports: [],
-    },
-    {
-      id: 'code',
-      type: 'code',
-      kind: 'harness',
-      status: 'active',
-      purpose: 'Write the export endpoint',
-      activations: { attempts: 2, durations_s: [30, 45] },
-      model: { configured: 'glm', answered: 'glm', defect_note: null },
-      artifacts: [],
-      ports: [],
-    },
-    {
-      id: 'merge',
-      type: 'merge',
-      kind: 'kroker',
-      status: 'pending',
-      activations: { attempts: 0, durations_s: [] },
-      model: { configured: 'glm', answered: 'glm', defect_note: null },
-      artifacts: [],
-      ports: [],
-    },
+    { id: 'intake', type: 'trigger', ports: [] },
+    { id: 'plan', type: 'trigger', ports: [] },
+    { id: 'code', type: 'trigger', ports: [] },
+    { id: 'gate.merge', type: 'gate', ports: [] },
+    { id: 'review', type: 'terminal', ports: [] },
   ],
   edges: [
-    { from: 'intake', to: 'code', kind: 'stage', traversed: true },
-    { from: 'code', to: 'merge', kind: 'stage', traversed: false },
+    { from: 'intake', to: 'plan' },
+    { from: 'plan', to: 'code' },
+    { from: 'code', to: 'gate.merge' },
+    { from: 'review', to: 'code', max_traversals: 2 },
   ],
-  outcome_sinks: ['completed', 'rejected', 'failed', 'escalated'],
-  active_path: ['intake', 'code'],
-  execution_closed: false,
-  close_status: null,
 }
 
 const toolDecision: Decision = {
@@ -130,9 +151,14 @@ const toolDecision: Decision = {
   answered: null,
 }
 
-const reads = (body: Run, decisions: Decision[]): Scenario => ({
+const reads = (
+  body: Run,
+  decisions: Decision[],
+  state: 'running' | 'waiting' | 'completed',
+): Scenario => ({
   'GET /runs/{run_id}': { status: 200, body },
-  'GET /runs/{run_id}/graph': { status: 200, body: graph },
+  'GET /runs/{run_id}/graph': { status: 200, body: graphFor(state) },
+  'GET /graphs/{sha}': { status: 200, body: pinnedDoc },
   'GET /runs/{run_id}/decisions': {
     status: 200,
     body: { items: decisions, page_info: { next_cursor: null } },
@@ -156,9 +182,9 @@ const completedFrame = runFrame({
   ended_at: '2026-01-15T11:40:00Z',
 })
 
-/** T1801 run states: the running frame, the waiting frame, the completed frame. */
+/** T1801/T1802 run states: the whole canvas per state, the pinned document with it. */
 export const run: Record<'running' | 'waiting' | 'completed', Scenario> = {
-  running: reads(runningFrame, []),
-  waiting: reads(waitingFrame, [toolDecision]),
-  completed: reads(completedFrame, []),
+  running: reads(runningFrame, [], 'running'),
+  waiting: reads(waitingFrame, [toolDecision], 'waiting'),
+  completed: reads(completedFrame, [], 'completed'),
 }

@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { backwardPath, gridPositions, isFinitePoint, layoutGraph, nodeHeight } from './graph_layout'
+import {
+  backwardPath,
+  gridPositions,
+  isFinitePoint,
+  layoutGraph,
+  nodeHeight,
+  NODE_WIDTH,
+} from './graph_layout'
 import type { CanvasEdge, CanvasNode } from './types'
 
 const node = (key: string, position?: { x: number; y: number }): CanvasNode => ({
@@ -70,8 +77,10 @@ describe('helpers', () => {
     expect(nodeHeight(node('a'))).toBe(62)
   })
   it('grids nodes when layout fails', () => {
+    // the grid step follows the node width (NODE_WIDTH + 60), so a width
+    // change moves the ladder instead of breaking this case
     expect(gridPositions([node('a'), node('b'), node('c'), node('d')]).d).toEqual({
-      x: 250,
+      x: NODE_WIDTH + 60,
       y: 140,
     })
   })

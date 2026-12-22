@@ -15,6 +15,7 @@ import P7RunLiveSession from './P7RunLiveSession.vue'
 import SwarmRunView from './SwarmRunView.vue'
 import RunHeader from './RunHeader.vue'
 import RunRail from './RunRail.vue'
+import RunCanvas from './RunCanvas.vue'
 
 type Run = components['schemas']['Run']
 type RunGraph = components['schemas']['RunGraph']
@@ -73,7 +74,8 @@ const isActiveRun = computed(
 const openDecisions = computed(() => decisions.value.filter((d) => d.state === 'open'))
 
 const router = useRouter()
-const decisionsList = ref<HTMLElement | null>(null)
+// The decision the popover over the canvas holds; null while none is open.
+const popoverDecision = ref<Decision | null>(null)
 
 // T1801: what the frame needs. The switch to Design needs a graph; the rail's
 // button needs the decision the run waits on; the Chat button needs the run's
@@ -107,13 +109,16 @@ function toggleChat(): void {
   ui.toggleChatDock(thread?.id ?? null)
 }
 
-// The rail's button brings the decision's region into view and moves focus to it.
-function focusDecision(id: string): void {
-  const region = decisionsList.value?.querySelector<HTMLElement>(`[data-decision-id="${id}"]`)
-  if (!region) return
-  region.scrollIntoView({ block: 'nearest' })
-  region.focus()
+// The rail's button opens the decision's popover over the canvas (v14 §5.1).
+function openDecision(id: string): void {
+  popoverDecision.value = openDecisions.value.find((d) => d.id === id) ?? null
 }
+
+// A popover outlives its decision by no longer being open: it closes.
+watch(openDecisions, (list) => {
+  const open = popoverDecision.value
+  if (open && !list.some((d) => d.id === open.id)) popoverDecision.value = null
+})
 
 const selectedNode = computed<RunNode | null>(() => {
   const nodes = graph.value?.nodes ?? []
@@ -145,11 +150,12 @@ function newIdempotencyKey(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 }
 
-function selectNode(nodeId: string): void {
+function selectNode(nodeId: string | null): void {
   selectedNodeId.value = nodeId
 }
 
 function switchTab(tab: 'graph' | 'board'): void {
+  popoverDecision.value = null
   activeTab.value = tab
   if (tab === 'board' && boardTasks.value.length === 0) {
     void loadBoardTasks()
@@ -492,7 +498,7 @@ watch(
             :run="run"
             :graph-name="graph?.graph_name ?? null"
             :decision="railDecision"
-            @open-decision="focusDecision"
+            @open-decision="openDecision"
           />
 
           <main class="run-main">
@@ -507,49 +513,18 @@ watch(
             <div class="run-main-body">
               <div class="observe-center">
                 <section class="graph-canvas" data-testid="run-graph-canvas">
-                  <div v-if="graph?.active_path?.length" class="section-head">
-                    <span class="active-path">
-                      Active path: {{ graph.active_path.join(' → ') }}
-                    </span>
-                  </div>
-
-                  <div v-if="graph && graph.nodes.length > 0" class="nodes-grid">
-                    <button
-                      v-for="node in graph.nodes"
-                      :key="node.id"
-                      type="button"
-                      class="graph-node"
-                      :class="[
-                        `node-${node.status}`,
-                        {
-                          selected: selectedNode?.id === node.id,
-                          'on-active-path': graph.active_path.includes(node.id),
-                        },
-                      ]"
-                      :data-testid="`run-node-${node.id}`"
-                      @click="selectNode(node.id)"
-                    >
-                      <span class="node-id mono">{{ node.id }}</span>
-                      <span class="node-status">{{ nodeStatusLabel(node.status) }}</span>
-                    </button>
-                  </div>
-                  <p v-else class="run-muted">No graph attached to this run.</p>
-
-                  <div v-if="graph && graph.edges.length > 0" class="edges-list">
-                    <span
-                      v-for="(edge, idx) in graph.edges"
-                      :key="idx"
-                      class="edge-chip"
-                      :class="{ 'edge-revise': edge.kind === 'revise', traversed: edge.traversed }"
-                    >
-                      {{ edge.from }} → {{ edge.to }}
-                      <template v-if="edge.kind === 'revise'">(revise)</template>
-                    </span>
-                  </div>
-
-                  <div v-if="graph && graph.outcome_sinks.length > 0" class="sinks-line">
-                    Outcome sinks: {{ graph.outcome_sinks.join(', ') }}
-                  </div>
+                  <!-- v14 §5.1: the canvas is the design system one, read-only (T1802). -->
+                  <RunCanvas
+                    :graph="graph"
+                    :selected="selectedNode?.id ?? null"
+                    :decision="popoverDecision"
+                    :can-judge="auth.canJudge"
+                    :busy="decisionBusyId === popoverDecision?.id"
+                    :error="popoverDecision ? (decisionErrors[popoverDecision.id] ?? null) : null"
+                    @select="selectNode"
+                    @close-decision="popoverDecision = null"
+                    @answer="answerDecision"
+                  />
                 </section>
 
                 <P7RunLiveSession
@@ -566,28 +541,19 @@ watch(
 
                 <section
                   v-if="openDecisions.length > 0"
-                  ref="decisionsList"
                   class="inline-decisions"
                   data-testid="run-inline-decisions"
                 >
                   <h2 class="section-heading">Open decisions</h2>
-                  <div
+                  <P7DecisionCard
                     v-for="dec in openDecisions"
                     :key="dec.id"
-                    class="inline-decision"
-                    tabindex="-1"
-                    role="group"
-                    :aria-label="`Decision: ${decodeClassB(dec.title)}`"
-                    :data-decision-id="dec.id"
-                  >
-                    <P7DecisionCard
-                      :decision="dec"
-                      :can-judge="auth.canJudge"
-                      :busy="decisionBusyId === dec.id"
-                      :error="decisionErrors[dec.id] ?? null"
-                      @answer="answerDecision"
-                    />
-                  </div>
+                    :decision="dec"
+                    :can-judge="auth.canJudge"
+                    :busy="decisionBusyId === dec.id"
+                    :error="decisionErrors[dec.id] ?? null"
+                    @answer="answerDecision"
+                  />
                 </section>
               </div>
 
@@ -756,20 +722,10 @@ watch(
   display: grid;
   grid-template-columns: minmax(0, 1fr) 260px;
   gap: var(--space-4);
-  align-items: start;
+  align-items: stretch;
   padding: var(--space-4);
   min-height: 0;
   overflow: auto;
-}
-
-.inline-decision {
-  display: flex;
-  flex-direction: column;
-}
-
-.inline-decision:focus-visible {
-  outline: 2px solid var(--ink-secondary);
-  outline-offset: 2px;
 }
 
 .node-inspector,
@@ -792,71 +748,19 @@ watch(
   min-width: 0;
 }
 
+/* v14 §5.1 (T1802): the canvas fills the centre's height above a floor; the
+   live session and the decisions sit under it and the body scrolls. */
+.graph-canvas {
+  flex: 1 1 480px;
+  min-height: 480px;
+}
+
 .rail-heading,
 .section-heading {
   margin: 0;
   font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--ink-secondary);
-}
-
-.section-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.nodes-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.graph-node {
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--ground-shell);
-  color: var(--ink-primary);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  cursor: pointer;
-}
-
-.graph-node.selected {
-  border-color: var(--accent);
-}
-
-.node-status {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-}
-
-.edges-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.edge-chip {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-  padding: 2px var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-}
-
-.edge-revise {
-  color: var(--status-waiting);
-}
-
-.active-path,
-.sinks-line {
-  font-size: var(--text-xs);
   color: var(--ink-secondary);
 }
 

@@ -339,16 +339,30 @@ async function waitingSweep(page: Page, attempt: Attempt): Promise<void> {
     await resolvesTo(waiting, 'font-size', 'var(--text-md)')
     expect(style.weight, 'the button reads at 500').toBe(500)
   })
-  await attempt('pressing the waiting button brings the decision card into view', async () => {
-    await page.locator(sid('run-waiting-decision')).click()
-    const card = page.locator(sid('p7-decision-card'))
-    await expect(card).toBeVisible()
-    const inView = await card.evaluate((el) => {
-      const b = el.getBoundingClientRect()
-      return b.top >= 0 && b.bottom <= window.innerHeight
-    })
-    expect(inView, 'the card is inside the viewport').toBe(true)
-  })
+  await attempt(
+    'the rail button opens the popover over the canvas; the inline card stays',
+    async () => {
+      // since T1802 the button opens the pending-decision popover instead of
+      // scrolling to the inline card, so the page holds two cards
+      const canvasTop = await page.locator(sid('run-canvas')).evaluate((el) => {
+        el.scrollIntoView({ block: 'nearest' })
+        return el.getBoundingClientRect().top
+      })
+      await page.locator(sid('run-waiting-decision')).click()
+      const popoverCard = page.locator(sid('run-decision-popover')).getByTestId('p7-decision-card')
+      await expect(popoverCard).toBeVisible()
+      await expect(popoverCard).toContainText('Tool escalation on code')
+      // the inline section keeps its own card: count it by its container,
+      // never by the bare card locator
+      const inlineCards = page.locator(sid('run-inline-decisions')).getByTestId('p7-decision-card')
+      await expect(inlineCards).toHaveCount(1)
+      // nothing scrolls: the canvas sits where it did before the press
+      const after = await page
+        .locator(sid('run-canvas'))
+        .evaluate((el) => el.getBoundingClientRect().top)
+      expect(Math.abs(after - canvasTop), 'the page does not jump').toBeLessThanOrEqual(1)
+    },
+  )
 }
 
 async function completedSweep(page: Page, attempt: Attempt): Promise<void> {

@@ -3,7 +3,7 @@
 import dagre from '@dagrejs/dagre'
 import type { CanvasEdge, CanvasNode, Point } from './types'
 
-export const NODE_WIDTH = 190
+export const NODE_WIDTH = 172
 const HEADER = 44
 const PORT_ROW = 18
 

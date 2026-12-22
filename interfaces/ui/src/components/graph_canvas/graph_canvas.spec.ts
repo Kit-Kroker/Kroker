@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import GraphCanvas from './GraphCanvas.vue'
+import { NODE_WIDTH } from './graph_layout'
 import type { CanvasNode } from './types'
 
 // vue-flow needs real layout, so rendering clauses are Playwright-tier
@@ -174,7 +175,9 @@ describe('GraphCanvas', () => {
       .find('[data-testid="graph-canvas"]')
       .trigger('drop', { dataTransfer: payload, clientX: 210, clientY: 120 })
     // node-centred (NODE_WIDTH/2, half a node tall) and canvas-relative, not viewport-absolute
-    expect(w.emitted('drop-type')).toEqual([[{ type: 'architect', x: 115, y: 100 }]])
+    expect(w.emitted('drop-type')).toEqual([
+      [{ type: 'architect', x: 210 - NODE_WIDTH / 2, y: 100 }],
+    ])
     const ro = mount(GraphCanvas, { props: { nodes: [node('a')], edges: [] } })
     await ro
       .find('[data-testid="graph-canvas"]')
@@ -380,5 +383,200 @@ describe('GraphCanvas v5 sinks and edge labels (018 T021 RED)', () => {
     })
     expect(w.find('[data-testid="graph-node"]').classes()).toContain('cmp-graph-node-done')
     expect(w.findAll('[data-testid="graph-edge"]')).toHaveLength(1)
+  })
+})
+
+// --- T1802 RED: the run canvas look (v14 §5.1; FR-RUN-001; P:341-419) ------
+// CanvasNode gains gate?: boolean; CanvasEdge gains run?: { state, dashed? }
+// and tooltip?: { title, from, to, state }; the canvas gains controls? and a
+// legend slot. None exist yet — that is the RED.
+
+describe('GraphCanvas run look (T1802 RED)', () => {
+  const VueFlowRunStub = {
+    name: 'VueFlowRunStub',
+    props: { edges: { type: Array, default: () => [] } },
+    setup:
+      (
+        p: Record<string, unknown>,
+        {
+          slots,
+        }: { slots: Record<string, ((args: Record<string, unknown>) => unknown) | undefined> },
+      ) =>
+      () => [
+        slots['node-kroker']?.({ id: 'a' }),
+        ...((p.edges as Array<Record<string, unknown>> | undefined) ?? []).map((e) =>
+          (e.type === 'backward' ? slots['edge-backward'] : slots['edge-forward'])?.({
+            ...e,
+            sourceX: 0,
+            sourceY: 0,
+            targetX: 120,
+            targetY: 80,
+          }),
+        ),
+      ],
+  }
+
+  const runEdge = (key: string, extra: Record<string, unknown> = {}) => ({
+    key,
+    from: { node: 'a', port: 'out' },
+    to: { node: 'a', port: 'in' },
+    backward: false,
+    issueCount: 0,
+    ...extra,
+  })
+
+  const mountRun = (props: Record<string, unknown>, slots: Record<string, string> = {}) =>
+    mount(GraphCanvas, {
+      props: { nodes: [node('a')], edges: [], ...props },
+      slots,
+      global: { stubs: { VueFlow: VueFlowRunStub } },
+      attachTo: document.body,
+    })
+
+  it('a node with gate carries the gate class; a plain node does not', () => {
+    // clause: GRAPH_CANVAS-14
+    // clause: GRAPH_CANVAS-1
+    const gate = mountRun({ nodes: [node('a', { gate: true })] })
+    expect(gate.find('[data-testid="graph-node"]').classes()).toContain('cmp-graph-node-gate')
+    gate.unmount()
+    const plain = mountRun({})
+    expect(plain.find('[data-testid="graph-node"]').classes()).not.toContain('cmp-graph-node-gate')
+    plain.unmount()
+  })
+
+  it('the head carries the type line when the node has a subtitle', () => {
+    // clause: GRAPH_CANVAS-14
+    // clause: GRAPH_CANVAS-1
+    const w = mountRun({ nodes: [node('a', { subtitle: 'code · harness' })] })
+    expect(w.find('[data-testid="node-type"]').text()).toBe('code · harness')
+    w.unmount()
+    const bare = mountRun({ nodes: [node('a')] })
+    expect(bare.find('[data-testid="node-type"]').exists()).toBe(false)
+    bare.unmount()
+  })
+
+  it.each([
+    ['done', '✓'],
+    ['running', '●'],
+    ['blocked', '◉'],
+    ['failed', '✕'],
+    ['idle', '○'],
+    ['stale', '○'],
+    ['skipped', '○'],
+    ['cancelled', '○'],
+  ] as const)('a %s node shows the %s glyph and no glyph without a status', (status, glyph) => {
+    // clause: GRAPH_CANVAS-14
+    // clause: GRAPH_CANVAS-4
+    const w = mountRun({ nodes: [node('a', { status })] })
+    expect(w.find('[data-testid="node-state-glyph"]').text()).toBe(glyph)
+    w.unmount()
+    const bare = mountRun({ nodes: [node('a')] })
+    expect(bare.find('[data-testid="node-state-glyph"]').exists()).toBe(false)
+    bare.unmount()
+  })
+
+  it('the token shows on a running and a blocked node only', () => {
+    // clause: GRAPH_CANVAS-14
+    // clause: GRAPH_CANVAS-4
+    const running = mountRun({ nodes: [node('a', { status: 'running' })] })
+    expect(running.find('[data-testid="node-token"]').text()).toBe('● Running')
+    running.unmount()
+    const blocked = mountRun({ nodes: [node('a', { status: 'blocked' })] })
+    expect(blocked.find('[data-testid="node-token"]').text()).toBe('◉ Waiting on you')
+    blocked.unmount()
+    const done = mountRun({ nodes: [node('a', { status: 'done' })] })
+    expect(done.find('[data-testid="node-token"]').exists()).toBe(false)
+    done.unmount()
+    const idle = mountRun({ nodes: [node('a', { status: 'idle' })] })
+    expect(idle.find('[data-testid="node-token"]').exists()).toBe(false)
+    idle.unmount()
+  })
+
+  it('an idle node carries the dim class; a running one does not', () => {
+    // clause: GRAPH_CANVAS-14
+    // clause: GRAPH_CANVAS-4
+    const idle = mountRun({ nodes: [node('a', { status: 'idle' })] })
+    expect(idle.find('[data-testid="graph-node"]').classes()).toContain('is-dim')
+    idle.unmount()
+    const running = mountRun({ nodes: [node('a', { status: 'running' })] })
+    expect(running.find('[data-testid="graph-node"]').classes()).not.toContain('is-dim')
+    running.unmount()
+  })
+
+  it('an edge with run carries one state class, and is-dashed when dashed', () => {
+    // clause: GRAPH_CANVAS-15
+    // clause: GRAPH_CANVAS-2
+    for (const [state, cls] of [
+      ['idle', 'is-idle'],
+      ['active', 'is-active'],
+      ['done', 'is-done'],
+      ['waiting', 'is-waiting'],
+      ['failed', 'is-failed'],
+    ] as const) {
+      const w = mountRun({ edges: [runEdge('e1', { run: { state } })] })
+      expect(w.find('[data-testid="graph-edge"]').classes()).toContain(cls)
+      w.unmount()
+    }
+    const dashed = mountRun({ edges: [runEdge('e1', { run: { state: 'waiting', dashed: true } })] })
+    expect(dashed.find('[data-testid="graph-edge"]').classes()).toContain('is-dashed')
+    dashed.unmount()
+    const plain = mountRun({ edges: [runEdge('e1')] })
+    expect(plain.find('[data-testid="graph-edge"]').classes()).not.toContain('is-active')
+    expect(plain.find('[data-testid="graph-edge"]').classes()).not.toContain('is-dashed')
+    plain.unmount()
+  })
+
+  it('hovering an edge with a tooltip shows its four fields; leaving hides it; an edge without the field never shows one', async () => {
+    // clause: GRAPH_CANVAS-16
+    // clause: GRAPH_CANVAS-2
+    const w = mountRun({
+      edges: [
+        runEdge('e1', { tooltip: { title: 'stage', from: 'a.out', to: 'b', state: 'taken' } }),
+      ],
+    })
+    await w.get('[data-testid="graph-edge"]').trigger('mouseenter')
+    expect(w.find('[data-testid="graph-edge-tooltip"]').exists()).toBe(true)
+    expect(w.get('[data-testid="edge-tooltip-title"]').text()).toBe('stage')
+    expect(w.get('[data-testid="edge-tooltip-from"]').text()).toBe('a.out')
+    expect(w.get('[data-testid="edge-tooltip-to"]').text()).toBe('b')
+    expect(w.get('[data-testid="edge-tooltip-state"]').text()).toBe('taken')
+    await w.get('[data-testid="graph-edge"]').trigger('mouseleave')
+    expect(w.find('[data-testid="graph-edge-tooltip"]').exists()).toBe(false)
+    w.unmount()
+
+    const bare = mountRun({ edges: [runEdge('e1')] })
+    await bare.get('[data-testid="graph-edge"]').trigger('mouseenter')
+    expect(bare.find('[data-testid="graph-edge-tooltip"]').exists()).toBe(false)
+    bare.unmount()
+  })
+
+  it('controls render their three buttons when on and nothing when off', async () => {
+    // clause: GRAPH_CANVAS-17
+    // clause: GRAPH_CANVAS-5
+    const on = mountRun({ controls: true })
+    expect(on.get('[data-testid="graph-zoom-out"]').attributes('aria-label')).toBe('Zoom out')
+    expect(on.get('[data-testid="graph-zoom-fit"]').attributes('aria-label')).toBe('Fit')
+    expect(on.get('[data-testid="graph-zoom-in"]').attributes('aria-label')).toBe('Zoom in')
+    expect(on.get('[data-testid="graph-zoom-fit"]').text()).toMatch(/%/)
+    // out and in scale by 1.15, fit returns to 100
+    await on.get('[data-testid="graph-zoom-in"]').trigger('click')
+    expect(on.get('[data-testid="graph-zoom-fit"]').text()).toMatch(/115/)
+    await on.get('[data-testid="graph-zoom-fit"]').trigger('click')
+    expect(on.get('[data-testid="graph-zoom-fit"]').text()).toMatch(/100/)
+    on.unmount()
+    const off = mountRun({})
+    expect(off.find('[data-testid="graph-controls"]').exists()).toBe(false)
+    off.unmount()
+  })
+
+  it('the legend slot renders in its wrapper, and never without the slot', () => {
+    // clause: GRAPH_CANVAS-17
+    // clause: GRAPH_CANVAS-1
+    const withLegend = mountRun({}, { legend: 'LEGEND CONTENT' })
+    expect(withLegend.get('[data-testid="graph-legend"]').text()).toContain('LEGEND CONTENT')
+    withLegend.unmount()
+    const without = mountRun({})
+    expect(without.find('[data-testid="graph-legend"]').exists()).toBe(false)
+    without.unmount()
   })
 })

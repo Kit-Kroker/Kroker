@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { http, HttpResponse } from 'msw'
@@ -12,6 +12,16 @@ import P7Shell from './P7Shell.vue'
 import NewWorkModal from '../features/work/NewWorkModal.vue'
 
 const server = useMswServer()
+
+// the run page mounts the real design system canvas; vue-flow needs a
+// ResizeObserver, which jsdom does not have
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+})
 
 // T1404 (FR-SH-005): the palette state feeds off the shell — the run board
 // hints the newest RUNNING chain run the shell holds, and the design rows

@@ -40,6 +40,8 @@ export interface CanvasNode {
   /** 018 data-model §4.1: a run-outcome sink node ('node' by default). */
   kind?: 'node' | 'sink'
   sink?: CanvasSink
+  /** v14 §5.1: a gate node rounds wider than a stage and says so. */
+  gate?: boolean
 }
 
 /** 018 data-model §4.1: a sink lights for the outcome the run took. */
@@ -66,6 +68,10 @@ export interface CanvasEdge {
   payload?: string
   /** 018 data-model §4.1: e.g. "next revise escalates the run". */
   note?: string
+  /** v14 §5.1: how the run stands on the edge; absent on an edge the run says nothing about. */
+  run?: { state: 'idle' | 'active' | 'done' | 'waiting' | 'failed'; dashed?: boolean }
+  /** v14 §5.1: what hovering the edge shows; absent for no tooltip. */
+  tooltip?: { title: string; from: string; to: string; state: string }
 }
 
 export interface Point {

@@ -48,7 +48,8 @@ const pipeline = (status?: Record<string, CanvasStatus>): CanvasNode[] => [
       port('revise', 'out'),
       port('reject', 'out', 'signal'),
     ],
-    { subtitle: 'gate.architecture', status: status?.architecture },
+    // the pipeline's gate: a human approves it, and it rounds as gates do
+    { subtitle: 'gate.architecture', status: status?.architecture, gate: true },
   ),
   node('planner', 780, [port('spec', 'in'), port('plan', 'out')], {
     subtitle: 'plan',
@@ -65,6 +66,45 @@ const wires = (used?: number): CanvasEdge[] => [
     counter: used === undefined ? undefined : { used, max: 3 },
   }),
 ]
+
+// v14 §5.1 (T1802): a run in flight on the canvas, in the shape the run page's
+// adapter draws - one unnamed signal in, named data ports out, edges keyed
+// '<from>><to>' with how the run stands on them.
+const signalIn: CanvasPort = { name: 'in', side: 'in', kind: 'signal', label: '', optional: false }
+const dataOut = (name: string): CanvasPort => ({
+  name,
+  side: 'out',
+  kind: 'data',
+  label: name,
+  optional: false,
+})
+const runNode = (
+  key: string,
+  x: number,
+  out: string | null,
+  extra: Partial<CanvasNode> = {},
+): CanvasNode =>
+  node(key, x, out ? [signalIn, dataOut(out)] : [signalIn], { position: { x, y: 120 }, ...extra })
+const runWire = (
+  from: string,
+  fromPort: string,
+  to: string,
+  state: 'idle' | 'active' | 'done',
+  taken: boolean,
+): CanvasEdge => ({
+  key: `${from}>${to}`,
+  from: { node: from, port: fromPort },
+  to: { node: to, port: 'in' },
+  backward: false,
+  issueCount: 0,
+  run: { state },
+  tooltip: {
+    title: 'stage',
+    from: `${from}.${fromPort}`,
+    to,
+    state: taken ? 'taken' : 'not taken',
+  },
+})
 
 export default defineProfiles({
   component: 'graph_canvas',
@@ -131,6 +171,39 @@ export default defineProfiles({
         }),
         edges: wires(2),
       },
+    },
+    {
+      name: 'run-live',
+      summary:
+        'A run in flight, v14: node states, an animated active edge, the revise note, the edge tooltip, the legend and the controls.',
+      props: {
+        nodes: [
+          runNode('intake', 0, 'brief', { subtitle: 'intake · kroker', status: 'done' }),
+          runNode('plan', 262, 'plan', { subtitle: 'plan · kroker', status: 'done' }),
+          runNode('code', 524, 'diff', { subtitle: 'code · harness', status: 'running' }),
+          runNode('review', 786, 'verdict', { subtitle: 'review · kroker', status: 'idle' }),
+          runNode('merge', 1048, null, { subtitle: 'merge · gate', status: 'idle', gate: true }),
+        ],
+        edges: [
+          runWire('intake', 'brief', 'plan', 'done', true),
+          runWire('plan', 'plan', 'code', 'active', true),
+          runWire('code', 'diff', 'review', 'idle', false),
+          runWire('review', 'verdict', 'merge', 'idle', false),
+          {
+            key: 'review>code:revise',
+            from: { node: 'review', port: 'verdict' },
+            to: { node: 'code', port: 'in' },
+            backward: true,
+            issueCount: 0,
+            run: { state: 'idle', dashed: true },
+            note: 'revise · max 2 · then escalated',
+            tooltip: { title: 'revise', from: 'review.verdict', to: 'code', state: 'not taken' },
+          },
+        ],
+        grid: true,
+        controls: true,
+      },
+      slots: { legend: '✓ done   ● running   ◉ waiting   ✕ failed   ○ not reached' },
     },
     {
       name: 'run-gate-pending',

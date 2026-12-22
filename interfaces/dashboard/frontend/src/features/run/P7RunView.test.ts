@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, getActivePinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -10,6 +10,15 @@ import type { components } from '../../api/generated/control-plane/schema'
 import P7RunView from './P7RunView.vue'
 
 const server = useMswServer()
+
+// vue-flow needs a ResizeObserver, which jsdom does not have
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+})
 
 // jsdom implements no scrollIntoView; the rail's focus handler needs it
 if (typeof Element.prototype.scrollIntoView !== 'function') {
@@ -402,18 +411,12 @@ describe('P7RunView', () => {
     expect(waiting.text()).toBe('◉ Waiting on you · Tool escalation · code · T-04')
     await waiting.trigger('click')
     await flushPromises()
-    // the card sits in its own focusable region, which the button brings
-    // into view and focuses
-    const region = wrapper.get('[data-decision-id="dec_run_tool_01"]')
-    expect(region.element.contains(wrapper.get('[data-testid="p7-decision-card"]').element)).toBe(
-      true,
-    )
-    const card = wrapper.get('[data-testid="p7-decision-card"]')
-    const inView =
-      card.element.getBoundingClientRect().top >= 0 &&
-      card.element.getBoundingClientRect().bottom <= window.innerHeight
-    expect(inView, 'the card scrolled into view').toBe(true)
-    expect(document.activeElement).toBe(region.element)
+    // the rail's button opens the pending-decision popover over the canvas
+    const popover = wrapper.get('[data-testid="run-decision-popover"]')
+    expect(popover.text()).toContain('Tool escalation on code')
+    await document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="run-decision-popover"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
