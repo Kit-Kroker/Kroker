@@ -41,7 +41,10 @@ test.describe('P7 v14 console (MSW)', () => {
 
     await page.getByTestId('new-work-mode-swarm').click()
     await expect(page.getByTestId('new-work-submit')).toHaveText('Start swarm')
-    await page.getByTestId('new-work-close').click()
+    await page
+      .getByRole('dialog', { name: 'New work item' })
+      .getByRole('button', { name: 'Close' })
+      .click()
     await expect(page.getByTestId('new-work-modal')).toBeHidden()
 
     // Navigate to Settings

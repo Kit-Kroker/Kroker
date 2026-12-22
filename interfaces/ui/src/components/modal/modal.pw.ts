@@ -21,7 +21,18 @@ test('the inline modal renders backdrop, labelled dialog and body', async ({ pag
 test('the footer slot renders beneath the body', async ({ page }) => {
   // clause: MODAL-4
   await page.goto('/')
-  await expect(page.locator(`${at('with-footer')} .footer`)).toHaveText('footer actions')
+  const footer = page.locator(`${at('with-footer')} .footer`)
+  await expect(footer).toHaveText('footer actions')
+  const ground = await footer.evaluate((el) => {
+    const got = getComputedStyle(el).backgroundColor
+    const probe = document.createElement('div')
+    probe.style.cssText = 'background-color: var(--ground-shell)'
+    el.appendChild(probe)
+    const wanted = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return { got, wanted }
+  })
+  expect(ground.got, 'the footer sits on --ground-shell').toBe(ground.wanted)
 })
 
 test('sizes carry their stable classes', async ({ page }) => {

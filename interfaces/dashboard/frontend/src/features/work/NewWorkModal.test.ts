@@ -7,31 +7,160 @@ import { useAuthStore } from '../../app/auth.store'
 import { useUiStore } from '../../app/ui.store'
 import NewWorkModal from './NewWorkModal.vue'
 
+// T1703 RED: the New work item modal on the DS Modal (v14 §4.2; AS-WRK-01/02;
+// FR-WRK-010/011/013; P:2421-2493). The dialog is the DS Modal in size lg; the
+// chain form offers five run cards, a spending limit and the gates block in
+// its empty state; the submit sends no gate_overrides.
+
 const server = useMswServer()
 
-function setupStores() {
+type ProjectEntry = {
+  project: { id: string; name: string; colour: string }
+  description: string
+  role: string
+}
+
+const BILLING: ProjectEntry = {
+  project: { id: 'prj_billing_01', name: 'Billing', colour: 'accent' },
+  description: 'Billing',
+  role: 'tech_lead',
+}
+const SEARCH: ProjectEntry = {
+  project: { id: 'prj_search_01', name: 'Search', colour: 'accent' },
+  description: 'Search',
+  role: 'developer',
+}
+
+function setupStores(
+  projects: ProjectEntry[] = [BILLING],
+  selectedProjectId: string | null = 'prj_billing_01',
+) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const auth = useAuthStore()
   auth.status = 'authenticated'
   auth.me = {
     principal: { id: 'usr_dana', kind: 'person', display_name: 'Dana' },
-    projects: [
-      {
-        project: { id: 'prj_billing_01', name: 'Billing', colour: 'accent' },
-        description: 'Billing',
-        role: 'tech_lead',
-      },
-    ],
+    projects,
     preferences: { theme: 'dark', pinned_threads: [] },
   }
-  auth.selectedProjectId = 'prj_billing_01'
+  auth.selectedProjectId = selectedProjectId
   const ui = useUiStore()
   return { pinia, ui }
 }
 
+function runOk(pipeline: string) {
+  return HttpResponse.json({
+    id: 'run_new_01',
+    project: { id: 'prj_billing_01', name: 'Billing', colour: 'accent' },
+    mode: 'chain',
+    source: 'console',
+    outcome: 'queued',
+    external_reference: null,
+    title: 'Add tax invoice PDF',
+    where: ['research'],
+    graph_sha: null,
+    graph_name: pipeline,
+    started_by: { id: 'usr_dana', kind: 'person', display_name: 'Dana' },
+    started_at: '2026-12-13T10:00:00Z',
+    ended_at: null,
+    elapsed_s: 0,
+    cost_usd: null,
+    budget_usd: 10,
+    needs_me: false,
+    waiting_on: null,
+    rerun_of: null,
+    goal: 'Add tax invoice PDF',
+    pipeline,
+    gate_overrides: [],
+    nodes: [],
+  })
+}
+
 describe('NewWorkModal', () => {
-  it('validates blank goal without calling POST /runs (AS-WRK-02)', async () => {
+  it('the dialog is the DS Modal: role dialog on the hook root, labelled, with the form', () => {
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'chain', goal: '' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+    const root = wrapper.get('[data-testid="new-work-modal"]')
+    expect(root.attributes('role')).toBe('dialog')
+    expect(root.attributes('aria-modal')).toBe('true')
+    const labelledby = root.attributes('aria-labelledby')
+    expect(labelledby).toBeTruthy()
+    expect(wrapper.get(`#${labelledby}`).text()).toBe('New work item')
+    expect(wrapper.get('[data-testid="new-work-form"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('the goal carries the spec label and placeholder', () => {
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'chain', goal: '' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+    expect(wrapper.get('[data-testid="new-work-goal-label"]').text()).toBe(
+      'What should the factory build?',
+    )
+    const goal = wrapper.get('[data-testid="new-work-goal"]')
+    expect(goal.attributes('id')).toBe('new-work-goal')
+    expect(goal.attributes('placeholder')).toBe('Describe the work to queue it.')
+    wrapper.unmount()
+  })
+
+  it('the five run cards sit in order with labels, graph subs and aria-pressed', () => {
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'chain', goal: '' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+    const expected: Array<[string, string, string, boolean]> = [
+      ['new-work-mode-triage', 'Let Kroker pick', 'triage', true],
+      ['new-work-mode-default', 'Standard', 'default', false],
+      ['new-work-mode-default-research', 'Research first', 'default-research', false],
+      ['new-work-mode-seeded', 'Code only', 'seeded', false],
+      ['new-work-mode-swarm', 'Swarm', 'swarm', false],
+    ]
+    const cards = wrapper.findAll('[data-testid^="new-work-mode-"]')
+    expect(cards.map((card) => card.attributes('data-testid'))).toEqual(
+      expected.map(([hook]) => hook),
+    )
+    for (const [hook, label, sub, pressed] of expected) {
+      const card = wrapper.get(`[data-testid="${hook}"]`)
+      expect(card.attributes('aria-pressed'), `${hook} aria-pressed`).toBe(String(pressed))
+      expect(card.get(`[data-testid="new-work-choice-${sub}-label"]`).text()).toBe(label)
+      expect(card.get(`[data-testid="new-work-choice-${sub}-sub"]`).text()).toBe(sub)
+    }
+    wrapper.unmount()
+  })
+
+  it('the spending group reads three pressed buttons, No limit pressed', () => {
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'chain', goal: '' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+    const expected: Array<[string, string, boolean]> = [
+      ['new-work-budget-none', 'No limit', true],
+      ['new-work-budget-10', '$10', false],
+      ['new-work-budget-20', '$20', false],
+    ]
+    for (const [hook, label, pressed] of expected) {
+      const button = wrapper.get(`[data-testid="${hook}"]`)
+      expect(button.text()).toBe(label)
+      expect(button.attributes('aria-pressed')).toBe(String(pressed))
+    }
+    wrapper.unmount()
+  })
+
+  it('the footer note reads the prompt while the goal is blank and the promise after typing', async () => {
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'chain', goal: '' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+    expect(wrapper.get('[data-testid="new-work-foot-note"]').text()).toBe(
+      'Describe the work to queue it.',
+    )
+    await wrapper.get('[data-testid="new-work-goal"]').setValue('Add tax invoice PDF')
+    expect(wrapper.get('[data-testid="new-work-foot-note"]').text()).toBe(
+      'You will see it in Work right away.',
+    )
+    wrapper.unmount()
+  })
+
+  it('validates blank goal without calling POST /runs and stays open (AS-WRK-02)', async () => {
     let posted = 0
     server.use(
       http.post('*/api/v1/runs', () => {
@@ -44,43 +173,76 @@ describe('NewWorkModal', () => {
     ui.openNewWork({ mode: 'chain', goal: '   ' })
     const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
 
-    await wrapper.get('.modal-form').trigger('submit')
+    await wrapper.find('form').trigger('submit')
     expect(wrapper.get('[data-testid="new-work-goal-error"]').text()).toBe(
       'Describe the work to queue it.',
     )
     expect(posted).toBe(0)
+    expect(ui.newWorkOpen).toBe(true)
+    // the submit button is never disabled for an empty goal
+    expect(
+      (wrapper.get('[data-testid="new-work-submit"]').element as HTMLButtonElement).disabled,
+    ).toBe(false)
   })
 
-  it('submits chain run with default-research and $10 budget (AS-WRK-01)', async () => {
+  it('typing a goal clears the field error and flips the footer note', async () => {
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'chain', goal: '' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+
+    await wrapper.find('form').trigger('submit')
+    expect(wrapper.get('[data-testid="new-work-goal-error"]').text()).toBe(
+      'Describe the work to queue it.',
+    )
+
+    // the sentence yields as soon as the person answers it
+    await wrapper.get('[data-testid="new-work-goal"]').setValue('Add tax invoice PDF')
+    expect(wrapper.find('[data-testid="new-work-goal-error"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="new-work-foot-note"]').text()).toBe(
+      'You will see it in Work right away.',
+    )
+    wrapper.unmount()
+  })
+
+  it('a chain submit sends no gate_overrides and null budget under No limit (AS-WRK-01)', async () => {
+    let bodySeen: Record<string, unknown> | null = null
+    let idempotencyKey: string | null = null
+    server.use(
+      http.post('*/api/v1/runs', async ({ request }) => {
+        bodySeen = (await request.json()) as Record<string, unknown>
+        idempotencyKey = request.headers.get('Idempotency-Key')
+        return runOk('default-research')
+      }),
+    )
+
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'chain', goal: '  Add tax invoice PDF  ' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+
+    await wrapper.get('[data-testid="new-work-mode-default-research"]').trigger('click')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(bodySeen).toMatchObject({
+      project: 'prj_billing_01',
+      mode: 'chain',
+      goal: 'Add tax invoice PDF',
+      source: 'console',
+      pipeline: 'default-research',
+      budget_usd: null,
+    })
+    expect('gate_overrides' in bodySeen, 'no gate_overrides key at all').toBe(false)
+    expect(idempotencyKey, 'the request stays idempotent').toBeTruthy()
+    expect(ui.newWorkOpen).toBe(false)
+    expect(wrapper.emitted('created')).toHaveLength(1)
+  })
+
+  it('a $10 limit rides along in the same body', async () => {
     let bodySeen: Record<string, unknown> | null = null
     server.use(
       http.post('*/api/v1/runs', async ({ request }) => {
         bodySeen = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({
-          id: 'run_new_01',
-          project: { id: 'prj_billing_01', name: 'Billing', colour: 'accent' },
-          mode: 'chain',
-          source: 'console',
-          outcome: 'queued',
-          external_reference: null,
-          title: 'Add tax invoice PDF',
-          where: ['research'],
-          graph_sha: null,
-          graph_name: 'default-research',
-          started_by: { id: 'usr_dana', kind: 'person', display_name: 'Dana' },
-          started_at: '2026-12-13T10:00:00Z',
-          ended_at: null,
-          elapsed_s: 0,
-          cost_usd: null,
-          budget_usd: 10,
-          needs_me: false,
-          waiting_on: null,
-          rerun_of: null,
-          goal: 'Add tax invoice PDF',
-          pipeline: 'default-research',
-          gate_overrides: [],
-          nodes: [],
-        })
+        return runOk('default-research')
       }),
     )
 
@@ -90,21 +252,143 @@ describe('NewWorkModal', () => {
 
     await wrapper.get('[data-testid="new-work-mode-default-research"]').trigger('click')
     await wrapper.get('[data-testid="new-work-budget-10"]').trigger('click')
-    await wrapper.get('.modal-form').trigger('submit')
+    await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(bodySeen).toMatchObject({
-      project: 'prj_billing_01',
-      mode: 'chain',
-      pipeline: 'default-research',
-      budget_usd: 10,
-      source: 'console',
-    })
+    expect(bodySeen).toMatchObject({ pipeline: 'default-research', budget_usd: 10 })
     expect(ui.newWorkOpen).toBe(false)
-    expect(wrapper.emitted('created')).toHaveLength(1)
   })
 
-  it('submits swarm run and surfaces 422 roster_family_uncovered inline', async () => {
+  it('the gates block shows its heading and its one empty-state line, and no tile', () => {
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'chain', goal: '' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+    const gates = wrapper.get('[data-testid="new-work-gates"]')
+    expect(wrapper.get('[data-testid="new-work-gates-title"]').text()).toBe(
+      'Where it stops for people',
+    )
+    expect(wrapper.get('[data-testid="new-work-gates-empty"]').text()).toBe(
+      'The gate settings for this pipeline are not available here.',
+    )
+    expect(gates.findAll('select'), 'no tile').toHaveLength(0)
+    expect(gates.find('[data-testid^="gate-policy-"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('a failed chain submit shows the problem detail inline', async () => {
+    server.use(
+      http.post('*/api/v1/runs', () =>
+        HttpResponse.json(
+          { type: 'about:blank', title: 'Internal', status: 500, detail: 'The graph is broken.' },
+          { status: 500 },
+        ),
+      ),
+    )
+
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'chain', goal: 'Add tax invoice PDF' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="new-work-submit-error"]').text()).toBe('The graph is broken.')
+    expect(ui.newWorkOpen).toBe(true)
+  })
+
+  it('Cancel closes the dialog', async () => {
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'chain', goal: '' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+    await wrapper.get('[data-testid="new-work-cancel"]').trigger('click')
+    expect(ui.newWorkOpen).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('the Escape key closes the dialog', async () => {
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'chain', goal: '' })
+    const wrapper = mount(NewWorkModal, {
+      attachTo: document.body,
+      global: { plugins: [pinia] },
+    })
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(ui.newWorkOpen).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('the goal textarea is the active element after open', async () => {
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'chain', goal: '' })
+    const wrapper = mount(NewWorkModal, {
+      attachTo: document.body,
+      global: { plugins: [pinia] },
+    })
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="new-work-goal"]').element)
+    wrapper.unmount()
+  })
+
+  it('the Project select appears for two unselected projects, not for one; none reads the error', async () => {
+    // two projects and none selected: the select lists both names
+    const both = setupStores([BILLING, SEARCH], null)
+    both.ui.openNewWork({ mode: 'chain', goal: 'Add tax invoice PDF' })
+    const bothWrap = mount(NewWorkModal, { global: { plugins: [both.pinia] } })
+    const options = bothWrap.get('[data-testid="new-work-project"]').findAll('option')
+    expect(options.map((option) => option.text())).toEqual(['Billing', 'Search'])
+    bothWrap.unmount()
+
+    // one project: it is used without a control
+    const one = setupStores([BILLING], null)
+    one.ui.openNewWork({ mode: 'chain', goal: 'Add tax invoice PDF' })
+    const oneWrap = mount(NewWorkModal, { global: { plugins: [one.pinia] } })
+    expect(oneWrap.find('[data-testid="new-work-project"]').exists()).toBe(false)
+    oneWrap.unmount()
+
+    // no project at all: Queue run shows the submit error
+    server.use(
+      http.post('*/api/v1/runs', () => {
+        return HttpResponse.json({}, { status: 500 })
+      }),
+    )
+    const none = setupStores([], null)
+    none.ui.openNewWork({ mode: 'chain', goal: 'Add tax invoice PDF' })
+    const noneWrap = mount(NewWorkModal, { global: { plugins: [none.pinia] } })
+    await noneWrap.find('form').trigger('submit')
+    await flushPromises()
+    expect(noneWrap.get('[data-testid="new-work-submit-error"]').text()).toBe('Select a project.')
+    noneWrap.unmount()
+  })
+
+  it('an opening goal is prefilled', () => {
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'chain', goal: 'Ship the billing export' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+    expect(
+      (wrapper.get('[data-testid="new-work-goal"]').element as HTMLTextAreaElement).value,
+    ).toBe('Ship the billing export')
+    wrapper.unmount()
+  })
+
+  it('Swarm hides the chain options and reads Start swarm; Code only brings them back', async () => {
+    const { pinia, ui } = setupStores()
+    ui.openNewWork({ mode: 'chain', goal: '' })
+    const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
+    expect(wrapper.get('[data-testid="new-work-budget"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="new-work-submit"]').text()).toBe('Queue run')
+
+    await wrapper.get('[data-testid="new-work-mode-swarm"]').trigger('click')
+    expect(wrapper.find('[data-testid="new-work-budget"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="new-work-gates"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="new-work-submit"]').text()).toBe('Start swarm')
+
+    await wrapper.get('[data-testid="new-work-mode-seeded"]').trigger('click')
+    expect(wrapper.get('[data-testid="new-work-budget"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="new-work-submit"]').text()).toBe('Queue run')
+    wrapper.unmount()
+  })
+
+  it('submits a swarm run and surfaces a 422 roster problem inline', async () => {
     server.use(
       http.post('*/api/v1/runs', () =>
         HttpResponse.json(
@@ -125,7 +409,7 @@ describe('NewWorkModal', () => {
     const wrapper = mount(NewWorkModal, { global: { plugins: [pinia] } })
 
     expect(wrapper.get('[data-testid="new-work-submit"]').text()).toBe('Start swarm')
-    await wrapper.get('.modal-form').trigger('submit')
+    await wrapper.find('form').trigger('submit')
     await flushPromises()
 
     expect(wrapper.get('[data-testid="new-work-submit-error"]').text()).toContain(

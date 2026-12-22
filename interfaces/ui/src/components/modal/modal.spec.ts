@@ -42,6 +42,23 @@ describe('Modal', () => {
     w.unmount()
   })
 
+  it('attributes land on the dialog, not on the backdrop', () => {
+    // clause: MODAL-2
+    const w = mount(Modal, {
+      props: { open: true, title: 'Abort the run' },
+      attrs: { 'data-testid': 'my-dialog' },
+      attachTo: document.body,
+    })
+    const named = w.find('[data-testid="my-dialog"]')
+    expect(named.exists()).toBe(true)
+    expect(named.attributes('role')).toBe('dialog')
+    expect(named.attributes('aria-modal')).toBe('true')
+    const backdrop = w.find('[data-testid="modal-backdrop"]')
+    expect(backdrop.exists()).toBe(true)
+    expect(backdrop.attributes('role')).toBeUndefined()
+    w.unmount()
+  })
+
   it('carries the size class for lg', () => {
     // clause: MODAL-2
     const w = inBody({ open: true, title: 't', size: 'lg' })

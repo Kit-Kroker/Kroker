@@ -20,7 +20,9 @@ The backdrop holds a `role="dialog"` element with `aria-modal="true"`,
 `aria-labelledby` pointing at the title element, radius `var(--radius-14)`,
 `--ground-raised` ground, a 1px `--line` border and `--shadow-overlay`
 (P:2496-2497). The `size` prop selects the dialog width — `md` 620px, `lg`
-760px, `xl` 860px, default `md` — as `cmp-modal-<size>`.
+760px, `xl` 860px, default `md` — as `cmp-modal-<size>`. Attributes given
+to the component land on the dialog, not on the backdrop, so a screen can
+name its own dialog; the backdrop keeps its `modal-backdrop` hook.
 
 ### MODAL-3
 
@@ -30,7 +32,8 @@ button with `aria-label="Close"`. [FR-1400]
 ### MODAL-4
 
 The body pads 20px 22px 18px with a 16px gap and renders the default slot; an
-optional footer slot renders beneath it. [FR-1400]
+optional footer slot renders beneath it on `--ground-shell` behind a 1px
+`--line` rule (P:2485). [FR-1400]
 
 ### MODAL-5
 

@@ -1,24 +1,32 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { Modal } from '@kroker/ui'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
 import { useShellStore } from '../../app/shell.store'
 import { useUiStore } from '../../app/ui.store'
+import ChainOptions from './ChainOptions.vue'
+
+// T1703 (v14 §4.2; AS-WRK-01/02; FR-WRK-010, FR-WRK-011, FR-WRK-013;
+// P:2421-2493): New work item. The design system's Modal is the dialog; the
+// form offers the goal and five ways to run it. A chain adds its options
+// (ChainOptions); a swarm keeps its own form until T1704.
 
 type Run = components['schemas']['Run']
-type GatePolicy = 'always_asks' | 'asks_if_unsure' | 'does_not_stop'
-type DecidingRole =
-  'owner' | 'tech_lead' | 'product_owner' | 'developer' | 'designer' | 'qa' | 'viewer'
+type ChainStartRequest = components['schemas']['ChainStartRequest']
+type SwarmStartRequest = components['schemas']['SwarmStartRequest']
 type ChainPipeline = 'triage' | 'default' | 'default-research' | 'seeded'
-type RunSelection = ChainPipeline | 'swarm'
+type RunChoice = ChainPipeline | 'swarm'
 
-interface GateTile {
-  gate: string
-  label: string
-  policy: GatePolicy
-  deciding_role: DecidingRole
-}
+// v14 §4.2 "Maps to graph": the spec's label, and under it the graph.
+const CHOICES: ReadonlyArray<{ value: RunChoice; label: string; graph: string }> = [
+  { value: 'triage', label: 'Let Kroker pick', graph: 'triage' },
+  { value: 'default', label: 'Standard', graph: 'default' },
+  { value: 'default-research', label: 'Research first', graph: 'default-research' },
+  { value: 'seeded', label: 'Code only', graph: 'seeded' },
+  { value: 'swarm', label: 'Swarm', graph: 'swarm' },
+]
 
 const emit = defineEmits<{
   created: [run: Run]
@@ -29,20 +37,9 @@ const shell = useShellStore()
 const ui = useUiStore()
 
 const goal = ref('')
-const projectId = ref('')
-const runSelection = ref<RunSelection>('triage')
+const runChoice = ref<RunChoice>('triage')
 const budgetUsd = ref<number | null>(null)
-const gateTiles = ref<GateTile[]>([
-  { gate: 'clarify', label: 'Clarify', policy: 'always_asks', deciding_role: 'product_owner' },
-  {
-    gate: 'gate.architecture',
-    label: 'Architecture',
-    policy: 'always_asks',
-    deciding_role: 'tech_lead',
-  },
-  { gate: 'gate.plan', label: 'Plan', policy: 'always_asks', deciding_role: 'tech_lead' },
-  { gate: 'gate.merge', label: 'Merge', policy: 'always_asks', deciding_role: 'tech_lead' },
-])
+const projectId = ref('')
 
 const criteria = ref<string[]>(['All unit and integration tests pass'])
 const rosterTemplate = ref<'standard' | 'lean' | 'research_heavy'>('standard')
@@ -54,23 +51,49 @@ const swarmJoin = ref<'internal_only' | 'also_connected_agents'>('internal_only'
 const busy = ref(false)
 const goalError = ref<string | null>(null)
 const submitError = ref<string | null>(null)
+const goalField = ref<HTMLTextAreaElement | null>(null)
 
-const isSwarm = computed(() => runSelection.value === 'swarm')
+const isSwarm = computed(() => runChoice.value === 'swarm')
+const ready = computed(() => goal.value.trim().length > 0)
+
+// Once the person writes a goal, the sentence under the field has done its
+// job: the footer already promises the work will show in Work.
+watch(goal, (text) => {
+  if (text.trim()) goalError.value = null
+})
+
+// The project follows the shell's selection. With one project it is that
+// one; with several and none selected the form asks.
+const needsProjectPick = computed(() => !auth.selectedProjectId && auth.projects.length > 1)
+const projectForRun = computed(() => {
+  if (auth.selectedProjectId) return auth.selectedProjectId
+  if (auth.projects.length === 1) return auth.projects[0].project.id
+  return projectId.value
+})
 
 function syncFromStore(): void {
   goal.value = ui.newWorkGoal
-  runSelection.value = ui.newWorkMode === 'swarm' ? 'swarm' : 'triage'
-  projectId.value = auth.selectedProjectId ?? auth.projects[0]?.project.id ?? ''
+  runChoice.value = ui.newWorkMode === 'swarm' ? 'swarm' : 'triage'
+  budgetUsd.value = null
+  projectId.value = auth.projects[0]?.project.id ?? ''
   goalError.value = null
   submitError.value = null
 }
 
+// The goal field takes focus once the Modal has moved focus into the dialog.
+async function focusGoal(): Promise<void> {
+  await nextTick()
+  goalField.value?.focus()
+}
+
 watch(
   () => ui.newWorkOpen,
-  (open) => {
-    if (open) syncFromStore()
+  async (open) => {
+    if (!open) return
+    syncFromStore()
+    await focusGoal()
   },
-  { immediate: true },
+  { immediate: true, flush: 'post' },
 )
 
 function addCriterion(): void {
@@ -95,84 +118,65 @@ async function submitForm(): Promise<void> {
     goalError.value = 'Describe the work to queue it.'
     return
   }
-  if (!projectId.value) {
+  const project = projectForRun.value
+  if (!project) {
     submitError.value = 'Select a project.'
     return
   }
   goalError.value = null
   submitError.value = null
 
+  // Only what the person chose goes on the wire: no gate policy is sent
+  // unless they change one, which the form cannot offer yet.
+  let body: ChainStartRequest | SwarmStartRequest
   if (isSwarm.value) {
     const cleanCriteria = criteria.value.map((c) => c.trim()).filter((c) => c.length > 0)
     if (cleanCriteria.length === 0) {
       submitError.value = 'Add at least one acceptance criterion.'
       return
     }
-
-    busy.value = true
-    try {
-      const res = await controlPlane.POST('/runs', {
-        params: { header: { 'Idempotency-Key': nextKey() } },
-        body: {
-          project: projectId.value,
-          mode: 'swarm',
-          goal: trimmedGoal,
-          source: 'console',
-          criteria: cleanCriteria,
-          roster: { template: rosterTemplate.value },
-          bounds: {
-            budget_usd: swarmBudget.value,
-            max_claims: swarmMaxClaims.value,
-            wall_clock_h: swarmWallClock.value,
-          },
-          join: swarmJoin.value,
-        },
-      })
-      if (res.response.ok && res.data) {
-        shell.notifyWorkChanged()
-        ui.closeNewWork()
-        ui.toast('Swarm started', 'done')
-        emit('created', res.data)
-        return
-      }
-      const problem = res.error as { detail?: string; code?: string } | undefined
-      submitError.value = problem?.detail ?? 'Could not start swarm.'
-    } finally {
-      busy.value = false
+    body = {
+      project,
+      mode: 'swarm',
+      goal: trimmedGoal,
+      source: 'console',
+      criteria: cleanCriteria,
+      roster: { template: rosterTemplate.value },
+      bounds: {
+        budget_usd: swarmBudget.value,
+        max_claims: swarmMaxClaims.value,
+        wall_clock_h: swarmWallClock.value,
+      },
+      join: swarmJoin.value,
     }
-    return
+  } else {
+    const pipeline: ChainPipeline = runChoice.value === 'swarm' ? 'triage' : runChoice.value
+    body = {
+      project,
+      mode: 'chain',
+      goal: trimmedGoal,
+      source: 'console',
+      pipeline,
+      budget_usd: budgetUsd.value,
+    }
   }
-
-  const chainPipeline: ChainPipeline =
-    runSelection.value === 'swarm' ? 'triage' : runSelection.value
 
   busy.value = true
   try {
     const res = await controlPlane.POST('/runs', {
       params: { header: { 'Idempotency-Key': nextKey() } },
-      body: {
-        project: projectId.value,
-        mode: 'chain',
-        goal: trimmedGoal,
-        source: 'console',
-        pipeline: chainPipeline,
-        budget_usd: budgetUsd.value,
-        gate_overrides: gateTiles.value.map((tile) => ({
-          gate: tile.gate,
-          policy: tile.policy,
-          deciding_role: tile.deciding_role,
-        })),
-      },
+      body,
     })
     if (res.response.ok && res.data) {
       shell.notifyWorkChanged()
       ui.closeNewWork()
-      ui.toast('Run queued', 'done')
+      ui.toast(isSwarm.value ? 'Swarm started' : 'Run queued', 'done')
       emit('created', res.data)
       return
     }
     const problem = res.error as { detail?: string } | undefined
-    submitError.value = problem?.detail ?? 'Could not queue run.'
+    submitError.value =
+      problem?.detail ?? (isSwarm.value ? 'Could not start swarm.' : 'Could not queue run.')
   } finally {
     busy.value = false
   }
@@ -180,316 +184,270 @@ async function submitForm(): Promise<void> {
 </script>
 
 <template>
-  <div v-if="ui.newWorkOpen" class="modal-backdrop" data-testid="new-work-modal">
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="new-work-title">
-      <header class="modal-header">
-        <h2 id="new-work-title">New work item</h2>
-        <button
-          type="button"
-          class="close-btn"
-          data-testid="new-work-close"
-          aria-label="Close"
-          @click="ui.closeNewWork()"
+  <Modal
+    :open="ui.newWorkOpen"
+    title="New work item"
+    size="lg"
+    data-testid="new-work-modal"
+    @close="ui.closeNewWork()"
+  >
+    <form
+      id="new-work-form"
+      class="new-work-form"
+      data-testid="new-work-form"
+      novalidate
+      @submit.prevent="submitForm"
+    >
+      <div v-if="needsProjectPick" class="field">
+        <label class="field-label" for="new-work-project">Project</label>
+        <select
+          id="new-work-project"
+          v-model="projectId"
+          class="input"
+          data-testid="new-work-project"
         >
-          ×
-        </button>
-      </header>
+          <option v-for="entry in auth.projects" :key="entry.project.id" :value="entry.project.id">
+            {{ entry.project.name }}
+          </option>
+        </select>
+      </div>
 
-      <form class="modal-form" @submit.prevent="submitForm">
-        <label class="field">
-          <span class="field-label">Project</span>
-          <select v-model="projectId" class="input" data-testid="new-work-project">
-            <option
-              v-for="entry in auth.projects"
-              :key="entry.project.id"
-              :value="entry.project.id"
-            >
-              {{ entry.project.name }}
-            </option>
-          </select>
+      <div class="field">
+        <label class="field-label" for="new-work-goal" data-testid="new-work-goal-label">
+          What should the factory build?
         </label>
+        <textarea
+          id="new-work-goal"
+          ref="goalField"
+          v-model="goal"
+          class="goal"
+          data-testid="new-work-goal"
+          placeholder="Describe the work to queue it."
+        ></textarea>
+        <p v-if="goalError" class="field-error" data-testid="new-work-goal-error">
+          {{ goalError }}
+        </p>
+      </div>
 
-        <label class="field">
-          <span class="field-label">What should the factory build?</span>
-          <textarea
-            v-model="goal"
-            rows="3"
-            class="input"
-            data-testid="new-work-goal"
-            placeholder="Describe the change or paste an issue link…"
-          />
-          <span v-if="goalError" class="field-error" data-testid="new-work-goal-error">
-            {{ goalError }}
-          </span>
-        </label>
-
-        <fieldset class="field">
-          <legend class="field-label">How to run it</legend>
-          <div class="pill-row">
-            <button
-              type="button"
-              class="choice-pill"
-              :class="{ active: runSelection === 'triage' }"
-              data-testid="new-work-mode-triage"
-              @click="runSelection = 'triage'"
-            >
-              Let Kroker pick
-            </button>
-            <button
-              type="button"
-              class="choice-pill"
-              :class="{ active: runSelection === 'default' }"
-              data-testid="new-work-mode-default"
-              @click="runSelection = 'default'"
-            >
-              Standard
-            </button>
-            <button
-              type="button"
-              class="choice-pill"
-              :class="{ active: runSelection === 'default-research' }"
-              data-testid="new-work-mode-default-research"
-              @click="runSelection = 'default-research'"
-            >
-              Research first
-            </button>
-            <button
-              type="button"
-              class="choice-pill"
-              :class="{ active: runSelection === 'seeded' }"
-              data-testid="new-work-mode-seeded"
-              @click="runSelection = 'seeded'"
-            >
-              Code only
-            </button>
-            <button
-              type="button"
-              class="choice-pill"
-              :class="{ active: runSelection === 'swarm' }"
-              data-testid="new-work-mode-swarm"
-              @click="runSelection = 'swarm'"
-            >
-              Swarm
-            </button>
-          </div>
-        </fieldset>
-
-        <template v-if="!isSwarm">
-          <fieldset class="field">
-            <legend class="field-label">Spending limit</legend>
-            <div class="pill-row">
-              <button
-                type="button"
-                class="choice-pill"
-                :class="{ active: budgetUsd === null }"
-                data-testid="new-work-budget-none"
-                @click="budgetUsd = null"
-              >
-                No limit
-              </button>
-              <button
-                type="button"
-                class="choice-pill"
-                :class="{ active: budgetUsd === 10 }"
-                data-testid="new-work-budget-10"
-                @click="budgetUsd = 10"
-              >
-                $10
-              </button>
-              <button
-                type="button"
-                class="choice-pill"
-                :class="{ active: budgetUsd === 20 }"
-                data-testid="new-work-budget-20"
-                @click="budgetUsd = 20"
-              >
-                $20
-              </button>
-            </div>
-            <span v-if="budgetUsd !== null" class="note">
-              The run pauses and asks before going over ${{ budgetUsd }}.
+      <div class="field how" role="group" aria-labelledby="new-work-how">
+        <span id="new-work-how" class="option-label" data-testid="new-work-how">How to run it</span>
+        <div class="choices">
+          <button
+            v-for="choice in CHOICES"
+            :key="choice.value"
+            type="button"
+            class="choice"
+            :class="{ 'is-on': runChoice === choice.value }"
+            :aria-pressed="runChoice === choice.value"
+            :data-testid="`new-work-mode-${choice.value}`"
+            @click="runChoice = choice.value"
+          >
+            <span class="choice-label" :data-testid="`new-work-choice-${choice.value}-label`">
+              {{ choice.label }}
             </span>
-          </fieldset>
+            <span class="choice-sub" :data-testid="`new-work-choice-${choice.value}-sub`">
+              {{ choice.graph }}
+            </span>
+          </button>
+        </div>
+      </div>
 
-          <fieldset class="field">
-            <legend class="field-label">Gates (this run only)</legend>
-            <div class="gate-grid">
-              <div v-for="tile in gateTiles" :key="tile.gate" class="gate-tile">
-                <div class="gate-top">
-                  <strong>{{ tile.label }}</strong>
-                  <span class="muted">{{ tile.deciding_role }}</span>
-                </div>
-                <select
-                  v-model="tile.policy"
-                  class="input"
-                  :data-testid="`gate-policy-${tile.gate}`"
-                >
-                  <option value="always_asks">Always asks</option>
-                  <option value="asks_if_unsure">Asks if unsure</option>
-                  <option value="does_not_stop">Does not stop</option>
-                </select>
-              </div>
-            </div>
-          </fieldset>
-        </template>
+      <ChainOptions v-if="!isSwarm" v-model:budget="budgetUsd" />
 
-        <template v-else>
-          <fieldset class="field">
-            <legend class="field-label">Acceptance criteria</legend>
-            <div class="criteria-list">
-              <div v-for="(_, idx) in criteria" :key="idx" class="criteria-row">
-                <input
-                  v-model="criteria[idx]"
-                  type="text"
-                  class="input"
-                  :data-testid="`swarm-criterion-${idx}`"
-                  placeholder="Criterion of done…"
-                />
-                <button
-                  v-if="criteria.length > 1"
-                  type="button"
-                  class="choice-pill"
-                  @click="removeCriterion(idx)"
-                >
-                  Remove
-                </button>
-              </div>
+      <!-- the swarm form as it stands; T1704 rebuilds it -->
+      <div v-else class="swarm-form">
+        <div class="field">
+          <span class="field-label">Acceptance criteria</span>
+          <div class="criteria-list">
+            <div v-for="(_, idx) in criteria" :key="idx" class="criteria-row">
+              <input
+                v-model="criteria[idx]"
+                type="text"
+                class="input"
+                :data-testid="`swarm-criterion-${idx}`"
+                placeholder="Criterion of done…"
+              />
               <button
+                v-if="criteria.length > 1"
                 type="button"
                 class="choice-pill"
-                data-testid="swarm-add-criterion"
-                @click="addCriterion"
+                @click="removeCriterion(idx)"
               >
-                + Add criterion
+                Remove
               </button>
             </div>
-          </fieldset>
-
-          <div class="swarm-grid">
-            <label class="field">
-              <span class="field-label">Roster</span>
-              <select v-model="rosterTemplate" class="input" data-testid="swarm-roster">
-                <option value="standard">Standard</option>
-                <option value="lean">Lean</option>
-                <option value="research_heavy">Research heavy</option>
-              </select>
-            </label>
-            <label class="field">
-              <span class="field-label">Budget</span>
-              <select v-model.number="swarmBudget" class="input" data-testid="swarm-budget">
-                <option :value="20">$20</option>
-                <option :value="40">$40</option>
-                <option :value="80">$80</option>
-              </select>
-            </label>
-            <label class="field">
-              <span class="field-label">Max claims</span>
-              <select v-model.number="swarmMaxClaims" class="input" data-testid="swarm-claims">
-                <option :value="20">20</option>
-                <option :value="30">30</option>
-                <option :value="60">60</option>
-              </select>
-            </label>
-            <label class="field">
-              <span class="field-label">Wall clock</span>
-              <select v-model.number="swarmWallClock" class="input" data-testid="swarm-wall-clock">
-                <option :value="2">2h</option>
-                <option :value="4">4h</option>
-                <option :value="8">8h</option>
-              </select>
-            </label>
+            <button
+              type="button"
+              class="choice-pill"
+              data-testid="swarm-add-criterion"
+              @click="addCriterion"
+            >
+              + Add criterion
+            </button>
           </div>
-
-          <label class="field">
-            <span class="field-label">Who may join</span>
-            <select v-model="swarmJoin" class="input" data-testid="swarm-join">
-              <option value="internal_only">Internal agents only</option>
-              <option value="also_connected_agents">Internal + connected agents</option>
-            </select>
-          </label>
-        </template>
-
-        <div v-if="submitError" class="field-error" data-testid="new-work-submit-error">
-          {{ submitError }}
         </div>
 
-        <footer class="modal-footer">
-          <span class="note">You will see it in Work right away.</span>
-          <button type="submit" class="submit-btn" data-testid="new-work-submit" :disabled="busy">
-            {{ isSwarm ? 'Start swarm' : 'Queue run' }}
-          </button>
-        </footer>
-      </form>
-    </div>
-  </div>
+        <div class="swarm-grid">
+          <label class="field">
+            <span class="field-label">Roster</span>
+            <select v-model="rosterTemplate" class="input" data-testid="swarm-roster">
+              <option value="standard">Standard</option>
+              <option value="lean">Lean</option>
+              <option value="research_heavy">Research heavy</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Budget</span>
+            <select v-model.number="swarmBudget" class="input" data-testid="swarm-budget">
+              <option :value="20">$20</option>
+              <option :value="40">$40</option>
+              <option :value="80">$80</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Max claims</span>
+            <select v-model.number="swarmMaxClaims" class="input" data-testid="swarm-claims">
+              <option :value="20">20</option>
+              <option :value="30">30</option>
+              <option :value="60">60</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Wall clock</span>
+            <select v-model.number="swarmWallClock" class="input" data-testid="swarm-wall-clock">
+              <option :value="2">2h</option>
+              <option :value="4">4h</option>
+              <option :value="8">8h</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span class="field-label">Who may join</span>
+          <select v-model="swarmJoin" class="input" data-testid="swarm-join">
+            <option value="internal_only">Internal agents only</option>
+            <option value="also_connected_agents">Internal + connected agents</option>
+          </select>
+        </label>
+      </div>
+
+      <p v-if="submitError" class="field-error" data-testid="new-work-submit-error">
+        {{ submitError }}
+      </p>
+    </form>
+
+    <template #footer>
+      <span class="foot-note" data-testid="new-work-foot-note">
+        {{ ready ? 'You will see it in Work right away.' : 'Describe the work to queue it.' }}
+      </span>
+      <button
+        type="button"
+        class="foot-btn"
+        data-testid="new-work-cancel"
+        @click="ui.closeNewWork()"
+      >
+        Cancel
+      </button>
+      <button
+        type="submit"
+        form="new-work-form"
+        class="foot-btn foot-submit"
+        :class="{ 'is-ready': ready, 'is-swarm': isSwarm }"
+        data-testid="new-work-submit"
+        :disabled="busy"
+      >
+        {{ isSwarm ? 'Start swarm' : 'Queue run' }}
+      </button>
+    </template>
+  </Modal>
 </template>
 
 <style scoped>
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-4);
-  background: var(--backdrop, var(--ground-canvas));
-}
-
-.modal-card {
-  width: min(680px, 100%);
-  max-height: 90vh;
-  overflow-y: auto;
+.new-work-form,
+.swarm-form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-}
-
-.modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.modal-header h2 {
-  margin: 0;
-  font-size: var(--text-lg);
-}
-
-.close-btn {
-  border: none;
-  background: transparent;
-  color: var(--ink-secondary);
-  font-size: var(--text-lg);
-  cursor: pointer;
-}
-
-.modal-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  gap: 16px;
 }
 
 .field {
-  border: none;
-  padding: 0;
-  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 7px;
 }
 
 .field-label {
-  font-size: var(--text-xs);
-  font-weight: 500;
+  font-size: var(--text-sm);
   color: var(--ink-secondary);
 }
 
+.option-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.goal {
+  width: 100%;
+  min-height: 110px;
+  padding: 11px 13px;
+  border-radius: var(--radius-9);
+  border: 1px solid var(--line-strong);
+  background: var(--ground-canvas);
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+}
+
+.goal:focus-visible {
+  outline: 2px solid var(--ink-secondary);
+  outline-offset: 2px;
+}
+
+.how {
+  gap: 8px;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.choice {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--radius-9);
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-primary);
+  font-family: inherit;
+}
+
+.choice.is-on {
+  border-color: var(--ink-primary);
+  background: var(--ground-canvas);
+}
+
+.choice-label {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.choice-sub {
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+/* the swarm form as it stood before this task (T1704 redraws it) */
 .input {
   width: 100%;
   padding: var(--space-2);
@@ -500,12 +458,6 @@ async function submitForm(): Promise<void> {
   font-size: var(--text-sm);
 }
 
-.pill-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
 .choice-pill {
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--line-strong);
@@ -514,35 +466,6 @@ async function submitForm(): Promise<void> {
   color: var(--ink-secondary);
   cursor: pointer;
   font-size: var(--text-xs);
-}
-
-.choice-pill.active {
-  border-color: var(--ink-primary);
-  color: var(--ink-primary);
-}
-
-.gate-grid,
-.swarm-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--space-2);
-}
-
-.gate-tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-  font-size: var(--text-xs);
-}
-
-.gate-top {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-1);
 }
 
 .criteria-list {
@@ -556,33 +479,51 @@ async function submitForm(): Promise<void> {
   gap: var(--space-2);
 }
 
-.note,
-.muted {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
+.swarm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-2);
 }
 
 .field-error {
+  margin: 0;
   font-size: var(--text-xs);
   color: var(--status-failed);
 }
 
-.modal-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--line);
+.foot-note {
+  flex: 1;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
 }
 
-.submit-btn {
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--ink-primary);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-  color: var(--ink-primary);
+.foot-btn {
   cursor: pointer;
-  font-size: var(--text-sm);
+  padding: 8px 14px;
+  border-radius: var(--radius-7);
+  border: 1px solid var(--line-strong);
+  background: none;
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.foot-submit {
+  padding: 8px 16px;
+  font-weight: 600;
+  background: var(--ground-raised);
+  color: var(--ink-secondary);
+}
+
+.foot-submit.is-ready {
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
+}
+
+.foot-submit.is-swarm {
+  border: none;
+  background: var(--ink-primary);
+  color: var(--ground-canvas);
 }
 </style>

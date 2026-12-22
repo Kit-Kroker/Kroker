@@ -1,12 +1,16 @@
 <script lang="ts">
 // Vue ^3.4 has no useId(); a module counter gives each instance a stable id.
 let seq = 0
+
+export type ModalSize = 'md' | 'lg' | 'xl'
 </script>
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-export type ModalSize = 'md' | 'lg' | 'xl'
+// 027 T1703: what a caller passes (a hook, aria, a class) belongs to the
+// dialog, not to the backdrop, so a screen can name its own dialog.
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{ open: boolean; title: string; size?: ModalSize; inline?: boolean }>(),
@@ -77,6 +81,7 @@ onBeforeUnmount(release)
   >
     <div
       ref="dialog"
+      v-bind="$attrs"
       class="dialog"
       :class="`cmp-modal-${size}`"
       role="dialog"
@@ -167,5 +172,6 @@ onBeforeUnmount(release)
   gap: var(--space-2);
   padding: var(--space-3) 22px;
   border-top: 1px solid var(--line);
+  background: var(--ground-shell);
 }
 </style>
