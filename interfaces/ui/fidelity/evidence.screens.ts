@@ -12,6 +12,7 @@ import {
   graphs,
   compareScreens,
   artifacts,
+  automationsOk,
 } from './fixtures'
 import type { Scenario } from './fixtures'
 
@@ -138,7 +139,12 @@ export const SCREENS: Record<string, Screen> = {
   brain: { label: 'Brain', steps: [nav('Brain')], route: 'brain' },
   factory: { label: 'Factory', steps: [nav('Factory')], route: 'factory' },
   lab: { label: 'Lab', steps: [nav('Lab')], route: 'lab' },
-  automations: { label: 'Automations', steps: [nav('Automations')], route: 'automations' },
+  automations: {
+    label: 'Automations',
+    steps: [nav('Automations')],
+    route: 'automations',
+    scenario: automationsOk.ok,
+  },
   metrics: { label: 'Metrics', steps: [nav('Metrics')], route: 'metrics' },
   compare: {
     label: 'Compare',

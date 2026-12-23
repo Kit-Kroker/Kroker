@@ -1,30 +1,39 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
 import { useUiStore } from '../../app/ui.store'
 import { decodeClassB } from '../../shared/classB'
+import { lastRunLabel, runAsLabel, thenLabel, triggerLabel } from './automations.adapter'
 
 type Automation = components['schemas']['Automation']
 type AutomationTemplate = components['schemas']['AutomationTemplate']
 type RunCard = components['schemas']['RunCard']
 
+const HEAD = ['', 'Automation', 'Then', 'Runs as', 'Last run', '']
+
+// Views over what already runs (FR-AUT-006). The contract carries no activity
+// for them, so each card says so rather than showing a count (FR-X-018).
 const MANAGED_AUTOMATIONS = [
   {
     id: 'kroker_triage',
     name: 'Triage',
-    detail: 'Routes incoming tracker items to a pipeline; person can override.',
+    to: '/factory',
+    what: 'Reads every new item and picks a route before intake.',
   },
   {
     id: 'kroker_retro',
     name: 'Retro digest',
-    detail: 'Summarises the day’s runs into a digest.',
+    to: '/inbox',
+    what: 'Scores each closed run and feeds improvement proposals into Inbox.',
   },
   {
     id: 'kroker_reflect',
     name: 'Nightly memory reflect',
-    detail: 'Consolidates run learnings nightly.',
+    to: '/brain',
+    what: '03:00 UTC: consolidates project memory and promotes gotchas seen in 2+ projects to the company.',
   },
 ]
 
@@ -36,40 +45,60 @@ const templates = ref<AutomationTemplate[]>([])
 const runsByAutomation = ref<Record<string, RunCard[]>>({})
 const expandedId = ref<string | null>(null)
 const goLiveError = ref<Record<string, string>>({})
-const loading = ref(false)
+const loading = ref(true)
+const listFailed = ref(false)
+const templatesFailed = ref(false)
 
-function triggerLabel(t: Automation['trigger']): string {
-  if (t.kind === 'schedule') return `schedule: ${t.schedule ?? 'scheduled'}`
-  if (t.kind === 'tracker') return `tracker: ${t.tracker ?? 'tracker'}`
-  return `webhook: ${t.kind}`
-}
-
-function actionLabel(a: Automation['action']): string {
-  if (a.kind === 'pipeline') return `pipeline: ${a.pipeline ?? 'standard'}`
-  return `agent: ${a.agent ?? 'agent'}`
-}
-
-async function loadAll(): Promise<void> {
-  loading.value = true
+/** A row whose runs cannot be read keeps "not recorded"; the others are unaffected. */
+async function loadRuns(autId: string): Promise<void> {
   try {
-    const [autRes, tplRes] = await Promise.all([
-      controlPlane.GET('/automations'),
-      controlPlane.GET('/automation-templates'),
-    ])
-    if (autRes.response.ok && autRes.data) automations.value = autRes.data.items
-    if (tplRes.response.ok && tplRes.data) templates.value = tplRes.data.items
+    const { data, response } = await controlPlane.GET('/automations/{automation_id}/runs', {
+      params: { path: { automation_id: autId } },
+    })
+    if (response.ok && data) runsByAutomation.value[autId] = data.items
+  } catch {
+    // Left unread.
+  }
+}
+
+async function loadAutomations(): Promise<void> {
+  try {
+    const { data, response } = await controlPlane.GET('/automations')
+    listFailed.value = !response.ok || !data
+    if (response.ok && data) {
+      automations.value = data.items
+      for (const aut of data.items) void loadRuns(aut.id)
+    }
+  } catch {
+    listFailed.value = true
   } finally {
     loading.value = false
   }
 }
 
+async function loadTemplates(): Promise<void> {
+  try {
+    const { data, response } = await controlPlane.GET('/automation-templates')
+    templatesFailed.value = !response.ok || !data
+    if (response.ok && data) templates.value = data.items
+  } catch {
+    templatesFailed.value = true
+  }
+}
+
+function replaceRow(row: Automation): void {
+  automations.value = automations.value.map((a) => (a.id === row.id ? row : a))
+}
+
 async function createFromTemplate(tpl: AutomationTemplate): Promise<void> {
-  const budgetOwner = auth.principal?.id ?? 'usr_olga'
+  const budgetOwner = auth.principal?.id
+  if (!budgetOwner) return
   const { data, response } = await controlPlane.POST('/automations', {
     params: { header: { 'Idempotency-Key': `aut_${Date.now()}` } },
     body: {
       name: tpl.name,
       trigger: tpl.trigger,
+      // A template carries no action; triage picks the graph.
       action: { kind: 'pipeline', pipeline: 'def_issue_triage' },
       run_as: 'kroker',
       budget_owner: budgetOwner,
@@ -77,6 +106,7 @@ async function createFromTemplate(tpl: AutomationTemplate): Promise<void> {
   })
   if (response.ok && data) {
     automations.value.unshift(data)
+    runsByAutomation.value[data.id] = []
     ui.toast(`Created "${decodeClassB(data.name)}" in shadow`, 'done')
   } else {
     ui.toast('Could not create automation', 'failed')
@@ -92,13 +122,15 @@ async function toggleEnabled(aut: Automation): Promise<void> {
     body: { enabled: !aut.enabled },
   })
   if (response.ok && data) {
-    automations.value = automations.value.map((a) => (a.id === aut.id ? data : a))
+    replaceRow(data)
     ui.toast(
       data.enabled ? 'Automation enabled' : 'Automation switched off · open items keep running',
       'done',
     )
   } else if (response.status === 412) {
-    await loadAll()
+    await loadAutomations()
+  } else {
+    ui.toast('Could not switch the automation', 'failed')
   }
 }
 
@@ -114,7 +146,7 @@ async function goLive(aut: Automation): Promise<void> {
     },
   )
   if (response.ok && data) {
-    automations.value = automations.value.map((a) => (a.id === aut.id ? data : a))
+    replaceRow(data)
     ui.toast(`"${decodeClassB(data.name)}" is now live`, 'done')
   } else {
     const msg = error?.detail ?? error?.title ?? 'Missing required project binding'
@@ -132,299 +164,460 @@ async function runNow(aut: Automation): Promise<void> {
   })
   if (response.ok && data) {
     runsByAutomation.value[aut.id] = [data, ...(runsByAutomation.value[aut.id] ?? [])]
-    ui.toast(`Run queued as ${aut.run_as === 'kroker' ? 'Kroker service' : aut.run_as}`, 'done')
+    ui.toast(`Run queued as ${runAsLabel(aut.run_as, auth.principal?.id)}`, 'done')
+  } else {
+    ui.toast('Could not start the run', 'failed')
   }
 }
 
-async function toggleRuns(autId: string): Promise<void> {
-  if (expandedId.value === autId) {
-    expandedId.value = null
-    return
+/** A refusal is answered by each write; this covers a request that never arrives. */
+async function orToast(write: () => Promise<void>, message: string): Promise<void> {
+  try {
+    await write()
+  } catch {
+    ui.toast(message, 'failed')
   }
-  expandedId.value = autId
-  const { data, response } = await controlPlane.GET('/automations/{automation_id}/runs', {
-    params: { path: { automation_id: autId } },
-  })
-  if (response.ok && data) {
-    runsByAutomation.value[autId] = data.items
-  }
+}
+
+function toggleRuns(autId: string): void {
+  expandedId.value = expandedId.value === autId ? null : autId
 }
 
 onMounted(() => {
-  void loadAll()
+  void loadAutomations()
+  void loadTemplates()
 })
 </script>
 
 <template>
   <div class="automations-view" data-testid="automations-view">
-    <header class="page-header">
-      <div>
-        <h1 class="page-title">Automations</h1>
-        <p class="subtitle">
-          New automations start in shadow; going live requires a bound connection.
-        </p>
-      </div>
-    </header>
-
-    <section class="panel" data-testid="automation-templates">
-      <h2 class="section-title">Templates</h2>
-      <div class="templates-grid">
-        <article
-          v-for="tpl in templates"
-          :key="tpl.name"
-          class="tpl-card"
-          :data-testid="`tpl-${tpl.name}`"
+    <div class="block">
+      <header class="page-header">
+        <div>
+          <h1 class="page-title">Automations</h1>
+          <p class="lede" data-testid="automations-lede">
+            Agents that start on their own: on an event or a schedule. Each one runs as someone and
+            on someone’s budget.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="new-btn"
+          data-testid="new-automation"
+          disabled
+          title="The automation builder is not built yet. Start from a template."
         >
-          <div class="tpl-name">{{ decodeClassB(tpl.name) }}</div>
-          <p class="muted">{{ decodeClassB(tpl.description ?? '') }}</p>
-          <div class="tpl-foot">
-            <span class="chip">{{ triggerLabel(tpl.trigger) }}</span>
-            <button
-              v-if="auth.canJudge"
-              type="button"
-              class="btn btn-primary"
-              :data-testid="`create-from-${tpl.name}`"
-              @click="createFromTemplate(tpl)"
-            >
-              Create in shadow
-            </button>
+          + New automation
+        </button>
+      </header>
+
+      <section class="section templates" data-testid="automation-templates">
+        <span class="label">Start from a template</span>
+        <p v-if="templatesFailed" class="error" data-testid="templates-error">
+          The templates could not be loaded.
+        </p>
+        <div v-else class="templates-grid">
+          <component
+            :is="auth.canJudge ? 'button' : 'div'"
+            v-for="tpl in templates"
+            :key="tpl.name"
+            :type="auth.canJudge ? 'button' : undefined"
+            class="card tpl-card"
+            :class="{ 'is-action': auth.canJudge }"
+            :title="tpl.description ? decodeClassB(tpl.description) : undefined"
+            :data-testid="`tpl-${tpl.name}`"
+            @click="
+              auth.canJudge && orToast(() => createFromTemplate(tpl), 'Could not create automation')
+            "
+          >
+            <span class="card-name">{{ decodeClassB(tpl.name) }}</span>
+            <span class="card-note">{{ triggerLabel(tpl.trigger) }}</span>
+          </component>
+        </div>
+      </section>
+
+      <section class="section" data-testid="automations-yours">
+        <h2 class="section-title">Yours</h2>
+        <p v-if="listFailed" class="error" data-testid="automations-error">
+          The automations could not be loaded.
+        </p>
+        <p v-else-if="loading" class="note">Loading automations…</p>
+        <p v-else-if="!automations.length" class="note" data-testid="automations-empty">
+          No automations yet. Start from a template.
+        </p>
+        <div v-else class="table">
+          <div class="grid head" data-testid="automations-yours-head">
+            <span v-for="(cell, i) in HEAD" :key="i">{{ cell }}</span>
           </div>
-        </article>
-      </div>
-    </section>
+          <div
+            v-for="aut in automations"
+            :key="aut.id"
+            class="grid row"
+            :class="{ 'is-off': !aut.enabled }"
+            :data-testid="`automation-row-${aut.id}`"
+          >
+            <span>
+              <button
+                v-if="auth.canJudge"
+                type="button"
+                role="switch"
+                class="switch"
+                :aria-checked="aut.enabled"
+                :aria-label="decodeClassB(aut.name)"
+                :data-testid="`toggle-${aut.id}`"
+                @click="orToast(() => toggleEnabled(aut), 'Could not switch the automation')"
+              >
+                <span class="track"><span class="knob" /></span>
+              </button>
+              <span v-else class="note">{{ aut.enabled ? 'On' : 'Off' }}</span>
+            </span>
 
-    <section class="panel" data-testid="automations-yours">
-      <h2 class="section-title">Yours</h2>
-      <p v-if="loading" class="muted">Loading automations…</p>
-      <table v-else class="table">
-        <thead>
-          <tr>
-            <th>On</th>
-            <th>Name &amp; trigger</th>
-            <th>Then</th>
-            <th>Runs as</th>
-            <th>Budget owner</th>
-            <th>Mode</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <template v-for="aut in automations" :key="aut.id">
-            <tr :data-testid="`automation-row-${aut.id}`">
-              <td>
-                <button
-                  v-if="auth.canJudge"
-                  type="button"
-                  class="switch-btn"
-                  :class="{ 'is-on': aut.enabled }"
-                  :data-testid="`toggle-${aut.id}`"
-                  @click="toggleEnabled(aut)"
-                >
-                  {{ aut.enabled ? 'On' : 'Off' }}
-                </button>
-                <span v-else>{{ aut.enabled ? 'On' : 'Off' }}</span>
-              </td>
-              <td>
-                <div class="aut-name">{{ decodeClassB(aut.name) }}</div>
-                <div class="muted">{{ triggerLabel(aut.trigger) }}</div>
-                <div
-                  v-if="goLiveError[aut.id]"
-                  class="err-text"
-                  :data-testid="`golive-err-${aut.id}`"
-                >
-                  {{ goLiveError[aut.id] }}
-                </div>
-              </td>
-              <td class="mono">{{ actionLabel(aut.action) }}</td>
-              <td>{{ aut.run_as === 'kroker' ? 'Kroker service' : aut.run_as }}</td>
-              <td class="mono">{{ aut.budget_owner }}</td>
-              <td>
-                <span class="chip" :class="{ 'is-shadow': aut.mode === 'shadow' }">
-                  {{ aut.mode }}
+            <span class="cell stack">
+              <span class="name-line">
+                <span class="name" :title="decodeClassB(aut.name)">{{
+                  decodeClassB(aut.name)
+                }}</span>
+                <span v-if="aut.mode === 'shadow'" class="mode" :data-testid="`mode-${aut.id}`">
+                  shadow
                 </span>
-              </td>
-              <td class="actions-cell">
-                <button
-                  v-if="auth.canJudge && aut.mode === 'shadow'"
-                  type="button"
-                  class="btn"
-                  :data-testid="`golive-${aut.id}`"
-                  @click="goLive(aut)"
-                >
-                  Go live
-                </button>
-                <button
-                  v-if="auth.canJudge"
-                  type="button"
-                  class="btn"
-                  :data-testid="`runnow-${aut.id}`"
-                  @click="runNow(aut)"
-                >
-                  Run now
-                </button>
-                <button type="button" class="btn" @click="toggleRuns(aut.id)">Runs</button>
-              </td>
-            </tr>
-            <tr v-if="expandedId === aut.id">
-              <td colspan="7">
-                <ul class="runs-list">
-                  <li v-for="r in runsByAutomation[aut.id] ?? []" :key="r.id" class="mono">
-                    {{ r.id }} · {{ decodeClassB(r.title) }} · {{ r.outcome }}
-                  </li>
-                  <li v-if="!runsByAutomation[aut.id]?.length" class="muted">
-                    No runs recorded yet.
-                  </li>
-                </ul>
-              </td>
-            </tr>
-          </template>
-        </tbody>
-      </table>
-    </section>
+              </span>
+              <span class="note" :data-testid="`trigger-${aut.id}`"
+                >⏵ {{ triggerLabel(aut.trigger) }}</span
+              >
+              <button
+                v-if="auth.canJudge && aut.mode === 'shadow'"
+                type="button"
+                class="link-btn"
+                :data-testid="`golive-${aut.id}`"
+                @click="orToast(() => goLive(aut), 'Could not make the automation live')"
+              >
+                Go live
+              </button>
+            </span>
 
-    <section class="panel" data-testid="automations-from-kroker">
-      <h2 class="section-title">From Kroker</h2>
-      <ul class="managed-list">
-        <li v-for="m in MANAGED_AUTOMATIONS" :key="m.id" class="managed-row">
-          <strong>{{ m.name }}</strong>
-          <span class="muted">{{ m.detail }}</span>
-        </li>
-      </ul>
-    </section>
+            <span class="cell text" :data-testid="`then-${aut.id}`">{{
+              thenLabel(aut.action, aut.mode)
+            }}</span>
+
+            <span class="cell stack" :data-testid="`runas-${aut.id}`">
+              <span class="text">{{ runAsLabel(aut.run_as, auth.principal?.id) }}</span>
+              <span class="note">budget {{ aut.budget_owner }}</span>
+            </span>
+
+            <span class="cell">
+              <button
+                type="button"
+                class="last-btn"
+                :aria-expanded="expandedId === aut.id"
+                :data-testid="`lastrun-${aut.id}`"
+                @click="toggleRuns(aut.id)"
+              >
+                {{ lastRunLabel(runsByAutomation[aut.id]) }}
+              </button>
+            </span>
+
+            <span>
+              <button
+                v-if="auth.canJudge"
+                type="button"
+                class="run-btn"
+                :data-testid="`runnow-${aut.id}`"
+                @click="orToast(() => runNow(aut), 'Could not start the run')"
+              >
+                Run now
+              </button>
+            </span>
+
+            <p v-if="goLiveError[aut.id]" class="wide error" :data-testid="`golive-err-${aut.id}`">
+              {{ goLiveError[aut.id] }}
+            </p>
+            <div v-if="expandedId === aut.id" class="wide" :data-testid="`runs-${aut.id}`">
+              <p v-if="!runsByAutomation[aut.id]" class="note">The runs could not be read.</p>
+              <p v-else-if="!runsByAutomation[aut.id].length" class="note">No runs recorded yet.</p>
+              <ul v-else class="runs">
+                <li v-for="r in runsByAutomation[aut.id]" :key="r.id">
+                  <RouterLink :to="`/runs/${r.id}`">{{ r.id }}</RouterLink>
+                  · {{ decodeClassB(r.title) }} · {{ r.outcome }}
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" data-testid="automations-from-kroker">
+        <h2 class="section-title">From Kroker</h2>
+        <div class="kroker-grid">
+          <RouterLink
+            v-for="m in MANAGED_AUTOMATIONS"
+            :key="m.id"
+            :to="m.to"
+            class="card kroker-card is-action"
+            :data-testid="`kroker-card-${m.id}`"
+          >
+            <span class="card-name">{{ m.name }}</span>
+            <span class="what">{{ m.what }}</span>
+            <span class="card-note">activity not measured</span>
+          </RouterLink>
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .automations-view {
-  padding: var(--space-5);
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 28px 36px 48px;
+}
+.block {
+  max-width: 1180px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 26px;
+}
+.page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
 }
 .page-title {
   margin: 0;
-  font-size: var(--text-xl);
+  font-size: var(--text-24);
+  font-weight: 600;
 }
-.subtitle {
-  margin: 2px 0 0;
-  font-size: var(--text-xs);
-  color: var(--ink-muted);
+.lede {
+  margin: 6px 0 0;
+  font-size: var(--text-13-5);
+  color: var(--ink-secondary);
 }
-.panel {
-  background: var(--ground-canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  padding: var(--space-4);
+.new-btn {
+  flex: none;
+  padding: 8px 14px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.new-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 8px;
+}
+.templates {
+  gap: 10px;
+}
+.label {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
 }
 .section-title {
   margin: 0;
-  font-size: var(--text-md);
+  font-size: var(--text-16);
+  font-weight: 600;
 }
 .templates-grid {
   display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.kroker-grid {
+  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: 12px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--ground-shell);
+  color: var(--ink-primary);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+.card.is-action {
+  cursor: pointer;
+}
+.card.is-action:hover {
+  border-color: var(--line-strong);
 }
 .tpl-card {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-raised);
-  padding: var(--space-3);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  gap: 4px;
+  padding: 12px 14px;
 }
-.tpl-name,
-.aut-name {
+.kroker-card {
+  gap: 6px;
+  padding: 14px 16px;
+}
+.card-name {
+  font-size: var(--text-md);
   font-weight: 600;
-  font-size: var(--text-sm);
 }
-.tpl-foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: auto;
+.card-note {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+.what {
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--ink-secondary);
 }
 .table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-xs);
-}
-.table th,
-.table td {
-  text-align: left;
-  padding: var(--space-2);
-  border-bottom: 1px solid var(--line);
-}
-.actions-cell {
-  display: flex;
-  gap: var(--space-1);
-}
-.switch-btn {
-  padding: 2px 8px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 4px);
-  background: var(--ground-raised);
+  border-radius: var(--radius-10);
+  overflow: hidden;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1.4fr) minmax(0, 1fr) 130px 140px 80px;
+  column-gap: 12px;
+  align-items: center;
+}
+.head {
+  padding: 8px 16px;
+  background: var(--ground-shell);
+  font-size: var(--text-xs);
   color: var(--ink-muted);
-  cursor: pointer;
 }
-.switch-btn.is-on {
-  border-color: var(--accent);
-  color: var(--ink-primary);
+.row {
+  row-gap: 6px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
 }
-.chip {
-  font-size: var(--text-xs);
-  padding: 2px 6px;
-  border-radius: var(--radius-sm, 4px);
-  border: 1px solid var(--line);
-  background: var(--ground-raised);
+.row.is-off {
+  opacity: 0.6;
 }
-.chip.is-shadow {
-  border-style: dashed;
+.cell {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.btn {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-  cursor: pointer;
-  font-size: var(--text-xs);
-}
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--ink-inverse, var(--ink-primary));
-}
-.runs-list,
-.managed-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+.stack {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  align-items: flex-start;
 }
-.managed-row {
+.name-line {
   display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
-  border-bottom: 1px solid var(--line);
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
 }
-.err-text {
-  color: var(--status-failed);
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.mode {
+  flex: none;
+  white-space: nowrap;
   font-size: var(--text-xs);
+  color: var(--status-waiting);
 }
-.muted {
+.text {
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+}
+.note {
+  margin: 0;
+  font-size: var(--text-xs);
   color: var(--ink-muted);
-  font-size: var(--text-xs);
 }
-.mono {
+.switch {
+  display: flex;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-10);
+  background: none;
+  cursor: pointer;
+}
+.track {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: var(--radius-10);
+  background: var(--line-strong);
+}
+.knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink-secondary);
+}
+.switch[aria-checked='true'] .track {
+  background: var(--ink-primary);
+}
+.switch[aria-checked='true'] .knob {
+  left: 17px;
+  background: var(--ground-canvas);
+}
+.link-btn,
+.last-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.link-btn {
+  font-size: var(--text-xs);
+  color: var(--ink-primary);
+  text-decoration: underline;
+}
+.last-btn {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.run-btn {
+  padding: 4px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wide {
+  grid-column: 2 / -1;
+  margin: 0;
+}
+.runs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  color: var(--ink-secondary);
+}
+.runs a {
   font-family: var(--font-mono);
+  color: var(--ink-primary);
+}
+.error {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--status-failed);
 }
 </style>
