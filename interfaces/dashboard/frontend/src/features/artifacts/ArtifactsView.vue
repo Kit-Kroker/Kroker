@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import Button from '@kroker/ui/components/button/Button.vue'
 import { dataPlane, getGatewayToken } from '../../api/clients'
 import type { components } from '../../api/generated/data-plane/schema'
 import type { paths as DataPlanePaths } from '../../api/generated/data-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
 import { useShellStore } from '../../app/shell.store'
 import { useUiStore } from '../../app/ui.store'
+import { kindGlyph, kindLabel, sizeLabel } from './artifacts.adapter'
 
 type ArtifactSummary = components['schemas']['ArtifactSummary']
 type Artifact = components['schemas']['Artifact']
@@ -30,55 +32,101 @@ const ui = useUiStore()
 
 const selectedKind = ref<ArtifactKindQuery>('All')
 const artifacts = ref<ArtifactSummary[]>([])
+/** Which project's list each artifact came from: the wire row does not say. */
+const projectOf = ref(new Map<string, string>())
+const selectedId = ref<string | null>(null)
 const selectedArtifact = ref<Artifact | null>(null)
 const loading = ref(false)
 const detailLoading = ref(false)
-const error = ref<string | null>(null)
+const failed = ref(false)
+const partial = ref(false)
+// An answer counts only while its read is still the newest one.
+let listRead = 0
+let detailRead = 0
 
 const scopeProjectIds = computed(() =>
   auth.selectedProjectId ? [auth.selectedProjectId] : auth.visibleProjectIds,
 )
 
-function kindLabel(kind: string): string {
-  return kind.replace(/\s+/g, ' ').trim()
+function projectName(id: string): string {
+  return auth.projects.find((p) => p.project.id === id)?.project.name ?? id
+}
+
+const scope = computed(() =>
+  auth.selectedProjectId ? projectName(auth.selectedProjectId) : 'all projects',
+)
+
+const detailRows = computed(() => {
+  const artifact = selectedArtifact.value
+  if (!artifact) return []
+  return [
+    { k: 'run', v: artifact.run },
+    { k: 'produced by', v: 'not recorded' },
+    { k: 'decision', v: artifact.status },
+    { k: 'claim-check', v: 'not recorded' },
+    { k: 'size', v: sizeLabel(artifact.body) },
+  ]
+})
+
+function clearSelection(): void {
+  detailRead++
+  selectedId.value = null
+  selectedArtifact.value = null
+  detailLoading.value = false
 }
 
 async function loadArtifacts(): Promise<void> {
+  const read = ++listRead
   const projectIds = scopeProjectIds.value
+  const kind = selectedKind.value
+  clearSelection()
+  failed.value = false
+  partial.value = false
   if (projectIds.length === 0) {
     artifacts.value = []
+    loading.value = false
     return
   }
   loading.value = true
-  error.value = null
-  try {
-    await auth.ensureGatewayToken()
-    const responses = await Promise.all(
-      projectIds.map((project) =>
-        dataPlane.GET('/artifacts', {
-          params: { query: { project, kind: selectedKind.value } },
-        }),
-      ),
-    )
-    const deduped = new Map<string, ArtifactSummary>()
-    for (const res of responses) {
-      if (res.response.ok && res.data) {
-        for (const item of res.data.items) {
-          deduped.set(item.id, item)
-        }
+  const results = await Promise.all(
+    projectIds.map(async (project) => {
+      try {
+        await auth.ensureGatewayToken()
+        const { data, response } = await dataPlane.GET('/artifacts', {
+          params: { query: { project, kind } },
+        })
+        return { project, items: response.ok && data ? data.items : null }
+      } catch {
+        return { project, items: null }
       }
+    }),
+  )
+  if (read !== listRead) return
+  const rows = new Map<string, ArtifactSummary>()
+  const owners = new Map<string, string>()
+  for (const { project, items } of results) {
+    for (const item of items ?? []) {
+      if (rows.has(item.id)) continue
+      rows.set(item.id, item)
+      owners.set(item.id, project)
     }
-    artifacts.value = Array.from(deduped.values())
-  } catch {
-    error.value = 'Failed to load artifacts'
-    artifacts.value = []
-  } finally {
-    loading.value = false
   }
+  artifacts.value = Array.from(rows.values())
+  projectOf.value = owners
+  const missed = results.filter((r) => r.items === null).length
+  failed.value = missed === results.length
+  partial.value = missed > 0 && !failed.value
+  loading.value = false
+  const first = artifacts.value[0]
+  if (first) void openArtifact(first.id)
 }
 
 async function openArtifact(id: string): Promise<void> {
+  const read = ++detailRead
+  selectedId.value = id
+  selectedArtifact.value = null
   detailLoading.value = true
+  let problem = 'Could not load artifact'
   try {
     await auth.ensureGatewayToken()
     const {
@@ -88,14 +136,18 @@ async function openArtifact(id: string): Promise<void> {
     } = await dataPlane.GET('/artifacts/{artifact_id}', {
       params: { path: { artifact_id: id } },
     })
-    if (!response.ok || !data) {
-      ui.toast(err?.detail ?? err?.title ?? 'Could not load artifact', 'failed')
+    if (read !== detailRead) return
+    if (response.ok && data) {
+      selectedArtifact.value = data
+      detailLoading.value = false
       return
     }
-    selectedArtifact.value = data
-  } finally {
-    detailLoading.value = false
+    problem = err?.detail ?? err?.title ?? problem
+  } catch {
+    if (read !== detailRead) return
   }
+  detailLoading.value = false
+  ui.toast(problem, 'failed')
 }
 
 function selectKind(kind: ArtifactKindQuery): void {
@@ -157,274 +209,315 @@ watch([selectedKind, scopeProjectIds], () => {
 </script>
 
 <template>
-  <section class="artifacts-view" data-testid="p7-artifacts-view">
-    <header class="artifacts-header">
-      <h1 class="artifacts-title">Artifacts</h1>
-      <div class="kind-chips" role="tablist" aria-label="Filter artifacts by kind">
+  <main class="artifacts" data-testid="p7-artifacts-view">
+    <div class="column">
+      <h1>Artifacts</h1>
+      <p class="lede" data-testid="artifacts-lede">
+        What the runs in {{ scope }} produced: specs, plans, briefs, pull requests and reports. Each
+        one links back to its chat.
+      </p>
+      <div class="chips" role="group" aria-label="Filter artifacts by kind">
         <button
           v-for="chip in KIND_CHIPS"
           :key="chip.value"
           type="button"
-          class="kind-chip"
-          :class="{ active: selectedKind === chip.value }"
+          class="chip"
+          :aria-pressed="selectedKind === chip.value"
           :data-testid="`artifact-chip-${chip.label.toLowerCase().replace(/\s+/g, '-')}`"
           @click="selectKind(chip.value)"
         >
           {{ chip.label }}
         </button>
       </div>
-    </header>
 
-    <div class="artifacts-layout">
-      <div class="artifacts-list-pane">
-        <p v-if="loading" class="artifacts-muted">Loading artifacts…</p>
-        <p v-else-if="error" class="artifacts-error">{{ error }}</p>
-        <p v-else-if="artifacts.length === 0" class="artifacts-muted" data-testid="artifacts-empty">
-          No artifacts found for this filter.
+      <div class="scroll">
+        <p v-if="loading" class="muted">Loading artifacts…</p>
+        <p v-else-if="failed" class="error" data-testid="artifacts-error">
+          The artifacts could not be loaded.
         </p>
-
-        <ul v-else class="artifacts-list" data-testid="artifacts-list">
-          <li v-for="item in artifacts" :key="item.id">
+        <template v-else>
+          <p v-if="partial" class="error" data-testid="artifacts-partial">
+            Some projects could not be loaded.
+          </p>
+          <p v-if="artifacts.length === 0" class="muted" data-testid="artifacts-empty">
+            No artifacts found for this filter.
+          </p>
+          <div v-else class="list" data-testid="artifacts-list">
             <button
+              v-for="item in artifacts"
+              :key="item.id"
               type="button"
-              class="artifact-row"
-              :class="{ selected: selectedArtifact?.id === item.id }"
+              class="row"
+              :aria-current="selectedId === item.id"
               :data-testid="`artifact-row-${item.id}`"
               @click="openArtifact(item.id)"
             >
-              <div class="artifact-row-top">
-                <span class="artifact-kind">{{ kindLabel(item.kind) }}</span>
-                <span class="artifact-run mono">{{ item.run }}</span>
-              </div>
-              <div class="artifact-row-title">{{ item.title }}</div>
-              <div class="artifact-row-status">{{ item.status }}</div>
+              <span class="glyph" aria-hidden="true" data-testid="artifact-row-glyph">{{
+                kindGlyph(item.kind)
+              }}</span>
+              <span class="what">
+                <span class="title" :title="item.title">{{ item.title }}</span>
+                <span class="sub" :title="`${kindLabel(item.kind)} · ${item.run} · ${item.status}`">
+                  {{ kindLabel(item.kind) }} · {{ item.run }} · {{ item.status }}
+                </span>
+              </span>
+              <span class="by" data-testid="artifact-row-by">not recorded</span>
+              <span class="when" data-testid="artifact-row-when">not recorded</span>
             </button>
-          </li>
-        </ul>
-      </div>
-
-      <aside class="artifacts-detail-pane" data-testid="artifacts-detail">
-        <p v-if="detailLoading" class="artifacts-muted">Loading artifact…</p>
-        <template v-else-if="selectedArtifact">
-          <header class="detail-header">
-            <div class="detail-meta">
-              <span class="artifact-kind">{{ kindLabel(selectedArtifact.kind) }}</span>
-              <span class="mono artifact-run">{{ selectedArtifact.run }}</span>
-            </div>
-            <h2 class="detail-title" data-testid="artifact-detail-title">
-              {{ selectedArtifact.title }}
-            </h2>
-            <p class="artifact-row-status" data-testid="artifact-detail-status">
-              {{ selectedArtifact.status }}
-            </p>
-            <div class="detail-actions">
-              <button
-                type="button"
-                class="btn-secondary"
-                data-testid="artifact-open-chat"
-                @click="openChatForRun(selectedArtifact.run)"
-              >
-                Open the chat
-              </button>
-              <button
-                type="button"
-                class="btn-secondary"
-                data-testid="artifact-show-graph"
-                @click="showOnGraph(selectedArtifact.run)"
-              >
-                Show on the graph
-              </button>
-              <button
-                type="button"
-                class="btn-primary"
-                data-testid="artifact-download"
-                @click="downloadArtifact(selectedArtifact)"
-              >
-                Download
-              </button>
-            </div>
-          </header>
-          <pre class="detail-body" data-testid="artifact-detail-body">{{
-            selectedArtifact.body
-          }}</pre>
+          </div>
         </template>
-        <p v-else class="artifacts-muted" data-testid="artifact-detail-empty">
-          Select an artifact to inspect its body and provenance.
-        </p>
-      </aside>
+      </div>
     </div>
-  </section>
+
+    <aside class="detail" data-testid="artifacts-detail">
+      <p v-if="detailLoading" class="muted">Loading artifact…</p>
+      <div v-else-if="selectedArtifact" class="detail-column">
+        <div>
+          <div class="detail-kind" data-testid="artifact-detail-kind">
+            {{ kindLabel(selectedArtifact.kind) }} ·
+            {{ projectName(projectOf.get(selectedArtifact.id) ?? '') }}
+          </div>
+          <h2 data-testid="artifact-detail-title">{{ selectedArtifact.title }}</h2>
+        </div>
+        <div class="body" tabindex="0" data-testid="artifact-detail-body">
+          {{ selectedArtifact.body }}
+        </div>
+        <dl class="rows">
+          <div
+            v-for="row in detailRows"
+            :key="row.k"
+            class="detail-row"
+            data-testid="artifact-detail-row"
+            :data-key="row.k"
+          >
+            <dt>{{ row.k }}</dt>
+            <dd data-testid="artifact-detail-value">{{ row.v }}</dd>
+          </div>
+        </dl>
+        <div class="actions">
+          <Button
+            variant="primary"
+            data-testid="artifact-open-chat"
+            @click="openChatForRun(selectedArtifact.run)"
+          >
+            Open the chat
+          </Button>
+          <Button data-testid="artifact-show-graph" @click="showOnGraph(selectedArtifact.run)">
+            Show on the graph
+          </Button>
+          <Button data-testid="artifact-download" @click="downloadArtifact(selectedArtifact)">
+            Download
+          </Button>
+        </div>
+        <p class="note" data-testid="artifact-detail-note">
+          Stored by claim-check (FR-702); the chat and the run hold a reference, not a copy.
+        </p>
+      </div>
+      <p v-else class="muted" data-testid="artifact-detail-empty">
+        Select an artifact to inspect its body and provenance.
+      </p>
+    </aside>
+  </main>
 </template>
 
 <style scoped>
-.artifacts-view {
-  padding: var(--space-4);
+.artifacts {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
   height: 100%;
-  box-sizing: border-box;
-}
-
-.artifacts-header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.artifacts-title {
-  margin: 0;
-  font-size: var(--text-xl);
+  min-height: 0;
   color: var(--ink-primary);
 }
-
-.kind-chips {
+.column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 24px 20px 0 36px;
+}
+h1 {
+  margin: 0;
+  font-size: var(--text-24);
+  font-weight: 600;
+}
+.lede {
+  margin: 6px 0 16px;
+  font-size: var(--text-13-5);
+  color: var(--ink-secondary);
+}
+.chips {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 4px;
+  margin-bottom: var(--space-3);
 }
-
-.kind-chip {
-  padding: var(--space-1) var(--space-3);
+.chip {
+  padding: 5px 10px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-raised);
+  border-radius: var(--radius-7);
+  background: transparent;
   color: var(--ink-secondary);
-  font-size: var(--text-xs);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
   cursor: pointer;
 }
-
-.kind-chip.active {
-  border-color: var(--accent);
+.chip[aria-pressed='true'] {
+  border-color: var(--line-strong);
+  background: var(--ground-raised);
   color: var(--ink-primary);
 }
-
-.artifacts-layout {
-  display: grid;
-  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
-  gap: var(--space-4);
+.scroll {
   flex: 1;
   min-height: 0;
+  overflow: auto;
+  padding-bottom: 24px;
 }
-
-.artifacts-list-pane,
-.artifacts-detail-pane {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
-  padding: var(--space-3);
-  overflow-y: auto;
-}
-
-.artifacts-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.artifact-row {
-  width: 100%;
-  text-align: left;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-shell);
-  color: var(--ink-primary);
+.list {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+.row {
+  flex: none;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 130px 90px;
+  gap: var(--space-3);
+  align-items: center;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: transparent;
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  text-align: left;
   cursor: pointer;
 }
-
-.artifact-row.selected {
-  border-color: var(--accent);
+/* Drawn inside the row: the list scrolls, so an outer ring would be cut off. */
+.row:focus-visible {
+  outline-offset: -2px;
 }
-
-.artifact-row-top,
-.detail-meta {
+.row[aria-current='true'] {
+  border-color: var(--line-strong);
+  background: var(--ground-raised);
+}
+.glyph {
+  width: 26px;
+  height: 26px;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: var(--space-2);
-}
-
-.artifact-kind {
-  font-size: var(--text-xs);
+  justify-content: center;
+  border-radius: var(--radius-7);
+  background: var(--ground-raised);
   color: var(--ink-secondary);
 }
-
-.artifact-run {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-}
-
-.artifact-row-title,
-.detail-title {
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--ink-primary);
-}
-
-.artifact-row-status,
-.artifacts-muted {
-  margin: 0;
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-}
-
-.artifacts-error {
-  margin: 0;
-  font-size: var(--text-xs);
-  color: var(--status-failed);
-}
-
-.detail-header {
+.what {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--line);
+  gap: 2px;
+  min-width: 0;
 }
-
-.detail-actions {
+.title,
+.sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.title {
+  font-size: var(--text-14);
+  font-weight: 500;
+}
+.sub {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+.by {
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+}
+.when {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+  text-align: right;
+}
+.muted,
+.error {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  color: var(--ink-muted);
+}
+.error {
+  color: var(--status-failed);
+}
+.detail {
+  flex: none;
+  width: 560px;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 24px 28px 32px;
+  border-left: 1px solid var(--line);
+  background: var(--ground-shell);
+}
+.detail-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.detail-kind {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+h2 {
+  margin: 6px 0 0;
+  font-size: var(--text-20);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.body {
+  max-height: 45vh;
+  overflow: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--ground-canvas);
+  font-size: var(--text-md);
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.rows {
+  margin: 0;
+}
+.detail-row {
+  display: flex;
+  gap: var(--space-3);
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-md);
+}
+dt {
+  flex: none;
+  width: 110px;
+  color: var(--ink-muted);
+}
+dd {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+.actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-
-.detail-body {
-  margin: var(--space-3) 0 0;
-  white-space: pre-wrap;
-  font-family: var(--font-mono);
+.note {
+  margin: 0;
   font-size: var(--text-xs);
-  color: var(--ink-primary);
-}
-
-.mono {
-  font-family: var(--font-mono);
-}
-
-.btn-primary,
-.btn-secondary {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  cursor: pointer;
-  border: 1px solid var(--line);
-}
-
-.btn-primary {
-  background: var(--accent);
-  color: var(--ink-inverse);
-  border-color: var(--accent);
-}
-
-.btn-secondary {
-  background: var(--ground-shell);
-  color: var(--ink-primary);
+  line-height: 1.5;
+  color: var(--ink-muted);
 }
 </style>

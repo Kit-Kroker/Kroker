@@ -11,6 +11,7 @@ import {
   DESIGN_SHA,
   graphs,
   compareScreens,
+  artifacts,
 } from './fixtures'
 import type { Scenario } from './fixtures'
 
@@ -128,7 +129,12 @@ export const SCREENS: Record<string, Screen> = {
   },
   inbox: { label: 'Inbox', steps: [nav('Inbox')], route: 'inbox', scenario: inbox.ok },
   work: { label: 'Work', steps: [nav('Work')], route: 'work' },
-  artifacts: { label: 'Artifacts', steps: [nav('Artifacts')], route: 'artifacts' },
+  artifacts: {
+    label: 'Artifacts',
+    steps: [nav('Artifacts')],
+    route: 'artifacts',
+    scenario: artifacts.ok,
+  },
   brain: { label: 'Brain', steps: [nav('Brain')], route: 'brain' },
   factory: { label: 'Factory', steps: [nav('Factory')], route: 'factory' },
   lab: { label: 'Lab', steps: [nav('Lab')], route: 'lab' },
