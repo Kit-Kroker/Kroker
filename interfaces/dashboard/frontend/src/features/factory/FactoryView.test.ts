@@ -111,6 +111,24 @@ describe('FactoryView', () => {
     expect(router.currentRoute.value.query.from).toBe('factory')
   })
 
+  it('the pipeline query selects the listed pipeline (T1901)', async () => {
+    await signInAs('person')
+    // The mock draft is def_standard's whatever id is asked for: none is open here.
+    server.use(http.get('*/pipelines/:id/draft', () => new HttpResponse(null, { status: 404 })))
+    const router = makeRouter('/factory?tab=pipeline&pipeline=def_code_only')
+    await router.isReady()
+    const wrapper = mount(FactoryView, {
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+
+    const picker = wrapper.get('[data-testid="pipeline-picker"]').element as HTMLSelectElement
+    expect(picker.value).toBe('def_code_only')
+    // code-only has no design stage
+    expect(wrapper.find('[data-testid="phase-design"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="phase-build"]').exists()).toBe(true)
+  })
+
   it('renders Agents tab with layered config and read-only dry run', async () => {
     await signInAs('person')
     const router = makeRouter('/factory?tab=agents')

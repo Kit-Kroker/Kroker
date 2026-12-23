@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
@@ -37,6 +37,7 @@ const props = defineProps<{
 
 const auth = useAuthStore()
 const ui = useUiStore()
+const route = useRoute()
 const router = useRouter()
 
 const pipelines = ref<Pipeline[]>([])
@@ -93,7 +94,11 @@ async function loadPipelines(): Promise<void> {
     const { data, response } = await controlPlane.GET('/pipelines')
     if (response.ok && data) {
       pipelines.value = data.items
-      if (!selectedPipelineId.value && data.items[0]) {
+      // A link may name the definition to show (the Graphs screen's New graph).
+      const asked = data.items.find((p) => p.id === route.query.pipeline)
+      if (asked) {
+        selectedPipelineId.value = asked.id
+      } else if (!selectedPipelineId.value && data.items[0]) {
         selectedPipelineId.value = data.items[0].id
       }
     }
