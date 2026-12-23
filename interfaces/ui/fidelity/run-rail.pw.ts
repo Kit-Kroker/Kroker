@@ -352,10 +352,9 @@ async function waitingSweep(page: Page, attempt: Attempt): Promise<void> {
       const popoverCard = page.locator(sid('run-decision-popover')).getByTestId('p7-decision-card')
       await expect(popoverCard).toBeVisible()
       await expect(popoverCard).toContainText('Tool escalation on code')
-      // the inline section keeps its own card: count it by its container,
-      // never by the bare card locator
-      const inlineCards = page.locator(sid('run-inline-decisions')).getByTestId('p7-decision-card')
-      await expect(inlineCards).toHaveCount(1)
+      // T1803 retired the inline section: the popover is the run page's own
+      // decision surface now, so no inline container exists any more
+      await expect(page.locator(sid('run-inline-decisions'))).toHaveCount(0)
       // nothing scrolls: the canvas sits where it did before the press
       const after = await page
         .locator(sid('run-canvas'))

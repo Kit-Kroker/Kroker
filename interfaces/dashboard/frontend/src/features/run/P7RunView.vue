@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { controlPlane, dataPlane, getGatewayToken } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
@@ -7,11 +7,11 @@ import type { components as DataPlaneComponents } from '../../api/generated/data
 import { useAuthStore } from '../../app/auth.store'
 import { useShellStore } from '../../app/shell.store'
 import { useUiStore } from '../../app/ui.store'
-import P7DecisionCard from '../../shared/P7DecisionCard.vue'
-import { decodeClassB } from '../../shared/classB'
 import { formatShortcut } from '../../shared/shortcuts'
 import P7RunBoardTab from './P7RunBoardTab.vue'
-import P7RunLiveSession from './P7RunLiveSession.vue'
+import RunInspector from './RunInspector.vue'
+import { pickSession } from './runInspector.adapter'
+import { readSessionEvents } from './sessionStream'
 import SwarmRunView from './SwarmRunView.vue'
 import RunHeader from './RunHeader.vue'
 import RunRail from './RunRail.vue'
@@ -48,11 +48,9 @@ const selectedNodeId = ref<string | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
 
-const sessionId = ref<string>('ses_01h9k5q2')
 const sessionEvents = ref<SessionEvent[]>([])
 const sessionError = ref<string | null>(null)
 
-const steerText = ref('')
 const steerStatus = ref<string | null>(null)
 const steerError = ref<string | null>(null)
 const steering = ref(false)
@@ -127,21 +125,24 @@ const selectedNode = computed<RunNode | null>(() => {
     const found = nodes.find((n) => n.id === selectedNodeId.value)
     if (found) return found
   }
-  return nodes.find((n) => n.status === 'active') ?? nodes[0]
+  return (
+    nodes.find((n) => n.status === 'active') ??
+    nodes.find((n) => n.status === 'blocked') ??
+    nodes[0]
+  )
 })
 
-const NODE_STATUS_LABELS: Record<RunNode['status'], string> = {
-  done: 'done',
-  active: 'running',
-  blocked: 'waiting',
-  failed: 'failed',
-  pending: 'not reached',
-  skipped: 'not reached',
-}
+const session = computed(() => pickSession(boardTasks.value))
+const escalations = computed(() => openDecisions.value.filter((d) => d.kind === 'tool.escalation'))
+const pulledLock = computed(() => Object.values(taskLocks.value).find((l) => l.locked) ?? null)
 
-function nodeStatusLabel(status: RunNode['status']): string {
-  return NODE_STATUS_LABELS[status] ?? status
-}
+// A steer's answer spoke of the escalations open then.
+watch(
+  () => escalations.value.length,
+  () => {
+    steerStatus.value = null
+  },
+)
 
 function newIdempotencyKey(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -162,10 +163,19 @@ function switchTab(tab: 'graph' | 'board'): void {
   }
 }
 
-async function loadSessionEvents(runId: string): Promise<void> {
-  sessionError.value = null
+let sessionAbort: AbortController | null = null
+
+function stopSessionStream(): void {
+  sessionAbort?.abort()
+  sessionAbort = null
+}
+
+async function followSession(runId: string, sessionId: string): Promise<void> {
+  const abort = new AbortController()
+  sessionAbort = abort
   try {
     await auth.ensureGatewayToken()
+    if (abort.signal.aborted) return
     const token = getGatewayToken()
     const headers: Record<string, string> = {}
     if (token) headers.Authorization = `Bearer ${token}`
@@ -174,37 +184,42 @@ async function loadSessionEvents(runId: string): Promise<void> {
       typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
         ? `${window.location.origin}/data/v1`
         : '/data/v1'
-    const res = await globalThis.fetch(
-      `${base}/runs/${encodeURIComponent(runId)}/sessions/${encodeURIComponent(sessionId.value)}/events`,
-      { headers },
+    await readSessionEvents(
+      `${base}/runs/${encodeURIComponent(runId)}/sessions/${encodeURIComponent(sessionId)}/events`,
+      headers,
+      abort.signal,
+      (events) => {
+        sessionEvents.value = [...sessionEvents.value, ...events]
+      },
     )
-    if (!res.ok) {
-      sessionEvents.value = []
-      return
-    }
-    const contentType = res.headers.get('content-type') ?? ''
-    if (contentType.includes('text/event-stream')) {
-      const text = await res.text()
-      const parsed: SessionEvent[] = []
-      for (const line of text.split('\n')) {
-        if (!line.startsWith('data:')) continue
-        const raw = line.slice(5).trim()
-        if (!raw) continue
-        try {
-          parsed.push(JSON.parse(raw) as SessionEvent)
-        } catch {
-          /* skip malformed line */
-        }
-      }
-      sessionEvents.value = parsed
-      return
-    }
-    const data = (await res.json()) as SessionEvent[] | { items?: SessionEvent[] }
-    sessionEvents.value = Array.isArray(data) ? data : (data.items ?? [])
   } catch {
-    sessionError.value = 'Could not load session events'
+    if (!abort.signal.aborted) sessionError.value = 'Could not load session events'
   }
 }
+
+// One stream at a time: it follows the run and the session on screen.
+watch(
+  () => [props.id, session.value?.sessionId ?? null] as const,
+  ([runId, sessionId], previous) => {
+    if (previous && previous[0] === runId && previous[1] === sessionId) return
+    stopSessionStream()
+    sessionEvents.value = []
+    sessionError.value = null
+    if (sessionId) void followSession(runId, sessionId)
+  },
+)
+
+// Another run: nothing of the last one's tasks or locks holds.
+watch(
+  () => props.id,
+  () => {
+    boardTasks.value = []
+    taskLocks.value = {}
+  },
+  { flush: 'sync' },
+)
+
+onBeforeUnmount(stopSessionStream)
 
 async function loadBoardTasks(): Promise<void> {
   boardLoading.value = true
@@ -224,6 +239,8 @@ async function loadBoardTasks(): Promise<void> {
       return
     }
     boardTasks.value = data.items
+  } catch {
+    boardError.value = 'Could not load board tasks'
   } finally {
     boardLoading.value = false
   }
@@ -233,11 +250,10 @@ async function loadRun(): Promise<void> {
   loading.value = true
   error.value = null
   try {
-    const [runRes, graphRes, decRes, connRes] = await Promise.all([
+    const [runRes, graphRes, decRes] = await Promise.all([
       controlPlane.GET('/runs/{run_id}', { params: { path: { run_id: props.id } } }),
       controlPlane.GET('/runs/{run_id}/graph', { params: { path: { run_id: props.id } } }),
       controlPlane.GET('/runs/{run_id}/decisions', { params: { path: { run_id: props.id } } }),
-      controlPlane.GET('/agent-connections'),
     ])
 
     if (!runRes.response.ok || !runRes.data) {
@@ -250,21 +266,10 @@ async function loadRun(): Promise<void> {
     graph.value = graphRes.response.ok && graphRes.data ? graphRes.data : null
     decisions.value = decRes.response.ok && decRes.data ? decRes.data.items : []
 
-    if (connRes.response.ok && connRes.data) {
-      const liveForProject = connRes.data.items.find(
-        (c) => c.project.id === runRes.data.project.id && c.state === 'live',
-      )
-      if (liveForProject) {
-        sessionId.value = liveForProject.id
-      }
-    }
-
-    void loadSessionEvents(props.id)
     // The Chat button reads the shell's threads; the page may be the first to need them.
     void shell.refresh(auth.visibleProjectIds, auth.selectedProjectId)
-    if (activeTab.value === 'board') {
-      void loadBoardTasks()
-    }
+    // The inspector reads the tasks and their claims too.
+    if (runRes.data.mode !== 'swarm') void loadBoardTasks()
   } catch {
     error.value = 'Could not load run'
   } finally {
@@ -298,7 +303,6 @@ async function sendSteer(rawText: string): Promise<void> {
       steerError.value = err?.detail ?? err?.title ?? 'Could not steer run'
       return
     }
-    steerText.value = ''
     steerStatus.value =
       data.delivery === 'queued'
         ? 'Guidance is queued and delivered when it resumes.'
@@ -511,113 +515,50 @@ watch(
             </div>
 
             <div class="run-main-body">
-              <div class="observe-center">
-                <section class="graph-canvas" data-testid="run-graph-canvas">
-                  <!-- v14 §5.1: the canvas is the design system one, read-only (T1802). -->
-                  <RunCanvas
-                    :graph="graph"
-                    :selected="selectedNode?.id ?? null"
-                    :decision="popoverDecision"
-                    :can-judge="auth.canJudge"
-                    :busy="decisionBusyId === popoverDecision?.id"
-                    :error="popoverDecision ? (decisionErrors[popoverDecision.id] ?? null) : null"
-                    @select="selectNode"
-                    @close-decision="popoverDecision = null"
-                    @answer="answerDecision"
-                  />
-                </section>
-
-                <P7RunLiveSession
-                  :session-id="sessionId"
-                  :session-events="sessionEvents"
-                  :session-error="sessionError"
-                  :can-mutate="canMutate"
-                  :steering="steering"
-                  :steer-status="steerStatus"
-                  :steer-error="steerError"
-                  @open-board="switchTab('board')"
-                  @steer="sendSteer"
+              <section class="graph-canvas" data-testid="run-graph-canvas">
+                <!-- v14 §5.1: the canvas is the design system one, read-only (T1802). -->
+                <RunCanvas
+                  :graph="graph"
+                  :selected="selectedNode?.id ?? null"
+                  :decision="popoverDecision"
+                  :can-judge="auth.canJudge"
+                  :busy="decisionBusyId === popoverDecision?.id"
+                  :error="popoverDecision ? (decisionErrors[popoverDecision.id] ?? null) : null"
+                  @select="selectNode"
+                  @close-decision="popoverDecision = null"
+                  @answer="answerDecision"
                 />
-
-                <section
-                  v-if="openDecisions.length > 0"
-                  class="inline-decisions"
-                  data-testid="run-inline-decisions"
-                >
-                  <h2 class="section-heading">Open decisions</h2>
-                  <P7DecisionCard
-                    v-for="dec in openDecisions"
-                    :key="dec.id"
-                    :decision="dec"
-                    :can-judge="auth.canJudge"
-                    :busy="decisionBusyId === dec.id"
-                    :error="decisionErrors[dec.id] ?? null"
-                    @answer="answerDecision"
-                  />
-                </section>
-              </div>
-
-              <aside v-if="selectedNode" class="node-inspector" data-testid="run-node-inspector">
-                <h2 class="rail-heading">Node: {{ selectedNode.id }}</h2>
-                <dl class="rail-list">
-                  <div>
-                    <dt>Kind</dt>
-                    <dd>{{ selectedNode.kind }}</dd>
-                  </div>
-                  <div>
-                    <dt>Type</dt>
-                    <dd>{{ selectedNode.type }}</dd>
-                  </div>
-                  <div>
-                    <dt>Status</dt>
-                    <dd>{{ nodeStatusLabel(selectedNode.status) }}</dd>
-                  </div>
-                  <div v-if="selectedNode.purpose">
-                    <dt>Purpose</dt>
-                    <dd>{{ decodeClassB(selectedNode.purpose) }}</dd>
-                  </div>
-                  <div>
-                    <dt>Activations</dt>
-                    <dd>{{ selectedNode.activations.attempts }}</dd>
-                  </div>
-                  <div>
-                    <dt>Model on this node</dt>
-                    <dd class="mono" data-testid="inspector-model">
-                      {{ selectedNode.model.configured }} / {{ selectedNode.model.answered }}
-                    </dd>
-                  </div>
-                </dl>
-
-                <p
-                  v-if="
-                    selectedNode.model.defect_note ||
-                    selectedNode.model.configured !== selectedNode.model.answered
-                  "
-                  class="defect-note"
-                  data-testid="inspector-defect-note"
-                >
-                  {{
-                    selectedNode.model.defect_note ??
-                    `Configured ${selectedNode.model.configured} but ${selectedNode.model.answered} answered.`
-                  }}
-                </p>
-
-                <div v-if="selectedNode.artifacts.length > 0" class="inspector-group">
-                  <span class="inspector-label">Artifacts</span>
-                  <ul class="inspector-list">
-                    <li v-for="art in selectedNode.artifacts" :key="art" class="mono">{{ art }}</li>
-                  </ul>
-                </div>
-
-                <div v-if="selectedNode.ports.length > 0" class="inspector-group">
-                  <span class="inspector-label">Ports</span>
-                  <ul class="inspector-list">
-                    <li v-for="port in selectedNode.ports" :key="port" class="mono">{{ port }}</li>
-                  </ul>
-                </div>
-              </aside>
+              </section>
             </div>
           </main>
+
+          <RunInspector
+            v-if="selectedNode"
+            :key="selectedNode.id"
+            :node="selectedNode"
+            :escalations="escalations"
+            :can-judge="auth.canJudge"
+            :busy-id="decisionBusyId"
+            :errors="decisionErrors"
+            :tasks="boardTasks"
+            :tasks-error="boardError"
+            :session="session"
+            :events="sessionEvents"
+            :session-error="sessionError"
+            :pulled="pulledLock"
+            :can-mutate="canMutate"
+            :active="isActiveRun"
+            :lock-busy="lockBusyTaskId !== null"
+            :steering="steering"
+            :steer-status="steerStatus"
+            :steer-error="steerError"
+            @open-board="switchTab('board')"
+            @steer="sendSteer"
+            @pull="pullTask"
+            @push="pushTask"
+            @release="releaseTask"
+            @answer="answerDecision"
+          />
         </div>
 
         <P7RunBoardTab
@@ -639,8 +580,8 @@ watch(
 
 <style scoped>
 /* The page fills the shell's main area: a fixed bar over a body whose parts
-   scroll inside themselves (P:97, P:149). The centre is as it was; T1802 and
-   T1803 rebuild it. */
+   scroll inside themselves (P:97, P:149). The graph tab is rail | main |
+   inspector (P:418). */
 .run-view {
   height: 100%;
   display: flex;
@@ -649,8 +590,7 @@ watch(
   color: var(--ink-primary);
 }
 
-.run-state,
-.run-muted {
+.run-state {
   margin: 0;
   padding: var(--space-4);
   color: var(--ink-secondary);
@@ -698,12 +638,15 @@ watch(
 }
 
 .run-graph-name {
+  flex: none;
   font-family: var(--font-mono);
   font-size: var(--text-xl);
   font-weight: 600;
 }
 
 .run-pinned {
+  flex: none;
+  white-space: nowrap;
   padding: 3px 8px;
   border-radius: var(--radius-6);
   border: 1px solid var(--line);
@@ -713,112 +656,27 @@ watch(
 }
 
 .run-readonly {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 12.5px;
   color: var(--ink-muted);
 }
 
 .run-main-body {
   flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
-  gap: var(--space-4);
-  align-items: stretch;
-  padding: var(--space-4);
+  display: flex;
   min-height: 0;
   overflow: auto;
 }
 
-.node-inspector,
-.graph-canvas,
-.live-session,
-.inline-decisions {
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.observe-center {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-/* v14 §5.1 (T1802): the canvas fills the centre's height above a floor; the
-   live session and the decisions sit under it and the body scrolls. */
+/* v14 §5.1: the canvas fills the centre */
 .graph-canvas {
-  flex: 1 1 480px;
-  min-height: 480px;
-}
-
-.rail-heading,
-.section-heading {
-  margin: 0;
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--ink-secondary);
-}
-
-.defect-note {
-  margin: 0;
-  padding: var(--space-2);
-  border: 1px solid var(--status-waiting);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  color: var(--status-waiting);
-}
-
-.inspector-group {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-}
-
-.inspector-label {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-}
-
-.inspector-list {
-  margin: 0;
-  padding-left: var(--space-3);
-  font-size: var(--text-xs);
-  color: var(--ink-primary);
-}
-
-.mono {
-  font-family: var(--font-mono);
-}
-
-.btn-primary,
-.btn-secondary,
-.btn-danger {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  cursor: pointer;
-  border: 1px solid var(--line);
-}
-
-.btn-primary {
-  background: var(--accent);
-  color: var(--ink-inverse);
-  border-color: var(--accent);
-}
-
-.btn-secondary {
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-}
-
-.btn-danger {
-  background: transparent;
-  color: var(--status-failed);
-  border-color: var(--status-failed);
+  min-width: 0;
+  min-height: 480px;
 }
 </style>

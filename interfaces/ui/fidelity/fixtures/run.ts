@@ -67,6 +67,23 @@ function node(
   } as RunGraph['nodes'][number]
 }
 
+// T1803: the code node carries the inspector's extras — a model defect
+// (configured != answered), one emitted claim-check ref, two ports and two
+// activations.
+function codeNode(status: RunGraph['nodes'][number]['status']): RunGraph['nodes'][number] {
+  return {
+    id: 'code',
+    type: 'code',
+    kind: 'harness',
+    status,
+    purpose: 'Write the export endpoint',
+    activations: { attempts: 2, durations_s: [30, 45] },
+    model: { configured: 'glm', answered: 'claude', defect_note: null },
+    artifacts: ['claim:plan.json'],
+    ports: ['done', 'blocked'],
+  } as RunGraph['nodes'][number]
+}
+
 // The whole canvas per state (v14 §5.1; the contract holds NODE IDS in
 // outcome_sinks). A gate node, a revise edge back into code, a blocked node
 // in the waiting state, a traversed stage edge into the active code node in
@@ -80,7 +97,7 @@ function graphFor(state: 'running' | 'waiting' | 'completed'): RunGraph {
     nodes: [
       node('intake', 'intake', 'kroker', 'done', [], 'Read the task and pick the stage'),
       node('plan', 'plan', 'kroker', 'done', [], 'Draft the plan'),
-      node('code', 'code', 'harness', codeStatus, [], 'Write the export endpoint'),
+      codeNode(codeStatus),
       node('gate.merge', 'gate.merge', 'gate', state === 'completed' ? 'done' : 'pending'),
       node('review', 'review', 'kroker', 'pending', ['done']),
     ],
@@ -164,6 +181,65 @@ const reads = (
     body: { items: decisions, page_info: { next_cursor: null } },
   },
   'GET /agent-connections': { status: 200, body: { items: [], page_info: { next_cursor: null } } },
+  'GET /runs/{run_id}/board/tasks': {
+    status: 200,
+    body: {
+      items: [
+        {
+          id: 'T-04',
+          title: 'Write the export endpoint',
+          status: 'claimed',
+          claim: {
+            id: 'clm_1',
+            claimer: 'ses_live_01',
+            fencing_value: 1,
+            lease_expires_at: '2026-01-15T20:00:00Z',
+            released_at: null,
+          },
+          diverged: false,
+        },
+        {
+          id: 'T-05',
+          title: 'Wire the CSV writer',
+          status: 'open',
+          claim: null,
+          diverged: false,
+        },
+      ],
+      page: { next_cursor: null },
+    },
+  },
+  'GET /runs/{run_id}/sessions/{session_id}/events': {
+    status: 200,
+    body: {
+      items: [
+        {
+          type: 'model_turn',
+          at: '2026-01-15T09:00:00Z',
+          turn: 1,
+          payload: { text: 'Scaffolding the export endpoint.' },
+        },
+        {
+          type: 'tool_call',
+          at: '2026-01-15T09:01:00Z',
+          turn: 1,
+          payload: { tool: 'deploy.keys.read', target: 'vault' },
+        },
+        {
+          type: 'tool_denied',
+          at: '2026-01-15T09:02:00Z',
+          turn: 1,
+          payload: { rule: 'work.deploy' },
+        },
+        {
+          type: 'file_write',
+          at: '2026-01-15T09:03:00Z',
+          turn: 2,
+          payload: { path: 'src/export.ts' },
+        },
+      ],
+    },
+  },
 })
 
 const runningFrame = runFrame({})

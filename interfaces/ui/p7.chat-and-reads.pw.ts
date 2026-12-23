@@ -25,6 +25,12 @@ test.describe('P7 v14 Chat and reads (MSW)', () => {
     await expect(page.getByTestId('run-pinned')).toContainText('pinned ·')
     await expect(page.getByTestId('run-graph-canvas')).toBeVisible()
     await expect(page.getByTestId('run-node-inspector')).toBeVisible()
+    // the live session and the steer box live on the code node: select it
+    // on the canvas first (the mock graph's active node is plan)
+    const codeNode = page.locator(
+      '[data-testid="run-canvas"] [data-testid="graph-node"][data-key="code"]',
+    )
+    await codeNode.click()
     await expect(page.getByTestId('session-events-list')).toBeVisible()
     await expect(page.getByTestId('run-steer-form')).toBeVisible()
 

@@ -8,6 +8,7 @@ import { useAuthStore } from '../../app/auth.store'
 import { useUiStore } from '../../app/ui.store'
 import type { components } from '../../api/generated/control-plane/schema'
 import P7RunView from './P7RunView.vue'
+import RunCanvas from './RunCanvas.vue'
 
 const server = useMswServer()
 
@@ -184,6 +185,13 @@ function mountView(props: { id?: string; tab?: string; attach?: boolean } = {}) 
   return { wrapper, router }
 }
 
+// The live session and the steer box live on the code node only, and the
+// mock graph's active node is plan — select code before reading the inspector.
+async function selectCode(wrapper: ReturnType<typeof mount>) {
+  wrapper.findComponent(RunCanvas).vm.$emit('select', 'code')
+  await flushPromises()
+}
+
 describe('P7RunView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -256,8 +264,12 @@ describe('P7RunView', () => {
     const { wrapper } = mountView()
     await flushPromises()
 
+    // the centre keeps today's hooks: canvas, inspector model, live session steer
     expect(wrapper.get('[data-testid="run-graph-canvas"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="inspector-model"]').text()).toContain('/')
+    await selectCode(wrapper)
+    // the mock's code node is configured and answered on claude-sonnet
+    expect(wrapper.get('[data-testid="inspector-model-configured"]').text()).toBe('claude-sonnet')
+    expect(wrapper.get('[data-testid="inspector-model-answered"]').text()).toBe('claude-sonnet')
     await wrapper.get('[data-testid="run-steer-input"]').setValue('Focus on rate limit headers')
     await wrapper.get('[data-testid="run-steer-form"]').trigger('submit')
     await flushPromises()
@@ -418,6 +430,139 @@ describe('P7RunView', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="run-decision-popover"]').exists()).toBe(false)
     wrapper.unmount()
+  })
+
+  it('the session identity comes from the board tasks, never a hard-coded id', async () => {
+    seedAuth('developer', 'person')
+    server.use(
+      http.get('*/data/v1/runs/feature-billing-rate-limit/board/tasks', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'T-04',
+              title: 'Write the export endpoint',
+              status: 'claimed',
+              claim: {
+                id: 'clm_1',
+                claimer: 'ses_live_01',
+                fencing_value: 1,
+                lease_expires_at: '2026-01-15T20:00:00Z',
+                released_at: null,
+              },
+              diverged: false,
+            },
+          ],
+          page: { next_cursor: null },
+        }),
+      ),
+    )
+    const { wrapper } = mountView({ attach: true })
+    await flushPromises()
+    await selectCode(wrapper)
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="run-session-ref"]').text()).toBe('ses_live_01 · T-04')
+    wrapper.unmount()
+  })
+
+  it('the events stream renders incrementally and cancels on unmount; no session means no events request', async () => {
+    seedAuth('developer', 'person')
+    server.use(
+      http.get('*/data/v1/runs/feature-billing-rate-limit/board/tasks', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'T-04',
+              title: 'Write the export endpoint',
+              status: 'claimed',
+              claim: {
+                id: 'clm_1',
+                claimer: 'ses_live_01',
+                fencing_value: 1,
+                lease_expires_at: '2026-01-15T20:00:00Z',
+                released_at: null,
+              },
+              diverged: false,
+            },
+          ],
+          page: { next_cursor: null },
+        }),
+      ),
+    )
+    // the SSE read is a raw fetch; stub it only for the events URL so MSW
+    // keeps serving the control and data planes
+    const original = globalThis.fetch
+    const eventsUrls: string[] = []
+    let cancelled = false
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const line = new TextEncoder().encode(
+          `data: ${JSON.stringify({
+            type: 'tool_call',
+            at: '2026-12-01T09:01:00Z',
+            turn: 1,
+            payload: { tool: 'deploy.keys.read', target: 'vault' },
+          })}\n\n`,
+        )
+        controller.enqueue(line)
+        // the stream stays open: the run is still streaming
+      },
+      cancel() {
+        cancelled = true
+      },
+    })
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url.includes('/sessions/') && url.includes('/events')) {
+        eventsUrls.push(url)
+        return new Response(stream, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        })
+      }
+      return original(input, init)
+    }) as typeof fetch
+
+    const { wrapper } = mountView()
+    await flushPromises()
+    await selectCode(wrapper)
+    try {
+      // exactly one events request, for the picked session's task
+      expect(eventsUrls).toHaveLength(1)
+      expect(eventsUrls[0]).toContain('/sessions/ses_live_01/')
+      // the event shows while the stream is still open
+      const rows = wrapper.findAll('[data-testid="session-event"]')
+      expect(rows.length).toBeGreaterThan(0)
+      expect(rows[0].text()).toContain('deploy.keys.read')
+
+      wrapper.unmount()
+      await flushPromises()
+      expect(cancelled, 'the stream cancels on unmount').toBe(true)
+
+      // no claimed ses_ task: no events request at all
+      server.use(
+        http.get('*/data/v1/runs/feature-billing-rate-limit/board/tasks', () =>
+          HttpResponse.json({
+            items: [
+              {
+                id: 'T-05',
+                title: 'Wire the CSV writer',
+                status: 'open',
+                claim: null,
+                diverged: false,
+              },
+            ],
+            page: { next_cursor: null },
+          }),
+        ),
+      )
+      const second = mountView()
+      await flushPromises()
+      expect(eventsUrls, 'no events request without a session').toHaveLength(1)
+      second.wrapper.unmount()
+    } finally {
+      globalThis.fetch = original
+    }
   })
 
   it('hides steer, cancel, and pull controls for agent principals (rule 15)', async () => {

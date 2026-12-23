@@ -79,6 +79,12 @@ export const SCREENS: Record<string, Screen> = {
     route: 'runs/run_cards_01?tab=graph',
     scenario: run.running,
   },
+  'run-inspector': {
+    label: 'Run graph',
+    steps: [],
+    route: 'runs/run_cards_01?tab=graph',
+    scenario: run.waiting,
+  },
   'chat-dock': {
     label: 'Chat',
     steps: [],

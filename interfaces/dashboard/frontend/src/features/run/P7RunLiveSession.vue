@@ -1,223 +1,327 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import type { components as DataPlaneComponents } from '../../api/generated/data-plane/schema'
-import { decodeClassB } from '../../shared/classB'
+import { computed, ref } from 'vue'
+import type { components as ControlPlane } from '../../api/generated/control-plane/schema'
+import type { components as DataPlane } from '../../api/generated/data-plane/schema'
+import { eventLine, type EventLine } from './runInspector.adapter'
 
-type SessionEvent = DataPlaneComponents['schemas']['SessionEvent']
+type SessionEvent = DataPlane['schemas']['SessionEvent']
+type TaskLock = ControlPlane['schemas']['TaskLock']
 
-defineProps<{
-  sessionId: string
-  sessionEvents: SessionEvent[]
-  sessionError: string | null
-  canMutate: boolean
-  steering: boolean
-  steerStatus: string | null
-  steerError: string | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    sessionId: string | null
+    taskId: string | null
+    events?: SessionEvent[]
+    sessionError?: string | null
+    pulled?: TaskLock | null
+    canMutate: boolean
+    active: boolean
+    // An open tool escalation holds the session.
+    escalated?: boolean
+    lockBusy?: boolean
+    steering?: boolean
+    steerStatus?: string | null
+    steerError?: string | null
+  }>(),
+  {
+    events: () => [],
+    sessionError: null,
+    pulled: null,
+    escalated: false,
+    lockBusy: false,
+    steering: false,
+    steerStatus: null,
+    steerError: null,
+  },
+)
 
 const emit = defineEmits<{
-  'open-board': []
   steer: [text: string]
+  pull: [taskId: string]
+  push: [taskId: string]
+  release: [taskId: string]
 }>()
+
+const QUEUED = 'Guidance is queued and delivered when it resumes.'
+const DELIVERED = 'Delivered as a user turn at the next tool boundary.'
 
 const steerInput = ref('')
 
-function formatEventSummary(ev: SessionEvent): string {
-  const p = ev.payload as Record<string, unknown>
-  const parts: string[] = []
-  if (typeof p.tool === 'string') parts.push(p.tool)
-  if (typeof p.target === 'string') parts.push(p.target)
-  if (typeof p.text === 'string') parts.push(decodeClassB(p.text))
-  return parts.join(' · ') || JSON.stringify(p)
+const lines = computed(() =>
+  props.events.map(eventLine).filter((line): line is EventLine => line !== null),
+)
+const controls = computed(() => props.canMutate && props.active)
+const steerHelp = computed(() => props.steerStatus ?? (props.escalated ? QUEUED : DELIVERED))
+
+const hoursLeft = computed(() => {
+  const until = props.pulled?.expires_at
+  if (!until) return null
+  return Math.max(0, Math.round((Date.parse(until) - Date.now()) / 3_600_000))
+})
+const pulledText = computed(() => {
+  const lock = props.pulled
+  if (!lock) return ''
+  const parts = [`${lock.task_id} is on your machine`]
+  if (lock.branch) parts.push(lock.branch)
+  parts.push('the run waits for you')
+  if (hoursLeft.value !== null) parts.push(`lock expires in ${hoursLeft.value}h`)
+  return parts.join(' · ')
+})
+
+function pull(): void {
+  if (props.taskId) emit('pull', props.taskId)
 }
 
 function submitSteer(): void {
   emit('steer', steerInput.value)
-  if (steerInput.value.trim()) {
-    steerInput.value = ''
-  }
+  if (steerInput.value.trim()) steerInput.value = ''
 }
 </script>
 
 <template>
   <section class="live-session" data-testid="run-live-session">
-    <div class="section-head">
-      <h2 class="section-heading">Live session ({{ sessionId }})</h2>
+    <div class="session-head">
+      <span class="session-title">Live session</span>
+      <span v-if="sessionId" class="session-ref" data-testid="run-session-ref">
+        {{ sessionId }} · {{ taskId }}
+      </span>
+      <span class="session-spacer"></span>
       <button
+        v-if="sessionId && controls && !pulled"
         type="button"
-        class="btn-secondary"
-        data-testid="run-open-board-btn"
-        @click="emit('open-board')"
+        class="session-btn"
+        data-testid="run-pull-btn"
+        title="Hand the task branch to your machine; the run waits at this task"
+        :disabled="escalated || lockBusy"
+        @click="pull"
       >
-        Board →
+        Pull to local
       </button>
     </div>
 
-    <p v-if="sessionError" class="run-error">{{ sessionError }}</p>
-    <p v-else-if="sessionEvents.length === 0" class="run-muted">No session events recorded yet.</p>
-    <ul v-else class="session-events" data-testid="session-events-list">
-      <li
-        v-for="(ev, idx) in sessionEvents"
-        :key="idx"
-        class="session-event"
-        :class="`ev-${ev.type}`"
-        data-testid="session-event"
-      >
-        <span class="ev-type mono">{{ ev.type }}</span>
-        <span class="ev-turn">T{{ ev.turn }}</span>
-        <span class="ev-summary">{{ formatEventSummary(ev) }}</span>
+    <p
+      v-if="sessionId && controls && !pulled && escalated"
+      class="session-note"
+      data-testid="run-pull-blocked"
+    >
+      Answer the tool escalation first.
+    </p>
+
+    <div v-if="pulled" class="pulled">
+      <p class="pulled-text" data-testid="run-pulled">{{ pulledText }}</p>
+      <div v-if="canMutate" class="pulled-actions">
+        <button
+          type="button"
+          class="session-btn"
+          data-testid="run-push-btn"
+          :disabled="lockBusy"
+          @click="emit('push', pulled.task_id)"
+        >
+          ⇡ Push back
+        </button>
+        <button
+          type="button"
+          class="session-btn"
+          data-testid="run-release-btn"
+          :disabled="lockBusy"
+          @click="emit('release', pulled.task_id)"
+        >
+          Release
+        </button>
+      </div>
+    </div>
+
+    <p v-if="!sessionId && !pulled" class="session-note">No live session</p>
+    <p v-else-if="sessionError" class="session-error">{{ sessionError }}</p>
+    <p v-else-if="sessionId && lines.length === 0" class="session-note">
+      No session events recorded yet.
+    </p>
+    <ul v-if="lines.length > 0" class="session-events" data-testid="session-events-list">
+      <li v-for="(line, idx) in lines" :key="idx" class="session-event" data-testid="session-event">
+        <span class="event-who" :class="`is-${line.who}`" data-testid="session-event-who">{{
+          line.who
+        }}</span>
+        <span class="event-text" data-testid="session-event-text">{{ line.text }}</span>
       </li>
     </ul>
 
     <form
-      v-if="canMutate"
+      v-if="controls"
       class="steer-form"
       data-testid="run-steer-form"
       @submit.prevent="submitSteer"
     >
-      <label class="steer-label" for="steer-input">Steer session</label>
       <div class="steer-row">
         <input
-          id="steer-input"
           v-model="steerInput"
           type="text"
           class="steer-input"
-          placeholder="Send guidance to the running agent…"
+          aria-label="Guidance for the agent"
+          placeholder="Steer the agent…"
           data-testid="run-steer-input"
         />
         <button
           type="submit"
-          class="btn-primary"
+          class="session-btn steer-send"
           data-testid="run-steer-submit"
           :disabled="steering"
         >
-          Steer
+          Send
         </button>
       </div>
-      <p class="steer-help" data-testid="run-steer-help">
-        {{ steerStatus ?? 'Delivered as a user turn at the next tool boundary.' }}
-      </p>
-      <p v-if="steerError" class="run-error" data-testid="run-steer-error">
-        {{ steerError }}
-      </p>
+      <p class="steer-help" data-testid="run-steer-help">{{ steerHelp }}</p>
+      <p v-if="steerError" class="session-error" data-testid="run-steer-error">{{ steerError }}</p>
     </form>
   </section>
 </template>
 
 <style scoped>
+/* P:453-487 */
 .live-session {
-  padding: var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--ground-raised);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  background: var(--ground-canvas);
+  overflow: hidden;
 }
 
-.section-head {
+.session-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: var(--space-2);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
 }
 
-.section-heading {
-  margin: 0;
+.session-title {
+  font-size: var(--text-12-5);
+  font-weight: var(--weight-medium);
+}
+
+.session-ref {
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--ink-secondary);
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
 }
 
-.run-muted {
-  margin: 0;
-  color: var(--ink-secondary);
+.session-spacer {
+  flex: 1;
+}
+
+.session-btn {
+  cursor: pointer;
+  padding: 3px 9px;
+  border-radius: var(--radius-6);
+  border: 1px solid var(--line-strong);
+  background: none;
+  color: var(--ink-primary);
   font-size: var(--text-sm);
 }
 
-.run-error {
+.session-btn:disabled {
+  cursor: default;
+  color: var(--ink-muted);
+}
+
+.session-note,
+.session-error,
+.pulled-text {
   margin: 0;
+  padding: 9px 10px;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.session-error {
   color: var(--status-failed);
-  font-size: var(--text-sm);
+}
+
+.pulled {
+  border-bottom: 1px solid var(--line);
+}
+
+.pulled-text {
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.pulled-actions {
+  display: flex;
+  gap: var(--space-2);
+  padding: 0 10px 9px;
 }
 
 .session-events {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 9px 10px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 5px;
 }
 
 .session-event {
   display: flex;
-  gap: var(--space-2);
+  gap: 10px;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--ground-shell);
+  line-height: 1.45;
 }
 
-.ev-type,
-.ev-turn {
+.event-who {
+  flex: none;
+  width: 38px;
+  color: var(--ink-muted);
+}
+
+.event-who.is-hook {
+  color: var(--status-waiting);
+}
+
+.event-who.is-agent {
+  color: var(--status-running);
+}
+
+.event-text {
+  flex: 1;
   color: var(--ink-secondary);
-}
-
-.ev-summary {
-  color: var(--ink-primary);
+  overflow-wrap: anywhere;
 }
 
 .steer-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.steer-label,
-.steer-help {
-  margin: 0;
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
+  border-top: 1px solid var(--line);
 }
 
 .steer-row {
   display: flex;
   gap: var(--space-2);
+  padding: 8px;
 }
 
 .steer-input {
   flex: 1;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-shell);
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: var(--radius-7);
+  border: 1px solid var(--line-strong);
+  background: var(--ground-canvas);
   color: var(--ink-primary);
-  font-size: var(--text-sm);
+  font-size: var(--text-12-5);
 }
 
-.mono {
-  font-family: var(--font-mono);
+.steer-send {
+  padding: 7px 12px;
+  border-radius: var(--radius-7);
+  font-size: var(--text-12-5);
+  font-weight: var(--weight-medium);
 }
 
-.btn-primary,
-.btn-secondary {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
+.steer-help {
+  margin: 0;
+  padding: 0 10px 9px;
   font-size: var(--text-xs);
-  cursor: pointer;
-  border: 1px solid var(--line);
-}
-
-.btn-primary {
-  background: var(--accent);
-  color: var(--ink-inverse);
-  border-color: var(--accent);
-}
-
-.btn-secondary {
-  background: var(--ground-raised);
-  color: var(--ink-primary);
+  line-height: 1.45;
+  color: var(--ink-muted);
 }
 </style>
