@@ -56,7 +56,6 @@ onMounted(() => {
 
 <template>
   <div class="settings-panel" data-testid="settings-budgets">
-    <h2 class="section-title">Budgets</h2>
     <p v-if="loading" class="muted">Loading budgets…</p>
     <div v-else class="budget-list">
       <article
@@ -94,10 +93,6 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-}
-.section-title {
-  margin: 0;
-  font-size: var(--text-lg);
 }
 .budget-list {
   display: flex;

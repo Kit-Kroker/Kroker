@@ -65,7 +65,6 @@ onMounted(() => {
 <template>
   <div class="settings-panel" data-testid="settings-integrations">
     <header class="head-row">
-      <h2 class="section-title">Integrations</h2>
       <button
         v-if="canManage"
         type="button"
@@ -145,10 +144,6 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-}
-.section-title {
-  margin: 0;
-  font-size: var(--text-lg);
 }
 .cards-grid {
   display: grid;

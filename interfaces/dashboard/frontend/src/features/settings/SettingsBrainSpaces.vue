@@ -116,7 +116,6 @@ watch(
 
 <template>
   <section class="settings-section" data-testid="settings-brain-spaces">
-    <h2 class="section-title">Agent access · Brain spaces</h2>
     <p class="hint">
       Matrix of agent role × Brain space (read / write / —). Protected Lab rules are read-only for
       every agent role.
@@ -199,11 +198,6 @@ watch(
 </template>
 
 <style scoped>
-.section-title {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-lg);
-}
-
 .hint,
 .muted {
   margin: 0 0 var(--space-3);

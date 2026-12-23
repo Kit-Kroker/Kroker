@@ -39,7 +39,6 @@ const CONTENT_CLASSES = [
 
 <template>
   <section class="settings-section" data-testid="settings-where-data-lives">
-    <h2 class="section-title">Where data lives</h2>
     <p v-if="loading" class="muted">Checking plane health…</p>
     <p v-else-if="error" class="err">{{ error }}</p>
     <div v-else-if="health" class="plane-grid">
@@ -86,11 +85,6 @@ const CONTENT_CLASSES = [
 </template>
 
 <style scoped>
-.section-title {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-lg);
-}
-
 .plane-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

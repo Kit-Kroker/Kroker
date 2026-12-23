@@ -47,7 +47,6 @@ function submitCreate(): void {
 
 <template>
   <section class="settings-section" data-testid="settings-my-agents">
-    <h2 class="section-title">My agents (Personal access tokens)</h2>
     <p class="hint">
       Connect local CLI or MCP clients with a scoped token. Project-wide connected sessions live in
       Factory → Connected agents.
@@ -116,11 +115,6 @@ function submitCreate(): void {
 </template>
 
 <style scoped>
-.section-title {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-lg);
-}
-
 .hint,
 .meta,
 .muted {

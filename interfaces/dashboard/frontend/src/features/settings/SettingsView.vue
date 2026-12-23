@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { PrincipalAvatar } from '@kroker/ui'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
 import { useCapabilitiesStore } from '../../app/capabilities.store'
 import { useUiStore } from '../../app/ui.store'
-import { resolveOpenEnum } from '../../shared/openEnum'
 import SettingsBrainSpaces from './SettingsBrainSpaces.vue'
 import SettingsBudgets from './SettingsBudgets.vue'
 import SettingsConnectedResources from './SettingsConnectedResources.vue'
+import SettingsDeciders from './SettingsDeciders.vue'
 import SettingsIntegrations from './SettingsIntegrations.vue'
+import SettingsMembers from './SettingsMembers.vue'
 import SettingsModelsKeys from './SettingsModelsKeys.vue'
 import SettingsMyAgents from './SettingsMyAgents.vue'
 import SettingsPeople from './SettingsPeople.vue'
@@ -35,15 +35,11 @@ type SectionId =
   | 'preferences'
   | 'my-agents'
 
-const ROLE_LABELS = {
-  owner: 'Owner',
-  tech_lead: 'Tech lead',
-  product_owner: 'Product owner',
-  developer: 'Developer',
-  designer: 'Designer',
-  qa: 'QA',
-  viewer: 'Viewer',
-} as const
+interface NavGroup {
+  testid: string
+  label: string
+  items: [SectionId, string][]
+}
 
 const auth = useAuthStore()
 const caps = useCapabilitiesStore()
@@ -78,8 +74,82 @@ const activeProjectId = computed(
   () => auth.selectedProjectId ?? auth.projects[0]?.project.id ?? null,
 )
 
-const members = ref<components['schemas']['Member'][]>([])
-const deciders = ref<components['schemas']['Deciders'] | null>(null)
+const projectName = computed(
+  () => auth.projects.find((p) => p.project.id === activeProjectId.value)?.project.name ?? '',
+)
+
+const navGroups = computed<NavGroup[]>(() => [
+  {
+    testid: 'nav-group-project',
+    label: projectName.value ? `Project · ${projectName.value}` : 'Project',
+    items: [
+      ['members', 'Members and roles'],
+      ['deciders', 'Who decides'],
+      ['connected-resources', 'Connected resources'],
+      ['tool-access', 'Agent access'],
+      ['brain-spaces', 'Brain spaces'],
+      ['quotas', 'Quotas'],
+    ],
+  },
+  {
+    testid: 'instance-settings-group',
+    label: caps.instanceSettingsLabel,
+    items: [
+      ['people', 'People'],
+      ['integrations', 'Integrations'],
+      ['models-keys', 'Models and keys'],
+      ['budgets', 'Budgets'],
+      ['data', 'Where data lives'],
+      ['organization', 'Organization'],
+    ],
+  },
+  {
+    testid: 'nav-group-you',
+    label: 'You',
+    items: [
+      ['my-agents', 'My agents (MCP)'],
+      ['preferences', 'Preferences'],
+    ],
+  },
+])
+
+const SUBTITLES: Partial<Record<SectionId, string>> = {
+  members:
+    'People from any department work in a project. Their role here sets which questions and gates reach them.',
+  deciders: 'Each decision in this project goes to a role, not to whoever happens to be watching.',
+  'connected-resources':
+    'What this project uses from the connected integrations. A repository is a resource of a project, not the project.',
+  'tool-access': 'What each agent role may do with each tool in this project.',
+  'brain-spaces': 'What each agent role may do in each Brain space of this project.',
+  quotas:
+    'Limits per agent session, per experiment, per swarm and per day. The agent gateway enforces them.',
+  people: 'Everyone with access to Kroker and the projects they work in.',
+  integrations: 'Everything Kroker talks to, grouped by where it sits in the factory loop.',
+  'models-keys': 'Where the factory gets its models and which role uses which.',
+  budgets: 'What the company and each project may spend.',
+  data: 'Which plane holds each kind of data, and whether the data plane is reachable.',
+  organization: 'The edition and licence of this install.',
+  'my-agents': 'Drive Kroker from the coding agent you already use.',
+  preferences: 'Saved for your account.',
+}
+
+// The project pages name their project (v14 §13.1).
+const PROJECT_TITLES: Partial<Record<SectionId, string>> = {
+  members: 'members and roles',
+  deciders: 'who decides',
+  'connected-resources': 'connected resources',
+  'tool-access': 'agent access',
+  'brain-spaces': 'brain spaces',
+  quotas: 'quotas',
+}
+
+const title = computed(() => {
+  const own = PROJECT_TITLES[activeSection.value]
+  const label =
+    navGroups.value.flatMap((g) => g.items).find(([id]) => id === activeSection.value)?.[1] ?? ''
+  return own && projectName.value ? `${projectName.value} · ${own}` : label
+})
+
 const people = ref<components['schemas']['Person'][]>([])
 const planeHealth = ref<components['schemas']['PlaneHealth'] | null>(null)
 const pats = ref<components['schemas']['Pat'][]>([])
@@ -96,19 +166,7 @@ async function loadSection(): Promise<void> {
   loading.value = true
   error.value = null
   try {
-    if (activeSection.value === 'members' && activeProjectId.value) {
-      const { data, response } = await controlPlane.GET('/projects/{project_id}/members', {
-        params: { path: { project_id: activeProjectId.value } },
-      })
-      if (response.ok && data) members.value = data.items
-      else error.value = 'Failed to load members'
-    } else if (activeSection.value === 'deciders' && activeProjectId.value) {
-      const { data, response } = await controlPlane.GET('/projects/{project_id}/deciders', {
-        params: { path: { project_id: activeProjectId.value } },
-      })
-      if (response.ok && data) deciders.value = data
-      else error.value = 'Failed to load deciders'
-    } else if (activeSection.value === 'people') {
+    if (activeSection.value === 'people') {
       const { data, response } = await controlPlane.GET('/people')
       if (response.ok && data) people.value = data.items
       else error.value = 'Failed to load directory'
@@ -189,179 +247,35 @@ onMounted(() => {
 
 <template>
   <div class="settings-view" data-testid="settings-view">
-    <nav class="settings-nav" aria-label="Settings sections">
-      <div class="nav-group">
-        <div class="group-title">Project</div>
+    <nav class="settings-nav" aria-label="Settings">
+      <template v-for="group in navGroups" :key="group.testid">
+        <div class="group-title" :data-testid="group.testid">{{ group.label }}</div>
         <button
+          v-for="[id, label] in group.items"
+          :key="id"
           type="button"
           class="nav-btn"
-          :class="{ 'is-active': activeSection === 'members' }"
-          data-testid="nav-members"
-          @click="selectSection('members')"
+          :class="{ 'is-active': activeSection === id }"
+          :aria-current="activeSection === id ? 'page' : undefined"
+          :data-testid="`nav-${id}`"
+          @click="selectSection(id)"
         >
-          Members &amp; roles
+          {{ label }}
         </button>
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ 'is-active': activeSection === 'deciders' }"
-          data-testid="nav-deciders"
-          @click="selectSection('deciders')"
-        >
-          Who decides
-        </button>
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ 'is-active': activeSection === 'quotas' }"
-          data-testid="nav-quotas"
-          @click="selectSection('quotas')"
-        >
-          Quotas
-        </button>
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ 'is-active': activeSection === 'brain-spaces' }"
-          data-testid="nav-brain-spaces"
-          @click="selectSection('brain-spaces')"
-        >
-          Agent access · Brain spaces
-        </button>
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ 'is-active': activeSection === 'connected-resources' }"
-          data-testid="nav-connected-resources"
-          @click="selectSection('connected-resources')"
-        >
-          Connected resources
-        </button>
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ 'is-active': activeSection === 'tool-access' }"
-          data-testid="nav-tool-access"
-          @click="selectSection('tool-access')"
-        >
-          Tool access &amp; routing
-        </button>
-      </div>
-
-      <div class="nav-group">
-        <div class="group-title" data-testid="instance-settings-group">
-          {{ caps.instanceSettingsLabel }}
-        </div>
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ 'is-active': activeSection === 'people' }"
-          data-testid="nav-people"
-          @click="selectSection('people')"
-        >
-          People
-        </button>
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ 'is-active': activeSection === 'integrations' }"
-          data-testid="nav-integrations"
-          @click="selectSection('integrations')"
-        >
-          Integrations
-        </button>
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ 'is-active': activeSection === 'models-keys' }"
-          data-testid="nav-models-keys"
-          @click="selectSection('models-keys')"
-        >
-          Models &amp; keys
-        </button>
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ 'is-active': activeSection === 'budgets' }"
-          data-testid="nav-budgets"
-          @click="selectSection('budgets')"
-        >
-          Budgets
-        </button>
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ 'is-active': activeSection === 'data' }"
-          data-testid="nav-data"
-          @click="selectSection('data')"
-        >
-          Where data lives
-        </button>
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ 'is-active': activeSection === 'organization' }"
-          data-testid="nav-organization"
-          @click="selectSection('organization')"
-        >
-          Organization
-        </button>
-      </div>
-
-      <div class="nav-group">
-        <div class="group-title">You</div>
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ 'is-active': activeSection === 'preferences' }"
-          data-testid="nav-preferences"
-          @click="selectSection('preferences')"
-        >
-          Preferences
-        </button>
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ 'is-active': activeSection === 'my-agents' }"
-          data-testid="nav-my-agents"
-          @click="selectSection('my-agents')"
-        >
-          My agents
-        </button>
-      </div>
+      </template>
     </nav>
 
     <section class="settings-body">
-      <template v-if="activeSection === 'members'">
-        <h2 class="section-title">Members &amp; roles</h2>
-        <p v-if="!activeProjectId" class="muted">Select a project to view members.</p>
-        <p v-else-if="loading" class="muted">Loading members…</p>
-        <ul v-else class="list">
-          <li v-for="m in members" :key="m.id" class="row" data-testid="member-row">
-            <PrincipalAvatar kind="person" :name="m.person.display_name ?? m.person.id" />
-            <span class="role-chip">{{ resolveOpenEnum(m.role, ROLE_LABELS).label }}</span>
-          </li>
-        </ul>
-      </template>
+      <h1 class="page-title" data-testid="settings-title">{{ title }}</h1>
+      <p class="page-sub" data-testid="settings-sub">{{ SUBTITLES[activeSection] }}</p>
 
-      <template v-else-if="activeSection === 'deciders'">
-        <h2 class="section-title">Who decides</h2>
-        <p v-if="!activeProjectId" class="muted">Select a project to view decision routing.</p>
-        <table v-else-if="deciders" class="table">
-          <thead>
-            <tr>
-              <th>Decision kind</th>
-              <th>Role</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in deciders.mappings" :key="row.decision_kind">
-              <td class="mono">{{ row.decision_kind }}</td>
-              <td>{{ resolveOpenEnum(row.role, ROLE_LABELS).label }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </template>
+      <SettingsMembers
+        v-if="activeSection === 'members'"
+        :project-id="activeProjectId"
+        :project-name="projectName"
+      />
+
+      <SettingsDeciders v-else-if="activeSection === 'deciders'" :project-id="activeProjectId" />
 
       <SettingsQuotas
         v-else-if="activeSection === 'quotas'"
@@ -378,7 +292,6 @@ onMounted(() => {
       <SettingsConnectedResources
         v-else-if="activeSection === 'connected-resources'"
         :project-id="activeProjectId"
-        :can-edit="auth.canJudge && auth.canStartWork"
       />
 
       <SettingsToolAccess
@@ -417,7 +330,6 @@ onMounted(() => {
       />
 
       <template v-else-if="activeSection === 'organization'">
-        <h2 class="section-title">Organization</h2>
         <p class="muted">
           Current edition: <strong data-testid="edition-label">{{ caps.edition }}</strong>
         </p>
@@ -448,11 +360,10 @@ onMounted(() => {
       </template>
 
       <template v-else-if="activeSection === 'preferences'">
-        <h2 class="section-title">Preferences</h2>
         <div class="theme-row">
           <button
             type="button"
-            class="nav-btn"
+            class="theme-btn"
             :class="{ 'is-active': auth.preferences?.theme === 'dark' }"
             data-testid="pref-dark"
             @click="setTheme('dark')"
@@ -461,7 +372,7 @@ onMounted(() => {
           </button>
           <button
             type="button"
-            class="nav-btn"
+            class="theme-btn"
             :class="{ 'is-active': auth.preferences?.theme === 'light' }"
             data-testid="pref-light"
             @click="setTheme('light')"
@@ -489,104 +400,74 @@ onMounted(() => {
 .settings-view {
   height: 100%;
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   color: var(--ink-primary);
   font-family: var(--font-sans);
 }
 
 .settings-nav {
-  padding: var(--space-4);
+  box-sizing: border-box;
+  padding: 28px 12px;
   border-right: 1px solid var(--line);
-  background: var(--ground-canvas);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.nav-group {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  overflow: auto;
 }
 
 .group-title {
-  padding: 0 8px 4px;
+  padding: 14px 10px 6px;
   font-size: var(--text-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--ink-muted);
 }
 
-.nav-btn {
-  padding: 6px 8px;
+.nav-btn,
+.theme-btn {
+  padding: 8px 10px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--ink-secondary);
   font: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   text-align: left;
   cursor: pointer;
 }
 
-.nav-btn.is-active {
+.nav-btn {
+  width: 100%;
+}
+
+.nav-btn.is-active,
+.theme-btn.is-active {
   background: var(--ground-raised);
   color: var(--ink-primary);
-  font-weight: 500;
 }
 
 .settings-body {
-  padding: var(--space-5);
-  overflow-y: auto;
+  min-width: 0;
+  overflow: auto;
+  padding: 28px 40px 56px;
 }
 
-.section-title {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-lg);
-}
-
-.list {
-  list-style: none;
+.page-title {
   margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  font-size: var(--text-24);
+  font-weight: 600;
 }
 
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
-}
-
-.role-chip,
-.mono {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+.page-sub {
+  margin: 6px 0 22px;
+  max-width: 900px;
+  font-size: var(--text-13-5);
+  line-height: 1.5;
+  color: var(--ink-secondary);
 }
 
 .muted {
   color: var(--ink-secondary);
   font-size: var(--text-sm);
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-
-.table th,
-.table td {
-  text-align: left;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--line);
 }
 
 .license-box {

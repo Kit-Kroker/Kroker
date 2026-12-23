@@ -14,6 +14,7 @@ import {
   artifacts,
   automationsOk,
   metricsOk,
+  settingsOk,
 } from './fixtures'
 import type { Scenario } from './fixtures'
 
@@ -171,7 +172,12 @@ export const SCREENS: Record<string, Screen> = {
     route: 'graphs',
     scenario: graphs.ok,
   },
-  settings: { label: 'Settings', steps: [{ button: /^Settings$/ }], route: 'settings' },
+  settings: {
+    label: 'Settings',
+    steps: [{ button: /^Settings$/ }],
+    route: 'settings/members',
+    scenario: settingsOk.ok,
+  },
   board: {
     label: 'Board',
     steps: [palette('Open run board')],

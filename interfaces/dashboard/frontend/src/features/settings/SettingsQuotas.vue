@@ -111,7 +111,6 @@ watch(
 
 <template>
   <section class="settings-section" data-testid="settings-quotas">
-    <h2 class="section-title">Quotas</h2>
     <p class="quota-note" data-testid="quotas-note">
       Quotas are counted per session. Lab quota is spent only after anti-gaming gates pass. An agent
       over quota receives "wait" with when to retry rather than a hard error.
@@ -175,11 +174,6 @@ watch(
 </template>
 
 <style scoped>
-.section-title {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-lg);
-}
-
 .quota-note,
 .muted {
   margin: 0 0 var(--space-3);

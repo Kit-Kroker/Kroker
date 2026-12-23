@@ -57,6 +57,69 @@ describe('SettingsView', () => {
     setActivePinia(createPinia())
   })
 
+  it('the nav reads three groups in order, naming the active page (T1906)', async () => {
+    const w = await mountSettings('/settings/members')
+    expect(w.get('[data-testid="nav-group-project"]').text()).toBe('Project · Billing')
+    expect(w.get('[data-testid="instance-settings-group"]').exists()).toBe(true)
+    expect(w.get('[data-testid="nav-group-you"]').text()).toBe('You')
+    const ids = w
+      .findAll('[data-testid^="nav-"]')
+      .map((el) => el.attributes('data-testid'))
+      .filter((id) => id && !id.startsWith('nav-group'))
+    expect(ids).toEqual([
+      'nav-members',
+      'nav-deciders',
+      'nav-connected-resources',
+      'nav-tool-access',
+      'nav-brain-spaces',
+      'nav-quotas',
+      'nav-people',
+      'nav-integrations',
+      'nav-models-keys',
+      'nav-budgets',
+      'nav-data',
+      'nav-organization',
+      'nav-my-agents',
+      'nav-preferences',
+    ])
+    expect(w.get('[data-testid="nav-members"]').attributes('aria-current')).toBe('page')
+    expect(w.get('[data-testid="nav-people"]').attributes('aria-current')).toBeUndefined()
+  })
+
+  it('each section shows one h1 and its subtitle (T1906)', async () => {
+    const members = await mountSettings('/settings/members')
+    expect(members.get('[data-testid="settings-title"]').text()).toBe('Billing · members and roles')
+    expect(members.get('[data-testid="settings-sub"]').text()).toBe(
+      'People from any department work in a project. Their role here sets which questions and gates reach them.',
+    )
+    expect(members.findAll('h1')).toHaveLength(1)
+    members.unmount()
+
+    const deciders = await mountSettings('/settings/deciders')
+    expect(deciders.get('[data-testid="settings-title"]').text()).toBe('Billing · who decides')
+    expect(deciders.get('[data-testid="settings-sub"]').text()).toBe(
+      'Each decision in this project goes to a role, not to whoever happens to be watching.',
+    )
+    deciders.unmount()
+
+    const resources = await mountSettings('/settings/connected-resources')
+    expect(resources.get('[data-testid="settings-title"]').text()).toBe(
+      'Billing · connected resources',
+    )
+    expect(resources.get('[data-testid="settings-sub"]').text()).toBe(
+      'What this project uses from the connected integrations. A repository is a resource of a project, not the project.',
+    )
+    resources.unmount()
+
+    const people = await mountSettings('/settings/people')
+    expect(people.get('[data-testid="settings-title"]').text()).toBe('People')
+    people.unmount()
+
+    const prefs = await mountSettings('/settings/preferences')
+    expect(prefs.get('[data-testid="settings-title"]').text()).toBe('Preferences')
+    prefs.unmount()
+  })
+
   it('renders Instance settings label in Community and hides Company pages', async () => {
     const w = await mountSettings('/settings/members')
     expect(w.find('[data-testid="instance-settings-group"]').text()).toBe('Instance settings')

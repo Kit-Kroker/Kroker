@@ -1,0 +1,53 @@
+/* The row and button chrome of the settings project pages (v14 §13.1). */
+.s-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--ground-shell);
+}
+
+.s-row {
+  display: grid;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 14px;
+}
+
+.s-btn {
+  padding: 5px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-6);
+  background: none;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.s-btn:disabled {
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.s-input {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-6);
+  background: var(--ground-raised);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.s-note {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.s-error {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--status-failed);
+}

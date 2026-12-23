@@ -13,7 +13,6 @@ defineProps<{
 
 <template>
   <section class="settings-section" data-testid="settings-people">
-    <h2 class="section-title">People</h2>
     <p v-if="loading" class="muted">Loading directory…</p>
     <p v-else-if="error" class="err">{{ error }}</p>
     <p v-else-if="people.length === 0" class="muted">No people found.</p>
@@ -35,11 +34,6 @@ defineProps<{
 </template>
 
 <style scoped>
-.section-title {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-lg);
-}
-
 .people-list {
   list-style: none;
   margin: 0;

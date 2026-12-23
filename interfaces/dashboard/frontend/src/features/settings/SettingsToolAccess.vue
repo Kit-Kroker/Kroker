@@ -83,7 +83,6 @@ onMounted(() => {
 
 <template>
   <div class="settings-panel" data-testid="settings-tool-access">
-    <h2 class="section-title">Tool access &amp; model routing</h2>
     <p v-if="!projectId" class="muted">Select a project to manage tool access and routing.</p>
     <p v-else-if="loading" class="muted">Loading…</p>
     <template v-else>
@@ -149,10 +148,6 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-}
-.section-title {
-  margin: 0;
-  font-size: var(--text-lg);
 }
 .sub-title {
   margin: var(--space-2) 0 0;
