@@ -51,3 +51,49 @@
   font-size: var(--text-sm);
   color: var(--status-failed);
 }
+
+/* The access matrices (v14 §13.1). */
+.m-row {
+  display: grid;
+  grid-template-columns: 150px repeat(var(--cols, 6), minmax(0, 1fr));
+  gap: 6px;
+  align-items: center;
+}
+
+.m-head {
+  padding-bottom: 8px;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.m-list {
+  max-width: 1000px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.m-role {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+.m-cell {
+  min-width: 0;
+  height: 32px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-7);
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.m-cell:disabled {
+  cursor: default;
+}

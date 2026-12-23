@@ -71,7 +71,6 @@ describe('SettingsView', () => {
       'nav-deciders',
       'nav-connected-resources',
       'nav-tool-access',
-      'nav-brain-spaces',
       'nav-quotas',
       'nav-people',
       'nav-integrations',
@@ -84,6 +83,16 @@ describe('SettingsView', () => {
     ])
     expect(w.get('[data-testid="nav-members"]').attributes('aria-current')).toBe('page')
     expect(w.get('[data-testid="nav-people"]').attributes('aria-current')).toBeUndefined()
+  })
+
+  it('brain spaces folds into the agent access page (T1907)', async () => {
+    for (const path of ['/settings/tool-access', '/settings/brain-spaces']) {
+      const w = await mountSettings(path)
+      expect(w.get('[data-testid="settings-title"]').text()).toBe('Billing · agent access')
+      expect(w.get('[data-testid="nav-tool-access"]').attributes('aria-current')).toBe('page')
+      expect(w.find('[data-testid="settings-brain-spaces"]').exists()).toBe(true)
+      w.unmount()
+    }
   })
 
   it('each section shows one h1 and its subtitle (T1906)', async () => {

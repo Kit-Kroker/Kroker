@@ -1,237 +1,225 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { QuotaBar } from '@kroker/ui'
+import { computed, ref, watch } from 'vue'
 import { controlPlane, dataPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
 import type { components as DataPlaneComponents } from '../../api/generated/data-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
 import { useUiStore } from '../../app/ui.store'
+import { canManageProject, nextQuota, quotaLabel, quotaUsage, quotaValue } from './settings.adapter'
 
 type QuotaSetting = components['schemas']['QuotaSetting']
-type QuotaUsageItem = DataPlaneComponents['schemas']['QuotaUsageItem']
+type Usage = DataPlaneComponents['schemas']['QuotaUsageItem']
 
-const props = defineProps<{
-  projectId: string | null
-  canEdit: boolean
-}>()
+const props = defineProps<{ projectId: string | null }>()
 
 const auth = useAuthStore()
 const ui = useUiStore()
 
-const items = ref<QuotaSetting[]>([])
-const usageItems = ref<QuotaUsageItem[]>([])
-const etag = ref<string>('"0"')
-const loading = ref(false)
-const saving = ref(false)
-const error = ref<string | null>(null)
+const items = ref<QuotaSetting[] | null>(null)
+const usage = ref<Usage[]>([])
+const etag = ref('')
+const failed = ref(false)
+const writing = ref(false)
+let round = 0
 
-function matchingUsage(scope: string): QuotaUsageItem | null {
-  const parts = scope.split('.')
-  const counter = parts[1] ?? scope
-  return usageItems.value.find((u) => u.counter === counter || scope.endsWith(u.counter)) ?? null
+const canManage = computed(
+  () =>
+    auth.canJudge &&
+    canManageProject(auth.projects.find((p) => p.project.id === props.projectId)?.role),
+)
+
+const rows = computed(() =>
+  (items.value ?? []).map((item) => {
+    const counted = quotaUsage(item.scope, usage.value)
+    return {
+      item,
+      ...quotaLabel(item.scope),
+      value: quotaValue(item.scope, item.value),
+      next: nextQuota(item.scope, item.value),
+      used: counted
+        ? `${quotaValue(item.scope, counted.used)} of ${quotaValue(item.scope, counted.limit ?? item.value)}`
+        : 'not recorded',
+    }
+  }),
+)
+
+async function readQuotas(projectId: string) {
+  try {
+    const { data, response } = await controlPlane.GET('/projects/{project_id}/quotas', {
+      params: { path: { project_id: projectId } },
+    })
+    if (!response.ok || !data) return null
+    return { items: data.items, etag: response.headers.get('etag') ?? data.etag }
+  } catch {
+    return null
+  }
 }
 
-async function loadQuotas(): Promise<void> {
-  if (!props.projectId) {
-    items.value = []
-    usageItems.value = []
-    return
-  }
-  loading.value = true
-  error.value = null
+async function readUsage(projectId: string): Promise<Usage[]> {
   try {
-    const res = await controlPlane.GET('/projects/{project_id}/quotas', {
-      params: { path: { project_id: props.projectId } },
-    })
-    if (!res.response.ok || !res.data) {
-      error.value = res.error?.detail ?? res.error?.title ?? 'Could not load project quotas'
-      items.value = []
-    } else {
-      items.value = res.data.items.map((item) => ({ ...item }))
-      etag.value = res.response.headers.get('etag') ?? res.data.etag
-    }
-
     await auth.ensureGatewayToken()
-    const usageRes = await dataPlane.GET('/quotas/usage', {
-      params: { query: { project: props.projectId } },
+    const { data, response } = await dataPlane.GET('/quotas/usage', {
+      params: { query: { project: projectId } },
     })
-    if (usageRes.response.ok && usageRes.data) {
-      usageItems.value = usageRes.data.items
-    } else {
-      usageItems.value = []
-    }
-  } finally {
-    loading.value = false
+    return response.ok && data ? data.items : []
+  } catch {
+    // The settings stand on their own; "Used today" reads not recorded.
+    return []
   }
 }
 
-async function saveQuotas(): Promise<void> {
-  if (!props.projectId || !props.canEdit) return
-  saving.value = true
-  error.value = null
+async function load(): Promise<void> {
+  const mine = ++round
+  failed.value = false
+  if (!props.projectId) return
+  const projectId = props.projectId
+  // The settings are not held back by the data plane's counters.
+  void readUsage(projectId).then((counted) => {
+    if (mine === round) usage.value = counted
+  })
+  const read = await readQuotas(projectId)
+  if (mine !== round) return
+  items.value = read?.items ?? null
+  etag.value = read?.etag ?? ''
+  failed.value = !read
+}
+
+// The put replaces the project's whole set; a click changes one value.
+async function cycle(scope: string, value: number): Promise<void> {
+  const projectId = props.projectId
+  const held = items.value
+  if (!projectId || !held || writing.value || !canManage.value) return
+  const mine = round
+  writing.value = true
   try {
-    const res = await controlPlane.PUT('/projects/{project_id}/quotas', {
-      params: {
-        path: { project_id: props.projectId },
-        header: { 'If-Match': etag.value },
-      },
-      body: {
-        items: items.value.map((item) => ({
-          scope: item.scope,
-          limit: Number(item.limit),
-          value: Number(item.value),
-        })),
-      },
+    const { data, response, error } = await controlPlane.PUT('/projects/{project_id}/quotas', {
+      params: { path: { project_id: projectId }, header: { 'If-Match': etag.value } },
+      body: { items: held.map((q) => (q.scope === scope ? { ...q, value } : q)) },
     })
-    if (res.response.status === 412) {
-      error.value = 'Quotas changed elsewhere (stale ETag). Reloaded current values.'
-      await loadQuotas()
-      return
+    if (response.ok && data) {
+      ui.toast('Project quotas saved', 'done')
+      if (mine !== round) return
+      items.value = data.items
+      etag.value = response.headers.get('etag') ?? data.etag
+    } else if (response.status === 412) {
+      ui.toast('Changed elsewhere. Reloaded.', 'failed')
+      if (mine === round) await load()
+    } else {
+      const detail = (error as { detail?: string } | undefined)?.detail
+      ui.toast(detail || 'Could not save quotas', 'failed')
     }
-    if (!res.response.ok || !res.data) {
-      error.value = res.error?.detail ?? res.error?.title ?? 'Could not save quotas'
-      return
-    }
-    items.value = res.data.items.map((item) => ({ ...item }))
-    etag.value = res.response.headers.get('etag') ?? res.data.etag
-    ui.toast('Project quotas saved', 'done')
+  } catch {
+    ui.toast('Could not save quotas', 'failed')
   } finally {
-    saving.value = false
+    writing.value = false
   }
 }
 
 watch(
   () => props.projectId,
   () => {
-    void loadQuotas()
+    items.value = null
+    usage.value = []
+    void load()
   },
   { immediate: true },
 )
 </script>
 
 <template>
-  <section class="settings-section" data-testid="settings-quotas">
-    <p class="quota-note" data-testid="quotas-note">
-      Quotas are counted per session. Lab quota is spent only after anti-gaming gates pass. An agent
-      over quota receives "wait" with when to retry rather than a hard error.
+  <section class="quotas" data-testid="settings-quotas">
+    <p v-if="!projectId" class="s-note">Select a project to view quotas.</p>
+    <p v-else-if="failed" class="s-error" data-testid="quotas-error">
+      The quotas could not be loaded.
     </p>
-
-    <p v-if="!projectId" class="muted">Select a project to view quotas.</p>
-    <p v-else-if="loading" class="muted">Loading quotas…</p>
+    <p v-else-if="!items" class="s-note">Loading quotas…</p>
+    <p v-else-if="rows.length === 0" class="s-note">No quotas set.</p>
     <template v-else>
-      <p v-if="error" class="err" data-testid="quotas-error">{{ error }}</p>
-      <table v-if="items.length > 0" class="table">
-        <thead>
-          <tr>
-            <th>Scope</th>
-            <th>Limit</th>
-            <th>Value</th>
-            <th>Used today</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in items" :key="row.scope" :data-testid="`quota-row-${row.scope}`">
-            <td class="mono">{{ row.scope }}</td>
-            <td>{{ row.limit }}</td>
-            <td>
-              <input
-                v-if="canEdit"
-                v-model.number="row.value"
-                type="number"
-                min="0"
-                class="num-input"
-                :aria-label="`Value for ${row.scope}`"
-                :data-testid="`quota-input-${row.scope}`"
-              />
-              <span v-else>{{ row.value }}</span>
-            </td>
-            <td class="usage-cell">
-              <QuotaBar
-                v-if="matchingUsage(row.scope)"
-                :label="matchingUsage(row.scope)!.counter"
-                :used="matchingUsage(row.scope)!.used"
-                :limit="matchingUsage(row.scope)!.limit ?? row.limit"
-              />
-              <span v-else class="muted">0 / {{ row.limit }}</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div v-if="canEdit && items.length > 0" class="actions-row">
-        <button
-          type="button"
-          class="btn-primary"
-          :disabled="saving"
-          data-testid="quotas-save"
-          @click="saveQuotas"
+      <div class="head" data-testid="quotas-head">
+        <span>Scope</span><span>Limit</span><span>Value</span><span>Used today</span>
+      </div>
+      <div class="list">
+        <div
+          v-for="row in rows"
+          :key="row.item.scope"
+          class="s-card s-row quota"
+          :data-testid="`quota-row-${row.item.scope}`"
         >
-          {{ saving ? 'Saving…' : 'Save quotas' }}
-        </button>
+          <span class="scope">{{ row.scope }}</span>
+          <span class="what">{{ row.name }}</span>
+          <button
+            v-if="canManage && row.next !== null"
+            type="button"
+            class="s-btn value"
+            :disabled="writing"
+            :aria-label="`${row.scope} · ${row.name}: ${row.value}. Change`"
+            :data-testid="`quota-value-${row.item.scope}`"
+            @click="cycle(row.item.scope, row.next)"
+          >
+            {{ row.value }}
+          </button>
+          <span v-else class="plain" :data-testid="`quota-value-${row.item.scope}`">{{
+            row.value
+          }}</span>
+          <span class="used" :data-testid="`quota-used-${row.item.scope}`">{{ row.used }}</span>
+        </div>
       </div>
     </template>
+    <p v-if="projectId" class="s-note note" data-testid="quotas-note">
+      The agent gateway counts quotas per session. Lab quota is spent only after the anti-gaming
+      gates pass. An agent over a quota gets “wait”, not an error to retry.
+    </p>
   </section>
 </template>
 
+<style scoped src="./settings.page.css"></style>
 <style scoped>
-.quota-note,
-.muted {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-xs);
+.quotas {
+  max-width: 1000px;
+}
+
+.head,
+.quota {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) 140px 160px;
+  gap: 14px;
+}
+
+.head {
+  padding: 0 14px 8px;
+  border: 1px solid transparent;
+  border-width: 0 1px;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scope {
+  font-size: var(--text-sm);
   color: var(--ink-secondary);
 }
 
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
+.what,
+.plain {
+  font-size: var(--text-md);
 }
 
-.table th,
-.table td {
-  text-align: left;
-  padding: var(--space-2);
-  border-bottom: 1px solid var(--line);
-  vertical-align: middle;
+.value {
+  justify-self: start;
 }
 
-.mono {
+.used {
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
 }
 
-.num-input {
-  width: 110px;
-  padding: 4px 6px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-  color: var(--ink-primary);
-  font: inherit;
-}
-
-.usage-cell {
-  min-width: 180px;
-}
-
-.actions-row {
-  margin-top: var(--space-3);
-}
-
-.btn-primary {
-  padding: 6px 12px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--ink-primary);
-  color: var(--ink-inverse);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.err {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--status-failed);
+.note {
+  margin-top: 14px;
 }
 </style>

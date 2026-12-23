@@ -12,6 +12,7 @@ import SettingsConnectedResources from './SettingsConnectedResources.vue'
 import SettingsDeciders from './SettingsDeciders.vue'
 import SettingsIntegrations from './SettingsIntegrations.vue'
 import SettingsMembers from './SettingsMembers.vue'
+import SettingsModelRouting from './SettingsModelRouting.vue'
 import SettingsModelsKeys from './SettingsModelsKeys.vue'
 import SettingsMyAgents from './SettingsMyAgents.vue'
 import SettingsPeople from './SettingsPeople.vue'
@@ -23,7 +24,6 @@ type SectionId =
   | 'members'
   | 'deciders'
   | 'quotas'
-  | 'brain-spaces'
   | 'connected-resources'
   | 'tool-access'
   | 'people'
@@ -49,11 +49,12 @@ const router = useRouter()
 
 const activeSection = computed<SectionId>(() => {
   const s = route.params.section
+  // Brain spaces is the second matrix of Agent access (v14 §13.1).
+  if (s === 'brain-spaces') return 'tool-access'
   if (
     s === 'members' ||
     s === 'deciders' ||
     s === 'quotas' ||
-    s === 'brain-spaces' ||
     s === 'connected-resources' ||
     s === 'tool-access' ||
     s === 'people' ||
@@ -87,7 +88,6 @@ const navGroups = computed<NavGroup[]>(() => [
       ['deciders', 'Who decides'],
       ['connected-resources', 'Connected resources'],
       ['tool-access', 'Agent access'],
-      ['brain-spaces', 'Brain spaces'],
       ['quotas', 'Quotas'],
     ],
   },
@@ -120,7 +120,6 @@ const SUBTITLES: Partial<Record<SectionId, string>> = {
   'connected-resources':
     'What this project uses from the connected integrations. A repository is a resource of a project, not the project.',
   'tool-access': 'What each agent role may do with each tool in this project.',
-  'brain-spaces': 'What each agent role may do in each Brain space of this project.',
   quotas:
     'Limits per agent session, per experiment, per swarm and per day. The agent gateway enforces them.',
   people: 'Everyone with access to Kroker and the projects they work in.',
@@ -139,7 +138,6 @@ const PROJECT_TITLES: Partial<Record<SectionId, string>> = {
   deciders: 'who decides',
   'connected-resources': 'connected resources',
   'tool-access': 'agent access',
-  'brain-spaces': 'brain spaces',
   quotas: 'quotas',
 }
 
@@ -277,28 +275,18 @@ onMounted(() => {
 
       <SettingsDeciders v-else-if="activeSection === 'deciders'" :project-id="activeProjectId" />
 
-      <SettingsQuotas
-        v-else-if="activeSection === 'quotas'"
-        :project-id="activeProjectId"
-        :can-edit="auth.canJudge && auth.canStartWork"
-      />
-
-      <SettingsBrainSpaces
-        v-else-if="activeSection === 'brain-spaces'"
-        :project-id="activeProjectId"
-        :can-edit="auth.canJudge && auth.canStartWork"
-      />
+      <SettingsQuotas v-else-if="activeSection === 'quotas'" :project-id="activeProjectId" />
 
       <SettingsConnectedResources
         v-else-if="activeSection === 'connected-resources'"
         :project-id="activeProjectId"
       />
 
-      <SettingsToolAccess
-        v-else-if="activeSection === 'tool-access'"
-        :project-id="activeProjectId"
-        :can-edit="auth.canJudge && auth.canStartWork"
-      />
+      <template v-else-if="activeSection === 'tool-access'">
+        <SettingsToolAccess :project-id="activeProjectId" />
+        <SettingsBrainSpaces :project-id="activeProjectId" />
+        <SettingsModelRouting :project-id="activeProjectId" />
+      </template>
 
       <SettingsPeople
         v-else-if="activeSection === 'people'"

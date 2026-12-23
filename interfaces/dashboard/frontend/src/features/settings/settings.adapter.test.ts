@@ -104,3 +104,157 @@ describe('canManageProject', () => {
     expect(canManageProject('viewer')).toBe(false)
   })
 })
+
+// --- T1907: the access matrices and the quotas ----------------------------
+
+import {
+  ACCESS_TOOLS,
+  accessRoles,
+  accessTools,
+  nextLevel,
+  nextQuota,
+  nextSpaceAccess,
+  quotaLabel,
+  quotaUsage,
+  quotaValue,
+  spaceAccess,
+} from './settings.adapter'
+
+describe('ACCESS_TOOLS / accessTools / accessRoles', () => {
+  it('the six tools lead, then any other in first-seen order', () => {
+    expect(ACCESS_TOOLS).toEqual(['github', 'linear', 'sentry', 'stripe', 'figma', 'slack'])
+    const grants = [
+      { agent_role: 'builder', tool: 'github', level: 'write' },
+      { agent_role: 'builder', tool: 'exa', level: 'read' },
+      { agent_role: 'reviewer', tool: 'linear', level: 'comment' },
+      { agent_role: 'auditor', tool: 'github', level: 'read' },
+    ] as never[]
+    expect(accessTools(grants)).toEqual([
+      'github',
+      'linear',
+      'sentry',
+      'stripe',
+      'figma',
+      'slack',
+      'exa',
+    ])
+    expect(accessRoles(grants)).toEqual(['builder', 'reviewer', 'auditor'])
+    expect(accessTools([])).toEqual(ACCESS_TOOLS)
+  })
+})
+
+describe('nextLevel', () => {
+  it('stripe cycles test mode only; the others run the full ladder', () => {
+    expect(nextLevel('stripe', 'none')).toBe('test')
+    expect(nextLevel('stripe', 'test')).toBe('none')
+    expect(nextLevel('stripe', 'write')).toBe('none') // outside the cycle
+    expect(nextLevel('github', 'none')).toBe('read')
+    expect(nextLevel('github', 'read')).toBe('comment')
+    expect(nextLevel('github', 'comment')).toBe('write')
+    expect(nextLevel('github', 'write')).toBe('none')
+    expect(nextLevel('github', 'test')).toBe('none') // outside the ladder
+  })
+})
+
+describe('spaceAccess / nextSpaceAccess', () => {
+  it('the flags read write, read or a dash', () => {
+    expect(spaceAccess({ read: true, write: true })).toBe('write')
+    expect(spaceAccess({ read: true, write: false })).toBe('read')
+    expect(spaceAccess({ read: false, write: false })).toBe('—')
+  })
+
+  it('the click cycles read, write, dash, back to read', () => {
+    expect(nextSpaceAccess({ read: true, write: false })).toEqual({ read: true, write: true })
+    expect(nextSpaceAccess({ read: true, write: true })).toEqual({ read: false, write: false })
+    expect(nextSpaceAccess({ read: false, write: false })).toEqual({ read: true, write: false })
+  })
+})
+
+describe('quotaLabel', () => {
+  it('names the nine known scopes', () => {
+    expect(quotaLabel('agent_session.claims_open')).toEqual({
+      scope: 'Per agent session',
+      name: 'Claims open at once',
+    })
+    expect(quotaLabel('agent_session.brain_writes_per_day')).toEqual({
+      scope: 'Per agent session',
+      name: 'Brain writes per day',
+    })
+    expect(quotaLabel('agent_session.tokens_per_day')).toEqual({
+      scope: 'Per agent session',
+      name: 'Tokens per day',
+    })
+    expect(quotaLabel('experiment.validation_runs_per_day')).toEqual({
+      scope: 'Per experiment',
+      name: 'Validation runs per day',
+    })
+    expect(quotaLabel('experiment.sandbox_minutes')).toEqual({
+      scope: 'Per experiment',
+      name: 'Sandbox minutes',
+    })
+    expect(quotaLabel('swarm.claims')).toEqual({ scope: 'Per swarm', name: 'Claims' })
+    expect(quotaLabel('swarm.budget_usd')).toEqual({ scope: 'Per swarm', name: 'Budget' })
+    expect(quotaLabel('project_day.hidden_set_runs')).toEqual({
+      scope: 'Per day · project',
+      name: 'Hidden-set runs',
+    })
+    expect(quotaLabel('project_day.brain_storage_mb')).toEqual({
+      scope: 'Per day · project',
+      name: 'Brain storage growth',
+    })
+  })
+
+  it('an unknown scope splits raw at the first dot; no dot reads an empty scope', () => {
+    expect(quotaLabel('tenant.seats')).toEqual({ scope: 'tenant', name: 'seats' })
+    expect(quotaLabel('seats')).toEqual({ scope: '', name: 'seats' })
+  })
+})
+
+describe('quotaValue', () => {
+  it('tokens in millions, budget in dollars, storage in MB and GB', () => {
+    expect(quotaValue('agent_session.tokens_per_day', 5000000)).toBe('5M')
+    expect(quotaValue('agent_session.tokens_per_day', 2500000)).toBe('2.5M')
+    expect(quotaValue('swarm.budget_usd', 40)).toBe('$40')
+    expect(quotaValue('project_day.brain_storage_mb', 500)).toBe('500 MB')
+    expect(quotaValue('project_day.brain_storage_mb', 1000)).toBe('1 GB')
+    expect(quotaValue('agent_session.claims_open', 3)).toBe('3')
+    expect(quotaValue('experiment.sandbox_minutes', 60)).toBe('60')
+  })
+})
+
+describe('nextQuota', () => {
+  it('the first option greater than the value, else the first option', () => {
+    expect(nextQuota('agent_session.claims_open', 3)).toBe(5)
+    expect(nextQuota('agent_session.claims_open', 5)).toBe(2)
+    expect(nextQuota('agent_session.tokens_per_day', 5000000)).toBe(10000000)
+    expect(nextQuota('swarm.budget_usd', 80)).toBe(20)
+    expect(nextQuota('project_day.brain_storage_mb', 500)).toBe(1000)
+    expect(nextQuota('tenant.seats', 5)).toBeNull()
+  })
+})
+
+describe('quotaUsage', () => {
+  const usage = [
+    { scope: 'session', scope_id: 'ses_1', counter: 'claims_open', used: 2 },
+    { scope: 'session', scope_id: 'ses_2', counter: 'claims_open', used: 3 },
+    { scope: 'session', scope_id: 'ses_1', counter: 'brain_writes', used: 9 },
+    { scope: 'project', scope_id: 'prj_1', counter: 'brain_storage', used: 120 },
+  ] as never[]
+
+  it('the quota suffix matches the counter, or its prefix', () => {
+    expect(quotaUsage('agent_session.claims_open', usage)).toEqual({
+      scope: 'session',
+      scope_id: 'ses_2',
+      counter: 'claims_open',
+      used: 3,
+    })
+    // brain_storage_mb matches brain_storage by prefix
+    expect(quotaUsage('project_day.brain_storage_mb', usage)).toEqual({
+      scope: 'project',
+      scope_id: 'prj_1',
+      counter: 'brain_storage',
+      used: 120,
+    })
+    expect(quotaUsage('swarm.claims', usage)).toBeNull()
+  })
+})

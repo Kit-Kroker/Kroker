@@ -1,299 +1,193 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
+import { useAuthStore } from '../../app/auth.store'
 import { useUiStore } from '../../app/ui.store'
+import { canManageProject, nextSpaceAccess, spaceAccess } from './settings.adapter'
 
 type BrainSpace = components['schemas']['BrainSpace']
-type AgentRoleKey = keyof BrainSpace['role_permissions']
+type Role = keyof BrainSpace['role_permissions']
 
-const ROLES: AgentRoleKey[] = ['researcher', 'builder', 'reviewer', 'auditor', 'coordinator']
+const ROLES: Role[] = ['researcher', 'builder', 'reviewer', 'auditor', 'coordinator']
+const LOCKED = 'Lab rules are read-only to every agent role'
 
-const props = defineProps<{
-  projectId: string | null
-  canEdit: boolean
-}>()
+const props = defineProps<{ projectId: string | null }>()
 
+const auth = useAuthStore()
 const ui = useUiStore()
 
-const spaces = ref<BrainSpace[]>([])
-const loading = ref(false)
-const savingId = ref<string | null>(null)
-const error = ref<string | null>(null)
+const spaces = ref<BrainSpace[] | null>(null)
+const failed = ref(false)
+const writing = ref(false)
+let round = 0
 
-async function loadSpaces(): Promise<void> {
-  if (!props.projectId) {
-    spaces.value = []
-    return
-  }
-  loading.value = true
-  error.value = null
+const canManage = computed(
+  () =>
+    auth.canJudge &&
+    canManageProject(auth.projects.find((p) => p.project.id === props.projectId)?.role),
+)
+
+const rows = computed(() =>
+  ROLES.map((role) => ({
+    role,
+    cells: (spaces.value ?? []).map((space) => {
+      const text = space.protected ? 'read 🔒' : spaceAccess(space.role_permissions[role])
+      return {
+        space,
+        text,
+        write: !space.protected && space.role_permissions[role].write,
+        label: `${role} · ${space.name}: ${text}`,
+      }
+    }),
+  })),
+)
+
+async function load(): Promise<void> {
+  const mine = ++round
+  failed.value = false
+  if (!props.projectId) return
+  let items: BrainSpace[] | null = null
   try {
-    const res = await controlPlane.GET('/brain/spaces', {
+    const { data, response } = await controlPlane.GET('/brain/spaces', {
       params: { query: { project: props.projectId } },
     })
-    if (!res.response.ok || !res.data) {
-      error.value = res.error?.detail ?? res.error?.title ?? 'Could not load Brain spaces'
-      spaces.value = []
-      return
-    }
-    spaces.value = res.data.items.map((space) => ({
-      ...space,
-      role_permissions: {
-        researcher: { ...space.role_permissions.researcher },
-        builder: { ...space.role_permissions.builder },
-        reviewer: { ...space.role_permissions.reviewer },
-        auditor: { ...space.role_permissions.auditor },
-        coordinator: { ...space.role_permissions.coordinator },
-      },
-    }))
-  } finally {
-    loading.value = false
+    if (response.ok && data) items = data.items
+  } catch {
+    items = null
   }
+  if (mine !== round) return
+  spaces.value = items
+  failed.value = !items
 }
 
-function toggleWrite(space: BrainSpace, role: AgentRoleKey): void {
-  if (!props.canEdit || space.protected) return
-  const cell = space.role_permissions[role]
-  cell.write = !cell.write
-  if (cell.write) cell.read = true
-}
-
-function toggleRead(space: BrainSpace, role: AgentRoleKey): void {
-  if (!props.canEdit || space.protected) return
-  const cell = space.role_permissions[role]
-  cell.read = !cell.read
-  if (!cell.read) cell.write = false
-}
-
-function cellLabel(space: BrainSpace, role: AgentRoleKey): string {
-  if (space.protected) return 'read 🔒'
-  const cell = space.role_permissions[role]
-  if (cell.read && cell.write) return 'read / write'
-  if (cell.read) return 'read'
-  return '—'
-}
-
-async function saveSpace(space: BrainSpace): Promise<void> {
-  if (!props.canEdit || space.protected) return
-  savingId.value = space.id
-  error.value = null
+async function cycle(space: BrainSpace, role: Role): Promise<void> {
+  if (space.protected || writing.value || !canManage.value) return
+  const mine = round
+  writing.value = true
   try {
-    const res = await controlPlane.PUT('/brain/spaces/{space_id}', {
-      params: {
-        path: { space_id: space.id },
-        header: { 'If-Match': space.etag },
-      },
+    const { data, response, error } = await controlPlane.PUT('/brain/spaces/{space_id}', {
+      params: { path: { space_id: space.id }, header: { 'If-Match': space.etag } },
       body: {
-        role_permissions: space.role_permissions,
+        role_permissions: {
+          ...space.role_permissions,
+          [role]: nextSpaceAccess(space.role_permissions[role]),
+        },
         cap_mb: space.cap_mb ?? null,
       },
     })
-    if (res.response.status === 412) {
-      error.value = 'Space changed elsewhere (stale ETag). Reloaded.'
-      await loadSpaces()
-      return
+    if (response.ok && data) {
+      ui.toast(`Saved ${space.name} permissions`, 'done')
+      if (mine !== round) return
+      spaces.value = (spaces.value ?? []).map((s) => (s.id === space.id ? data : s))
+    } else if (response.status === 412) {
+      ui.toast('Changed elsewhere. Reloaded.', 'failed')
+      if (mine === round) await load()
+    } else {
+      const detail = (error as { detail?: string } | undefined)?.detail
+      ui.toast(detail || 'Could not save the space', 'failed')
     }
-    if (!res.response.ok || !res.data) {
-      error.value = res.error?.detail ?? res.error?.title ?? 'Could not save Brain space'
-      return
-    }
-    spaces.value = spaces.value.map((item) => (item.id === space.id ? res.data! : item))
-    ui.toast(`Saved "${space.name}" permissions`, 'done')
+  } catch {
+    ui.toast('Could not save the space', 'failed')
   } finally {
-    savingId.value = null
+    writing.value = false
   }
 }
 
 watch(
   () => props.projectId,
   () => {
-    void loadSpaces()
+    spaces.value = null
+    void load()
   },
   { immediate: true },
 )
 </script>
 
 <template>
-  <section class="settings-section" data-testid="settings-brain-spaces">
-    <p class="hint">
-      Matrix of agent role × Brain space (read / write / —). Protected Lab rules are read-only for
-      every agent role.
+  <section class="brain" data-testid="settings-brain-spaces">
+    <header class="title-row">
+      <h2 class="title">Brain spaces</h2>
+      <span class="s-note"
+        >what each agent role may do in each space · the gateway enforces it per session</span
+      >
+    </header>
+
+    <p v-if="!projectId" class="s-note">Select a project to view Brain spaces.</p>
+    <p v-else-if="failed" class="s-error" data-testid="brain-spaces-error">
+      The Brain spaces could not be loaded.
     </p>
-
-    <p v-if="!projectId" class="muted">Select a project to view Brain spaces.</p>
-    <p v-else-if="loading" class="muted">Loading Brain spaces…</p>
+    <p v-else-if="!spaces" class="s-note">Loading Brain spaces…</p>
+    <p v-else-if="spaces.length === 0" class="s-note">No Brain spaces yet.</p>
     <template v-else>
-      <p v-if="error" class="err" data-testid="brain-spaces-error">{{ error }}</p>
-
-      <div class="spaces-list">
-        <article
-          v-for="space in spaces"
-          :key="space.id"
-          class="space-card"
-          :data-testid="`brain-space-card-${space.id}`"
-        >
-          <header class="space-head">
-            <div class="space-title-row">
-              <strong>{{ space.name }}</strong>
-              <span v-if="space.protected" class="lock-chip">Protected 🔒</span>
-            </div>
-            <span class="cap-label">
-              Cap:
-              {{
-                space.cap_mb !== null && space.cap_mb !== undefined ? `${space.cap_mb} MB` : 'None'
-              }}
-            </span>
-          </header>
-
-          <table class="matrix-table">
-            <thead>
-              <tr>
-                <th>Role</th>
-                <th>Access</th>
-                <th v-if="canEdit && !space.protected">Edit</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="role in ROLES" :key="role">
-                <td class="mono">{{ role }}</td>
-                <td :data-testid="`space-${space.id}-${role}`">{{ cellLabel(space, role) }}</td>
-                <td v-if="canEdit && !space.protected" class="toggle-cell">
-                  <label class="toggle-opt">
-                    <input
-                      type="checkbox"
-                      :checked="space.role_permissions[role].read"
-                      @change="toggleRead(space, role)"
-                    />
-                    <span>read</span>
-                  </label>
-                  <label class="toggle-opt">
-                    <input
-                      type="checkbox"
-                      :checked="space.role_permissions[role].write"
-                      @change="toggleWrite(space, role)"
-                    />
-                    <span>write</span>
-                  </label>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          <div v-if="canEdit && !space.protected" class="card-actions">
-            <button
-              type="button"
-              class="btn-primary"
-              :disabled="savingId === space.id"
-              :data-testid="`save-space-${space.id}`"
-              @click="saveSpace(space)"
-            >
-              {{ savingId === space.id ? 'Saving…' : 'Save space' }}
-            </button>
-          </div>
-        </article>
+      <div class="m-row m-head" :style="{ '--cols': spaces.length }" data-testid="brain-head">
+        <span>Agent role</span>
+        <span v-for="space in spaces" :key="space.id" class="space">{{ space.name }}</span>
       </div>
+      <div class="m-list" :style="{ '--cols': spaces.length }">
+        <div
+          v-for="row in rows"
+          :key="row.role"
+          class="m-row"
+          :data-testid="`brain-row-${row.role}`"
+        >
+          <span class="m-role">{{ row.role }}</span>
+          <button
+            v-for="cell in row.cells"
+            :key="cell.space.id"
+            type="button"
+            class="m-cell"
+            :class="{ 'is-write': cell.write }"
+            :aria-label="cell.label"
+            :title="cell.space.protected ? LOCKED : undefined"
+            :disabled="cell.space.protected || !canManage || writing"
+            :data-testid="`space-${cell.space.id}-${row.role}`"
+            @click="cycle(cell.space, row.role)"
+          >
+            {{ cell.text }}
+          </button>
+        </div>
+      </div>
+      <p class="s-note note" data-testid="brain-note">
+        No agent role can write scores, statuses or verdicts anywhere: those live in the system
+        zone, outside Brain. Lab rules stay read-only to every role.
+      </p>
     </template>
   </section>
 </template>
 
+<style scoped src="./settings.page.css"></style>
 <style scoped>
-.hint,
-.muted {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
+.brain {
+  max-width: 1000px;
+  margin-top: 26px;
 }
 
-.spaces-list {
+.title-row {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 
-.space-card {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+.title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.space {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.is-write {
   background: var(--ground-raised);
-  padding: var(--space-3);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  color: var(--ink-primary);
 }
 
-.space-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.space-title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.lock-chip {
-  padding: 2px 6px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-}
-
-.cap-label {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-}
-
-.matrix-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-xs);
-}
-
-.matrix-table th,
-.matrix-table td {
-  text-align: left;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--line);
-}
-
-.mono {
-  font-family: var(--font-mono);
-}
-
-.toggle-cell {
-  display: flex;
-  gap: var(--space-3);
-}
-
-.toggle-opt {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.card-actions {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.btn-primary {
-  padding: 6px 12px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--ink-primary);
-  color: var(--ink-inverse);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.err {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--status-failed);
+.note {
+  margin-top: 12px;
 }
 </style>
