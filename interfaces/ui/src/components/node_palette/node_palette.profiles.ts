@@ -1,6 +1,40 @@
 import { defineProfiles } from '../../profile'
 import NodePalette from './NodePalette.vue'
 
+// T1805: the rebuilt palette's profiles are fixtures for the showcase and
+// the pw spec: two shipped stages and the contract's eight planned steps
+// (v14 §5.3).
+
+const WHOS = ['coordinator', 'builder', 'reviewer'] as const
+
+const STAGES = [
+  {
+    title: 'understand',
+    items: [
+      { key: 'intake', right: 'coordinator' },
+      { key: 'clarify', right: 'coordinator' },
+    ],
+  },
+  {
+    title: 'build',
+    items: [
+      { key: 'code', right: 'builder' },
+      { key: 'review', right: 'builder' },
+    ],
+  },
+]
+
+const PLANNED = [
+  'verify',
+  'review.static',
+  'stack.up',
+  'smoke.browser',
+  'intake.issue',
+  'publish.tasks',
+  'outcome.watch',
+  'retro',
+].map((key, i) => ({ key, right: WHOS[i % 3] }))
+
 export default defineProfiles({
   component: 'node_palette',
   group: 'Graph',
@@ -8,21 +42,13 @@ export default defineProfiles({
   profiles: [
     {
       name: 'seed',
-      summary: 'The seed catalog: six stages, three gates.',
-      props: {
-        items: [
-          { type: 'architect', kind: 'stage', stage: 'architecture' },
-          { type: 'clarify', kind: 'stage', stage: 'clarify' },
-          { type: 'context', kind: 'stage', stage: 'context' },
-          { type: 'gate.architecture', kind: 'gate', stage: 'architecture' },
-          { type: 'gate.plan', kind: 'gate', stage: 'planning' },
-          { type: 'gate.research', kind: 'gate', stage: 'research' },
-          { type: 'intake', kind: 'stage', stage: 'intake' },
-          { type: 'plan', kind: 'stage', stage: 'planning' },
-          { type: 'research', kind: 'stage', stage: 'research' },
-        ],
-      },
+      summary: 'The design palette: two stages, the search, and the planned section.',
+      props: { groups: STAGES, planned: PLANNED },
     },
-    { name: 'empty', summary: 'No catalog yet: an empty state.', props: { items: [] } },
+    {
+      name: 'empty',
+      summary: 'No catalog yet: the empty sentence.',
+      props: { groups: [], planned: [] },
+    },
   ],
 })

@@ -94,6 +94,35 @@ describe('GraphCanvas', () => {
     expect(rw.emitted('remove')).toEqual([[{ kind: 'node', key: 'a' }]])
   })
 
+  it('an edge of the graph passes the library’s check even when connectable refuses it', () => {
+    // clause: GRAPH_CANVAS-18
+    const edge = {
+      key: 'a>b',
+      from: { node: 'a', port: 'spec' },
+      to: { node: 'b', port: 'plan' },
+      backward: false,
+      issueCount: 0,
+    }
+    const w = mount(GraphCanvas, {
+      props: {
+        nodes: [node('a'), node('b')],
+        edges: [edge],
+        editable: true,
+        connectable: () => false,
+      },
+      global: { stubs: { VueFlow: VueFlowStub } },
+    })
+    const stub = w.findComponent(VueFlowStub)
+    const check = (stub.vm.$attrs['is-valid-connection'] ??
+      stub.vm.$attrs.isValidConnection ??
+      (stub.props() as Record<string, unknown>).isValidConnection) as
+      ((c: Record<string, string>) => boolean) | undefined
+    expect(check, 'the library is given a check').toBeTypeOf('function')
+    expect(check?.({ id: 'a>b', source: 'a', target: 'b' })).toBe(true)
+    // a drag carries no id of the graph's: the caller still decides
+    expect(check?.({ source: 'a', target: 'b' })).toBe(false)
+  })
+
   it('a fenced drop in edit mode emits connect-refused with the port refs; the fence still decides', async () => {
     // clause: GRAPH_CANVAS-6
     const conn = { source: 'a', sourceHandle: 'out:spec', target: 'b', targetHandle: 'in:plan' }

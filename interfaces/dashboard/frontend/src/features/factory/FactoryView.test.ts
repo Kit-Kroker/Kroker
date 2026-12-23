@@ -15,6 +15,7 @@ function makeRouter(initial = '/factory') {
     routes: [
       { path: '/factory', component: FactoryView },
       { path: '/graphs', component: { template: '<div />' } },
+      { path: '/graphs/:sha', component: { template: '<div />' } },
       { path: '/compare', component: { template: '<div />' } },
       { path: '/interfaces', component: { template: '<div />' } },
     ],
@@ -66,6 +67,48 @@ describe('FactoryView', () => {
     expect(wrapper.find('[data-testid="step-remove-error"]').text()).toContain(
       'Plan needs its output',
     )
+  })
+
+  it('the Detailed button opens the shipped graph of the selected pipeline', async () => {
+    await signInAs('person')
+    const router = makeRouter('/factory?tab=pipeline')
+    await router.isReady()
+    const wrapper = mount(FactoryView, {
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+
+    // the msw fixtures line up: pipeline "standard", shipped graph "standard"
+    await wrapper.get('[data-testid="pipeline-detailed-btn"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(
+      '/graphs/sha256:1fd0e23442812955b507972ef32561cdd71a33063e1e6535497293a5b98d5f67',
+    )
+    expect(router.currentRoute.value.query.from).toBe('factory')
+  })
+
+  it('with no shipped graph of the pipeline’s name it lands on the graphs list', async () => {
+    await signInAs('person')
+    server.use(
+      http.get('*/api/v1/graphs/shipped', () =>
+        HttpResponse.json({
+          graphs: [{ name: 'unrelated', sha: 'sha256:abc', nodes: 1, gates: 0, edges: 0 }],
+          checks: [],
+          sections: [],
+        }),
+      ),
+    )
+    const router = makeRouter('/factory?tab=pipeline')
+    await router.isReady()
+    const wrapper = mount(FactoryView, {
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="pipeline-detailed-btn"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/graphs')
+    expect(router.currentRoute.value.query.from).toBe('factory')
   })
 
   it('renders Agents tab with layered config and read-only dry run', async () => {

@@ -1,6 +1,6 @@
 // How each v14 screen is reached: in the prototype by its own buttons (and the
 // Ctrl+K palette where the sidebar has no entry), in the console by route.
-import { home, chat, chatCards, inbox, work, run } from './fixtures'
+import { home, chat, chatCards, inbox, work, run, design, DESIGN_SHA } from './fixtures'
 import type { Scenario } from './fixtures'
 
 export type Step = { button: RegExp } | { palette: RegExp }
@@ -90,6 +90,12 @@ export const SCREENS: Record<string, Screen> = {
     steps: [],
     route: 'runs/run_cards_01?tab=board',
     scenario: run.running,
+  },
+  'design-canvas': {
+    label: 'Graphs',
+    steps: [],
+    route: `graphs/${DESIGN_SHA}`,
+    scenario: design.ok,
   },
   'chat-dock': {
     label: 'Chat',

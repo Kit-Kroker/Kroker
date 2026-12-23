@@ -260,6 +260,19 @@ const edgeText = (key: string): string | undefined => {
 }
 
 const accepts = (c: Connection) => acceptConnection(props.editable, props.connectable, c)
+// vue-flow runs this over every edge it is handed, not over a drag alone: an
+// edge of the graph itself is not the caller's to judge again (GRAPH_CANVAS-18).
+const valid = (c: Connection & { id?: string }) =>
+  (c.id !== undefined && edgeByKey.value.has(c.id)) || accepts(c)
+
+// An editable canvas takes a change in place and fits only once, so the
+// person's pan and zoom hold while they draw.
+let fitted = false
+function onNodesReady(): void {
+  if (props.editable && fitted) return
+  fitted = true
+  fitToView()
+}
 
 function onConnect(c: Connection) {
   // The fence (GRAPH_CANVAS-6) decides acceptance; a fenced drop in edit
@@ -287,7 +300,12 @@ function onDrop(ev: DragEvent) {
   const type = ev.dataTransfer?.getData('application/x-kroker-node-type')
   if (!type || !root.value) return
   const box = root.value.getBoundingClientRect()
-  const p = { x: ev.clientX - box.left - NODE_WIDTH / 2, y: ev.clientY - box.top - 20 }
+  // Into the flow's own coordinates: the graph may be panned or zoomed.
+  const { x, y, zoom } = flow.viewport.value
+  const p = {
+    x: (ev.clientX - box.left - x) / zoom - NODE_WIDTH / 2,
+    y: (ev.clientY - box.top - y) / zoom - 20,
+  }
   if (isFinitePoint(p)) emit('drop-type', { type, ...p })
 }
 
@@ -307,17 +325,17 @@ defineExpose({ relayout })
   >
     <VueFlow
       :id="flowId"
-      :key="structureKey"
+      :key="editable ? 'draft' : structureKey"
       :nodes="flowNodes"
       :edges="flowEdges"
       :nodes-draggable="editable"
       :nodes-connectable="editable"
       :elements-selectable="true"
       :delete-key-code="null"
-      :is-valid-connection="accepts"
+      :is-valid-connection="valid"
       :fit-view-on-init="true"
       :min-zoom="0.2"
-      @nodes-initialized="fitToView"
+      @nodes-initialized="onNodesReady"
       @connect="onConnect"
       @node-drag-stop="onDragStop"
       @node-click="(e) => emit('select', e.node.id)"

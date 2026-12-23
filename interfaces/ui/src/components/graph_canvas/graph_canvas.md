@@ -124,6 +124,14 @@ a percent) and Zoom in; with it off none of the three renders. A
 `legend` slot's content sits at the canvas's bottom-left; without the
 slot there is no wrapper. [FR-RUN-001]
 
+### GRAPH_CANVAS-18
+
+An editable canvas takes added and removed nodes and edges in place: the
+edges already drawn stay, `connectable` is asked about a drag and never about
+a supplied edge, the graph is fitted once, and `drop-type` carries the drop
+point in the graph's own coordinates, whatever the pan and zoom.
+[FR-1205, FR-FAC-020]
+
 ## Failure modes
 
 Layout throws: existing positions are kept, unpositioned nodes go on a grid,

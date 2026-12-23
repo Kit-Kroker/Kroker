@@ -55,6 +55,19 @@ const newName = ref('')
 const newCopyOf = ref('')
 const newError = ref<string | null>(null)
 
+/** Detailed opens the shipped graph of the pipeline's name; with none, the catalog. */
+async function openDetailed(): Promise<void> {
+  const name = pipelines.value.find((p) => p.id === selectedPipelineId.value)?.name
+  let sha: string | undefined
+  try {
+    const res = await controlPlane.GET('/graphs/shipped')
+    sha = res.data?.graphs.find((g) => g.name === name)?.sha
+  } catch {
+    /* the catalog is still there */
+  }
+  await router.push({ path: sha ? `/graphs/${sha}` : '/graphs', query: { from: 'factory' } })
+}
+
 const builderOpen = ref(false)
 const builderStage = ref<CanonicalStage>('build')
 
@@ -281,7 +294,7 @@ onMounted(async () => {
             type="button"
             class="toggle-btn"
             data-testid="pipeline-detailed-btn"
-            @click="router.push('/graphs')"
+            @click="openDetailed"
           >
             Detailed
           </button>
