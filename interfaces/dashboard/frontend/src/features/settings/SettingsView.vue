@@ -13,6 +13,7 @@ import SettingsIntegrations from './SettingsIntegrations.vue'
 import SettingsMembers from './SettingsMembers.vue'
 import SettingsModelsKeys from './SettingsModelsKeys.vue'
 import SettingsMyAgents from './SettingsMyAgents.vue'
+import SettingsOrganization from './SettingsOrganization.vue'
 import SettingsPeople from './SettingsPeople.vue'
 import SettingsQuotas from './SettingsQuotas.vue'
 import SettingsToolAccess from './SettingsToolAccess.vue'
@@ -146,9 +147,6 @@ const title = computed(() => {
 
 const people = ref<components['schemas']['Person'][]>([])
 const planeHealth = ref<components['schemas']['PlaneHealth'] | null>(null)
-const pats = ref<components['schemas']['Pat'][]>([])
-const createdSecret = ref<string | null>(null)
-const licenseText = ref('')
 const loading = ref(false)
 const error = ref<string | null>(null)
 
@@ -168,10 +166,6 @@ async function loadSection(): Promise<void> {
       const { data, response } = await controlPlane.GET('/health/planes')
       if (response.ok && data) planeHealth.value = data
       else error.value = 'Failed to load plane health'
-    } else if (activeSection.value === 'my-agents') {
-      const { data, response } = await controlPlane.GET('/me/pats')
-      if (response.ok && data) pats.value = data.items
-      else error.value = 'Failed to load tokens'
     }
   } finally {
     loading.value = false
@@ -184,49 +178,6 @@ async function setTheme(theme: 'dark' | 'light'): Promise<void> {
     ok ? `Theme switched to ${theme} · saved for your account` : 'Could not save theme',
     ok ? 'done' : 'failed',
   )
-}
-
-async function createPat(payload: {
-  name: string
-  project_scope: string[]
-  expires_at: string
-  decision_scope: boolean
-}): Promise<void> {
-  const key = `pat_${Date.now()}`
-  const { data, response } = await controlPlane.POST('/me/pats', {
-    params: { header: { 'Idempotency-Key': key } },
-    body: payload,
-  })
-  if (response.ok && data) {
-    createdSecret.value = data.secret
-    ui.toast(`Token "${data.name}" created · secret shown once`, 'done')
-    await loadSection()
-  } else {
-    ui.toast('Could not create token', 'failed')
-  }
-}
-
-async function revokePat(patId: string): Promise<void> {
-  const { response } = await controlPlane.DELETE('/me/pats/{pat_id}', {
-    params: { path: { pat_id: patId } },
-  })
-  if (response.ok) {
-    pats.value = pats.value.filter((p) => p.id !== patId)
-    ui.toast('Token revoked · immediate effect', 'done')
-  } else {
-    ui.toast('Could not revoke token', 'failed')
-  }
-}
-
-async function submitLicense(): Promise<void> {
-  if (!licenseText.value.trim()) return
-  const licence = await caps.uploadLicense(licenseText.value.trim())
-  if (licence) {
-    licenseText.value = ''
-    ui.toast('Licence activated · capabilities updated', 'done')
-  } else {
-    ui.toast(caps.error ?? 'Invalid licence key', 'failed')
-  }
 }
 
 watch([activeSection, activeProjectId], () => {
@@ -309,35 +260,7 @@ onMounted(() => {
         :error="error"
       />
 
-      <template v-else-if="activeSection === 'organization'">
-        <p class="muted">
-          Current edition: <strong data-testid="edition-label">{{ caps.edition }}</strong>
-        </p>
-        <p class="muted">
-          Enterprise adds SAML SSO, SCIM provisioning, custom roles, SLA escalation chains,
-          immutable SIEM audit export, and team budgets.
-        </p>
-        <div
-          v-if="auth.canJudge && auth.isCompanyOwner"
-          class="license-box"
-          data-testid="license-upload-box"
-        >
-          <textarea
-            v-model="licenseText"
-            rows="3"
-            placeholder="Paste signed licence key"
-            data-testid="license-input"
-          />
-          <button
-            type="button"
-            class="btn-primary"
-            data-testid="license-submit"
-            @click="submitLicense"
-          >
-            Activate licence
-          </button>
-        </div>
-      </template>
+      <SettingsOrganization v-else-if="activeSection === 'organization'" />
 
       <template v-else-if="activeSection === 'preferences'">
         <div class="theme-row">
@@ -362,16 +285,7 @@ onMounted(() => {
         </div>
       </template>
 
-      <SettingsMyAgents
-        v-else-if="activeSection === 'my-agents'"
-        :pats="pats"
-        :projects="auth.projects"
-        :loading="loading"
-        :error="error"
-        :created-secret="createdSecret"
-        @create="createPat"
-        @revoke="revokePat"
-      />
+      <SettingsMyAgents v-else-if="activeSection === 'my-agents'" />
     </section>
   </div>
 </template>
@@ -443,40 +357,6 @@ onMounted(() => {
   font-size: var(--text-13-5);
   line-height: 1.5;
   color: var(--ink-secondary);
-}
-
-.muted {
-  color: var(--ink-secondary);
-  font-size: var(--text-sm);
-}
-
-.license-box {
-  margin-top: var(--space-3);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  max-width: 460px;
-}
-
-.license-box textarea {
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-
-.btn-primary {
-  align-self: flex-start;
-  padding: 6px 12px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--ink-primary);
-  color: var(--ink-inverse);
-  font-size: var(--text-xs);
-  cursor: pointer;
 }
 
 .theme-row {

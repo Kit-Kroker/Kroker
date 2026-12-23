@@ -1,225 +1,449 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
+import { useAuthStore } from '../../app/auth.store'
+import { useUiStore } from '../../app/ui.store'
+import { useWrite } from './company.write'
+import {
+  MCP_CLIENTS,
+  MCP_TOOLS,
+  defaultExpiry,
+  expiry,
+  lastUsed,
+  mcpCommand,
+  scopeText,
+  type McpClient,
+} from './you.adapter'
 
 type Pat = components['schemas']['Pat']
-type MeProject = components['schemas']['MeProject']
 
-const props = defineProps<{
-  pats: Pat[]
-  projects: MeProject[]
-  loading: boolean
-  error: string | null
-  createdSecret: string | null
-}>()
+const auth = useAuthStore()
+const ui = useUiStore()
+const { busy, write } = useWrite()
 
-const emit = defineEmits<{
-  create: [
-    payload: { name: string; project_scope: string[]; expires_at: string; decision_scope: boolean },
-  ]
-  revoke: [patId: string]
-}>()
+const client = ref<McpClient>('claude')
+const pats = ref<Pat[] | null>(null)
+const failed = ref(false)
+const secret = ref<string | null>(null)
 
-const tokenName = ref('')
-const selectedProjects = ref<string[]>(props.projects[0] ? [props.projects[0].project.id] : [])
-const expiresAt = ref('2027-06-01T00:00:00Z')
+const live = computed(() => (pats.value ?? []).filter((p) => !p.revoked_at))
+
+const name = ref('')
+const chosen = ref<string[] | null>(null)
+const expiresOn = ref(defaultExpiry(new Date()))
 const decisionScope = ref(false)
 
-function toggleProject(id: string): void {
-  if (selectedProjects.value.includes(id)) {
-    selectedProjects.value = selectedProjects.value.filter((p) => p !== id)
-  } else {
-    selectedProjects.value = [...selectedProjects.value, id]
+// The first project is picked until the person picks.
+const scope = computed(() => chosen.value ?? auth.projects.slice(0, 1).map((m) => m.project.id))
+const ready = computed(
+  () =>
+    !!name.value.trim() &&
+    scope.value.length > 0 &&
+    !!expiresOn.value &&
+    new Date(`${expiresOn.value}T00:00:00Z`) > new Date(),
+)
+
+function toggle(id: string): void {
+  chosen.value = scope.value.includes(id)
+    ? scope.value.filter((p) => p !== id)
+    : [...scope.value, id]
+}
+
+async function load(): Promise<void> {
+  try {
+    const { data, response } = await controlPlane.GET('/me/pats')
+    if (response.ok && data) pats.value = data.items
+    else failed.value = true
+  } catch {
+    failed.value = true
   }
 }
 
-function submitCreate(): void {
-  if (!tokenName.value.trim() || selectedProjects.value.length === 0) return
-  emit('create', {
-    name: tokenName.value.trim(),
-    project_scope: selectedProjects.value,
-    expires_at: expiresAt.value,
+async function create(): Promise<void> {
+  if (!ready.value) return
+  secret.value = null
+  const body = {
+    name: name.value.trim(),
+    project_scope: scope.value,
+    expires_at: `${expiresOn.value}T00:00:00Z`,
     decision_scope: decisionScope.value,
-  })
-  tokenName.value = ''
+  }
+  const out = await write(
+    () =>
+      controlPlane.POST('/me/pats', {
+        params: { header: { 'Idempotency-Key': `pat_${Date.now()}` } },
+        body,
+      }),
+    'Could not create the token',
+  )
+  if (!out?.data) return
+  const { secret: shown, ...pat } = out.data
+  secret.value = shown
+  pats.value = [pat, ...(pats.value ?? []).filter((p) => p.id !== pat.id)]
+  name.value = ''
+  decisionScope.value = false
+  ui.toast(`Token "${pat.name}" created · the secret is shown once`, 'done')
 }
+
+async function revoke(pat: Pat): Promise<void> {
+  const out = await write(
+    () =>
+      controlPlane.DELETE('/me/pats/{pat_id}', {
+        params: { path: { pat_id: pat.id } },
+      }),
+    'Could not revoke the token',
+  )
+  if (!out) return
+  pats.value = pats.value?.filter((p) => p.id !== pat.id) ?? null
+  ui.toast(`${pat.name} revoked · it stops working now`, 'done')
+}
+
+onMounted(() => {
+  void load()
+})
 </script>
 
 <template>
-  <section class="settings-section" data-testid="settings-my-agents">
-    <p class="hint">
-      Connect local CLI or MCP clients with a scoped token. Project-wide connected sessions live in
-      Factory → Connected agents.
-    </p>
-
-    <div v-if="createdSecret" class="secret-banner" data-testid="pat-secret-banner">
-      <strong>Copy token secret now (shown once):</strong>
-      <code>{{ createdSecret }}</code>
+  <section class="you" data-testid="settings-my-agents">
+    <div class="s-card connect" data-testid="mcp-card">
+      <div class="head">
+        <h2 class="s-title">Connect your agent</h2>
+        <span class="s-note">
+          Claude Code, Codex, Cursor or any MCP client · your subscription pays for your
+          conversation, the factory pays for runs
+        </span>
+      </div>
+      <div class="tabs">
+        <button
+          v-for="c in MCP_CLIENTS"
+          :key="c.id"
+          type="button"
+          class="tab"
+          :aria-pressed="client === c.id"
+          :data-testid="`mcp-tab-${c.id}`"
+          @click="client = c.id"
+        >
+          {{ c.label }}
+        </button>
+      </div>
+      <pre class="command" data-testid="mcp-command">{{ mcpCommand(client) }}</pre>
+      <p class="fine" data-testid="mcp-note">
+        Planned: remote sign-in through your company SSO, with every action recorded as you. Today
+        the MCP server is local stdio with a self-asserted actor and must not be exposed. The
+        commands above are illustrative.
+      </p>
     </div>
 
-    <form class="create-form" @submit.prevent="submitCreate">
-      <input
-        v-model="tokenName"
-        type="text"
-        placeholder="Token name (e.g. Laptop CLI)"
-        data-testid="pat-name-input"
-      />
-      <div class="scope-row">
-        <label v-for="m in projects" :key="m.project.id" class="scope-check">
+    <div>
+      <h2 class="s-title">What your agent can do</h2>
+      <div class="chips">
+        <span
+          v-for="tool in MCP_TOOLS"
+          :key="tool.name"
+          class="chip"
+          :data-planned="tool.planned"
+          :data-testid="`mcp-tool-${tool.name}`"
+        >
+          {{ tool.planned ? `${tool.name} · planned` : tool.name }}
+        </span>
+      </div>
+      <p class="about">
+        Writes ask you to confirm in your client. Planned: pull_task hands you the worktree and the
+        session of a task and pauses the run; push_task sends your commit back, where frozen tests
+        run first, then review and QA in a clean context.
+      </p>
+    </div>
+
+    <div>
+      <h2 class="s-title">Your connections</h2>
+      <p v-if="failed" class="s-error" data-testid="pats-error">Your tokens could not be loaded.</p>
+      <p v-else-if="!pats" class="s-note">Loading tokens…</p>
+      <p v-else-if="live.length === 0" class="s-note" data-testid="pats-empty">No tokens yet.</p>
+      <ul v-else class="list">
+        <li v-for="pat in live" :key="pat.id" class="s-card pat" data-testid="pat-row">
+          <span class="name">
+            {{ pat.name }}
+            <span v-if="pat.decision_scope" class="flag" data-testid="pat-decision-flag">
+              answers decisions
+            </span>
+          </span>
+          <span class="scope" data-testid="pat-scope">
+            {{ scopeText(pat.project_scope, auth.projects) }}
+          </span>
+          <span class="when">
+            <span data-testid="pat-used">{{ lastUsed(pat) }}</span>
+            <span data-testid="pat-expires">{{ expiry(pat, new Date()) }}</span>
+          </span>
+          <span>
+            <button
+              v-if="auth.canJudge"
+              type="button"
+              class="s-btn revoke"
+              :disabled="busy"
+              :aria-label="`Revoke ${pat.name}`"
+              :data-testid="`pat-revoke-${pat.id}`"
+              @click="revoke(pat)"
+            >
+              Revoke
+            </button>
+          </span>
+        </li>
+      </ul>
+    </div>
+
+    <form
+      v-if="auth.canJudge"
+      class="s-card create-form"
+      data-testid="pat-create-form"
+      @submit.prevent="create"
+    >
+      <h2 class="s-title">New token</h2>
+      <div v-if="secret" class="secret" data-testid="pat-secret-banner">
+        <strong>Copy the secret now. It is shown once.</strong>
+        <code>{{ secret }}</code>
+      </div>
+      <label class="s-field">
+        Name
+        <input
+          v-model="name"
+          class="s-input"
+          placeholder="Laptop · Claude Code"
+          data-testid="pat-name-input"
+        />
+      </label>
+      <fieldset class="checks">
+        <legend>Projects</legend>
+        <label v-for="m in auth.projects" :key="m.project.id" class="check">
           <input
             type="checkbox"
-            :checked="selectedProjects.includes(m.project.id)"
-            @change="toggleProject(m.project.id)"
+            :checked="scope.includes(m.project.id)"
+            :data-testid="`pat-project-${m.project.id}`"
+            @change="toggle(m.project.id)"
           />
-          <span>{{ m.project.name }}</span>
+          {{ m.project.name }}
         </label>
-      </div>
-      <div class="options-row">
-        <label class="scope-check">
+      </fieldset>
+      <div class="options">
+        <label class="check">
+          Expires
+          <input v-model="expiresOn" type="date" class="s-input" data-testid="pat-expires-input" />
+        </label>
+        <label class="check">
           <input v-model="decisionScope" type="checkbox" data-testid="pat-decision-scope" />
-          <span>Allow answering decisions (opt-in)</span>
+          May answer decisions
         </label>
-        <input
-          v-model="expiresAt"
-          type="text"
-          aria-label="Expires at"
-          data-testid="pat-expires-input"
-        />
-        <button type="submit" class="btn-primary" data-testid="pat-create-btn">Create token</button>
+        <button
+          type="submit"
+          class="s-btn s-btn-primary create"
+          :disabled="!ready || busy"
+          data-testid="pat-create-btn"
+        >
+          Create token
+        </button>
       </div>
     </form>
-
-    <p v-if="loading" class="muted">Loading tokens…</p>
-    <p v-else-if="error" class="err">{{ error }}</p>
-    <ul v-else class="pat-list">
-      <li v-for="pat in pats" :key="pat.id" class="pat-row" data-testid="pat-row">
-        <div class="pat-main">
-          <strong>{{ pat.name }}</strong>
-          <span class="meta">
-            Projects: {{ pat.project_scope.join(', ') }} · Expires: {{ pat.expires_at }} · Last
-            used:
-            {{ pat.last_used_at ?? 'Never' }}
-          </span>
-        </div>
-        <button
-          type="button"
-          class="btn-revoke"
-          :data-testid="`pat-revoke-${pat.id}`"
-          @click="emit('revoke', pat.id)"
-        >
-          Revoke
-        </button>
-      </li>
-    </ul>
   </section>
 </template>
 
+<style scoped src="./settings.page.css"></style>
 <style scoped>
-.hint,
-.meta,
-.muted {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-}
-
-.secret-banner {
+.you {
+  max-width: 1000px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-3);
-  border: 1px solid var(--status-done);
-  border-radius: var(--radius-md);
-  background: var(--status-done-tint);
-  font-size: var(--text-xs);
+  gap: 24px;
 }
 
-.create-form {
+.connect {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  margin-bottom: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
 }
 
-.create-form input[type='text'] {
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-  color: var(--ink-primary);
-  font: inherit;
-  font-size: var(--text-sm);
-}
-
-.scope-row,
-.options-row {
+.head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
+  align-items: baseline;
+  gap: 10px;
 }
 
-.scope-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--text-xs);
+.head .s-title {
+  margin: 0;
 }
 
-.btn-primary {
-  padding: 6px 12px;
+.tabs {
+  align-self: flex-start;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--ground-canvas);
+}
+
+.tab {
+  padding: 5px 12px;
   border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--ink-primary);
-  color: var(--ink-inverse);
-  font-size: var(--text-xs);
-  font-weight: 500;
+  border-radius: var(--radius-6);
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
-.pat-list {
+.tab[aria-pressed='true'] {
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
+}
+
+.command {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-9);
+  background: var(--ground-canvas);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fine {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-6);
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+}
+
+.chip[data-planned='true'] {
+  border-color: var(--status-waiting);
+  color: var(--status-waiting);
+}
+
+.about {
+  margin: 10px 0 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 6px;
 }
 
-.pat-row {
-  display: flex;
+.pat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px 120px 90px;
+  gap: 14px;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
+  padding: 10px 14px;
 }
 
-.pat-main {
+.name {
+  min-width: 0;
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+.flag {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--status-waiting);
+}
+
+.scope {
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.when {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-}
-
-.btn-revoke {
-  padding: 4px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--status-failed);
   font-size: var(--text-xs);
-  cursor: pointer;
+  color: var(--ink-muted);
 }
 
-.err {
+.s-btn.revoke {
   color: var(--status-failed);
+}
+
+.create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+}
+
+.create-form .s-title {
+  margin: 0;
+}
+
+.secret {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--status-done);
+  border-radius: var(--radius-9);
+  background: var(--status-done-tint);
   font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.checks,
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.checks {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-sm);
+}
+
+.checks legend {
+  margin-bottom: 6px;
+  color: var(--ink-secondary);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+
+.create {
+  margin-left: auto;
 }
 </style>

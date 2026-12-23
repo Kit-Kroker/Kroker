@@ -48,6 +48,8 @@ export const useCapabilitiesStore = defineStore('capabilities', () => {
       response,
     } = await client.PUT('/license', {
       body: fileContent,
+      // The signed file goes as it is: the default serializer would quote it.
+      bodySerializer: (body) => body,
       headers: { 'Content-Type': 'application/octet-stream' },
     })
     if (!response.ok || !data) {
