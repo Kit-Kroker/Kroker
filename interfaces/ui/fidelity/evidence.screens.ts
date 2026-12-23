@@ -1,6 +1,17 @@
 // How each v14 screen is reached: in the prototype by its own buttons (and the
 // Ctrl+K palette where the sidebar has no entry), in the console by route.
-import { home, chat, chatCards, inbox, work, run, design, DESIGN_SHA, graphs } from './fixtures'
+import {
+  home,
+  chat,
+  chatCards,
+  inbox,
+  work,
+  run,
+  design,
+  DESIGN_SHA,
+  graphs,
+  compareScreens,
+} from './fixtures'
 import type { Scenario } from './fixtures'
 
 export type Step = { button: RegExp } | { palette: RegExp }
@@ -123,8 +134,18 @@ export const SCREENS: Record<string, Screen> = {
   lab: { label: 'Lab', steps: [nav('Lab')], route: 'lab' },
   automations: { label: 'Automations', steps: [nav('Automations')], route: 'automations' },
   metrics: { label: 'Metrics', steps: [nav('Metrics')], route: 'metrics' },
-  compare: { label: 'Compare', steps: [palette('Compare arms')], route: 'compare' },
-  interfaces: { label: 'Interfaces', steps: [palette('Harness interfaces')], route: 'interfaces' },
+  compare: {
+    label: 'Compare',
+    steps: [palette('Compare arms')],
+    route: 'compare',
+    scenario: compareScreens.ok,
+  },
+  interfaces: {
+    label: 'Interfaces',
+    steps: [palette('Harness interfaces')],
+    route: 'interfaces',
+    scenario: compareScreens.ok,
+  },
   graphs: {
     label: 'Graphs',
     steps: [nav('Factory'), { button: /^History/ }],

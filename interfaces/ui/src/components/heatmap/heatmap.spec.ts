@@ -79,4 +79,15 @@ describe('Heatmap', () => {
     expect(w.findAll('[data-testid="heat-column"]')).toHaveLength(0)
     expect(w.findAll('[data-testid="heat-cell"]')).toHaveLength(0)
   })
+
+  it('a cell titles itself with its column: a blank reads not measured, a value reads its n', () => {
+    // clause: HEATMAP-3
+    const w = mountHeatmap()
+    const cells = w.findAll('[data-testid="heat-cell"]')
+    // the fixture's columns: intake, clarify, code, merge
+    expect(cells[0].attributes('title')).toBe('intake · n=12')
+    expect(cells[1].attributes('title')).toBe('clarify · low n · n=3')
+    expect(cells[2].attributes('title')).toBe('code · not measured')
+    expect(cells[3].attributes('title')).toBe('merge · n=8')
+  })
 })

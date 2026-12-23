@@ -113,4 +113,36 @@ describe('CheckMatrix', () => {
     expect(w.findAll('[data-testid="matrix-row"]')).toHaveLength(0)
     expect(w.findAll('[data-testid="matrix-fact"]')).toHaveLength(0)
   })
+
+  // --- T1902: the grid rebuild, the mark glyphs and the refusal mark -------
+
+  it('the matrix is a grid of row cards, not a table, with a lead header that a caller names', () => {
+    // clause: CHECK_MATRIX-2
+    const w = mountMatrix()
+    expect(w.find('table').exists()).toBe(false)
+    expect(w.get('.lead').text()).toBe('harness') // the default lead
+    const named = mountMatrix({ lead: 'Harness' })
+    expect(named.get('.lead').text()).toBe('Harness')
+  })
+
+  it('every cell shows its state as a mark character in the glyph, then its text', () => {
+    // clause: CHECK_MATRIX-3
+    const w = mountMatrix()
+    const cells = w.findAll('[data-testid="matrix-cell"]')
+    const glyphOf = (i: number) => cells[i].get('.glyph').text()
+    expect(glyphOf(0)).toBe('✓') // yes
+    expect(glyphOf(4)).toBe('!') // partial
+    expect(glyphOf(2)).toBe('·') // not_measured
+    expect(glyphOf(6)).toBe('✕') // no
+    expect(glyphOf(9)).toBe('·') // planned
+  })
+
+  it('a row with any no cell carries the refused mark', () => {
+    // clause: CHECK_MATRIX-2
+    const w = mountMatrix()
+    const rows = w.findAll('[data-testid="matrix-row"]')
+    expect(rows[2].classes()).toContain('refused') // cursor has 'no' cells
+    expect(rows[0].classes()).not.toContain('refused')
+    expect(rows[1].classes()).not.toContain('refused')
+  })
 })

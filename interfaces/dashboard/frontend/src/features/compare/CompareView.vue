@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import Heatmap from '@kroker/ui/components/heatmap/Heatmap.vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
+import { CANONICAL_STAGES, armRows, heatRows } from './compare.adapter'
 
 type CompareViewData = components['schemas']['CompareView']
 
 const compare = ref<CompareViewData | null>(null)
 const failed = ref(false)
+
+const arms = computed(() => (compare.value ? armRows(compare.value) : []))
+const heat = computed(() => (compare.value ? heatRows(compare.value) : []))
 
 onMounted(async () => {
   try {
@@ -20,130 +25,226 @@ onMounted(async () => {
     failed.value = true
   }
 })
-
-function compositeFor(version: string): string {
-  const val = compare.value?.composite?.[version]
-  return typeof val === 'number' ? val.toFixed(2) : '—'
-}
 </script>
 
 <template>
-  <section class="cmp page" data-testid="compare-view">
-    <header class="head">
-      <h1>Compare</h1>
-      <p v-if="compare" data-testid="cmp-desc" class="desc">
-        SC weights: quality {{ compare.weights.quality }} · cost {{ compare.weights.cost }} · speed
-        {{ compare.weights.speed }}
-      </p>
-    </header>
-
-    <div v-if="failed" class="empty" data-testid="cmp-error">
+  <main class="view" data-testid="compare-view">
+    <h1>Compare</h1>
+    <div v-if="failed" class="muted" data-testid="cmp-error">
       compare read failed — retry in a moment
     </div>
-
-    <div v-else-if="!compare" class="empty" data-testid="cmp-loading">loading…</div>
-
+    <div v-else-if="!compare" class="muted" data-testid="cmp-loading">loading…</div>
     <template v-else>
-      <table class="arms" data-testid="cmp-arms-table">
-        <thead>
-          <tr>
-            <th>Graph</th>
-            <th>Version</th>
-            <th>SC composite</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="arm in compare.arms"
-            :key="`${arm.graph}:${arm.version}`"
-            data-testid="cmp-row"
-          >
-            <td class="arm">{{ arm.graph }}</td>
-            <td class="version">{{ arm.version }}</td>
-            <td class="sc">{{ compositeFor(arm.version) }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <p class="lede" data-testid="cmp-desc">
+        The benchmark varies the arm and the graph on the same cases. SC composite =
+        {{ compare.weights.quality }} quality + {{ compare.weights.cost }} cost +
+        {{ compare.weights.speed }} speed (benchmarks/config.yaml).
+      </p>
+      <div v-if="arms.length === 0" class="muted" data-testid="cmp-empty">
+        No arms measured yet.
+      </div>
+      <div class="content">
+        <div v-if="arms.length > 0" data-testid="cmp-arms-table">
+          <div class="arm-grid arm-head">
+            <span>Arm</span>
+            <span class="mono">SC</span>
+            <span class="mono">$/case</span>
+          </div>
+          <div class="arm-list">
+            <div
+              v-for="arm in arms"
+              :key="arm.key"
+              class="arm-grid arm-row"
+              data-testid="cmp-row"
+              :data-key="arm.key"
+              :data-best="arm.best"
+            >
+              <span class="arm">
+                <span class="arm-name">{{ arm.graph }}</span>
+                <span class="arm-note">{{ arm.version }}</span>
+              </span>
+              <span v-if="arm.sc !== null" class="value" data-testid="cmp-sc">
+                {{ arm.sc.toFixed(2) }}
+                <span class="bar"><span class="fill" :style="{ width: `${arm.pct}%` }" /></span>
+              </span>
+              <span v-else class="value none" data-testid="cmp-sc">not measured</span>
+              <span class="value none" data-testid="cmp-cost">not measured</span>
+            </div>
+          </div>
+        </div>
 
-      <h2 class="sub">Rework heatmap</h2>
-      <table v-if="compare.rework_heatmap.length > 0" class="arms" data-testid="cmp-heat">
-        <thead>
-          <tr>
-            <th>From</th>
-            <th>To</th>
-            <th>Reworks</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="row in compare.rework_heatmap"
-            :key="`${row.from}:${row.to}`"
-            data-testid="cmp-heat-row"
+        <div class="section-head">
+          <h2>Rework by canonical_stage</h2>
+          <span class="source">benchmarks/heatmap.py · E-36 · attribution E-77</span>
+        </div>
+        <p class="section-note">
+          Share of cases with FAIL, ESCALATED or REVISED on that stage. A revise round counts as
+          rework.
+        </p>
+        <template v-if="arms.length > 0">
+          <p class="section-note muted" data-testid="cmp-heat-note">
+            Per-stage shares are not in the compare read yet. The rework edges it records are listed
+            below.
+          </p>
+          <div data-testid="cmp-heat">
+            <Heatmap :columns="CANONICAL_STAGES" :rows="heat" />
+          </div>
+        </template>
+        <ul v-if="compare.rework_heatmap.length > 0" class="edges">
+          <li
+            v-for="edge in compare.rework_heatmap"
+            :key="`${edge.from}:${edge.to}`"
+            data-testid="cmp-edge"
           >
-            <td>{{ row.from }}</td>
-            <td>{{ row.to }}</td>
-            <td>{{ row.reworks }}</td>
-          </tr>
-        </tbody>
-      </table>
-      <div v-else class="empty" data-testid="cmp-heat-empty">No rework edges recorded.</div>
+            <span class="pair">{{ edge.from }} → {{ edge.to }}</span>
+            <span class="count">{{ edge.reworks }} rework{{ edge.reworks === 1 ? '' : 's' }}</span>
+          </li>
+        </ul>
+        <div v-else class="muted" data-testid="cmp-heat-empty">No rework edges recorded.</div>
+      </div>
     </template>
-  </section>
+  </main>
 </template>
 
 <style scoped>
-.cmp {
+.view {
+  height: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 28px 36px 40px;
+}
+h1 {
+  margin: 0;
+  font-size: var(--text-24);
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+.lede {
+  max-width: 980px;
+  margin: 6px 0 22px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+.muted {
+  font-size: var(--text-md);
+  color: var(--ink-muted);
+}
+.content {
+  max-width: 1400px;
+}
+.arm-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  border: 1px solid transparent;
+}
+.arm-head {
+  padding: 0 16px var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.mono {
+  font-family: var(--font-mono);
+}
+.arm-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 20px;
+  gap: var(--space-1);
 }
-.head h1 {
-  font-family: var(--font-sans);
+.arm-row {
+  align-items: center;
+  padding: 12px 16px;
+  border-color: var(--line);
+  border-radius: var(--radius-9);
+  background: var(--ground-shell);
+}
+.arm-row[data-best='true'] {
+  border-color: var(--line-strong);
+}
+.arm {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.arm-name {
+  font: 500 var(--text-md) / 1.4 var(--font-mono);
+  color: var(--ink-primary);
+}
+.arm-note {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+.value {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font: 600 14px/1.3 var(--font-mono);
+  color: var(--ink-primary);
+}
+.value.none {
+  font-weight: 400;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ground-raised);
+  overflow: hidden;
+}
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--status-running);
+}
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+h2 {
+  margin: 34px 0 4px;
   font-size: 16px;
   font-weight: 600;
   color: var(--ink-primary);
-  margin: 0;
 }
-.desc {
-  font-family: var(--font-mono);
-  font-size: 12px;
+.source {
+  font-size: var(--text-sm);
   color: var(--ink-muted);
-  margin: 4px 0 0;
 }
-.empty {
+.section-note {
+  margin: 0 0 14px;
+  font-size: var(--text-md);
+  color: var(--ink-secondary);
+}
+.section-note.muted {
   color: var(--ink-muted);
-  font-size: 13px;
 }
-.arms {
-  width: 100%;
-  max-width: 720px;
-  border-collapse: collapse;
-  font-family: var(--font-mono);
-  font-size: 12px;
+.edges {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 480px;
 }
-.arms th {
-  text-align: left;
-  color: var(--ink-muted);
-  font-weight: 500;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--line);
-}
-.arms td {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
+.edges li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-9);
+  background: var(--ground-shell);
+  font: var(--text-sm) / 1.4 var(--font-mono);
   color: var(--ink-primary);
 }
-.version {
+.count {
   color: var(--ink-secondary);
-}
-.sub {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-secondary);
-  margin: 8px 0 0;
 }
 </style>

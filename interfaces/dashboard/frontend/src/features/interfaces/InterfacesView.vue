@@ -1,125 +1,155 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import CheckMatrix from '@kroker/ui/components/check_matrix/CheckMatrix.vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
+import { matrixFrom } from './interfaces.adapter'
 
 type InterfacesViewData = components['schemas']['InterfacesView']
+type Harness = components['schemas']['Harness']
 
-const data = ref<InterfacesViewData | null>(null)
-const failed = ref(false)
+const listed = ref<InterfacesViewData | null>(null)
+const listFailed = ref(false)
+const harnesses = ref<Harness[] | null>(null)
+const harnessesFailed = ref(false)
 
-onMounted(async () => {
+const matrix = computed(() => (harnesses.value ? matrixFrom(harnesses.value) : null))
+
+async function loadList(): Promise<void> {
   try {
-    const res = await controlPlane.GET('/interfaces')
-    if (res.error || !res.data) {
-      failed.value = true
-      return
-    }
-    data.value = res.data
+    const { data, error } = await controlPlane.GET('/interfaces')
+    if (error || !data) listFailed.value = true
+    else listed.value = data
   } catch {
-    failed.value = true
+    listFailed.value = true
   }
+}
+
+async function loadHarnesses(): Promise<void> {
+  try {
+    const { data, error } = await controlPlane.GET('/harnesses')
+    if (error || !data) harnessesFailed.value = true
+    else harnesses.value = data.items
+  } catch {
+    harnessesFailed.value = true
+  }
+}
+
+onMounted(() => {
+  void loadList()
+  void loadHarnesses()
 })
 </script>
 
 <template>
-  <section class="if page" data-testid="if-view">
-    <header class="head">
-      <h1>Interfaces</h1>
-      <p class="desc">
-        Secondary view, superseded by
-        <RouterLink to="/factory?tab=harnesses" data-testid="if-harnesses-link">
-          Harnesses
-        </RouterLink>
-        in the Factory.
-      </p>
-    </header>
+  <main class="view" data-testid="if-view">
+    <h1>Interfaces</h1>
+    <p class="lede">
+      Who can fill the developer slot (PipelineConfig.roles.dev), and what Kroker controls on each
+      harness in the catalog.
+    </p>
+    <p class="notice" data-testid="if-superseded-notice">
+      Superseded by harnesses:
+      <RouterLink to="/factory?tab=harnesses" data-testid="if-harnesses-link"
+        >Factory → Harnesses</RouterLink
+      >
+      installs and pins them.
+    </p>
 
-    <div v-if="failed" class="empty" data-testid="if-error">
-      interfaces read failed — retry in a moment
-    </div>
-    <div v-else-if="!data" class="empty" data-testid="if-loading">loading…</div>
-    <template v-else>
-      <div class="notice" data-testid="if-superseded-notice">
-        Superseded by: <strong>{{ data.superseded_by }}</strong>
+    <div class="content">
+      <div v-if="harnessesFailed" class="muted" data-testid="if-harness-error">
+        The harness catalog could not be loaded.
       </div>
-      <table v-if="data.interfaces.length > 0" class="table" data-testid="if-table">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Kind</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="iface in data.interfaces" :key="iface.name" data-testid="if-row">
-            <td>{{ iface.name }}</td>
-            <td class="kind">{{ iface.kind }}</td>
-          </tr>
-        </tbody>
-      </table>
-      <div v-else class="empty">No interfaces listed.</div>
-    </template>
-  </section>
+      <div v-else-if="!matrix" class="muted">loading…</div>
+      <div v-else-if="matrix.rows.length === 0" class="muted" data-testid="if-harness-empty">
+        No harnesses in the catalog.
+      </div>
+      <CheckMatrix
+        v-else
+        lead="Harness"
+        :columns="matrix.columns"
+        :rows="matrix.rows"
+        :facts="matrix.facts"
+      />
+
+      <h2>Graph interfaces</h2>
+      <div v-if="listFailed" class="muted" data-testid="if-error">
+        interfaces read failed — retry in a moment
+      </div>
+      <div v-else-if="!listed" class="muted" data-testid="if-loading">loading…</div>
+      <div v-else-if="listed.interfaces.length === 0" class="muted">No interfaces listed.</div>
+      <ul v-else class="list">
+        <li v-for="iface in listed.interfaces" :key="iface.name" data-testid="if-row">
+          <span>{{ iface.name }}</span>
+          <span class="kind">{{ iface.kind }}</span>
+        </li>
+      </ul>
+    </div>
+  </main>
 </template>
 
 <style scoped>
-.if {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 20px;
+.view {
+  height: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 28px 36px 40px;
 }
-.head h1 {
-  font-family: var(--font-sans);
+h1 {
+  margin: 0;
+  font-size: var(--text-24);
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+.lede {
+  max-width: 980px;
+  margin: 6px 0 4px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+.notice {
+  margin: 0 0 22px;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.notice a {
+  color: var(--ink-primary);
+}
+.content {
+  max-width: 1560px;
+}
+.muted {
+  font-size: var(--text-md);
+  color: var(--ink-muted);
+}
+h2 {
+  margin: 34px 0 var(--space-2);
   font-size: 16px;
   font-weight: 600;
   color: var(--ink-primary);
+}
+.list {
+  list-style: none;
   margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 480px;
 }
-.desc {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  color: var(--ink-muted);
-  margin: 4px 0 0;
-}
-.desc a {
-  color: var(--accent);
-}
-.notice {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--ink-secondary);
-  padding: 8px 12px;
+.list li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 16px;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--ground-1);
-  max-width: 480px;
-}
-.table {
-  width: 100%;
-  max-width: 480px;
-  border-collapse: collapse;
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-.table th {
-  text-align: left;
-  color: var(--ink-muted);
-  font-weight: 500;
-  font-size: 11px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--line);
-}
-.table td {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius-9);
+  background: var(--ground-shell);
+  font: var(--text-sm) / 1.4 var(--font-mono);
   color: var(--ink-primary);
 }
 .kind {
   color: var(--ink-secondary);
-}
-.empty {
-  color: var(--ink-muted);
-  font-size: 13px;
 }
 </style>

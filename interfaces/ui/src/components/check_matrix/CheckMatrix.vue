@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 018 T077 (S12, FR-050/FR-051): the Interfaces matrix. Presentational —
-// the interfaces read maps into these display shapes. Cell marks are the
-// state itself (data-state); the planned row dims; facts carry severity.
+// the reads map into these display shapes. Each cell shows its state as a
+// mark; the planned row dims; a row with a 'no' cell and each fact stand out.
 export type CellState = 'yes' | 'no' | 'partial' | 'not_measured' | 'planned'
 
 export interface MatrixCell {
@@ -9,49 +9,70 @@ export interface MatrixCell {
   text: string
 }
 
-defineProps<{
-  columns: { key: string; name: string; ref: string }[]
-  rows: { harness: string; sub: string; planned: boolean; cells: MatrixCell[] }[]
-  facts: { who: string; severity: 'warn' | 'error'; text: string }[]
-}>()
+withDefaults(
+  defineProps<{
+    columns: { key: string; name: string; ref: string }[]
+    rows: { harness: string; sub: string; planned: boolean; cells: MatrixCell[] }[]
+    facts: { who: string; severity: 'warn' | 'error'; text: string }[]
+    /** The header of the first column. */
+    lead?: string
+  }>(),
+  { lead: 'harness' },
+)
+
+const MARKS: Record<CellState, string> = {
+  yes: '✓',
+  no: '✕',
+  partial: '!',
+  not_measured: '·',
+  planned: '·',
+}
 </script>
 
 <template>
   <div class="cmp-check-matrix" data-testid="check-matrix">
-    <table class="matrix">
-      <thead>
-        <tr>
-          <th class="lead">harness</th>
-          <th v-for="c in columns" :key="c.key" data-testid="matrix-column" class="col">
-            <span class="name">{{ c.name }}</span>
-            <span class="ref">{{ c.ref }}</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
+    <div class="matrix" role="table" :style="{ '--cols': columns.length }">
+      <div class="grid head" role="row">
+        <span class="lead" role="columnheader">{{ lead }}</span>
+        <span
+          v-for="c in columns"
+          :key="c.key"
+          class="col"
+          role="columnheader"
+          data-testid="matrix-column"
+        >
+          <span class="name">{{ c.name }}</span>
+          <span class="ref">{{ c.ref }}</span>
+        </span>
+      </div>
+      <div class="rows" role="rowgroup">
+        <div
           v-for="row in rows"
           :key="row.harness"
+          class="grid row"
+          role="row"
           data-testid="matrix-row"
-          :class="{ planned: row.planned }"
+          :class="{ planned: row.planned, refused: row.cells.some((c) => c.state === 'no') }"
         >
-          <td class="lead">
+          <span class="who-cell" role="rowheader">
             <span class="harness">{{ row.harness }}</span>
             <span v-if="row.sub" class="sub">{{ row.sub }}</span>
-          </td>
-          <td
+          </span>
+          <span
             v-for="(cell, i) in row.cells"
             :key="i"
+            class="cell"
+            role="cell"
             data-testid="matrix-cell"
             :data-state="cell.state"
             :class="`mark-${cell.state}`"
           >
-            <span class="glyph" aria-hidden="true" />
+            <span class="glyph" aria-hidden="true">{{ MARKS[cell.state] }}</span>
             <span v-if="cell.text" class="text">{{ cell.text }}</span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+          </span>
+        </div>
+      </div>
+    </div>
     <ul v-if="facts.length" class="facts">
       <li
         v-for="f in facts"
@@ -60,8 +81,11 @@ defineProps<{
         :data-severity="f.severity"
         :class="`sev-${f.severity}`"
       >
-        <span class="who">{{ f.who }}</span>
-        <span class="text">{{ f.text }}</span>
+        <span class="glyph" aria-hidden="true">{{ f.severity === 'error' ? '✕' : '!' }}</span>
+        <span class="body">
+          <span class="who">{{ f.who }}</span>
+          <span class="text">{{ f.text }}</span>
+        </span>
       </li>
     </ul>
   </div>
@@ -71,79 +95,89 @@ defineProps<{
 .cmp-check-matrix {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 20px;
 }
-.matrix {
-  width: 100%;
-  border-collapse: collapse;
-  font: 12px/1.4 var(--font-mono);
+.grid {
+  display: grid;
+  grid-template-columns: 190px repeat(var(--cols), minmax(0, 1fr));
+  gap: 10px;
+  border: 1px solid transparent;
 }
-th.lead,
-td.lead {
-  text-align: left;
-  padding: 6px 10px 6px 0;
+.head {
+  padding: 0 16px var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
 }
-th.col {
-  text-align: left;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--line);
-  vertical-align: bottom;
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
 }
-th.col .name {
-  display: block;
-  font: 500 12px/1.3 var(--font-sans);
-  color: var(--ink-primary);
+.col .name {
+  color: var(--ink-secondary);
 }
-th.col .ref {
-  display: block;
+.col .ref {
   font: 10.5px/1.3 var(--font-mono);
-  color: var(--ink-muted);
+  overflow-wrap: anywhere;
 }
-td.lead .harness {
-  display: block;
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.row {
+  align-items: center;
+  padding: 12px 16px;
+  border-color: var(--line);
+  border-radius: var(--radius-9);
+  background: var(--ground-shell);
+}
+.row.refused {
+  border-color: var(--status-failed);
+}
+.row.planned {
+  border-color: var(--line);
+  opacity: 0.7;
+}
+.who-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.harness {
+  font: 500 var(--text-md) / 1.4 var(--font-mono);
   color: var(--ink-primary);
 }
-td.lead .sub {
-  display: block;
+.sub {
+  font-size: 11.5px;
   color: var(--ink-muted);
-  font-size: 10.5px;
 }
-td[data-testid='matrix-cell'] {
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--line);
+.cell {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12.5px;
 }
-.glyph {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-right: 6px;
-}
-.text {
+.cell .text {
+  font: 11.5px/1.5 var(--font-mono);
   color: var(--ink-secondary);
 }
 /* Marks over the status tokens — no literals (TOKENS-2). */
 .mark-yes .glyph {
-  background: var(--status-done);
+  color: var(--status-done);
 }
 .mark-no .glyph {
-  background: var(--status-failed);
+  color: var(--status-failed);
 }
 .mark-partial .glyph {
-  background: var(--status-waiting);
+  color: var(--status-waiting);
 }
-.mark-not_measured .glyph {
-  border: 1px solid var(--ink-muted);
-  background: transparent;
-}
+.mark-not_measured .glyph,
 .mark-planned .glyph {
-  border: 1px dashed var(--ink-muted);
-  background: transparent;
-}
-tr.planned .harness,
-tr.planned .sub,
-tr.planned .text {
-  opacity: 0.55;
+  color: var(--ink-muted);
 }
 .facts {
   list-style: none;
@@ -151,26 +185,42 @@ tr.planned .text {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-2);
 }
 .facts li {
-  font: 11.5px/1.5 var(--font-mono);
-  padding: 4px 8px;
-  border-radius: 4px;
+  display: flex;
+  gap: 10px;
+  max-width: 1000px;
+  padding: 12px 14px;
+  border: 1px solid;
+  border-radius: var(--radius-9);
 }
-.sev-warn {
-  border-left: 2px solid var(--status-waiting);
-  background: var(--ground-2);
+.facts li.sev-warn {
+  border-color: var(--status-waiting);
+  background: var(--status-waiting-tint);
 }
-.sev-error {
-  border-left: 2px solid var(--status-failed);
-  background: var(--ground-2);
+.sev-warn .glyph {
+  color: var(--status-waiting);
+}
+.facts li.sev-error {
+  border-color: var(--status-failed);
+  background: var(--status-failed-tint);
+}
+.sev-error .glyph {
+  color: var(--status-failed);
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 .facts .who {
+  font: 500 12.5px/1.4 var(--font-mono);
   color: var(--ink-primary);
-  margin-right: 6px;
 }
 .facts .text {
+  font-size: var(--text-md);
+  line-height: 1.5;
   color: var(--ink-secondary);
 }
 </style>
