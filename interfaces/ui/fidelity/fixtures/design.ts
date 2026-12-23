@@ -115,9 +115,21 @@ const valid: Validation = {
 const errors: Validation = {
   valid: false,
   checks: CHECK_NAMES.map((name) =>
-    name === 'port compatibility' || name === 'path to a terminal outcome'
-      ? { name, passed: false, reason: `The ${name} check fails on this draft.` }
-      : { name, passed: true },
+    name === 'port compatibility'
+      ? {
+          name,
+          passed: false,
+          reason:
+            'The out-port of the trigger names the user payload alone, but the gate’s in-port has been changed to expect the session payload as well, so the drop would be refused outright.',
+        }
+      : name === 'path to a terminal outcome'
+        ? {
+            name,
+            passed: false,
+            reason:
+              'However the walk branches from this gate, every route ends at a node whose only out-port feeds back into the cycle, so no terminal outcome is ever reached by any path.',
+          }
+        : { name, passed: true },
   ),
 }
 

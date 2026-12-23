@@ -222,6 +222,8 @@ describe('DesignView', () => {
     expect(w.find('[data-testid="design-edge-editor"]').exists()).toBe(false)
     const panel = w.get('[data-testid="validation-panel"]')
     expect(panel.findAll('[data-testid="validation-check"]')).toHaveLength(8)
+    // the panel is the ValidationPanel component now, not an inline aside
+    expect(w.findComponent('[data-testid="validation-panel"]').exists()).toBe(true)
     await canvasOf(w).vm.$emit('select', 'n2')
     await flushPromises()
     expect(w.get('[data-testid="node-inspector"]').text()).toContain('n2')
@@ -233,10 +235,60 @@ describe('DesignView', () => {
     expect(w.find('[data-testid="node-inspector"]').exists()).toBe(false)
   })
 
+  it('a node opens the inspector; its delete drops the node, re-validates, and undoes', async () => {
+    const bodies: unknown[] = []
+    server.use(
+      http.post('*/api/v1/graphs/validate', async ({ request }) => {
+        bodies.push(await request.json())
+        return HttpResponse.json(VALID_OK)
+      }),
+    )
+    const { w } = await mountDesign()
+    await canvasOf(w).vm.$emit('select', 'n2')
+    await flushPromises()
+    expect(w.find('[data-testid="design-edge-editor"]').exists()).toBe(false)
+    const inspector = w.findComponent('[data-testid="node-inspector"]')
+    expect(inspector.exists()).toBe(true)
+    // the view feeds the wire node, the port reads and no catalog info
+    expect(inspector.props('node')).toMatchObject({ id: 'n2', type: 'gate' })
+    expect(inspector.props('ports')).toEqual([
+      { key: 'in:in', direction: 'in', name: 'in', payload: 'user', edges: 1 },
+    ])
+    // the msw catalog has no n2
+    expect(inspector.props('info')).toBeNull()
+
+    const before = bodies.length
+    await inspector.get('[data-testid="inspector-delete"]').trigger('click')
+    await flushPromises()
+    expect(nodesOf(w).map((n) => n.key)).toEqual(['n1'])
+    expect(edgesOf(w)).toHaveLength(0)
+    expect(bodies.length).toBe(before + 1) // the removal re-validated
+    expect(w.findComponent('[data-testid="validation-panel"]').exists()).toBe(true)
+
+    await w.get('[data-testid="design-undo"]').trigger('click')
+    await flushPromises()
+    expect(nodesOf(w)).toHaveLength(2)
+    expect(edgesOf(w)).toHaveLength(1)
+  })
+
+  it('the inspector names the step a catalog id came from', async () => {
+    const { w } = await mountDesign()
+    await w.get('[data-key="intake"]').trigger('click')
+    await flushPromises()
+    expect(canvasOf(w).props('selectedKey')).toBe('intake_3')
+    const inspector = w.findComponent('[data-testid="node-inspector"]')
+    expect(inspector.props('info')).toEqual({ stage: 'understand', who: 'coordinator' })
+    expect(inspector.props('node')).toMatchObject({ id: 'intake_3', type: 'gate' })
+  })
+
   it('the edge editor edits max_traversals with its stepper and its delete', async () => {
     const { w } = await mountDesign()
     await canvasOf(w).vm.$emit('select', 'n1>n2')
     await flushPromises()
+    // an edge keeps today's DesignEdgeEditor; no inspector, no panel
+    expect(w.findComponent('[data-testid="design-edge-editor"]').exists()).toBe(true)
+    expect(w.find('[data-testid="node-inspector"]').exists()).toBe(false)
+    expect(w.find('[data-testid="validation-panel"]').exists()).toBe(false)
     const editor = w.get('[data-testid="design-edge-editor"]')
     expect(editor.text()).toContain('Edge')
     expect(editor.text()).toContain('n1 → n2')

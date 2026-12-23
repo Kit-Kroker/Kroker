@@ -97,6 +97,18 @@ export const SCREENS: Record<string, Screen> = {
     route: `graphs/${DESIGN_SHA}`,
     scenario: design.ok,
   },
+  'design-inspector': {
+    label: 'Graphs',
+    steps: [],
+    route: `graphs/${DESIGN_SHA}`,
+    scenario: design.ok,
+  },
+  'design-validation': {
+    label: 'Graphs',
+    steps: [],
+    route: `graphs/${DESIGN_SHA}`,
+    scenario: design.errors,
+  },
   'chat-dock': {
     label: 'Chat',
     steps: [],

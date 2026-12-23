@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { components } from '../../api/generated/control-plane/schema'
-import { toDesignCanvas } from './graphEditor.adapter'
+import { catalogInfo, graphCounts, inspectorPorts, toDesignCanvas } from './graphEditor.adapter'
 
-// T1805 RED: the design canvas adapter (v14 §5.3; FR-FAC-020). Pure:
+// T1805/T1806: the design adapters (v14 §5.3; FR-FAC-020). Pure:
 // toDesignCanvas(doc, positions) maps the wire document onto the design
-// system's CanvasNode/CanvasEdge — keyed nodes with their wire ports, edge
-// ports by payload match, backward edges, and the max_traversals note.
+// system's CanvasNode/CanvasEdge; T1806 adds the inspector's reads beside it
+// — inspectorPorts, graphCounts and catalogInfo.
 
 type GraphDocument = components['schemas']['GraphDocument']
 
@@ -152,5 +152,115 @@ describe('graphEditor.adapter', () => {
       ],
     } as GraphDocument
     expect(toDesignCanvas(ghost, {}).edges.map((e) => e.key)).toEqual(['a>b'])
+  })
+})
+
+// --- T1806: the inspector's reads (v14 §5.3; FR-FAC-020) ------------------
+
+// a port that never routes and one that does, on the same node
+const BRANCH: GraphDocument = {
+  sha: 'sha256:branch',
+  nodes: [
+    { id: 'a', type: 'trigger', ports: [{ direction: 'out', name: 'out', payload: 'user' }] },
+    {
+      id: 'b',
+      type: 'gate',
+      ports: [
+        { direction: 'in', name: 'in', payload: 'user' },
+        { direction: 'out', name: 'out', payload: 'user' },
+        { direction: 'out', name: 'data', payload: 'data' },
+      ],
+    },
+    { id: 'c', type: 'terminal', ports: [{ direction: 'in', name: 'in', payload: 'data' }] },
+  ],
+  edges: [
+    { from: 'a', to: 'b' },
+    { from: 'b', to: 'c' },
+  ],
+} as GraphDocument
+
+const CATALOG = {
+  stages: [
+    { stage: 'understand', steps: [{ key: 'intake', who: 'coordinator', shipped: true }] },
+    { stage: 'build', steps: [{ key: 'code', who: 'builder', shipped: true }] },
+  ],
+} as components['schemas']['GraphCatalog']
+
+describe('inspectorPorts', () => {
+  it('lists the wire ports in order, keyed by direction:name', () => {
+    expect(inspectorPorts(CYCLE, 'n3').map((p) => p.key)).toEqual([
+      'in:in',
+      'out:approve',
+      'out:revise',
+    ])
+    expect(inspectorPorts(CYCLE, 'n3')).toEqual([
+      { key: 'in:in', direction: 'in', name: 'in', payload: 'ship', edges: 1 },
+      { key: 'out:approve', direction: 'out', name: 'approve', payload: 'ship', edges: 1 },
+      { key: 'out:revise', direction: 'out', name: 'revise', payload: 'user', edges: 1 },
+    ])
+  })
+
+  it('counts the edges the canvas draws onto each port', () => {
+    // n1>n2 and n3>n2 both land on n2.in; n2>n3 leaves by n2.out
+    expect(inspectorPorts(CYCLE, 'n2')).toEqual([
+      { key: 'in:in', direction: 'in', name: 'in', payload: 'user', edges: 2 },
+      { key: 'out:out', direction: 'out', name: 'out', payload: 'ship', edges: 1 },
+    ])
+    // the canvas joins b>c by the data out, so the user out never routes
+    expect(inspectorPorts(BRANCH, 'b')).toEqual([
+      { key: 'in:in', direction: 'in', name: 'in', payload: 'user', edges: 1 },
+      { key: 'out:out', direction: 'out', name: 'out', payload: 'user', edges: 0 },
+      { key: 'out:data', direction: 'out', name: 'data', payload: 'data', edges: 1 },
+    ])
+  })
+
+  it('skips a port without a direction and answers [] for an unknown node', () => {
+    const odd: GraphDocument = {
+      sha: 'sha256:odd',
+      nodes: [
+        {
+          id: 's',
+          type: 'gate',
+          ports: [
+            { name: 'side', payload: 'user' },
+            { direction: 'out', name: 'out', payload: 'user' },
+          ],
+        },
+      ],
+      edges: [],
+    } as GraphDocument
+    expect(inspectorPorts(odd, 's').map((p) => p.key)).toEqual(['out:out'])
+    expect(inspectorPorts(CYCLE, 'ghost')).toEqual([])
+  })
+})
+
+describe('graphCounts', () => {
+  it('counts nodes, edges, gates and bounded loops', () => {
+    expect(graphCounts(CYCLE)).toEqual({ nodes: 4, edges: 4, gates: 2, loops: 1 })
+    expect(graphCounts(BRANCH)).toEqual({ nodes: 3, edges: 2, gates: 1, loops: 0 })
+  })
+
+  it('an empty document counts nothing', () => {
+    expect(graphCounts({ sha: 'sha256:empty', nodes: [], edges: [] } as GraphDocument)).toEqual({
+      nodes: 0,
+      edges: 0,
+      gates: 0,
+      loops: 0,
+    })
+  })
+})
+
+describe('catalogInfo', () => {
+  it('names the step an id stands for, exactly or as the editor made it', () => {
+    expect(catalogInfo(CATALOG, 'code')).toEqual({ stage: 'build', who: 'builder' })
+    expect(catalogInfo(CATALOG, 'code_3')).toEqual({ stage: 'build', who: 'builder' })
+    expect(catalogInfo(CATALOG, 'intake')).toEqual({ stage: 'understand', who: 'coordinator' })
+  })
+
+  it('guesses nothing beyond that', () => {
+    expect(catalogInfo(CATALOG, 'mystery')).toBeNull()
+    expect(catalogInfo(CATALOG, 'code_x')).toBeNull()
+    expect(catalogInfo(CATALOG, '42')).toBeNull()
+    expect(catalogInfo(null, 'code')).toBeNull()
   })
 })

@@ -9,8 +9,15 @@ import type { components } from '../../api/generated/control-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
 import { useUiStore } from '../../app/ui.store'
 import DesignEdgeEditor from './DesignEdgeEditor.vue'
+import DesignInspector from './DesignInspector.vue'
 import DesignToolbar from './DesignToolbar.vue'
-import { edgeKeys, toDesignCanvas } from './graphEditor.adapter'
+import {
+  catalogInfo,
+  edgeKeys,
+  graphCounts,
+  inspectorPorts,
+  toDesignCanvas,
+} from './graphEditor.adapter'
 import {
   addNode,
   canConnect,
@@ -24,6 +31,7 @@ import {
   type GraphDocument,
   type PortRef,
 } from './graphEdits'
+import ValidationPanel from './ValidationPanel.vue'
 
 type GraphCatalog = components['schemas']['GraphCatalog']
 type GraphValidation = components['schemas']['GraphValidation']
@@ -274,45 +282,26 @@ onMounted(async () => {
       </section>
 
       <aside class="aside" data-testid="design-aside">
-        <DesignEdgeEditor
-          v-if="selectedEdge"
-          :from="selectedEdge.edge.from"
-          :to="selectedEdge.edge.to"
-          :max="selectedEdge.edge.max_traversals ?? null"
-          :backward="selectedEdge.backward"
-          @set-max="onSetMax"
-          @remove="onRemove({ kind: 'edge', key: selected ?? '' })"
+        <div v-if="selectedEdge" class="edge">
+          <DesignEdgeEditor
+            :from="selectedEdge.edge.from"
+            :to="selectedEdge.edge.to"
+            :max="selectedEdge.edge.max_traversals ?? null"
+            :backward="selectedEdge.backward"
+            @set-max="onSetMax"
+            @remove="onRemove({ kind: 'edge', key: selected ?? '' })"
+          />
+        </div>
+
+        <DesignInspector
+          v-else-if="selectedNode"
+          :node="selectedNode"
+          :ports="inspectorPorts(doc, selectedNode.id)"
+          :info="catalogInfo(catalog, selectedNode.id)"
+          @remove="onRemove({ kind: 'node', key: selectedNode.id })"
         />
 
-        <div v-else-if="selectedNode" class="inspector" data-testid="node-inspector">
-          <h3>Node inspector: {{ selectedNode.id }}</h3>
-          <p class="meta">Type: {{ selectedNode.type }}</p>
-          <ul class="ports">
-            <li v-for="p in selectedNode.ports ?? []" :key="`${p.direction}:${p.name}`">
-              <span class="mono">{{ p.direction ?? 'port' }} {{ p.name }}</span>
-              <span class="payload">payload: {{ p.payload }}</span>
-            </li>
-          </ul>
-        </div>
-
-        <div v-else class="validation" data-testid="validation-panel">
-          <h2>Validation</h2>
-          <p class="meta">
-            {{ !validation ? 'Checking…' : validation.valid ? 'Valid graph' : 'Checks failing' }}
-          </p>
-          <ul class="checks">
-            <li
-              v-for="chk in validation?.checks ?? []"
-              :key="chk.name"
-              class="chk"
-              :data-passed="chk.passed"
-              data-testid="validation-check"
-            >
-              <span class="chk-name">{{ chk.passed ? '✓' : '✕' }} {{ chk.name }}</span>
-              <p v-if="chk.reason" class="chk-reason">{{ chk.reason }}</p>
-            </li>
-          </ul>
-        </div>
+        <ValidationPanel v-else :checks="validation?.checks ?? null" :counts="graphCounts(doc)" />
       </aside>
     </template>
   </main>
@@ -364,56 +353,21 @@ onMounted(async () => {
   flex: none;
   width: 372px;
   min-height: 0;
-  overflow: auto;
-  padding: 16px 20px 24px;
+  display: flex;
+  flex-direction: column;
   border-left: 1px solid var(--line);
   background: var(--ground-shell);
 }
-.aside h2 {
-  margin: 0 0 10px;
-  font-size: var(--text-lg);
-  font-weight: 600;
+.edge {
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px 24px;
 }
-.aside h3 {
-  margin: 0 0 6px;
-  font-size: var(--text-md);
-  font-weight: 600;
-}
-.checks,
-.ports {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.chk {
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-6);
-}
-.chk[data-passed='false'] .chk-name {
-  color: var(--status-failed);
-}
-.chk[data-passed='true'] .chk-name {
-  color: var(--status-done);
-}
-.chk-reason {
-  margin: 4px 0 0;
-  font-size: var(--text-11-5);
-  color: var(--ink-secondary);
-}
-.meta,
-.empty,
-.payload {
+.empty {
   font-size: var(--text-12-5);
   color: var(--ink-muted);
 }
 .empty {
   padding: 20px;
-}
-.mono {
-  font-family: var(--font-mono);
 }
 </style>

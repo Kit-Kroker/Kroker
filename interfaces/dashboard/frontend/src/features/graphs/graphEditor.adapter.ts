@@ -7,6 +7,7 @@ import type {
   CanvasPort,
   Point,
 } from '@kroker/ui/components/graph_canvas/types'
+import type { components } from '../../api/generated/control-plane/schema'
 import type { GraphDocument } from './graphEdits'
 
 type WireNode = GraphDocument['nodes'][number]
@@ -88,4 +89,62 @@ export function toDesignCanvas(
     })
   })
   return { nodes, edges }
+}
+
+export interface InspectorPort {
+  key: string
+  direction: 'in' | 'out'
+  name: string
+  payload: string
+  /** How many edges the canvas draws on this port. */
+  edges: number
+}
+
+/** A node's ports with the edges the canvas joins to them, so both agree. */
+export function inspectorPorts(doc: GraphDocument, nodeId: string): InspectorPort[] {
+  const node = doc.nodes.find((n) => n.id === nodeId)
+  if (!node) return []
+  const { edges } = toDesignCanvas(doc, {})
+  return (node.ports ?? []).flatMap(({ direction, name, payload }) => {
+    if (!direction) return []
+    const end = direction === 'in' ? 'to' : 'from'
+    const joined = edges.filter((e) => e[end].node === nodeId && e[end].port === name)
+    return [{ key: `${direction}:${name}`, direction, name, payload, edges: joined.length }]
+  })
+}
+
+export interface GraphCounts {
+  nodes: number
+  edges: number
+  gates: number
+  loops: number
+}
+
+export function graphCounts(doc: GraphDocument): GraphCounts {
+  return {
+    nodes: doc.nodes.length,
+    edges: doc.edges.length,
+    gates: doc.nodes.filter((n) => n.type === 'gate').length,
+    loops: doc.edges.filter((e) => typeof e.max_traversals === 'number').length,
+  }
+}
+
+export interface CatalogInfo {
+  stage: string
+  who: string
+}
+
+/** The catalog step a node id stands for: the key itself, or `<key>_<n>` as
+ * the editor names what it adds. A node names no step, so nothing else is
+ * guessed. */
+export function catalogInfo(
+  catalog: components['schemas']['GraphCatalog'] | null,
+  nodeId: string,
+): CatalogInfo | null {
+  const base = nodeId.replace(/_\d+$/, '')
+  for (const group of catalog?.stages ?? []) {
+    const step = group.steps.find((s) => s.key === nodeId || s.key === base)
+    if (step) return { stage: group.stage, who: step.who }
+  }
+  return null
 }
