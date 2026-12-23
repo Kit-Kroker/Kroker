@@ -249,6 +249,11 @@ describe('P7RunView', () => {
     await wrapper.get('[data-testid="segment-board"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-testid="run-board-columns"]').exists()).toBe(true)
+    // the chain view's board carries the page head
+    expect(wrapper.get('[data-testid="run-board-head"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="run-board-context"]').text()).toBe(
+      'feature-billing-rate-limit · code · ADR-21',
+    )
     await wrapper.get('[data-testid="task-pull-T1"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-testid="task-release-T1"]').exists()).toBe(true)
@@ -563,6 +568,43 @@ describe('P7RunView', () => {
     } finally {
       globalThis.fetch = original
     }
+  })
+
+  it('the board refuses pull while a tool escalation is open (FR-RUN-020)', async () => {
+    seedAuth('developer', 'person')
+    server.use(
+      http.get(`*/api/v1/runs/${RUN_ID}`, () =>
+        HttpResponse.json(
+          makeRun({
+            state: 'waiting_on_you',
+            needs_me: true,
+            where: ['code'],
+            waiting_decision: { id: 'dec_run_tool_01', version: 3 },
+          }),
+        ),
+      ),
+      http.get(`*/api/v1/runs/${RUN_ID}/decisions`, () =>
+        HttpResponse.json({
+          items: [TOOL_DECISION],
+          page_info: { next_cursor: null },
+        }),
+      ),
+      http.get(`*/api/v1/runs/${RUN_ID}/graph`, () => HttpResponse.json(GRAPH_OK)),
+      http.get('*/api/v1/agent-connections', () =>
+        HttpResponse.json({ items: [], page_info: { next_cursor: null } }),
+      ),
+    )
+    const { wrapper } = mountView()
+    await flushPromises()
+    await wrapper.get('[data-testid="segment-board"]').trigger('click')
+    await flushPromises()
+
+    const pull = wrapper.get('[data-testid="task-pull-T1"]')
+    expect((pull.element as HTMLButtonElement).disabled).toBe(true)
+    expect(wrapper.get('[data-testid="task-pull-blocked-T1"]').text()).toBe(
+      'Answer the tool escalation first.',
+    )
+    wrapper.unmount()
   })
 
   it('hides steer, cancel, and pull controls for agent principals (rule 15)', async () => {

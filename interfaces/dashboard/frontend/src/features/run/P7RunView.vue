@@ -563,6 +563,8 @@ watch(
 
         <P7RunBoardTab
           v-else-if="activeTab === 'board'"
+          :run-id="run.id"
+          :pull-blocked="escalations.length > 0"
           :loading="boardLoading"
           :error="boardError"
           :tasks="boardTasks"

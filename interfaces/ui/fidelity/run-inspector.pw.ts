@@ -114,7 +114,7 @@ async function inspectorSweep(page: Page, attempt: Attempt): Promise<void> {
     await expect(inner).toContainText('Inside code · read-only')
     await expect(inner.getByTestId('run-open-board-btn')).toHaveText('Board →')
     const rows = inner.getByTestId('inspector-task')
-    await expect(rows).toHaveCount(2)
+    await expect(rows).toHaveCount(4)
     await expect(rows.nth(0)).toContainText('T-04')
     await expect(rows.nth(0)).toContainText('ses_live_01')
     await expect(rows.nth(1)).toContainText('T-05')

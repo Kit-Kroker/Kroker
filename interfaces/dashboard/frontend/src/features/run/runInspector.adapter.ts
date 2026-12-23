@@ -86,3 +86,12 @@ export function eventLine(event: SessionEvent): EventLine | null {
   }
   return { who: WHO[event.type], text: parts.join(' · ') || event.type }
 }
+
+/** Whole hours until a lock's expiry, never below zero; null when it has none. */
+export function lockHoursLeft(
+  expiresAt: string | null | undefined,
+  now = Date.now(),
+): number | null {
+  if (!expiresAt) return null
+  return Math.max(0, Math.round((Date.parse(expiresAt) - now) / 3_600_000))
+}

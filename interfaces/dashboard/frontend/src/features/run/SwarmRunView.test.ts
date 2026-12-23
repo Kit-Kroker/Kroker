@@ -180,6 +180,8 @@ describe('SwarmRunView', () => {
     await wrapper.get('[data-testid="swarm-tab-board"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="run-board-tab"]').exists()).toBe(true)
+    // the swarm board is the grid only: no page head
+    expect(wrapper.find('[data-testid="run-board-head"]').exists()).toBe(false)
   })
 
   it('suppresses steer, cancel, and decision controls for agent principals (rule 15)', async () => {

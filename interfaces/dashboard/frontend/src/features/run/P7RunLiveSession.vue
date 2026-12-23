@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { components as ControlPlane } from '../../api/generated/control-plane/schema'
 import type { components as DataPlane } from '../../api/generated/data-plane/schema'
-import { eventLine, type EventLine } from './runInspector.adapter'
+import { eventLine, type EventLine, lockHoursLeft } from './runInspector.adapter'
 
 type SessionEvent = DataPlane['schemas']['SessionEvent']
 type TaskLock = ControlPlane['schemas']['TaskLock']
@@ -53,11 +53,7 @@ const lines = computed(() =>
 const controls = computed(() => props.canMutate && props.active)
 const steerHelp = computed(() => props.steerStatus ?? (props.escalated ? QUEUED : DELIVERED))
 
-const hoursLeft = computed(() => {
-  const until = props.pulled?.expires_at
-  if (!until) return null
-  return Math.max(0, Math.round((Date.parse(until) - Date.now()) / 3_600_000))
-})
+const hoursLeft = computed(() => lockHoursLeft(props.pulled?.expires_at))
 const pulledText = computed(() => {
   const lock = props.pulled
   if (!lock) return ''

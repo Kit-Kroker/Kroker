@@ -478,6 +478,7 @@ onMounted(() => {
 
         <P7RunBoardTab
           v-else-if="activeTab === 'board'"
+          :pull-blocked="openDecisions.some((d) => d.kind === 'tool.escalation')"
           :loading="boardLoading"
           :error="boardError"
           :tasks="boardTasks"
