@@ -1,117 +1,158 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch, type ShallowRef } from 'vue'
+import { RouterLink } from 'vue-router'
 import { controlPlane, dataPlane } from '../../api/clients'
 import type { components, operations } from '../../api/generated/control-plane/schema'
-import type { components as dpComponents } from '../../api/generated/data-plane/schema'
+import type { components as dataComponents } from '../../api/generated/data-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
+import BySourceCard from './BySourceCard.vue'
+import ClosedRunsCard from './ClosedRunsCard.vue'
+import KpiTiles from './KpiTiles.vue'
+import ReturnOnSpendCard from './ReturnOnSpendCard.vue'
+import RunTimeCard from './RunTimeCard.vue'
+import { labValue, modeRow, PERIOD_DAYS, type Period } from './metrics.adapter'
 
-type MetricsKpis = operations['metrics_getKpis']['responses'][200]['content']['application/json']
-type KpiTile = components['schemas']['KpiTile']
-type ClosedRunsPerWeek =
-  operations['metrics_getClosedRunsPerWeek']['responses'][200]['content']['application/json']
-type RunTimeBreakdown =
-  operations['metrics_getRunTime']['responses'][200]['content']['application/json']
-type MetricsBySource =
-  operations['metrics_getBySource']['responses'][200]['content']['application/json']
-type ChainVsSwarm =
-  operations['metrics_getChainVsSwarm']['responses'][200]['content']['application/json']
-type DecisionWaits =
-  operations['metrics_getDecisionWaits']['responses'][200]['content']['application/json']
-type LabHealth = dpComponents['schemas']['LabHealth']
+type Ok<K extends keyof operations> = operations[K] extends {
+  responses: { 200: { content: { 'application/json': infer B } } }
+}
+  ? B
+  : never
+type ProposalList = components['schemas']['ProposalList']
+type LabHealth = dataComponents['schemas']['LabHealth']
+
+/** `data` is null while the read is out; `failed` says it will not come. */
+interface Block<T> {
+  data: T | null
+  failed: boolean
+}
+
+const PERIODS: Period[] = ['7d', '30d', '90d']
+const OPEN_PROPOSALS = ['not_measured', 'measuring', 'measured']
+const LAB_ROWS = [
+  { key: 'hidden_score', label: 'Hidden score' },
+  { key: 'gap', label: 'Validation − hidden gap' },
+  { key: 'gate_refusals', label: 'Gate refusals' },
+]
+const CHAIN_HEAD = ['Mode', 'Cases', 'Quality', 'Cost / case', 'Time', 'Rework']
 
 const auth = useAuthStore()
+const period = ref<Period>('30d')
 
-const period = ref<'7d' | '30d' | '90d'>('30d')
-const loading = ref(false)
-const kpis = ref<MetricsKpis | null>(null)
-const closedRuns = ref<ClosedRunsPerWeek | null>(null)
-const runTime = ref<RunTimeBreakdown | null>(null)
-const bySource = ref<MetricsBySource | null>(null)
-const chainVsSwarm = ref<ChainVsSwarm | null>(null)
-const decisionWaits = ref<DecisionWaits | null>(null)
-const labHealth = ref<LabHealth | null>(null)
+const block = <T,>() => shallowRef<Block<T>>({ data: null, failed: false })
+const kpis = block<Ok<'metrics_getKpis'>>()
+const closedRuns = block<Ok<'metrics_getClosedRunsPerWeek'>>()
+const runTime = block<Ok<'metrics_getRunTime'>>()
+const bySource = block<Ok<'metrics_getBySource'>>()
+const chain = block<Ok<'metrics_getChainVsSwarm'>>()
+const waits = block<Ok<'metrics_getDecisionWaits'>>()
+const proposals = block<ProposalList>()
+const lab = block<LabHealth>()
 
-// Return on spend model (FR-RD-013): two user inputs, explicitly labelled "a model, not a measurement"
-const hourlyRateUsd = ref(120)
-const hoursSavedPerPr = ref(2.5)
+/** The metrics are per project: the selected one, else the first. */
+const project = computed(
+  () =>
+    (auth.projects.find((p) => p.project.id === auth.selectedProjectId) ?? auth.projects[0])
+      ?.project,
+)
+const showsDefaultProject = computed(() => !auth.selectedProjectId && auth.projects.length > 1)
 
-const modeledMonthlySavingsUsd = computed(() => {
-  const perWeek = kpis.value?.merged_prs_per_week?.value
-  if (perWeek === null || perWeek === undefined) return null
-  return Math.round(perWeek * 4.33 * hoursSavedPerPr.value * hourlyRateUsd.value)
-})
+// Only the newest round of reads may write, so a late answer for an earlier
+// period or project is dropped.
+let round = 0
 
-function formatKpiValue(tile: KpiTile): string {
-  if (tile.value === null || tile.value === undefined) return '—'
-  if (tile.unit === 'usd') return `$${tile.value.toFixed(2)}`
-  if (tile.unit === 'seconds') return `${Math.round(tile.value / 60)}m`
-  return String(tile.value)
-}
-
-function sparklinePoints(values: number[]): string {
-  if (values.length < 2) return ''
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const span = max - min || 1
-  return values
-    .map((v, i) => {
-      const x = (i / (values.length - 1)) * 100
-      const y = 26 - ((v - min) / span) * 22
-      return `${x.toFixed(1)},${y.toFixed(1)}`
-    })
-    .join(' ')
-}
-
-async function loadMetrics(): Promise<void> {
-  loading.value = true
+async function load<T>(
+  target: ShallowRef<Block<T>>,
+  read: () => Promise<{ data?: T; response: Response }>,
+): Promise<void> {
+  const mine = round
+  target.value = { data: null, failed: false }
+  let next: Block<T> = { data: null, failed: true }
   try {
-    const project = auth.selectedProjectId ?? auth.projects[0]?.project.id ?? 'prj_billing'
-    const query = { period: period.value, project }
-    await auth.ensureGatewayToken()
-    const [kpiRes, crRes, rtRes, bsRes, csRes, dwRes, lhRes] = await Promise.all([
-      controlPlane.GET('/metrics/kpis', { params: { query } }),
-      controlPlane.GET('/metrics/closed-runs', { params: { query: { project } } }),
-      controlPlane.GET('/metrics/run-time', { params: { query } }),
-      controlPlane.GET('/metrics/by-source', { params: { query } }),
-      controlPlane.GET('/metrics/chain-vs-swarm', { params: { query } }),
-      controlPlane.GET('/metrics/decisions', { params: { query } }),
-      dataPlane.GET('/lab/health'),
-    ])
-    if (kpiRes.response.ok && kpiRes.data) kpis.value = kpiRes.data
-    if (crRes.response.ok && crRes.data) closedRuns.value = crRes.data
-    if (rtRes.response.ok && rtRes.data) runTime.value = rtRes.data
-    if (bsRes.response.ok && bsRes.data) bySource.value = bsRes.data
-    if (csRes.response.ok && csRes.data) chainVsSwarm.value = csRes.data
-    if (dwRes.response.ok && dwRes.data) decisionWaits.value = dwRes.data
-    if (lhRes.response.ok && lhRes.data) labHealth.value = lhRes.data
-  } finally {
-    loading.value = false
+    const { data, response } = await read()
+    if (response.ok && data) next = { data, failed: false }
+  } catch {
+    // Reported as failed.
   }
+  if (mine === round) target.value = next
 }
 
-watch([period, () => auth.selectedProjectId], () => {
-  void loadMetrics()
+function loadAll(id: string): void {
+  round += 1
+  const query = { period: period.value, project: id }
+  void load(kpis, () => controlPlane.GET('/metrics/kpis', { params: { query } }))
+  void load(closedRuns, () =>
+    controlPlane.GET('/metrics/closed-runs', { params: { query: { project: id } } }),
+  )
+  void load(runTime, () => controlPlane.GET('/metrics/run-time', { params: { query } }))
+  void load(bySource, () => controlPlane.GET('/metrics/by-source', { params: { query } }))
+  void load(chain, () => controlPlane.GET('/metrics/chain-vs-swarm', { params: { query } }))
+  void load(waits, () => controlPlane.GET('/metrics/decisions', { params: { query } }))
+  void load(proposals, () => controlPlane.GET('/proposals', { params: { query: { project: id } } }))
+  void load(lab, async () => {
+    await auth.ensureGatewayToken()
+    return dataPlane.GET('/lab/health')
+  })
+}
+
+watch(
+  [period, () => project.value?.id],
+  ([, id]) => {
+    if (id) loadAll(id)
+  },
+  { immediate: true },
+)
+
+const openProposals = computed(() => {
+  const page = proposals.value.data
+  const count = page?.items.filter((p) => OPEN_PROPOSALS.includes(p.state)).length ?? 0
+  if (!count) return null
+  const more = page?.next_cursor ? '+' : ''
+  const noun = count === 1 && !more ? 'proposal is' : 'proposals are'
+  return `${count}${more} improvement ${noun} open`
 })
 
-onMounted(() => {
-  void loadMetrics()
+const lede = computed(() => {
+  const days = PERIOD_DAYS[period.value]
+  const runs = runTime.value.data?.runs
+  if (runs === undefined) return `How the factory does on real work, last ${days} days.`
+  const noun = runs === 1 ? 'run' : 'runs'
+  return `How the factory does on real work: ${runs} ${noun} in the last ${days} days.`
+})
+
+const modes = computed(() => {
+  const data = chain.value.data
+  if (!data) return []
+  return [
+    { key: 'chain', name: 'Chain', ...modeRow(data.chain) },
+    { key: 'swarm', name: 'Swarm', ...modeRow(data.swarm) },
+  ]
+})
+
+const labRows = computed(() => {
+  const tiles = lab.value.data?.tiles
+  if (!tiles) return []
+  return LAB_ROWS.map((row) => ({
+    ...row,
+    value: labValue(tiles.find((t) => t.key === row.key)?.series ?? []),
+  }))
 })
 </script>
 
 <template>
   <div class="metrics-view" data-testid="metrics-view">
-    <header class="metrics-header">
+    <header class="page-header">
       <div>
         <h1 class="page-title">Metrics</h1>
-        <p class="subtitle">Project &amp; source telemetry · no separate store of record in P7</p>
+        <p class="lede" data-testid="metrics-lede">
+          {{ lede }} Benchmark arms are in <RouterLink to="/compare">Compare</RouterLink>.
+        </p>
       </div>
-      <div class="period-switch" role="group" aria-label="Period">
+      <div class="periods" role="group" aria-label="Period">
         <button
-          v-for="p in ['7d', '30d', '90d'] as const"
+          v-for="p in PERIODS"
           :key="p"
           type="button"
-          class="period-btn"
-          :class="{ 'is-active': period === p }"
+          :aria-pressed="period === p"
           :data-testid="`period-${p}`"
           @click="period = p"
         >
@@ -120,367 +161,115 @@ onMounted(() => {
       </div>
     </header>
 
-    <p v-if="loading" class="muted">Loading metrics…</p>
-
+    <p v-if="!project" class="hint" data-testid="metrics-empty">No project to measure.</p>
     <template v-else>
-      <!-- Four KPI tiles -->
-      <section v-if="kpis" class="kpi-grid" data-testid="metrics-kpi-grid">
-        <article
-          v-for="[key, label, tile] in [
-            ['finished_without_person', 'Finished without a person', kpis.finished_without_person],
-            ['cost_per_merged_pr', 'Cost per merged PR', kpis.cost_per_merged_pr],
-            ['merged_prs_per_week', 'Merged PRs per week', kpis.merged_prs_per_week],
-            ['median_wait_on_you', 'Median wait on you', kpis.median_wait_on_you],
-          ] as const"
-          :key="key"
-          class="kpi-card"
-          :data-testid="`kpi-${key}`"
-        >
-          <span class="kpi-label">{{ label }}</span>
-          <strong class="kpi-value mono">{{ formatKpiValue(tile) }}</strong>
-          <div class="kpi-foot">
-            <span class="muted">
-              {{ tile.delta !== null && tile.delta !== undefined ? `Δ ${tile.delta}` : '—' }}
-            </span>
-            <svg v-if="tile.sparkline.length >= 2" viewBox="0 0 100 28" class="sparkline">
-              <polyline
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                :points="sparklinePoints(tile.sparkline)"
-              />
-            </svg>
-          </div>
-        </article>
-      </section>
+      <p v-if="showsDefaultProject" class="hint project-note" data-testid="metrics-note-project">
+        Metrics are per project. Showing {{ project.name }}; pick another in the project switcher.
+      </p>
 
-      <!-- Chain vs Swarm + Lab summary + Quality links -->
-      <section class="summary-grid">
-        <article v-if="chainVsSwarm" class="panel" data-testid="chain-vs-swarm-card">
-          <h2 class="section-title">Chain vs swarm</h2>
-          <div class="compare-rows">
-            <div>
-              <strong>Chain</strong> · {{ chainVsSwarm.chain.cases }} cases ·
-              {{
-                chainVsSwarm.chain.verified_share !== null
-                  ? `${Math.round(chainVsSwarm.chain.verified_share * 100)}%`
-                  : '—'
-              }}
-              verified · rework {{ chainVsSwarm.chain.rework }} ·
-              {{ chainVsSwarm.chain.cost_usd ? `$${chainVsSwarm.chain.cost_usd.amount}` : '—' }}
-            </div>
-            <div>
-              <strong>Swarm</strong> · {{ chainVsSwarm.swarm.cases }} cases ·
-              {{
-                chainVsSwarm.swarm.verified_share !== null
-                  ? `${Math.round(chainVsSwarm.swarm.verified_share * 100)}%`
-                  : '—'
-              }}
-              verified · rework {{ chainVsSwarm.swarm.rework }} ·
-              {{ chainVsSwarm.swarm.cost_usd ? `$${chainVsSwarm.swarm.cost_usd.amount}` : '—' }}
-            </div>
-          </div>
-        </article>
+      <div class="section-head">
+        <h2 class="section-title">Quality</h2>
+        <span class="hint">benchmarks that measure a change before it ships</span>
+      </div>
+      <div class="quality">
+        <RouterLink to="/compare" class="link-card" data-testid="quality-compare">
+          <span class="link-title">Compare arms × graphs →</span>
+          <span class="link-what">
+            The same cases on each harness × model and each graph: composite score, cost per case,
+            rework by stage.
+          </span>
+        </RouterLink>
+        <RouterLink to="/interfaces" class="link-card" data-testid="quality-interfaces">
+          <span class="link-title">Harness interfaces →</span>
+          <span class="link-what">
+            Who can fill the developer slot: containment layers, family checks, session capture per
+            harness.
+          </span>
+        </RouterLink>
+      </div>
 
-        <article class="panel" data-testid="lab-summary-card">
-          <header class="card-head">
-            <h2 class="section-title">Lab health</h2>
-            <router-link to="/lab" class="link">Open the Lab →</router-link>
+      <div class="pair">
+        <section class="summary" data-testid="chain-vs-swarm-card">
+          <header class="summary-head">
+            <h2 class="section-title">Chain vs swarm</h2>
+            <span class="hint">cases of the period</span>
           </header>
-          <p class="muted">
-            {{
-              labHealth
-                ? `${labHealth.tiles.length} health tiles · as of ${labHealth.as_of}`
-                : 'No Lab series yet.'
-            }}
+          <div v-if="modes.length" class="chain-grid chain-head">
+            <span v-for="cell in CHAIN_HEAD" :key="cell">{{ cell }}</span>
+          </div>
+          <div
+            v-for="m in modes"
+            :key="m.key"
+            class="chain-grid chain-row"
+            :data-testid="`mode-${m.key}`"
+          >
+            <span>{{ m.name }}</span>
+            <span class="num">{{ m.cases }}</span>
+            <span class="num">{{ m.quality }}</span>
+            <span class="num">{{ m.cost }}</span>
+            <span class="num">{{ m.time }}</span>
+            <span class="num">{{ m.rework }}</span>
+          </div>
+          <p v-if="chain.failed" class="error" data-testid="chain-vs-swarm-error">
+            Chain vs swarm could not be loaded.
           </p>
-          <div class="quality-links">
-            <router-link to="/compare" class="link">Compare arms × graphs</router-link>
-            <router-link to="/interfaces" class="link">Harness containment</router-link>
-          </div>
-        </article>
-      </section>
+          <p class="hint foot">
+            Quality is the share of cases whose criteria Kroker or a person verified. Rework counts
+            tasks reopened or rejected per case.
+          </p>
+        </section>
 
-      <!-- Closed runs per week + Where run time goes -->
-      <section class="summary-grid">
-        <article v-if="closedRuns" class="panel" data-testid="closed-runs-card">
-          <h2 class="section-title">Closed runs per week</h2>
-          <ul class="bars-list">
-            <li v-for="w in closedRuns.weeks" :key="w.week_start" class="bar-row mono">
-              <span>{{ w.week_start }}</span>
-              <span>{{ w.total }} runs</span>
-            </li>
-          </ul>
-        </article>
+        <RouterLink to="/lab" class="summary lab" data-testid="lab-summary-card">
+          <span class="summary-head">
+            <span class="section-title">Lab health</span>
+            <span class="hint">Open the Lab →</span>
+          </span>
+          <span v-if="lab.failed" class="error" data-testid="lab-summary-error">
+            Lab health could not be loaded.
+          </span>
+          <span
+            v-for="row in labRows"
+            :key="row.key"
+            class="lab-row"
+            :data-testid="`lab-${row.key}`"
+          >
+            <span>{{ row.label }}</span>
+            <span class="num">{{ row.value }}</span>
+          </span>
+        </RouterLink>
+      </div>
 
-        <article v-if="runTime" class="panel" data-testid="run-time-card">
-          <h2 class="section-title">
-            Where run time goes · median
-            {{ runTime.median_run_s !== null ? `${Math.round(runTime.median_run_s)}s` : '—' }}
-          </h2>
-          <ul class="bars-list">
-            <li v-for="s in runTime.stages" :key="s.stage" class="bar-row mono">
-              <span>{{ s.stage }}</span>
-              <span>{{ Math.round(s.share * 100) }}%</span>
-            </li>
-          </ul>
-        </article>
-      </section>
+      <RouterLink v-if="openProposals" to="/inbox" class="banner" data-testid="proposals-banner">
+        <span class="star" aria-hidden="true">✦</span>
+        <strong>{{ openProposals }}</strong>
+        <span class="banner-note">each is measured before it changes anything</span>
+        <span class="banner-go">Review in Inbox →</span>
+      </RouterLink>
 
-      <!-- Decision waits + By source -->
-      <section class="summary-grid">
-        <article v-if="decisionWaits" class="panel" data-testid="decision-waits-card">
-          <h2 class="section-title">
-            Decision wait times · median
-            {{
-              decisionWaits.median_s !== null ? `${Math.round(decisionWaits.median_s / 60)}m` : '—'
-            }}
-          </h2>
-          <table class="table">
-            <thead>
-              <tr>
-                <th>Role</th>
-                <th>Decisions</th>
-                <th>Median</th>
-                <th>p90</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(val, role) in decisionWaits.by_role" :key="role">
-                <td class="mono">{{ role }}</td>
-                <td class="mono">{{ val.decisions }}</td>
-                <td class="mono">
-                  {{ val.median_s !== null ? `${Math.round(val.median_s / 60)}m` : '—' }}
-                </td>
-                <td class="mono">
-                  {{ val.p90_s !== null ? `${Math.round(val.p90_s / 60)}m` : '—' }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </article>
+      <p v-if="kpis.failed" class="error" data-testid="kpi-error">
+        The headline figures could not be loaded.
+      </p>
+      <KpiTiles v-else-if="kpis.data" :kpis="kpis.data" :period="period" />
+      <p v-else class="hint">Loading…</p>
 
-        <article v-if="bySource" class="panel" data-testid="by-source-card">
-          <h2 class="section-title">By source</h2>
-          <table class="table">
-            <thead>
-              <tr>
-                <th>Source</th>
-                <th>Runs</th>
-                <th>Merged</th>
-                <th>Unpriced</th>
-                <th>Cost</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="s in bySource.sources" :key="s.source">
-                <td class="mono">{{ s.source }}</td>
-                <td class="mono">{{ s.runs }}</td>
-                <td class="mono">{{ s.merged }}</td>
-                <td class="mono">{{ s.unpriced_runs }}</td>
-                <td class="mono">{{ s.cost_usd ? `$${s.cost_usd.amount.toFixed(2)}` : '—' }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </article>
-      </section>
-
-      <!-- Return on spend (FR-RD-013) -->
-      <section class="panel" data-testid="return-on-spend-card">
-        <header class="card-head">
-          <h2 class="section-title">Return on spend</h2>
-          <span class="chip">a model, not a measurement</span>
-        </header>
-        <div class="ros-inputs">
-          <label class="field">
-            <span>Engineer hourly rate (USD)</span>
-            <input
-              v-model.number="hourlyRateUsd"
-              type="number"
-              class="input"
-              data-testid="ros-hourly-rate"
-            />
-          </label>
-          <label class="field">
-            <span>Hours saved per merged PR</span>
-            <input
-              v-model.number="hoursSavedPerPr"
-              type="number"
-              step="0.5"
-              class="input"
-              data-testid="ros-hours-saved"
-            />
-          </label>
-          <div class="ros-output">
-            <span class="muted">Modeled monthly value</span>
-            <strong class="mono" data-testid="ros-result">
-              {{ modeledMonthlySavingsUsd !== null ? `$${modeledMonthlySavingsUsd}` : '—' }}
-            </strong>
-          </div>
-        </div>
-      </section>
+      <div class="two-up">
+        <ClosedRunsCard :data="closedRuns.data" :failed="closedRuns.failed" :period="period" />
+        <RunTimeCard
+          :data="runTime.data"
+          :failed="runTime.failed"
+          :waits="waits.data"
+          :waits-failed="waits.failed"
+        />
+      </div>
+      <div class="two-up">
+        <ReturnOnSpendCard
+          :cost-per-pr="kpis.data?.cost_per_merged_pr.value ?? null"
+          :by-source="bySource.data"
+        />
+        <BySourceCard :data="bySource.data" :failed="bySource.failed" />
+      </div>
     </template>
   </div>
 </template>
 
-<style scoped>
-.metrics-view {
-  padding: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.metrics-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.page-title {
-  margin: 0;
-  font-size: var(--text-xl);
-}
-.subtitle {
-  margin: 2px 0 0;
-  font-size: var(--text-xs);
-  color: var(--ink-muted);
-}
-.period-switch {
-  display: inline-flex;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  overflow: hidden;
-}
-.period-btn {
-  padding: var(--space-1) var(--space-3);
-  border: none;
-  background: var(--ground-canvas);
-  color: var(--ink-secondary);
-  cursor: pointer;
-}
-.period-btn.is-active {
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-}
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-.kpi-card,
-.panel {
-  background: var(--ground-canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.kpi-label {
-  font-size: var(--text-xs);
-  color: var(--ink-muted);
-}
-.kpi-value {
-  font-size: var(--text-xl);
-}
-.kpi-foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.sparkline {
-  width: 72px;
-  height: 24px;
-  color: var(--accent);
-}
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-.section-title {
-  margin: 0;
-  font-size: var(--text-md);
-}
-.card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.link {
-  color: var(--accent);
-  text-decoration: none;
-  font-size: var(--text-xs);
-}
-.quality-links {
-  display: flex;
-  gap: var(--space-3);
-}
-.compare-rows,
-.bars-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  font-size: var(--text-xs);
-}
-.bar-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 2px 0;
-  border-bottom: 1px solid var(--line);
-}
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-xs);
-}
-.table th,
-.table td {
-  text-align: left;
-  padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--line);
-}
-.chip {
-  font-size: var(--text-xs);
-  padding: 2px 6px;
-  border-radius: var(--radius-sm, 4px);
-  border: 1px solid var(--line);
-  background: var(--ground-raised);
-}
-.ros-inputs {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: var(--space-3);
-  align-items: end;
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
-}
-.input {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-}
-.ros-output {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.muted {
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
-}
-.mono {
-  font-family: var(--font-mono);
-}
-</style>
+<style scoped src="./metrics.view.css"></style>

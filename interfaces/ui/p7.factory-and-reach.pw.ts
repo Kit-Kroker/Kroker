@@ -73,13 +73,13 @@ test.describe('P7 v14 Factory and reach (MSW)', () => {
     // 5. Metrics
     await page.goto(`${BASE}/#/metrics`)
     await expect(page.getByTestId('metrics-view')).toBeVisible()
-    await expect(page.getByTestId('kpi-median_wait_on_you')).toContainText('—')
+    await expect(page.getByTestId('kpi-median_wait_on_you')).toContainText('not measured')
     await expect(page.getByTestId('chain-vs-swarm-card')).toBeVisible()
     await expect(page.getByTestId('return-on-spend-card')).toContainText(
       'a model, not a measurement',
     )
     await page.getByTestId('period-7d').click()
-    await expect(page.getByTestId('period-7d')).toHaveClass(/is-active/)
+    await expect(page.getByTestId('period-7d')).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('renders secondary views (/graphs, /graphs/:sha, /compare, /interfaces) with zero page errors', async ({

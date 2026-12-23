@@ -13,6 +13,7 @@ import {
   compareScreens,
   artifacts,
   automationsOk,
+  metricsOk,
 } from './fixtures'
 import type { Scenario } from './fixtures'
 
@@ -145,7 +146,7 @@ export const SCREENS: Record<string, Screen> = {
     route: 'automations',
     scenario: automationsOk.ok,
   },
-  metrics: { label: 'Metrics', steps: [nav('Metrics')], route: 'metrics' },
+  metrics: { label: 'Metrics', steps: [nav('Metrics')], route: 'metrics', scenario: metricsOk.ok },
   compare: {
     label: 'Compare',
     steps: [palette('Compare arms')],
