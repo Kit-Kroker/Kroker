@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ModeChip, PrincipalAvatar, QuotaBar } from '@kroker/ui'
 import { controlPlane, dataPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
 import type { components as DataPlaneComponents } from '../../api/generated/data-plane/schema'
@@ -12,23 +11,15 @@ import P7DecisionCard from '../../shared/P7DecisionCard.vue'
 import RecallPanel from '../../shared/RecallPanel.vue'
 import { decodeClassB } from '../../shared/classB'
 import P7RunBoardTab from './P7RunBoardTab.vue'
+import Criteria from './swarm/Criteria.vue'
+import Roster from './swarm/Roster.vue'
+import SwarmHeader from './swarm/SwarmHeader.vue'
 
 type SwarmRun = components['schemas']['SwarmRun']
 type Decision = components['schemas']['Decision']
 type TaskLock = components['schemas']['TaskLock']
 type BoardTask = DataPlaneComponents['schemas']['Task']
 type ActivityRow = DataPlaneComponents['schemas']['ActivityRow']
-
-const STATE_LABELS: Record<SwarmRun['state'], string> = {
-  starting: 'starting',
-  running: 'running',
-  waiting_on_you: 'waiting on you',
-  paused_on_brain_edit: 'paused on a Brain edit',
-  at_merge_gate: 'at the merge gate',
-  waiting_on_tech_lead: 'waiting on the Tech lead',
-  completed: 'completed',
-  merged: 'merged',
-}
 
 const props = defineProps<{
   run: SwarmRun
@@ -43,7 +34,7 @@ const auth = useAuthStore()
 const shell = useShellStore()
 const ui = useUiStore()
 
-const activeTab = ref<'overview' | 'board' | 'recall'>('overview')
+const activeTab = ref<'board' | 'recall'>('board')
 const activity = ref<ActivityRow[]>([])
 const activityError = ref<string | null>(null)
 
@@ -66,13 +57,6 @@ const lockBusyTaskId = ref<string | null>(null)
 const canMutate = computed(() => auth.canJudge && auth.canStartWork)
 const isActive = computed(() => props.run.outcome === 'running' || props.run.outcome === 'queued')
 const openDecisions = computed(() => props.decisions.filter((d) => d.state === 'open'))
-const verifiedCount = computed(
-  () =>
-    props.run.criteria.filter(
-      (c) => c.verification === 'verified_by_kroker' || c.verification === 'verified_by_person',
-    ).length,
-)
-
 function newKey(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `${prefix}_${crypto.randomUUID()}`
@@ -80,38 +64,14 @@ function newKey(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 }
 
-function stateLabel(state: SwarmRun['state']): string {
-  return STATE_LABELS[state] ?? state
-}
-
-function agentCellLabel(agentSays: 'working' | 'done' | null): string {
-  if (agentSays === 'done') return 'Agent says: done'
-  if (agentSays === 'working') return 'Agent says: working'
-  return '—'
-}
-
-function systemCellLabel(criterion: SwarmRun['criteria'][number]): string {
-  if (criterion.verification === 'verified_by_kroker') return 'Verified by Kroker'
-  if (criterion.verification === 'check_failed') return 'Kroker: check failed'
-  if (criterion.verification === 'undecided') return 'Checks could not decide · a person decides'
-  if (criterion.verification === 'verified_by_person') {
-    const who = criterion.verified_by?.display_name ?? criterion.verified_by?.id ?? 'person'
-    return `Verified by ${who} (person)`
-  }
-  return 'Not verified yet'
-}
-
-function formatSpend(spend: number | null): string {
-  if (spend === null) return 'unpriced'
-  return `$${spend.toFixed(2)}`
-}
-
 async function loadActivity(): Promise<void> {
+  const runId = props.run.id
   activityError.value = null
   await auth.ensureGatewayToken()
   const res = await dataPlane.GET('/runs/{run_id}/activity', {
-    params: { path: { run_id: props.run.id } },
+    params: { path: { run_id: runId } },
   })
+  if (runId !== props.run.id) return
   if (res.response.ok && res.data) {
     activity.value = res.data.items
   } else {
@@ -121,13 +81,15 @@ async function loadActivity(): Promise<void> {
 }
 
 async function loadBoard(): Promise<void> {
+  const runId = props.run.id
   boardLoading.value = true
   boardError.value = null
   try {
     await auth.ensureGatewayToken()
     const res = await dataPlane.GET('/runs/{run_id}/board/tasks', {
-      params: { path: { run_id: props.run.id } },
+      params: { path: { run_id: runId } },
     })
+    if (runId !== props.run.id) return
     if (res.response.ok && res.data) {
       boardTasks.value = res.data.items
     } else {
@@ -136,13 +98,6 @@ async function loadBoard(): Promise<void> {
     }
   } finally {
     boardLoading.value = false
-  }
-}
-
-function switchTab(tab: 'overview' | 'board' | 'recall'): void {
-  activeTab.value = tab
-  if (tab === 'board' && boardTasks.value.length === 0) {
-    void loadBoard()
   }
 }
 
@@ -305,179 +260,81 @@ async function releaseTask(taskId: string): Promise<void> {
 watch(
   () => props.run.id,
   () => {
+    boardTasks.value = []
+    taskLocks.value = {}
     void loadActivity()
+    void loadBoard()
   },
 )
 
 onMounted(() => {
   void loadActivity()
+  void loadBoard()
 })
 </script>
 
 <template>
   <div class="swarm-view" data-testid="swarm-run-view">
-    <header class="swarm-header">
-      <div class="header-top">
-        <div class="title-group">
-          <ModeChip mode="swarm" />
-          <span class="mono">{{ run.id }}</span>
-          <span class="badge">Observe</span>
-          <span class="state-badge" data-testid="swarm-state">{{ stateLabel(run.state) }}</span>
-          <span class="criteria-summary" data-testid="swarm-criteria-count">
-            {{ verifiedCount }} of {{ run.criteria.length }} criteria verified
-          </span>
+    <SwarmHeader
+      :run="run"
+      :can-cancel="canMutate && isActive"
+      :cancelling="cancelling"
+      @cancel="cancelRun"
+    />
+
+    <div class="swarm-frame">
+      <aside class="swarm-left" data-testid="swarm-left">
+        <Criteria :criteria="run.criteria" />
+        <Roster :roster="run.roster" />
+      </aside>
+
+      <div class="swarm-centre" data-testid="swarm-centre">
+        <div
+          v-if="run.rejection"
+          class="banner banner-waiting"
+          data-testid="swarm-rejection-banner"
+        >
+          <span>{{ decodeClassB(run.rejection) }}</span>
+          <RouterLink to="/brain?tab=edits" class="banner-link"
+            >Review the edit in Brain →</RouterLink
+          >
         </div>
 
-        <button
-          v-if="canMutate && isActive"
-          type="button"
-          class="btn-danger"
-          :disabled="cancelling"
-          data-testid="swarm-cancel-btn"
-          @click="cancelRun"
+        <div v-if="run.merge?.merged" class="banner banner-done" data-testid="swarm-merged-banner">
+          Merged · PR #{{ run.merge.pr_number }} · the swarm is completed.
+        </div>
+        <div
+          v-else-if="run.merge?.gate_open"
+          class="banner banner-waiting"
+          data-testid="swarm-merge-gate-banner"
         >
-          {{ cancelling ? 'Cancelling…' : 'Cancel swarm' }}
-        </button>
-      </div>
+          Merge gate is open · answer the inline decision to approve merge.
+        </div>
 
-      <h1 class="swarm-goal" data-testid="swarm-goal">{{ decodeClassB(run.title ?? '') }}</h1>
-
-      <div class="bounds-grid" data-testid="swarm-bounds">
-        <QuotaBar
-          label="Budget"
-          :used="run.bounds.budget_used_usd"
-          :limit="run.bounds.budget_usd"
-          unit="USD"
-          :warn-at="0.85"
-        />
-        <QuotaBar
-          label="Claims"
-          :used="run.bounds.claims_used"
-          :limit="run.bounds.max_claims"
-          :warn-at="0.85"
-        />
-        <QuotaBar
-          label="Wall-clock"
-          :used="run.bounds.wall_clock_used_h"
-          :limit="run.bounds.wall_clock_h"
-          unit="h"
-          :warn-at="0.85"
-        />
-      </div>
-    </header>
-
-    <div v-if="run.rejection" class="banner banner-waiting" data-testid="swarm-rejection-banner">
-      <span>{{ decodeClassB(run.rejection) }}</span>
-      <RouterLink to="/brain?tab=edits" class="banner-link">Review the edit in Brain →</RouterLink>
-    </div>
-
-    <div v-if="run.merge?.merged" class="banner banner-done" data-testid="swarm-merged-banner">
-      Merged · PR #{{ run.merge.pr_number }} · the swarm is completed.
-    </div>
-    <div
-      v-else-if="run.merge?.gate_open"
-      class="banner banner-waiting"
-      data-testid="swarm-merge-gate-banner"
-    >
-      Merge gate is open · answer the inline decision to approve merge.
-    </div>
-
-    <nav class="tab-bar" aria-label="Swarm tabs">
-      <button
-        type="button"
-        class="tab-btn"
-        :class="{ active: activeTab === 'overview' }"
-        data-testid="swarm-tab-overview"
-        @click="switchTab('overview')"
-      >
-        Overview
-      </button>
-      <button
-        type="button"
-        class="tab-btn"
-        :class="{ active: activeTab === 'board' }"
-        data-testid="swarm-tab-board"
-        @click="switchTab('board')"
-      >
-        Board
-      </button>
-      <button
-        type="button"
-        class="tab-btn"
-        :class="{ active: activeTab === 'recall' }"
-        data-testid="swarm-tab-recall"
-        @click="switchTab('recall')"
-      >
-        Recall
-      </button>
-    </nav>
-
-    <div class="swarm-body">
-      <div class="swarm-main">
-        <template v-if="activeTab === 'overview'">
-          <section class="panel" data-testid="swarm-criteria">
-            <h2 class="section-title">Acceptance criteria</h2>
-            <ul class="criteria-list">
-              <li
-                v-for="(crit, idx) in run.criteria"
-                :key="idx"
-                class="criterion-row"
-                :data-testid="`swarm-criterion-${idx}`"
-              >
-                <div class="criterion-text">{{ decodeClassB(crit.text) }}</div>
-                <div class="criterion-zones">
-                  <div class="zone-cell zone-agent" data-testid="criterion-agent-zone">
-                    {{ agentCellLabel(crit.agent_says) }}
-                  </div>
-                  <div class="zone-cell zone-system" data-testid="criterion-system-zone">
-                    {{ systemCellLabel(crit) }}
-                  </div>
-                </div>
-              </li>
-            </ul>
-            <p class="footnote">
-              Only the solid System zone cell counts toward completion. Agents only say "done".
-            </p>
-          </section>
-
-          <section class="panel" data-testid="swarm-roster">
-            <h2 class="section-title">Roster ({{ run.roster.length }})</h2>
-            <ul class="roster-list">
-              <li
-                v-for="slot in run.roster"
-                :key="slot.session_id"
-                class="roster-row"
-                :class="{ 'is-revoked': !slot.active }"
-                :data-testid="`roster-slot-${slot.session_id}`"
-              >
-                <div class="roster-top">
-                  <PrincipalAvatar
-                    kind="agent"
-                    :name="slot.agent"
-                    :id="slot.session_id"
-                    :on-behalf-of="slot.on_behalf_of?.display_name ?? slot.on_behalf_of?.id"
-                    size="sm"
-                  />
-                  <span class="badge">
-                    {{ slot.kind === 'internal' ? 'Internal' : 'External' }} · {{ slot.harness }}
-                  </span>
-                  <span class="badge">{{ slot.active ? 'active' : 'revoked' }}</span>
-                </div>
-                <div class="roster-meta">
-                  <span>
-                    role {{ slot.role }}{{ slot.locked ? ' · locked' : '' }} · {{ slot.family }} ·
-                    {{ slot.model }}
-                  </span>
-                  <span>Claim: {{ slot.claim ?? 'Idle' }}</span>
-                  <span>Spend: {{ formatSpend(slot.spend_usd) }}</span>
-                </div>
-              </li>
-            </ul>
-          </section>
-        </template>
+        <nav class="tab-bar" aria-label="Swarm tabs">
+          <button
+            type="button"
+            class="tab-btn"
+            :class="{ active: activeTab === 'board' }"
+            data-testid="swarm-tab-board"
+            @click="activeTab = 'board'"
+          >
+            Board
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            :class="{ active: activeTab === 'recall' }"
+            data-testid="swarm-tab-recall"
+            @click="activeTab = 'recall'"
+          >
+            Recall
+          </button>
+        </nav>
 
         <P7RunBoardTab
-          v-else-if="activeTab === 'board'"
+          class="swarm-board"
+          v-if="activeTab === 'board'"
           :pull-blocked="openDecisions.some((d) => d.kind === 'tool.escalation')"
           :loading="boardLoading"
           :error="boardError"
@@ -498,7 +355,7 @@ onMounted(() => {
         />
       </div>
 
-      <aside class="swarm-rail">
+      <aside class="swarm-right" data-testid="swarm-right">
         <section v-if="openDecisions.length > 0" class="panel" data-testid="swarm-decisions">
           <h2 class="section-title">Decisions</h2>
           <p class="footnote">The same card is in Inbox. The first answer wins.</p>
@@ -571,51 +428,54 @@ onMounted(() => {
 
 <style scoped>
 .swarm-view {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
 }
 
-.swarm-header {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
-  padding: var(--space-4);
+.swarm-frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.swarm-left,
+.swarm-centre,
+.swarm-right {
+  box-sizing: border-box;
+  overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
 }
 
-.header-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
+.swarm-left {
+  flex: none;
+  width: 330px;
+  gap: 18px;
+  padding: 16px 18px 24px;
+  border-right: 1px solid var(--line);
 }
 
-.title-group {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
+.swarm-centre {
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+  padding: 16px 20px 24px;
 }
 
-.swarm-goal {
-  margin: 0;
-  font-size: var(--text-xl);
+/* Five columns keep a readable width; the centre scrolls when narrower. */
+.swarm-board {
+  flex: none;
+  min-width: 720px;
 }
 
-.bounds-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-@media (max-width: 820px) {
-  .bounds-grid {
-    grid-template-columns: 1fr;
-  }
+.swarm-right {
+  flex: none;
+  width: 380px;
+  gap: 12px;
+  padding: 16px 18px 24px;
+  border-left: 1px solid var(--line);
 }
 
 .banner {
@@ -667,26 +527,6 @@ onMounted(() => {
   font-weight: 500;
 }
 
-.swarm-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: var(--space-4);
-  align-items: start;
-}
-
-@media (max-width: 980px) {
-  .swarm-body {
-    grid-template-columns: 1fr;
-  }
-}
-
-.swarm-main,
-.swarm-rail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
 .panel {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -702,8 +542,6 @@ onMounted(() => {
   font-size: var(--text-md);
 }
 
-.criteria-list,
-.roster-list,
 .activity-list {
   list-style: none;
   margin: 0;
@@ -713,70 +551,15 @@ onMounted(() => {
   gap: var(--space-2);
 }
 
-.criterion-row,
-.roster-row {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-  padding: var(--space-2);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.roster-row.is-revoked {
-  opacity: 0.55;
-}
-
-.criterion-zones {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.zone-cell {
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-}
-
-.zone-agent {
-  border: 1px dashed var(--line-strong);
-  color: var(--ink-secondary);
-}
-
-.zone-system {
-  border: 1px solid var(--line-strong);
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-  font-weight: 500;
-}
-
-.roster-top,
-.roster-meta,
 .activity-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--text-xs);
-}
-
-.roster-meta,
-.activity-meta {
   color: var(--ink-secondary);
 }
 
-.badge,
-.state-badge {
-  padding: 2px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-  font-size: var(--text-xs);
-}
-
-.criteria-summary,
 .footnote,
 .muted {
   margin: 0;
@@ -829,16 +612,6 @@ onMounted(() => {
   border-radius: var(--radius-sm);
   background: var(--ink-primary);
   color: var(--ink-inverse);
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-
-.btn-danger {
-  padding: 6px 12px;
-  border: 1px solid var(--status-failed);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--status-failed);
   font-size: var(--text-xs);
   cursor: pointer;
 }

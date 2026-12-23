@@ -184,6 +184,32 @@ describe('SwarmRunView', () => {
     expect(wrapper.find('[data-testid="run-board-head"]').exists()).toBe(false)
   })
 
+  it('the board loads on mount and the left column holds on every tab (T2001)', async () => {
+    seedAuth('person')
+    const wrapper = mount(SwarmRunView, {
+      props: { run: makeSwarmRun(), decisions: sampleDecisions },
+      global: {
+        stubs: { RouterLink: { template: '<a><slot /></a>' } },
+      },
+    })
+    await flushPromises()
+
+    // the board is the default tab
+    expect(wrapper.find('[data-testid="run-board-tab"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="swarm-left"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="swarm-criteria"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="swarm-roster"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="swarm-tab-recall"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="swarm-left"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="swarm-criteria"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="swarm-roster"]').exists()).toBe(true)
+
+    // the overview tab is gone
+    expect(wrapper.find('[data-testid="swarm-tab-overview"]').exists()).toBe(false)
+  })
+
   it('suppresses steer, cancel, and decision controls for agent principals (rule 15)', async () => {
     seedAuth('agent_session')
     const wrapper = mount(SwarmRunView, {
