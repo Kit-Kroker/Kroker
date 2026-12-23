@@ -11,7 +11,8 @@ request with a new version entry here and regenerated artifacts.
 
 Additive change-request release on the `1.x` line (no OpenAPI breaking changes
 against `api-v1.0.0`). T102 opens `1.1.0` with the data-model changes of
-CR-P3-01; T424 extends `1.1.0` with the HTTP changes of CR-P3-02.
+CR-P3-01; T424 extends `1.1.0` with the HTTP changes of CR-P3-02; T201 adds the
+queue-map rows of CR-P3-03.
 
 ### Data model (CR-P3-01, landed by T102)
 
@@ -38,6 +39,19 @@ Signed 2026-12-14 (BE, FE, QA — all parts approved: `a1 a2 a3 a4`, `b`, `c1 c2
 - **Zone map & docs (`docs/data-model/zones.md`, `docs/data-model/README.md`,
   `.specify/specs/027-p7-console/data-model.md`)**: updated to 71 tables, 6 roles,
   30 schema-usage cells, and 11 grant profiles.
+
+### Data model (CR-P3-03, landed by T201)
+
+Signed 2026-12-23 (BE, FE, QA — all parts approved: `a b c d e f`). No OpenAPI
+document changes and no generated client moves.
+
+- **Queue map (`docs/data-model/queues.md`)**: six `planned` rows for the sandbox
+  tier of BE-2, all `kroker-sandbox`: `sandbox_create`, `sandbox_attach`,
+  `sandbox_checkpoint`, `sandbox_restore`, `sandbox_stop` (T209, T210) and
+  `cleanup_stale_branches` (T211). The live table is unchanged (100 registered
+  names; the eight classes and their counts are unchanged too); each planned row
+  cites the line of the request that names it. A row leaves for the live table
+  on the day its activity is built.
 
 ## 1.0.0 — 2026-12-13 (Gate 2 Freeze)
 

@@ -28,7 +28,7 @@ authority that gives the row its class: `built:` cites the line of
 `design:` cites a line of ADR-9's amendment holding the class name. A class's
 `Activities` cell counts the live rows of that class.
 
-The class of a row follows five rules, the first that matches:
+The class of a live row follows five rules, the first that matches:
 
 - (a) The name is in `HARNESS_ACTIVITIES` (`src/sdlc/pools.py:49-84`):
   `kroker-sandbox` (28 rows), today's harness class renamed
@@ -195,7 +195,13 @@ One row per registered name, 100 rows, in byte order.
 
 | Activity | Class | Named at | Status |
 | --- | --- | --- | --- |
+| `cleanup_stale_branches` | kroker-sandbox | `.specify/specs/027-p7-console/change-requests/CR-P3-03.md:37` | planned |
 | `publish_event` | kroker-light | `.specify/assessments/production-console/concept.md:832` | planned |
+| `sandbox_attach` | kroker-sandbox | `.specify/specs/027-p7-console/change-requests/CR-P3-03.md:33` | planned |
+| `sandbox_checkpoint` | kroker-sandbox | `.specify/specs/027-p7-console/change-requests/CR-P3-03.md:34` | planned |
+| `sandbox_create` | kroker-sandbox | `.specify/specs/027-p7-console/change-requests/CR-P3-03.md:32` | planned |
+| `sandbox_restore` | kroker-sandbox | `.specify/specs/027-p7-console/change-requests/CR-P3-03.md:35` | planned |
+| `sandbox_stop` | kroker-sandbox | `.specify/specs/027-p7-console/change-requests/CR-P3-03.md:36` | planned |
 
 A planned row stands for an activity that a document of record names by
 identifier and that no definition carries. The concept names one:
@@ -203,6 +209,18 @@ identifier and that no definition carries. The concept names one:
 (`.specify/assessments/production-console/concept.md:827`), beside the
 workflow and the Ingest API (`:832`). Its class is `kroker-light`, whose Runs
 cell names "event hints to ingest" (`:976`).
+
+A change request names six more, all `kroker-sandbox` (027 T201;
+`.specify/specs/027-p7-console/change-requests/CR-P3-03.md:32-37`): the
+sandbox tier of BE-2, `sandbox_create`, `sandbox_attach`,
+`sandbox_checkpoint`, `sandbox_restore`, `sandbox_stop` and
+`cleanup_stale_branches`. The three track owners signed it on 2026-12-23
+(`:85-87`). A planned row takes its class from that class's Runs cell, not
+from the five rules above: the rules read the tree, and a planned name is
+not in it. Each `Named at` cites the line of the request that holds its
+name, and `tests/contracts/test_queue_map.py` holds each of them to its
+class, and to that line while the row is planned. A row leaves for the
+live table on the day its activity is built (T209, T210, T211).
 
 The kinds the concept names without an identifier get no row, among them the
 Lab's "registry, gates, evaluator and hidden-evaluator activities" (`:746`),
