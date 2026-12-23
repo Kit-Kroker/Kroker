@@ -1,76 +1,42 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { controlPlane, dataPlane } from '../../api/clients'
-import type { operations } from '../../api/generated/control-plane/schema'
-import { useAuthStore } from '../../app/auth.store'
-import { useUiStore } from '../../app/ui.store'
+import { controlPlane } from '../../api/clients'
+import type { components } from '../../api/generated/control-plane/schema'
+import AddProviderModal from './AddProviderModal.vue'
+import SettingsBudgets from './SettingsBudgets.vue'
+import SettingsModelRouting from './SettingsModelRouting.vue'
+import { money, projectCount, sourceKind } from './company.adapter'
 
-type ModelProvider =
-  operations['connections_listModels']['responses'][200]['content']['application/json']['items'][number]
+type Source = components['schemas']['ModelSource']
 
 defineProps<{
   canManage: boolean
+  projectId: string | null
+  projectName: string
 }>()
 
-const auth = useAuthStore()
-const ui = useUiStore()
-
-const providers = ref<ModelProvider[]>([])
-const loading = ref(false)
-const showAddModal = ref(false)
-const newKind = ref<ModelProvider['kind']>('api_key')
-const newSecretName = ref('company/anthropic-key')
-const newSecretValue = ref('')
-const newModels = ref('claude-sonnet-4-5')
+const sources = ref<Source[] | null>(null)
+const failed = ref(false)
+const adding = ref(false)
+let round = 0
 
 async function load(): Promise<void> {
-  loading.value = true
+  const mine = ++round
   try {
     const { data, response } = await controlPlane.GET('/models')
+    if (mine !== round) return
     if (response.ok && data) {
-      providers.value = data.items
-    }
-  } finally {
-    loading.value = false
+      sources.value = data.items
+      failed.value = false
+    } else failed.value = true
+  } catch {
+    if (mine === round) failed.value = true
   }
 }
 
-async function addProvider(): Promise<void> {
-  let secretRef: string | undefined
-  if (newKind.value !== 'cloud_iam_role') {
-    if (!newSecretValue.value.trim()) return
-    await auth.ensureGatewayToken()
-    const secRes = await dataPlane.PUT('/secrets/{name}', {
-      params: { path: { name: newSecretName.value.trim() } },
-      body: { value: newSecretValue.value.trim() },
-    })
-    if (!secRes.response.ok) {
-      ui.toast('Could not store secret in data plane', 'failed')
-      return
-    }
-    secretRef = `secret:${newSecretName.value.trim()}`
-  }
-
-  const models = newModels.value
-    .split(',')
-    .map((m) => m.trim())
-    .filter(Boolean)
-  const { data, response } = await controlPlane.POST('/models/providers', {
-    params: { header: { 'Idempotency-Key': `mod_${Date.now()}` } },
-    body: {
-      kind: newKind.value,
-      ...(secretRef ? { secret_ref: secretRef } : {}),
-      models,
-    },
-  })
-  if (response.ok && data) {
-    providers.value.push(data)
-    showAddModal.value = false
-    newSecretValue.value = ''
-    ui.toast('Model provider added · secret stored in data plane only', 'done')
-  } else {
-    ui.toast('Could not add model provider', 'failed')
-  }
+function added(): void {
+  adding.value = false
+  void load()
 }
 
 onMounted(() => {
@@ -79,190 +45,189 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="settings-panel" data-testid="settings-models-keys">
-    <header class="head-row">
+  <section class="models" data-testid="settings-models-keys">
+    <div class="s-card banner" data-testid="models-banner">
+      <span class="shield" aria-hidden="true">⛨</span>
+      <p class="banner-text">
+        <strong>Agents never see these credentials.</strong> Each run gets a short-lived token to
+        the Kroker model proxy, scoped to the models its roles may use and to the run budget,
+        revoked when the run ends. The proxy holds the real keys in the vault (E-59), meters every
+        call (E-60) and checks ADR-6 by model id.
+        <span class="planned">Planned: today keys are worker environment variables.</span>
+      </p>
       <button
         v-if="canManage"
         type="button"
-        class="btn btn-primary"
+        class="s-btn s-btn-primary add"
         data-testid="add-provider-btn"
-        @click="showAddModal = true"
+        @click="adding = true"
       >
         + Add provider
       </button>
-    </header>
-
-    <p v-if="loading" class="muted">Loading model sources…</p>
-    <div v-else class="cards-grid">
-      <article
-        v-for="p in providers"
-        :key="p.id"
-        class="provider-card"
-        :data-testid="`provider-card-${p.id}`"
-      >
-        <div class="card-top">
-          <strong>{{ p.id }}</strong>
-          <span class="chip">{{ p.kind }}</span>
-        </div>
-        <div class="mono muted">{{ p.masked_credential ?? 'No stored secret (IAM)' }}</div>
-        <div class="meta-line">Models: {{ p.models.join(', ') }}</div>
-        <div class="meta-line">Data terms: {{ p.data_terms }}</div>
-        <div v-if="p.spend_30d" class="meta-line">
-          30d spend: {{ p.spend_30d.amount }} {{ p.spend_30d.currency }}
-        </div>
-        <div v-if="canManage && p.kind !== 'cloud_iam_role'" class="card-actions">
-          <button type="button" class="btn" @click="showAddModal = true">Rotate</button>
-        </div>
-      </article>
     </div>
 
-    <div v-if="showAddModal" class="modal-backdrop" data-testid="add-provider-modal">
-      <div class="modal-card">
-        <h3>Add model provider</h3>
-        <label class="field">
-          Kind
-          <select v-model="newKind" class="input">
-            <option value="api_key">API key</option>
-            <option value="coding_plan">Coding plan</option>
-            <option value="cloud_iam_role">Cloud IAM role</option>
-            <option value="company_gateway">Company gateway</option>
-          </select>
-        </label>
-        <template v-if="newKind !== 'cloud_iam_role'">
-          <label class="field">
-            Secret name
-            <input v-model="newSecretName" type="text" class="input" />
-          </label>
-          <label class="field">
-            Secret value (stored in data plane only)
-            <input
-              v-model="newSecretValue"
-              type="password"
-              class="input"
-              data-testid="provider-secret-input"
-            />
-          </label>
-        </template>
-        <label class="field">
-          Models (comma-separated)
-          <input v-model="newModels" type="text" class="input" />
-        </label>
-        <div class="modal-actions">
-          <button type="button" class="btn" @click="showAddModal = false">Cancel</button>
-          <button
-            type="button"
-            class="btn btn-primary"
-            data-testid="submit-provider-btn"
-            @click="addProvider"
-          >
-            Save
-          </button>
-        </div>
+    <div>
+      <h2 class="s-title">Sources</h2>
+      <p v-if="failed" class="s-error" data-testid="sources-error">
+        The model sources could not be loaded.
+      </p>
+      <p v-else-if="!sources" class="s-note">Loading model sources…</p>
+      <p v-else-if="sources.length === 0" class="s-note">No model sources yet.</p>
+      <div v-else class="grid">
+        <article
+          v-for="s in sources"
+          :key="s.id"
+          class="s-card source"
+          :data-testid="`provider-card-${s.id}`"
+        >
+          <span class="name">{{ s.id }}</span>
+          <span class="kind">{{ sourceKind(s.kind) }}</span>
+          <dl class="facts">
+            <dt>credential</dt>
+            <dd class="mono">
+              {{
+                s.masked_credential ??
+                (s.kind === 'cloud_iam_role' ? 'no stored secret' : 'not recorded')
+              }}
+            </dd>
+            <dt>models</dt>
+            <dd class="mono">{{ s.models.join(', ') }}</dd>
+            <dt>data</dt>
+            <dd>{{ s.data_terms ?? 'not recorded' }}</dd>
+            <dt>30 days</dt>
+            <dd class="mono">{{ money(s.spend_30d) }}</dd>
+          </dl>
+          <span class="set-by">set by {{ s.set_by }} · {{ projectCount(s.projects.length) }}</span>
+          <span v-if="s.kind === 'coding_plan'" class="warn" data-testid="source-warning">
+            Subscription endpoint. Check the provider’s terms before more people and projects use
+            it.
+          </span>
+          <div v-if="canManage && s.kind !== 'cloud_iam_role'" class="actions">
+            <button
+              type="button"
+              class="s-btn"
+              disabled
+              title="Rotating needs the secret’s name, which the model source does not carry."
+              :data-testid="`rotate-${s.id}`"
+            >
+              Rotate
+            </button>
+          </div>
+        </article>
       </div>
     </div>
-  </div>
+
+    <SettingsModelRouting :project-id="projectId" :project-name="projectName" />
+    <SettingsBudgets :can-manage="canManage" />
+
+    <AddProviderModal :open="adding" @close="adding = false" @added="added" />
+  </section>
 </template>
 
+<style scoped src="./settings.page.css"></style>
 <style scoped>
-.settings-panel {
+.models {
+  max-width: 1240px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 26px;
 }
-.head-row {
+
+.banner {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  border-color: var(--line-strong);
+  border-radius: var(--radius-lg);
 }
-.cards-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+
+.shield {
+  font-size: var(--text-18);
+  color: var(--status-done);
 }
-.provider-card {
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  background: var(--ground-canvas);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.card-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.meta-line {
-  font-size: var(--text-xs);
+
+.banner-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.55;
   color: var(--ink-secondary);
 }
-.card-actions {
-  margin-top: var(--space-2);
-}
-.chip {
-  font-size: var(--text-xs);
-  padding: 2px 6px;
-  border-radius: var(--radius-sm, 4px);
-  border: 1px solid var(--line);
-  background: var(--ground-raised);
-}
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background: var(--backdrop, var(--ground-shell));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.modal-card {
-  width: min(420px, 92vw);
-  background: var(--ground-canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
-}
-.input {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-raised);
+
+.banner-text strong {
   color: var(--ink-primary);
 }
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-.btn {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-  cursor: pointer;
-  font-size: var(--text-xs);
-}
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--ink-inverse, var(--ink-primary));
-}
-.muted {
+
+.planned {
   color: var(--ink-muted);
+}
+
+.add {
+  flex: none;
+  padding: 7px 14px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.source {
+  min-width: 0;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.name {
+  font-size: var(--text-14);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.kind {
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+}
+
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 3px 8px;
   font-size: var(--text-xs);
 }
+
+.facts dt,
+.set-by {
+  color: var(--ink-muted);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
 .mono {
   font-family: var(--font-mono);
+}
+
+.set-by {
+  font-size: var(--text-xs);
+}
+
+.warn {
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--status-waiting);
+}
+
+.actions {
+  margin-top: auto;
 }
 </style>

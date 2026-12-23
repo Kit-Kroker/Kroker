@@ -97,3 +97,29 @@
 .m-cell:disabled {
   cursor: default;
 }
+
+.s-btn-primary {
+  border-color: var(--ink-primary);
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
+  font-weight: 600;
+}
+
+.s-btn-primary:disabled {
+  border-color: var(--line-strong);
+  background: none;
+}
+
+.s-title {
+  margin: 0 0 10px;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.s-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+}

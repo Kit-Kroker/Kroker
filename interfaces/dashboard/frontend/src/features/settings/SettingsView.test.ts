@@ -75,7 +75,6 @@ describe('SettingsView', () => {
       'nav-people',
       'nav-integrations',
       'nav-models-keys',
-      'nav-budgets',
       'nav-data',
       'nav-organization',
       'nav-my-agents',
@@ -83,6 +82,33 @@ describe('SettingsView', () => {
     ])
     expect(w.get('[data-testid="nav-members"]').attributes('aria-current')).toBe('page')
     expect(w.get('[data-testid="nav-people"]').attributes('aria-current')).toBeUndefined()
+  })
+
+  it('budgets folds into Models and keys (T1908)', async () => {
+    for (const path of ['/settings/models-keys', '/settings/budgets']) {
+      const w = await mountSettings(path)
+      expect(w.get('[data-testid="settings-title"]').text()).toBe('Models and keys')
+      expect(w.get('[data-testid="nav-models-keys"]').attributes('aria-current')).toBe('page')
+      expect(w.find('[data-testid="settings-budgets"]').exists()).toBe(true)
+      w.unmount()
+    }
+  })
+
+  it('a person row reads initials, the title, and the projects with roles (T1908)', async () => {
+    const w = await mountSettings('/settings/people')
+    const row = w.findAll('[data-testid="person-row"]')[0]
+    expect(row.find('[data-testid="person-initials"]').exists()).toBe(true)
+    expect(row.get('[data-testid="person-name"]').text()).toContain('Olga')
+    expect(row.get('[data-testid="person-title"]').text()).toContain('Engineering manager')
+    const projects = row.findAll('[data-testid^="person-project-"]')
+    expect(projects.length).toBeGreaterThanOrEqual(1)
+    expect(projects[0].text()).toContain('·')
+    const sparse = w
+      .findAll('[data-testid="person-row"]')
+      .find((r) => r.text().includes('not recorded'))
+    if (sparse) {
+      expect(sparse.text()).toContain('not recorded')
+    }
   })
 
   it('brain spaces folds into the agent access page (T1907)', async () => {

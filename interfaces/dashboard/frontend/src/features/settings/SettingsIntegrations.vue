@@ -1,239 +1,235 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
-import { useUiStore } from '../../app/ui.store'
+import ConnectModal from './ConnectModal.vue'
+import {
+  connectionMeta,
+  integrationGroups,
+  statusOf,
+  type IntegrationCard,
+} from './company.adapter'
 
 type Connection = components['schemas']['Connection']
+type Person = components['schemas']['Person']
 
-defineProps<{
-  canManage: boolean
-}>()
+defineProps<{ canManage: boolean }>()
 
-const ui = useUiStore()
-const connections = ref<Connection[]>([])
-const loading = ref(false)
-const showConnectModal = ref(false)
-const connectKind = ref('sentry')
-const connectScopes = ref('project:read, event:read')
+const connections = ref<Connection[] | null>(null)
+const complete = ref(false)
+const people = ref<Person[]>([])
+const failed = ref(false)
+const opened = ref<{ kind: string; name: string; group: string; id: string | null } | null>(null)
+let round = 0
+
+const groups = computed(() =>
+  connections.value
+    ? integrationGroups(connections.value, complete.value).filter((g) => g.cards.length)
+    : [],
+)
+const openedConnection = computed(
+  () => connections.value?.find((c) => c.id === opened.value?.id) ?? null,
+)
 
 async function load(): Promise<void> {
-  loading.value = true
+  const mine = ++round
   try {
     const { data, response } = await controlPlane.GET('/connections')
+    if (mine !== round) return
     if (response.ok && data) {
       connections.value = data.items
-    }
-  } finally {
-    loading.value = false
+      complete.value = data.page.next_cursor === null
+      failed.value = false
+    } else failed.value = true
+  } catch {
+    if (mine === round) failed.value = true
   }
 }
 
-async function submitConnect(): Promise<void> {
-  const scopes = connectScopes.value
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-  const { data, response } = await controlPlane.POST('/connections', {
-    params: { header: { 'Idempotency-Key': `con_${connectKind.value}_${Date.now()}` } },
-    body: { kind: connectKind.value.trim(), scopes },
-  })
-  if (response.ok && data) {
-    showConnectModal.value = false
-    ui.toast(`Connected ${data.kind} · audit entry recorded`, 'done')
-    await load()
-  } else {
-    ui.toast('Could not connect integration', 'failed')
+// Names only: without the directory a card reads the connector's id.
+async function loadPeople(): Promise<void> {
+  try {
+    const { data, response } = await controlPlane.GET('/people')
+    if (response.ok && data) people.value = data.items
+  } catch {
+    people.value = []
   }
 }
 
-async function removeConnection(id: string): Promise<void> {
-  const { response } = await controlPlane.DELETE('/connections/{connection_id}', {
-    params: { path: { connection_id: id } },
-  })
-  if (response.ok) {
-    connections.value = connections.value.filter((c) => c.id !== id)
-    ui.toast('Integration disconnected', 'done')
+function open(card: IntegrationCard, group: string): void {
+  opened.value = {
+    kind: card.kind,
+    name: card.name,
+    group,
+    id: card.connection?.id ?? null,
   }
+}
+
+function saved(next: Connection): void {
+  connections.value = connections.value?.map((c) => (c.id === next.id ? next : c)) ?? null
+  void load()
 }
 
 onMounted(() => {
   void load()
+  void loadPeople()
 })
 </script>
 
 <template>
-  <div class="settings-panel" data-testid="settings-integrations">
-    <header class="head-row">
-      <button
-        v-if="canManage"
-        type="button"
-        class="btn btn-primary"
-        data-testid="connect-integration-btn"
-        @click="showConnectModal = true"
-      >
-        + Connect integration
-      </button>
-    </header>
-
-    <p v-if="loading" class="muted">Loading integrations…</p>
-    <div v-else class="cards-grid">
-      <article
-        v-for="c in connections"
-        :key="c.id"
-        class="conn-card"
-        :data-testid="`connection-card-${c.id}`"
-      >
-        <div class="card-top">
-          <strong>{{ c.kind }}</strong>
-          <span class="chip">{{ c.status }}</span>
+  <section class="integrations" data-testid="settings-integrations">
+    <p class="s-note" data-testid="integrations-note">
+      Owners connect · project leads bind what is connected to their project · every change is a
+      policy diff in the audit log.
+    </p>
+    <p v-if="failed" class="s-error" data-testid="integrations-error">
+      The integrations could not be loaded.
+    </p>
+    <p v-else-if="!connections" class="s-note">Loading integrations…</p>
+    <template v-else>
+      <div v-for="g in groups" :key="g.id" :data-testid="`integrations-group-${g.id}`">
+        <div class="group-head">
+          <h2 class="s-title">{{ g.label }}</h2>
+          <span class="s-note">{{ g.desc }}</span>
         </div>
-        <p class="muted">{{ c.detail }}</p>
-        <div class="meta-line">
-          Egress: <span class="mono">{{ c.egress_host }}</span>
-        </div>
-        <div class="meta-line">
-          Connected by: <span class="mono">{{ c.connected_by }}</span>
-        </div>
-        <div class="meta-line">
-          Projects: {{ c.projects.map((p) => p.name).join(', ') || 'none' }}
-        </div>
-        <div v-if="canManage" class="card-actions">
-          <button type="button" class="btn" @click="removeConnection(c.id)">Disconnect</button>
-        </div>
-      </article>
-    </div>
-
-    <div v-if="showConnectModal" class="modal-backdrop" data-testid="connect-review-modal">
-      <div class="modal-card">
-        <h3>Review connection</h3>
-        <label class="field">
-          Kind
-          <input v-model="connectKind" type="text" class="input" />
-        </label>
-        <label class="field">
-          Scopes (comma-separated)
-          <input v-model="connectScopes" type="text" class="input" />
-        </label>
-        <p class="muted">
-          Connecting adds an egress host to the allowlist and writes an entry to the audit log.
-        </p>
-        <div class="modal-actions">
-          <button type="button" class="btn" @click="showConnectModal = false">Cancel</button>
-          <button
-            type="button"
-            class="btn btn-primary"
-            data-testid="confirm-connect-btn"
-            @click="submitConnect"
+        <div class="grid">
+          <article
+            v-for="card in g.cards"
+            :key="card.connection?.id ?? card.kind"
+            class="s-card conn"
+            :class="{ 'is-attention': card.connection?.status === 'needs_attention' }"
+            :data-testid="
+              card.connection ? `connection-card-${card.connection.id}` : `integration-${card.kind}`
+            "
           >
-            Connect
-          </button>
+            <div class="top">
+              <span class="name">{{ card.name }}</span>
+              <span
+                class="status"
+                data-testid="card-status"
+                :data-tone="statusOf(card.connection).tone"
+              >
+                {{ statusOf(card.connection).text }}
+              </span>
+            </div>
+            <div v-if="card.connection" class="detail">{{ card.connection.detail }}</div>
+            <div class="bottom">
+              <span class="meta">
+                {{ card.connection ? connectionMeta(card.connection, people) : '' }}
+              </span>
+              <button
+                v-if="canManage"
+                type="button"
+                class="s-btn"
+                :class="{ 's-btn-primary': statusOf(card.connection).action === 'Connect' }"
+                :data-testid="`card-action-${card.connection?.id ?? card.kind}`"
+                :aria-label="`${statusOf(card.connection).action} ${card.name}`"
+                @click="open(card, g.label)"
+              >
+                {{ statusOf(card.connection).action }}
+              </button>
+            </div>
+          </article>
         </div>
       </div>
-    </div>
-  </div>
+    </template>
+    <ConnectModal
+      v-if="opened"
+      :kind="opened.kind"
+      :name="opened.name"
+      :group="opened.group"
+      :connection="openedConnection"
+      @close="opened = null"
+      @requested="load"
+      @saved="saved"
+      @reload="load"
+    />
+  </section>
 </template>
 
+<style scoped src="./settings.page.css"></style>
 <style scoped>
-.settings-panel {
+.integrations {
+  max-width: 1240px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 22px;
 }
-.head-row {
+
+.group-head {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
 }
-.cards-grid {
+
+.group-head .s-title {
+  margin: 0;
+}
+
+.grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
-.conn-card {
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  background: var(--ground-canvas);
+
+.conn {
+  min-width: 0;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 6px;
 }
-.card-top {
+
+.conn.is-attention {
+  border-color: var(--status-waiting);
+}
+
+.top,
+.bottom {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: center;
-}
-.meta-line {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-}
-.card-actions {
-  margin-top: var(--space-2);
-}
-.chip {
-  font-size: var(--text-xs);
-  padding: 2px 6px;
-  border-radius: var(--radius-sm, 4px);
-  border: 1px solid var(--line);
-  background: var(--ground-raised);
-}
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background: var(--backdrop, var(--ground-shell));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.modal-card {
-  width: min(420px, 92vw);
-  background: var(--ground-canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
-}
-.input {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-}
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
   gap: var(--space-2);
 }
-.btn {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-  cursor: pointer;
+
+.bottom {
+  margin-top: auto;
+}
+
+.name {
+  min-width: 0;
+  font-size: var(--text-14);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  flex: none;
   font-size: var(--text-xs);
-}
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--ink-inverse, var(--ink-primary));
-}
-.muted {
+  font-weight: 600;
   color: var(--ink-muted);
-  font-size: var(--text-xs);
 }
-.mono {
-  font-family: var(--font-mono);
+
+.status[data-tone='done'] {
+  color: var(--status-done);
+}
+
+.status[data-tone='waiting'] {
+  color: var(--status-waiting);
+}
+
+.detail {
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
 }
 </style>

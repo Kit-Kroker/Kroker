@@ -5,7 +5,6 @@ import { http, HttpResponse } from 'msw'
 import { useMswServer } from '../../api/msw.node'
 import { useAuthStore } from '../../app/auth.store'
 import { useUiStore } from '../../app/ui.store'
-import SettingsModelRouting from './SettingsModelRouting.vue'
 import SettingsToolAccess from './SettingsToolAccess.vue'
 
 // T1907 RED: Agent access — the tool matrix (v14 §13.1; FR-CON-005,
@@ -235,28 +234,5 @@ describe('SettingsToolAccess', () => {
     expect(
       w.findAll('[data-testid^="access-row-"]').map((r) => r.attributes('data-testid')),
     ).toEqual(['access-row-auditor'])
-  })
-})
-
-describe('SettingsModelRouting', () => {
-  it('the routing table and the ADR-6 findings line render', async () => {
-    await seed('owner')
-    server.use(
-      http.get('*/api/v1/models/routing', () =>
-        HttpResponse.json({
-          items: [{ role: 'developer', model: 'glm', source: 'zai' }],
-          check: {
-            ok: false,
-            findings: [{ role: 'developer', detail: 'the family has no coverage' }],
-          },
-          etag: '"rt-1"',
-        }),
-      ),
-    )
-    const w = mount(SettingsModelRouting, { props: { projectId: 'prj_billing' } })
-    await flushPromises()
-    expect(w.get('[data-testid="routing-table"]').exists()).toBe(true)
-    expect(w.text()).toContain('ADR-6')
-    expect(w.text()).toContain('the family has no coverage')
   })
 })

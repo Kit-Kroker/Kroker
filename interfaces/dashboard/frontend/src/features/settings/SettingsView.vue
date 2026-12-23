@@ -7,12 +7,10 @@ import { useAuthStore } from '../../app/auth.store'
 import { useCapabilitiesStore } from '../../app/capabilities.store'
 import { useUiStore } from '../../app/ui.store'
 import SettingsBrainSpaces from './SettingsBrainSpaces.vue'
-import SettingsBudgets from './SettingsBudgets.vue'
 import SettingsConnectedResources from './SettingsConnectedResources.vue'
 import SettingsDeciders from './SettingsDeciders.vue'
 import SettingsIntegrations from './SettingsIntegrations.vue'
 import SettingsMembers from './SettingsMembers.vue'
-import SettingsModelRouting from './SettingsModelRouting.vue'
 import SettingsModelsKeys from './SettingsModelsKeys.vue'
 import SettingsMyAgents from './SettingsMyAgents.vue'
 import SettingsPeople from './SettingsPeople.vue'
@@ -29,7 +27,6 @@ type SectionId =
   | 'people'
   | 'integrations'
   | 'models-keys'
-  | 'budgets'
   | 'data'
   | 'organization'
   | 'preferences'
@@ -51,6 +48,8 @@ const activeSection = computed<SectionId>(() => {
   const s = route.params.section
   // Brain spaces is the second matrix of Agent access (v14 §13.1).
   if (s === 'brain-spaces') return 'tool-access'
+  // Budgets close the Models page.
+  if (s === 'budgets') return 'models-keys'
   if (
     s === 'members' ||
     s === 'deciders' ||
@@ -60,7 +59,6 @@ const activeSection = computed<SectionId>(() => {
     s === 'people' ||
     s === 'integrations' ||
     s === 'models-keys' ||
-    s === 'budgets' ||
     s === 'data' ||
     s === 'organization' ||
     s === 'preferences' ||
@@ -98,7 +96,6 @@ const navGroups = computed<NavGroup[]>(() => [
       ['people', 'People'],
       ['integrations', 'Integrations'],
       ['models-keys', 'Models and keys'],
-      ['budgets', 'Budgets'],
       ['data', 'Where data lives'],
       ['organization', 'Organization'],
     ],
@@ -124,8 +121,7 @@ const SUBTITLES: Partial<Record<SectionId, string>> = {
     'Limits per agent session, per experiment, per swarm and per day. The agent gateway enforces them.',
   people: 'Everyone with access to Kroker and the projects they work in.',
   integrations: 'Everything Kroker talks to, grouped by where it sits in the factory loop.',
-  'models-keys': 'Where the factory gets its models and which role uses which.',
-  budgets: 'What the company and each project may spend.',
+  'models-keys': 'Where the factory gets its models, which role uses which, and what it may spend.',
   data: 'Which plane holds each kind of data, and whether the data plane is reachable.',
   organization: 'The edition and licence of this install.',
   'my-agents': 'Drive Kroker from the coding agent you already use.',
@@ -285,7 +281,6 @@ onMounted(() => {
       <template v-else-if="activeSection === 'tool-access'">
         <SettingsToolAccess :project-id="activeProjectId" />
         <SettingsBrainSpaces :project-id="activeProjectId" />
-        <SettingsModelRouting :project-id="activeProjectId" />
       </template>
 
       <SettingsPeople
@@ -303,11 +298,8 @@ onMounted(() => {
       <SettingsModelsKeys
         v-else-if="activeSection === 'models-keys'"
         :can-manage="auth.canJudge && auth.isCompanyOwner"
-      />
-
-      <SettingsBudgets
-        v-else-if="activeSection === 'budgets'"
-        :can-manage="auth.canJudge && auth.isCompanyOwner"
+        :project-id="activeProjectId"
+        :project-name="projectName"
       />
 
       <SettingsWhereDataLives

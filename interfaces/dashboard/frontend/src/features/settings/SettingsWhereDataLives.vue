@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { components } from '../../api/generated/control-plane/schema'
+import { DATA_ROWS } from './company.adapter'
 
 type PlaneHealth = components['schemas']['PlaneHealth']
 
@@ -8,133 +9,159 @@ defineProps<{
   loading: boolean
   error: string | null
 }>()
-
-const CONTENT_CLASSES = [
-  {
-    kind: 'Customer content (code, diffs, prompts, logs)',
-    plane: 'Data plane',
-    store: 'Data Postgres + Object store',
-    contentClass: 'Class A',
-  },
-  {
-    kind: 'Work metadata, chat titles, decision leads',
-    plane: 'Control plane',
-    store: 'Control Postgres',
-    contentClass: 'Class B',
-  },
-  {
-    kind: 'Pipelines, agent definitions, project settings',
-    plane: 'Control plane',
-    store: 'Control Postgres',
-    contentClass: 'Class C',
-  },
-  {
-    kind: 'Principals, memberships, audit log, capabilities',
-    plane: 'Control plane',
-    store: 'Control Postgres',
-    contentClass: 'Class D',
-  },
-]
 </script>
 
 <template>
-  <section class="settings-section" data-testid="settings-where-data-lives">
-    <p v-if="loading" class="muted">Checking plane health…</p>
-    <p v-else-if="error" class="err">{{ error }}</p>
-    <div v-else-if="health" class="plane-grid">
-      <article class="plane-card" data-testid="plane-control">
-        <div class="plane-head">
-          <strong>Control plane</strong>
-          <span class="status">{{ health.control_plane.status }}</span>
-        </div>
-        <div class="plane-detail">Version: {{ health.control_plane.version }}</div>
-        <div class="plane-detail">Holds: Identity, projects, work metadata, decisions, audit.</div>
+  <section class="planes" data-testid="settings-where-data-lives">
+    <p v-if="loading" class="s-note">Checking plane health…</p>
+    <p v-else-if="error" class="s-error">{{ error }}</p>
+    <div v-else-if="health" class="pair">
+      <article class="s-card plane" data-testid="plane-control">
+        <span class="name">Control plane</span>
+        <span class="holds">People, projects, chat, config, decisions and the run read model.</span>
+        <span class="runs">
+          kroker-api · Postgres (control) · version {{ health.control_plane.version }}
+        </span>
+        <span class="status" data-testid="plane-status" :data-status="health.control_plane.status">
+          ● {{ health.control_plane.status }}
+        </span>
       </article>
-      <article class="plane-card" data-testid="plane-data">
-        <div class="plane-head">
-          <strong>Data plane</strong>
-          <span class="status">{{ health.data_plane.status }}</span>
-        </div>
-        <div class="plane-detail">Version: {{ health.data_plane.version }}</div>
-        <div class="plane-detail" data-testid="data-plane-heartbeat">
-          Last heartbeat: {{ health.data_plane.last_heartbeat_at ?? 'No heartbeat yet' }}
-        </div>
-        <div class="plane-detail">Holds: Artifacts, sessions, Company Brain, Lab, secrets.</div>
+      <article class="s-card plane" data-testid="plane-data">
+        <span class="name">Data plane</span>
+        <span class="holds">Code, artifacts, Brain, memory, secrets and execution.</span>
+        <span class="runs">
+          worker pools · object storage · Brain service · secret store · version
+          {{ health.data_plane.version }}
+        </span>
+        <span class="status" data-testid="plane-status" :data-status="health.data_plane.status">
+          ● {{ health.data_plane.status }}
+        </span>
+        <span class="runs" data-testid="data-plane-heartbeat">
+          {{
+            health.data_plane.last_heartbeat_at
+              ? `heartbeat ${health.data_plane.last_heartbeat_at}`
+              : 'no heartbeat yet'
+          }}
+        </span>
       </article>
     </div>
 
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Data kind</th>
-          <th>Plane</th>
-          <th>Store</th>
-          <th>Class</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="row in CONTENT_CLASSES" :key="row.kind">
-          <td>{{ row.kind }}</td>
-          <td>{{ row.plane }}</td>
-          <td>{{ row.store }}</td>
-          <td class="mono">{{ row.contentClass }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <div role="table">
+      <div class="row header" role="row">
+        <span role="columnheader">Data</span>
+        <span role="columnheader">Plane</span>
+        <span role="columnheader">Store</span>
+        <span role="columnheader">Content class</span>
+      </div>
+      <div class="rows">
+        <div
+          v-for="[data, plane, store, contentClass] in DATA_ROWS"
+          :key="data"
+          class="s-card row"
+          role="row"
+          data-testid="plane-row"
+        >
+          <span role="cell">{{ data }}</span>
+          <span role="cell" :class="plane === 'Data' ? 'is-data' : 'is-control'">{{ plane }}</span>
+          <span role="cell" class="store">{{ store }}</span>
+          <span role="cell" class="is-control">{{ contentClass }}</span>
+        </div>
+      </div>
+    </div>
+
+    <p class="s-note">
+      Both planes run in your infrastructure. Content stays in the data plane; the control plane
+      holds metadata, config and the run read model.
+    </p>
   </section>
 </template>
 
+<style scoped src="./settings.page.css"></style>
 <style scoped>
-.plane-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
+.planes {
+  max-width: 1100px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.plane-card {
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
+.pair {
+  max-width: 1100px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.plane {
+  min-width: 0;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  border-radius: var(--radius-lg);
 }
 
-.plane-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.name {
+  font-size: var(--text-lg);
+  font-weight: 600;
 }
 
-.status,
-.mono {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-
-.plane-detail,
-.muted {
-  font-size: var(--text-xs);
+.holds {
+  font-size: var(--text-sm);
   color: var(--ink-secondary);
 }
 
-.err {
+.runs {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.status {
+  font-size: var(--text-sm);
   color: var(--status-failed);
+}
+
+.status[data-status='healthy'] {
+  color: var(--status-done);
+}
+
+.status[data-status='degraded'] {
+  color: var(--status-waiting);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 90px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 8px 14px;
   font-size: var(--text-sm);
 }
 
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-xs);
+.header {
+  padding-top: 0;
+  color: var(--ink-muted);
 }
 
-.data-table th,
-.data-table td {
-  text-align: left;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--line);
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.is-data {
+  color: var(--status-running);
+}
+
+.is-control {
+  color: var(--ink-secondary);
+}
+
+.store {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-secondary);
 }
 </style>
