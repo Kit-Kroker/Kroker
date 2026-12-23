@@ -213,7 +213,7 @@ invents none. The map freezes at gate 2 with the programme's other contracts
 ## What the table does not hold
 
 The roles' own activities. The worker registers 223 activity names
-(`get_worker_activities()`, `src/sdlc/worker.py:159`); 100 of them are the
+(`get_worker_activities()`, `src/sdlc/worker.py:163`); 100 of them are the
 definitions' and stand in the live table, and the other 123 are
 `agent__<role>__<kind>` names built at boot for 19 roles. No `@activity.defn`
 line defines them. By last segment they are `model_cancel_suspended_response`
@@ -244,8 +244,16 @@ activities exist. This table and `pools.py` are tested equal, name by name
 take their class from the role's spec (`RoleConfig.queue_class`: the
 registry's `defaults:` block, or the role's own `agent.yaml`). The worker
 refuses to boot while an activity it registers has no class
-(`src/sdlc/worker.py:338`). The `By` cells keep their history: `built:` still
+(`src/sdlc/worker.py:342`). The `By` cells keep their history: `built:` still
 cites the sandbox class's lines, the first class the tree held.
+
+Since 027 T203 `pools.py` also holds the boot plans of the five worker
+processes and the drain (`src/sdlc/pools.py:711-982`): `core` polls
+`kroker-orchestrator`, `kroker-light`, `kroker-llm` and `kroker-memory`, and
+`repo-read`, `sandbox`, `eval` and `hidden` their own class; a process keeps the
+old queues served until the last run that can reach them closes.
+`KROKER_WORKER_PROCESS` names the process to boot; unset, the worker boots on the
+pool topology of 024 (`worker.main` reads the one `pools.boot_from_env`).
 
 Nothing routes by this table. The queue map freezes the activity to class
 mapping only (`.specify/specs/027-p7-console/plan.md:98`).

@@ -68,7 +68,7 @@ its measurement can be reproduced from.
   layer.
 - ⚠️ **Session resume is safe on one host, not across hosts.** A retry
   taken by a different harness worker resumes when every harness replica
-  mounts the same session-store volume (`docker-compose.pools.yml`) —
+  mounts the same session-store volume (the pools overlay) —
   containers on one host share one kernel, so the CLIs' file locks hold;
   concurrent writers on one store are already the status quo (one worker,
   many CLI subprocesses, one `HOME`). Across hosts the store is not

@@ -23,7 +23,7 @@ import subprocess
 import tempfile
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from sdlc.agents.loader import RegistryError, load_registry, model_family, validate_registry
 from sdlc.board.schema import DEFAULT_DB
@@ -34,6 +34,9 @@ from sdlc.notify.routes import NotifyConfigError, load_routes, unset_env_targets
 
 from .env import classify_key, parse_env_example
 from .models import CheckResult
+
+if TYPE_CHECKING:
+    from ..pools import ProcessBootPlan
 
 # Import only what THIS task's code uses -- ruff's select includes F401
 # (pyproject.toml:60), so an import staged for a later task fails this task's
@@ -292,19 +295,32 @@ async def check_temporal(connect=None) -> CheckResult:
 
 
 async def check_worker_pools(connect=None) -> CheckResult:
-    """Row 13 (024 P-FR-008). With routing off (KROKER_HARNESS_QUEUE unset
-    or blank) the deployment is a single pool and this passes without
-    connecting. With routing on it requires a fresh harness poller on the
-    queue -- the same signal the start paths fail-fast on (R6) -- via the
-    check_temporal connect pattern, and it never raises (SG-3).
+    """Row 13 (024 P-FR-008; 027 T203 adds the drain). With routing off
+    (KROKER_HARNESS_QUEUE unset or blank) the deployment is a single pool and
+    this passes without connecting. With routing on it requires a fresh
+    harness poller on the queue -- the same signal the start paths fail-fast
+    on (R6) -- via the check_temporal connect pattern, and it never raises
+    (SG-3).
+
+    In the process topology (KROKER_WORKER_PROCESS set, 027 T203, FR-PLT-031)
+    the row is the drain's: it counts the open runs started on each old queue
+    and requires a fresh poller on every old queue that still has one, naming
+    the process to start when one is missing. A count Temporal did not answer
+    is a FAIL, never a zero: the drain is not declared complete on an unknown.
     """
-    from ..pools import HarnessQueueUnpolled, require_harness_poller, resolve_harness_queue
+    from ..pools import HarnessQueueUnpolled, ProcessBootPlan, boot_from_env, require_harness_poller
 
     name = "worker pools"
-    queue = resolve_harness_queue()
+    try:
+        plan = boot_from_env()
+    except ValueError as e:
+        return CheckResult.fail(name, str(e))
+    host = os.environ.get("TEMPORAL_HOST", "localhost:7233")
+    if isinstance(plan, ProcessBootPlan):
+        return await _check_drain(name, plan, host, connect)
+    queue = plan.queue
     if queue is None:
         return CheckResult.ok(name, "single pool (ai-sdlc)")
-    host = os.environ.get("TEMPORAL_HOST", "localhost:7233")
     if connect is None:
         from temporalio.client import Client
 
@@ -326,6 +342,70 @@ async def check_worker_pools(connect=None) -> CheckResult:
     except Exception as e:  # noqa: BLE001 -- a check never raises (SG-3)
         return CheckResult.fail(name, f"routing on: cannot reach {host} to check '{queue}' ({e})")
     return CheckResult.ok(name, f"routing on: '{queue}' polled by {fresh} worker(s)")
+
+
+async def _check_drain(name: str, plan: ProcessBootPlan, host: str, connect: Any) -> CheckResult:
+    """The worker-pools row in the process topology (027 T203): runs left per old queue, and a
+    fresh poller on every old queue that still has one. A queue Temporal did not describe is
+    "cannot check", not "no worker"; and for up to one drain interval after a late run starts,
+    the row may rightly report that run as unpolled."""
+    from ..pools import (
+        OLD_CORE_QUEUE,
+        HarnessQueueUndescribable,
+        HarnessQueueUnpolled,
+        ProcessKind,
+        count_runs_left,
+        old_harness_queue,
+        old_queues,
+        require_harness_poller,
+    )
+
+    where = f"process {plan.kind.value}"
+    queues = old_queues(old_harness_queue())
+    if connect is None:
+        from temporalio.client import Client
+
+        connect = Client.connect
+    opening = f"{where}; drain: cannot reach {host} to count the runs left on '{OLD_CORE_QUEUE}'"
+    try:
+        client = await asyncio.wait_for(connect(host), timeout=_TEMPORAL_TIMEOUT_S)
+    except TimeoutError:
+        return CheckResult.fail(name, opening)
+    except Exception as e:  # noqa: BLE001 -- a check never raises (SG-3)
+        return CheckResult.fail(name, f"{opening} ({e})")
+    counts = await count_runs_left(client, queues)
+    unknown = next((c for c in counts.values() if c.left is None), None)
+    if unknown is not None:
+        return CheckResult.fail(
+            name,
+            f"{where}; drain: cannot count the runs left on '{unknown.queue}' ({unknown.problem})",
+        )
+    served: list[str] = []
+    missing: list[str] = []
+    for queue, counted in counts.items():
+        if counted.left == 0:
+            continue
+        try:
+            fresh = await require_harness_poller(client, queue, timeout_s=_TEMPORAL_TIMEOUT_S)
+        except HarnessQueueUndescribable:
+            missing.append(f"cannot check the pollers of '{queue}' within {_TEMPORAL_TIMEOUT_S:g}s")
+        except HarnessQueueUnpolled:
+            owner = ProcessKind.CORE if queue == OLD_CORE_QUEUE else ProcessKind.SANDBOX
+            missing.append(
+                f"'{queue}' has {counted.left} run(s) left and no worker — start one with "
+                f"KROKER_WORKER_PROCESS={owner.value}"
+            )
+        except Exception as e:  # noqa: BLE001 -- a check never raises (SG-3)
+            missing.append(f"cannot check the pollers of '{queue}' ({e})")
+        else:
+            served.append(f"'{queue}' {counted.left} run(s) left, polled by {fresh} worker(s)")
+    if missing:
+        return CheckResult.fail(name, f"{where}; drain: {'; '.join([*served, *missing])}")
+    if not served:
+        left = [f"'{q}'" for q in queues]
+        names = f"{left[0]} or {left[1]}" if len(left) == 2 else left[0]
+        return CheckResult.ok(name, f"{where}; drain complete: no run left on {names}")
+    return CheckResult.ok(name, f"{where}; drain: {'; '.join(served)}")
 
 
 def check_board_db() -> CheckResult:

@@ -652,9 +652,9 @@ flowchart LR
 > The core pool runs every workflow plus the cheap, pure activities on
 > `ai-sdlc`; the harness pool runs the harness activities on the queue named
 > by `KROKER_HARNESS_QUEUE` — routing is **off by default** (the variable
-> unset means one pool). The five-pool target below is still plan (AP-2.5b,
-> needs AP-2.1), and worker-specific queues remain AP-2.6 (ADR-9 tracks
-> both).
+> unset means one pool). Since 027 T202/T203 `pools.py` maps all eight
+> classes and five worker processes exist (`KROKER_WORKER_PROCESS`) with the
+> drain of the old queues; routing by class is T220 (AP-2.5b, AP-2.6: ADR-9).
 
 Two task queues split the fleet: lightweight proposer/support workers scale
 on LLM throughput; heavy harness workers (harness CLIs, language toolchains,

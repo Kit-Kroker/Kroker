@@ -62,8 +62,8 @@ in `preflight.md`):
    either fails it is replaced by a lice repeat, and the fleet report
    says so).
 2. The pools overlay up (`docker compose -f docker-compose.yml -f
-   docker-compose.pools.yml`), harness cap ≥ intended concurrency
-   ([worker pools](worker-pools.md)), `doctor` green.
+   docker-compose.pools.yml`), harness cap ≥ intended concurrency once
+   routing is on ([worker pools](worker-pools.md)), `doctor` green.
 3. A passing **smoke stamp** for the exact fleet commit — paid, unscored,
    announced, both arms, Anthropic-judged (the stamp cannot be judge-free).
 4. `SDLC_RUNS_ROOT` set to a fresh, dedicated directory: the rollup's

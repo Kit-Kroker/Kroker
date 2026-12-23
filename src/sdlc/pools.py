@@ -1,9 +1,9 @@
-"""Worker pools: the harness activity class and its routing helpers (024, E-91).
+"""Worker pools: queue classes, worker processes, the drain and routing helpers (024, 027).
 
-ADR-9 splits work between two capability pools. The core pool (``ai-sdlc``)
-runs workflows and everything cheap and pure; the harness pool
-(``KROKER_HARNESS_QUEUE``) runs the activities that touch a harness or a
-run's git state. The class authority is this module and nowhere else.
+ADR-9 splits work between two capability pools. The core pool (``ai-sdlc``) runs workflows and
+everything cheap and pure; the harness pool (``KROKER_HARNESS_QUEUE``) runs the activities that
+touch a harness or a run's git state. The class authority is this module and nowhere else, and
+since 027 it also holds the eight queue classes (T202), the five worker processes and the drain.
 
 An activity is harness-class when it (rule A.1, as amended by round 024's
 research R2):
@@ -627,16 +627,19 @@ def boot_plan_from_env(env: Mapping[str, str] | None = None) -> PoolBootPlan:
                 f"KROKER_WORKER_POOL must be exactly one of all|core|harness (got {raw_pool!r})"
             ) from exc
     queue = resolve_harness_queue(source)
+    return pool_boot_plan(mode, queue, _cap_from_env(source))
+
+
+def _cap_from_env(source: Mapping[str, str]) -> int | None:
+    """``KROKER_HARNESS_CAP`` as an integer, or ``None`` when unset or blank (027 T203: read out of
+    :func:`boot_plan_from_env` so that both topologies parse it, and refuse it, the same way)."""
     raw_cap = source.get("KROKER_HARNESS_CAP")
-    cap: int | None = None
-    if raw_cap is not None and raw_cap.strip() != "":
-        try:
-            cap = int(raw_cap)
-        except ValueError as exc:
-            raise ValueError(
-                f"KROKER_HARNESS_CAP must be an integer >= 1 (got {raw_cap!r})"
-            ) from exc
-    return pool_boot_plan(mode, queue, cap)
+    if raw_cap is None or raw_cap.strip() == "":
+        return None
+    try:
+        return int(raw_cap)
+    except ValueError as exc:
+        raise ValueError(f"KROKER_HARNESS_CAP must be an integer >= 1 (got {raw_cap!r})") from exc
 
 
 # ------------------------------------------------------------ poller check (R6)
@@ -648,6 +651,11 @@ def boot_plan_from_env(env: Mapping[str, str] | None = None) -> PoolBootPlan:
 
 class HarnessQueueUnpolled(RuntimeError):
     """No worker has polled the harness task queue within the freshness window."""
+
+
+class HarnessQueueUndescribable(HarnessQueueUnpolled):
+    """Temporal did not answer the question at all — the queue's pollers are unknown, not absent
+    (027 T203: the doctor's row says which of the two it saw)."""
 
 
 async def require_harness_poller(
@@ -679,7 +687,7 @@ async def require_harness_poller(
             client.workflow_service.describe_task_queue(request), timeout_s
         )
     except TimeoutError as exc:
-        raise HarnessQueueUnpolled(
+        raise HarnessQueueUndescribable(
             f"task queue {queue!r} could not be described within {timeout_s}s — "
             "start a harness worker with KROKER_WORKER_POOL=harness "
             f"(and KROKER_HARNESS_QUEUE={queue!r})"
@@ -698,3 +706,277 @@ async def require_harness_poller(
             f"(and KROKER_HARNESS_QUEUE={queue!r})"
         )
     return fresh
+
+
+# ------------------------------------------- worker processes and the drain (027 T203, FR-PLT-031)
+#
+# "A queue is not a process" (ADR-9's amendment, docs/adr.md; concept §14.4): eight queue classes,
+# and five worker processes to poll them. KROKER_WORKER_PROCESS names the process a boot hosts. The
+# pool variables of 024 (KROKER_WORKER_POOL, the harness queue and its cap) stay the other topology,
+# the one in use until routing is on by default (T220); a boot names one topology, never both.
+#
+# Renaming ai-sdlc drains, it does not cut over: a process keeps an old queue served until the last
+# run that can reach it closes. A queue's runs left are the open runs started on it, counted by the
+# server's visibility. No run is ever started on an activity queue: the runs left on
+# ai-sdlc-harness are the open runs started on ai-sdlc, the only runs that schedule on it — so a
+# count that took the harness queue alone would read zero at boot and strand every old run at its
+# first harness activity. An old queue is served while a run is left. A count Temporal did not
+# answer changes nothing: a serving drain stays, a stopped one stays stopped.
+#
+# The rule rests on an obligation, and T220 inherits it: "a run that can schedule on an old queue
+# is a run started on ai-sdlc" holds while new runs start there. When new runs move to
+# kroker-orchestrator, a run carrying harness_queue or light_queue = an old name must be made
+# impossible (call sites stop honouring them, start paths stop stamping them) or counted here —
+# or such a run strands once the ai-sdlc count reaches zero.
+
+PROCESS_ENV = "KROKER_WORKER_PROCESS"
+"""Environment variable naming the worker process to boot (027 T203): core, repo-read, sandbox,
+eval or hidden. Unset or blank, the boot is the pool topology of 024."""
+
+
+class ProcessKind(enum.StrEnum):
+    """The five worker processes of ADR-9's amendment, by the name of the compose service they
+    are (``worker-<kind>``)."""
+
+    CORE = "core"
+    REPO_READ = "repo-read"
+    SANDBOX = "sandbox"
+    EVAL = "eval"
+    HIDDEN = "hidden"
+
+
+OLD_CORE_QUEUE = "ai-sdlc"
+"""The queue every run starts on until routing is on by default, and the old core queue the drain
+keeps served after. Today it is ``task_queue.TASK_QUEUE`` under its second name — the drain cannot
+import it (this module is a leaf) and the start paths must not import the drain — and
+``tests/test_pools_drain.py`` holds the two equal until T220 moves new runs to
+``kroker-orchestrator``."""
+
+
+PROCESS_QUEUES: Mapping[ProcessKind, tuple[QueueClass, ...]] = {
+    ProcessKind.CORE: (
+        QueueClass.ORCHESTRATOR,
+        QueueClass.LIGHT,
+        QueueClass.LLM,
+        QueueClass.MEMORY,
+    ),
+    ProcessKind.REPO_READ: (QueueClass.REPO_READ,),
+    ProcessKind.SANDBOX: (QueueClass.SANDBOX,),
+    ProcessKind.EVAL: (QueueClass.EVAL,),
+    ProcessKind.HIDDEN: (QueueClass.HIDDEN,),
+}
+"""Which classes each process polls. ``core`` is the one-node shape of the concept's diagram
+(orchestrator, light, llm and memory in one process; splitting it is a scaling step, not a design
+change); the system zone's two queues are polled by their own processes, with their own credentials.
+Every class is polled by exactly one kind of process."""
+
+
+@dataclasses.dataclass(frozen=True)
+class ProcessBootPlan:
+    """What a worker process boots: the classes it polls, the old queues it keeps served (the
+    drain), the cap and whether it runs the janitor."""
+
+    kind: ProcessKind
+    queues: tuple[QueueClass, ...]
+    drains: tuple[str, ...]
+    cap: int | None
+    janitor: bool
+
+
+def process_boot_plan(
+    kind: ProcessKind | str,
+    *,
+    cap: int | None = None,
+    harness_queue: str = HARNESS_QUEUE_DEFAULT,
+) -> ProcessBootPlan:
+    """Lay out one worker process; the refusals raise :class:`ValueError` naming the variable at
+    fault and the fix (worker-boot G-2).
+
+    ``harness_queue`` is the old harness queue this install routed to, which the ``sandbox`` process
+    keeps served; named as the sandbox class itself (``kroker-sandbox``) there is nothing to drain.
+    It may not name a queue another process polls: two pollers with different activities on one
+    queue hand tasks to a worker that cannot run them. ``cap`` (``KROKER_HARNESS_CAP``) limits the
+    ``sandbox`` process alone and is ignored, with a warning, elsewhere — as in the pool topology's
+    ``core`` mode. The janitor runs in ``sandbox`` alone: it mutates worktrees.
+    """
+    if cap is not None and cap < 1:
+        raise ValueError(
+            f"KROKER_HARNESS_CAP must be an integer >= 1 (got {cap}); unset it for the SDK default"
+        )
+    process = ProcessKind(kind)
+    if not _QUEUE_NAME_RE.fullmatch(harness_queue):
+        raise ValueError(
+            f"KROKER_HARNESS_QUEUE must match ^[A-Za-z0-9._-]{{1,200}}$ (got {harness_queue!r})"
+        )
+    polled_elsewhere = {c.value for c in QueueClass if c is not QueueClass.SANDBOX}
+    polled_elsewhere.add(OLD_CORE_QUEUE)
+    if harness_queue in polled_elsewhere:
+        raise ValueError(
+            f"KROKER_HARNESS_QUEUE={harness_queue!r} names a queue another process polls — "
+            "name the old harness queue this install routed to "
+            f"({HARNESS_QUEUE_DEFAULT!r} when it is unset), or {QueueClass.SANDBOX.value!r} "
+            "when there is none to drain"
+        )
+    if cap is not None and process is not ProcessKind.SANDBOX:
+        logging.getLogger(__name__).warning(
+            "KROKER_HARNESS_CAP=%s is ignored in the %s process: the cap limits the sandbox "
+            "process alone (unset it to silence this)",
+            cap,
+            process.value,
+        )
+    drains: tuple[str, ...] = ()
+    if process is ProcessKind.CORE:
+        drains = (OLD_CORE_QUEUE,)
+    elif process is ProcessKind.SANDBOX and harness_queue != QueueClass.SANDBOX.value:
+        drains = (harness_queue,)
+    return ProcessBootPlan(
+        kind=process,
+        queues=PROCESS_QUEUES[process],
+        drains=drains,
+        cap=cap if process is ProcessKind.SANDBOX else None,
+        janitor=process is ProcessKind.SANDBOX,
+    )
+
+
+def old_harness_queue(env: Mapping[str, str] | None = None) -> str:
+    """The old harness queue this install routed to: ``KROKER_HARNESS_QUEUE``, and
+    :data:`HARNESS_QUEUE_DEFAULT` when it is unset or blank."""
+    return resolve_harness_queue(env) or HARNESS_QUEUE_DEFAULT
+
+
+def old_queues(harness_queue: str = HARNESS_QUEUE_DEFAULT) -> tuple[str, ...]:
+    """The queues the rename leaves behind, served by the drain: the old core queue, then the old
+    harness queue this install routed to. A harness queue that is the sandbox class itself is not
+    an old queue — that install never had one."""
+    if not _QUEUE_NAME_RE.fullmatch(harness_queue):
+        raise ValueError(f"not a task queue name: {harness_queue!r}")
+    if harness_queue in (OLD_CORE_QUEUE, QueueClass.SANDBOX.value):
+        return (OLD_CORE_QUEUE,)
+    return (OLD_CORE_QUEUE, harness_queue)
+
+
+def process_plan_from_env(env: Mapping[str, str] | None = None) -> ProcessBootPlan | None:
+    """The process topology's plan when ``KROKER_WORKER_PROCESS`` names a process, else ``None``.
+
+    Reads ``env`` (default: ``os.environ``); an explicitly passed empty mapping means "no
+    variables" and never falls back to the process environment; a blank value means unset. Beside
+    a process, ``KROKER_WORKER_POOL`` is refused (two topologies named) and so is a
+    ``KROKER_LIGHT_QUEUE`` other than blank or ``default``: a process polls ``kroker-light``, the
+    class, and a renamed light queue would be stamped by the start paths and polled by nobody.
+    """
+    source = os.environ if env is None else env
+    raw = source.get(PROCESS_ENV)
+    if raw is None or raw.strip() == "":
+        return None
+    try:
+        kind = ProcessKind(raw)
+    except ValueError as exc:
+        raise ValueError(
+            f"{PROCESS_ENV} must be exactly one of "
+            f"{'|'.join(k.value for k in ProcessKind)} (got {raw!r}); "
+            "unset it for the pool topology"
+        ) from exc
+    pool = source.get("KROKER_WORKER_POOL")
+    if pool is not None and pool.strip() != "":
+        raise ValueError(
+            f"{PROCESS_ENV}={raw} and KROKER_WORKER_POOL={pool} name two topologies: a worker "
+            "process replaces the pool mode — unset KROKER_WORKER_POOL"
+        )
+    light = source.get(LIGHT_QUEUE_ENV)
+    if light is not None and light.strip() != "" and light != "default":
+        raise ValueError(
+            f"{LIGHT_QUEUE_ENV}={light}: a worker process polls {LIGHT_QUEUE_DEFAULT}, the class "
+            "— unset it or use 'default'"
+        )
+    return process_boot_plan(
+        kind, cap=_cap_from_env(source), harness_queue=old_harness_queue(source)
+    )
+
+
+def boot_from_env(env: Mapping[str, str] | None = None) -> PoolBootPlan | ProcessBootPlan:
+    """The plan a worker boots on: the process topology when ``KROKER_WORKER_PROCESS`` names a
+    process, else the pool topology of 024. The one reader ``worker.main`` and the doctor's row
+    share, so the two never disagree on which topology is in use."""
+    process = process_plan_from_env(env)
+    return process if process is not None else boot_plan_from_env(env)
+
+
+# -------------------------------------------------------------------------- the drain's rule
+
+DRAIN_INTERVAL_S = 60.0
+"""How often a process with an old queue to serve asks Temporal how many runs are left on it. The
+drain is served from boot, before the first count; the count only ends it, or restarts it."""
+
+COUNT_TIMEOUT_S = 5.0
+"""How long one count may take before it is taken as unknown."""
+
+
+def runs_left_query(queue: str) -> str:
+    """The visibility query whose count is the open runs started on ``queue``. A name that could
+    break the query is refused; every name that reaches here already passed the queue-name rule."""
+    if not _QUEUE_NAME_RE.fullmatch(queue):
+        raise ValueError(f"not a task queue name: {queue!r}")
+    return f'ExecutionStatus = "Running" AND TaskQueue = "{queue}"'
+
+
+@dataclasses.dataclass(frozen=True)
+class RunsLeft:
+    """What one count said of an old queue: ``left`` is the larger of the open runs started on the
+    queue and the open runs started on the old core queue, or ``None`` when Temporal did not answer
+    (``problem`` then names the queue that failed and the error)."""
+
+    queue: str
+    left: int | None
+    problem: str = ""
+
+
+def drain_actions(
+    counts: Mapping[str, RunsLeft], *, serving: Iterable[str]
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """``(to_start, to_stop)`` among ``counts``' queues, given those serving now; each in the order
+    of ``counts``. A serving drain stops at zero and a stopped one starts above zero; a count
+    Temporal did not answer changes nothing — the last answer stands. (Restarting into an outage
+    would build a Worker that cannot validate, and its death would end the whole process.)"""
+    serving = set(serving)
+    start = tuple(
+        c.queue
+        for c in counts.values()
+        if c.left is not None and c.left > 0 and c.queue not in serving
+    )
+    stop = tuple(c.queue for c in counts.values() if c.left == 0 and c.queue in serving)
+    return start, stop
+
+
+async def count_runs_left(
+    client: Any, queues: Iterable[str], *, timeout_s: float = COUNT_TIMEOUT_S
+) -> dict[str, RunsLeft]:
+    """Count the runs left on each old queue in ``queues``, by :func:`runs_left_query`.
+
+    One count per queue, and one for the old core queue (counted once, whoever asks): an old
+    queue's runs left are the larger of its own and the old core queue's. Never raises — a count is
+    a question, and an unanswered one is reported (:attr:`RunsLeft.problem`), so that the caller
+    keeps serving instead of cutting over on an unknown.
+    """
+    own: dict[str, int | None] = {}
+    problems: dict[str, str] = {}
+    for queue in dict.fromkeys([OLD_CORE_QUEUE, *queues]):
+        try:
+            counted = await asyncio.wait_for(
+                client.count_workflows(runs_left_query(queue)), timeout_s
+            )
+            own[queue] = int(counted.count)
+        except TimeoutError:
+            own[queue] = None
+            problems[queue] = f"no answer within {timeout_s:g}s"
+        except Exception as exc:  # reported, never raised: see the docstring
+            own[queue] = None
+            problems[queue] = f"{type(exc).__name__}: {exc}"
+    left: dict[str, RunsLeft] = {}
+    for queue in dict.fromkeys(queues):
+        started_here, started_on_core = own[queue], own[OLD_CORE_QUEUE]
+        if started_here is None or started_on_core is None:
+            failed = queue if started_here is None else OLD_CORE_QUEUE
+            left[queue] = RunsLeft(queue, None, f"{failed}: {problems[failed]}")
+        else:
+            left[queue] = RunsLeft(queue, max(started_here, started_on_core))
+    return left
