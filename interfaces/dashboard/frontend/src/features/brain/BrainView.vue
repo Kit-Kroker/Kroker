@@ -18,6 +18,13 @@ type EditRow = DataPlaneComponents['schemas']['EditRow']
 type BrainTab = 'documents' | 'edits' | 'quarantine' | 'recall'
 type AuthorFilter = 'everyone' | 'people' | 'agents' | 'kroker'
 
+const TABS: { id: BrainTab; label: string }[] = [
+  { id: 'documents', label: 'Documents' },
+  { id: 'edits', label: 'Recent edits' },
+  { id: 'quarantine', label: 'Quarantine' },
+  { id: 'recall', label: 'Recall' },
+]
+
 const AUTHOR_FILTERS: { id: AuthorFilter; label: string }[] = [
   { id: 'everyone', label: 'Everyone' },
   { id: 'people', label: 'People' },
@@ -41,6 +48,7 @@ const selectedSpaceId = ref<string | null>(null)
 const edits = ref<EditRow[]>([])
 const runs = ref<RunCard[]>([])
 const selectedRunId = ref<string>('')
+const undecided = ref(0)
 const loadingEdits = ref(false)
 const revertBusyId = ref<string | null>(null)
 const editsError = ref<string | null>(null)
@@ -71,14 +79,14 @@ function nextIdempotencyKey(prefix: string): string {
 }
 
 async function loadSpaces(): Promise<void> {
-  if (!activeProjectId.value) {
+  const project = activeProjectId.value
+  if (!project) {
     spaces.value = []
     selectedSpaceId.value = null
     return
   }
-  const res = await controlPlane.GET('/brain/spaces', {
-    params: { query: { project: activeProjectId.value } },
-  })
+  const res = await controlPlane.GET('/brain/spaces', { params: { query: { project } } })
+  if (project !== activeProjectId.value) return
   if (res.response.ok && res.data) {
     spaces.value = res.data.items
     if (!selectedSpaceId.value || !res.data.items.some((s) => s.id === selectedSpaceId.value)) {
@@ -87,6 +95,18 @@ async function loadSpaces(): Promise<void> {
   } else {
     spaces.value = []
   }
+}
+
+// The badge counts what still waits for a person; the Quarantine tab reports
+// its own count once it has read the list.
+async function loadQuarantineCount(): Promise<void> {
+  const project = activeProjectId.value
+  undecided.value = 0
+  if (!project) return
+  await auth.ensureGatewayToken()
+  const res = await dataPlane.GET('/brain/quarantine', { params: { query: { project } } })
+  if (project !== activeProjectId.value || !res.data) return
+  undecided.value = res.data.items.filter((item) => item.decision === null).length
 }
 
 async function loadEdits(): Promise<void> {
@@ -164,6 +184,7 @@ async function revertRecentEdit(row: EditRow): Promise<void> {
 
 watch(activeProjectId, () => {
   void loadSpaces()
+  void loadQuarantineCount()
   if (activeTab.value === 'edits') void loadEdits()
   if (activeTab.value === 'recall') void loadRunsForRecall()
 })
@@ -175,6 +196,7 @@ watch([activeTab, authorFilter], ([tab]) => {
 
 onMounted(() => {
   void loadSpaces()
+  void loadQuarantineCount()
   if (activeTab.value === 'edits') void loadEdits()
   if (activeTab.value === 'recall') void loadRunsForRecall()
 })
@@ -183,237 +205,296 @@ onMounted(() => {
 <template>
   <div class="brain-page" data-testid="brain-view">
     <header class="brain-header">
-      <div>
-        <h1 class="page-title">Company Brain</h1>
-        <p class="system-zone-notice" data-testid="brain-zone-notice">
-          No scores, statuses or verdicts live here; Kroker writes those in the system zone.
-        </p>
+      <div class="heading">
+        <div>
+          <h1 class="page-title">Brain</h1>
+          <p class="lede">
+            Where agents and people work together: how-tos, hypotheses, decisions, discussions and
+            digests. Every edit is a version with its author, and any single edit can be reverted on
+            its own.
+          </p>
+        </div>
+        <div class="zones">
+          <span class="zone-chip" data-testid="brain-zone-chip">Agent zone · agents may write</span>
+          <p class="system-zone-notice" data-testid="brain-zone-notice">
+            No scores, statuses or verdicts live here; Kroker writes those in the system zone.
+          </p>
+        </div>
       </div>
 
-      <div class="author-filters" role="group" aria-label="Author filter">
-        <button
-          v-for="f in AUTHOR_FILTERS"
-          :key="f.id"
-          type="button"
-          class="filter-pill"
-          :class="{ active: authorFilter === f.id }"
-          :data-testid="`brain-author-${f.id}`"
-          @click="authorFilter = f.id"
-        >
-          {{ f.label }}
-        </button>
+      <div class="tab-row">
+        <nav class="tabs" role="tablist" aria-label="Brain views">
+          <button
+            v-for="t in TABS"
+            :key="t.id"
+            type="button"
+            role="tab"
+            class="tab"
+            :aria-selected="activeTab === t.id"
+            :data-testid="`brain-tab-${t.id}`"
+            @click="activeTab = t.id"
+          >
+            {{ t.label }}
+            <span
+              v-if="t.id === 'quarantine' && undecided > 0"
+              class="badge"
+              data-testid="brain-quarantine-badge"
+            >
+              {{ undecided }}
+            </span>
+          </button>
+        </nav>
+        <div class="author-filters" role="group" aria-label="Author filter">
+          <span class="filter-label">Author</span>
+          <button
+            v-for="f in AUTHOR_FILTERS"
+            :key="f.id"
+            type="button"
+            class="filter-pill"
+            :aria-pressed="authorFilter === f.id"
+            :data-testid="`brain-author-${f.id}`"
+            @click="authorFilter = f.id"
+          >
+            {{ f.label }}
+          </button>
+        </div>
       </div>
     </header>
-
-    <div class="spaces-strip" data-testid="brain-spaces-strip">
-      <button
-        v-for="sp in spaces"
-        :key="sp.id"
-        type="button"
-        class="space-pill"
-        :class="{ active: selectedSpace?.id === sp.id }"
-        :data-testid="`brain-space-${sp.id}`"
-        @click="selectedSpaceId = sp.id"
-      >
-        <span>{{ sp.name }}</span>
-        <span v-if="sp.protected">🔒</span>
-        <span v-if="sp.cap_mb" class="cap-tag">{{ sp.cap_mb }} MB cap</span>
-      </button>
-    </div>
-
-    <nav class="tab-bar" aria-label="Brain views">
-      <button
-        type="button"
-        class="tab-btn"
-        :class="{ active: activeTab === 'documents' }"
-        data-testid="brain-tab-documents"
-        @click="activeTab = 'documents'"
-      >
-        Documents
-      </button>
-      <button
-        type="button"
-        class="tab-btn"
-        :class="{ active: activeTab === 'edits' }"
-        data-testid="brain-tab-edits"
-        @click="activeTab = 'edits'"
-      >
-        Recent edits
-      </button>
-      <button
-        type="button"
-        class="tab-btn"
-        :class="{ active: activeTab === 'quarantine' }"
-        data-testid="brain-tab-quarantine"
-        @click="activeTab = 'quarantine'"
-      >
-        Quarantine
-      </button>
-      <button
-        type="button"
-        class="tab-btn"
-        :class="{ active: activeTab === 'recall' }"
-        data-testid="brain-tab-recall"
-        @click="activeTab = 'recall'"
-      >
-        Recall
-      </button>
-    </nav>
 
     <BrainDocumentsTab
       v-if="activeTab === 'documents'"
       :space="selectedSpace"
+      :spaces="spaces"
       :author-filter="authorFilter"
       :can-mutate="canMutate"
       :is-project-owner="isProjectOwner"
+      @select-space="selectedSpaceId = $event"
     />
 
-    <section v-else-if="activeTab === 'edits'" class="edits-panel" data-testid="brain-edits-tab">
-      <p v-if="loadingEdits" class="muted">Loading recent edits…</p>
-      <p v-else-if="editsError" class="err">{{ editsError }}</p>
-      <p v-else-if="edits.length === 0" class="muted" data-testid="brain-edits-empty">
-        No recent edits for this filter.
-      </p>
-      <table v-else class="edits-table">
-        <thead>
-          <tr>
-            <th>Author</th>
-            <th>Type</th>
-            <th>Document</th>
-            <th>Version</th>
-            <th>Time</th>
-            <th v-if="canMutate">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="row in edits"
-            :key="`${row.version.id}-${row.time}`"
-            :data-testid="`brain-edit-row-${row.version.id}`"
-          >
-            <td>
-              <PrincipalAvatar
-                :kind="avatarKind(row.author.kind)"
-                :name="row.author.display_name ?? row.author.id"
-                :id="row.author.id"
-                size="sm"
-              />
-            </td>
-            <td>
-              <span class="type-chip" :class="{ 'is-flagged': row.type === 'flagged' }">
-                {{ row.type }}
-              </span>
-            </td>
-            <td class="mono">{{ decodeClassB(row.document.path) }}</td>
-            <td>v{{ row.version.number }}</td>
-            <td class="muted">{{ row.time }}</td>
-            <td v-if="canMutate">
-              <button
-                type="button"
-                class="btn-secondary"
-                :disabled="revertBusyId === row.version.id"
-                :data-testid="`edit-revert-${row.version.id}`"
-                @click="revertRecentEdit(row)"
-              >
-                {{
-                  row.document.space.protected && !isProjectOwner
-                    ? 'Ask the Owner to revert'
-                    : 'Revert this edit'
-                }}
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
+    <div v-else class="tab-body">
+      <section v-if="activeTab === 'edits'" class="edits-panel" data-testid="brain-edits-tab">
+        <p v-if="loadingEdits" class="muted">Loading recent edits…</p>
+        <p v-else-if="editsError" class="err">{{ editsError }}</p>
+        <p v-else-if="edits.length === 0" class="muted" data-testid="brain-edits-empty">
+          No recent edits for this filter.
+        </p>
+        <table v-else class="edits-table">
+          <thead>
+            <tr>
+              <th>Author</th>
+              <th>Type</th>
+              <th>Document</th>
+              <th>Version</th>
+              <th>Time</th>
+              <th v-if="canMutate">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="row in edits"
+              :key="`${row.version.id}-${row.time}`"
+              :data-testid="`brain-edit-row-${row.version.id}`"
+            >
+              <td>
+                <PrincipalAvatar
+                  :kind="avatarKind(row.author.kind)"
+                  :name="row.author.display_name ?? row.author.id"
+                  :id="row.author.id"
+                  size="sm"
+                />
+              </td>
+              <td>
+                <span class="type-chip" :class="{ 'is-flagged': row.type === 'flagged' }">
+                  {{ row.type }}
+                </span>
+              </td>
+              <td class="mono">{{ decodeClassB(row.document.path) }}</td>
+              <td>v{{ row.version.number }}</td>
+              <td class="muted">{{ row.time }}</td>
+              <td v-if="canMutate">
+                <button
+                  type="button"
+                  class="btn-secondary"
+                  :disabled="revertBusyId === row.version.id"
+                  :data-testid="`edit-revert-${row.version.id}`"
+                  @click="revertRecentEdit(row)"
+                >
+                  {{
+                    row.document.space.protected && !isProjectOwner
+                      ? 'Ask the Owner to revert'
+                      : 'Revert this edit'
+                  }}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
 
-    <BrainQuarantineTab
-      v-else-if="activeTab === 'quarantine'"
-      :project-id="activeProjectId"
-      :can-mutate="canMutate"
-    />
-
-    <section v-else class="recall-tab" data-testid="brain-recall-tab">
-      <div class="recall-toolbar">
-        <label class="recall-label">
-          <span>Run</span>
-          <select v-model="selectedRunId" class="input" data-testid="brain-recall-run-select">
-            <option v-for="r in runs" :key="r.id" :value="r.id">
-              {{ r.id }} · {{ decodeClassB(r.title) }}
-            </option>
-          </select>
-        </label>
-      </div>
-      <RecallPanel
-        v-if="selectedRunId && activeProjectId"
+      <BrainQuarantineTab
+        v-else-if="activeTab === 'quarantine'"
         :project-id="activeProjectId"
-        :run-id="selectedRunId"
-        :ensure-token="() => auth.ensureGatewayToken()"
+        :can-mutate="canMutate"
+        @undecided="undecided = $event"
       />
-      <p v-else class="muted">No runs available for recall inspection.</p>
-    </section>
+
+      <section v-else class="recall-tab" data-testid="brain-recall-tab">
+        <div class="recall-toolbar">
+          <label class="recall-label">
+            <span>Run</span>
+            <select v-model="selectedRunId" class="input" data-testid="brain-recall-run-select">
+              <option v-for="r in runs" :key="r.id" :value="r.id">
+                {{ r.id }} · {{ decodeClassB(r.title) }}
+              </option>
+            </select>
+          </label>
+        </div>
+        <RecallPanel
+          v-if="selectedRunId && activeProjectId"
+          :project-id="activeProjectId"
+          :run-id="selectedRunId"
+          :ensure-token="() => auth.ensureGatewayToken()"
+        />
+        <p v-else class="muted">No runs available for recall inspection.</p>
+      </section>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .brain-page {
-  padding: var(--space-5);
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
 }
 
 .brain-header {
+  flex: none;
+  padding: 24px 36px 0;
+}
+
+.heading {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
   flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .page-title {
   margin: 0;
-  font-size: var(--text-xl);
+  font-size: var(--text-24);
+  font-weight: 600;
+}
+
+.lede {
+  max-width: 880px;
+  margin: 6px 0 0;
+  font-size: var(--text-13-5);
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.zones {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: var(--text-xs);
+}
+
+.zone-chip {
+  padding: 2px 8px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-6);
+  color: var(--ink-secondary);
 }
 
 .system-zone-notice {
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-sm);
-  color: var(--ink-secondary);
+  margin: 0;
+  color: var(--ink-muted);
 }
 
-.author-filters,
-.spaces-strip,
-.tab-bar {
+.tab-row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 22px;
+  margin-top: 18px;
+  border-bottom: 1px solid var(--line);
 }
 
-.filter-pill,
-.space-pill,
-.tab-btn {
-  padding: 6px 12px;
+.tabs {
+  display: flex;
+  gap: 22px;
+}
+
+.tab {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 0 10px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--text-14);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  border-bottom-color: var(--ink-primary);
+  color: var(--ink-primary);
+}
+
+.badge {
+  padding: 0 6px;
+  border-radius: var(--radius-md);
+  background: var(--status-waiting);
+  color: var(--ink-inverse);
+  font-size: var(--text-10-5);
+  font-weight: 600;
+}
+
+.author-filters {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding-bottom: 8px;
+}
+
+.filter-label {
+  margin-right: 4px;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.filter-pill {
+  padding: 3px 9px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-raised);
-  color: var(--ink-secondary);
+  border-radius: var(--radius-6);
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
   font-size: var(--text-xs);
   cursor: pointer;
 }
 
-.filter-pill.active,
-.space-pill.active,
-.tab-btn.active {
-  border-color: var(--line-strong);
-  background: var(--ground-canvas);
+.filter-pill[aria-pressed='true'] {
+  background: var(--ground-raised);
   color: var(--ink-primary);
-  font-weight: 500;
 }
 
-.cap-tag {
-  margin-left: 6px;
-  color: var(--ink-secondary);
+.tab-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px 36px 40px;
 }
 
 .edits-panel,

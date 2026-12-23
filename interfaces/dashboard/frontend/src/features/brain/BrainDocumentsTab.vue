@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { DiffView, PrincipalAvatar } from '@kroker/ui'
 import { dataPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
 import type { components as DataPlaneComponents } from '../../api/generated/data-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
 import { useUiStore } from '../../app/ui.store'
 import { decodeClassB } from '../../shared/classB'
-import { parseUnifiedDiff } from './diffUtils'
+import { bodyLines, roleRows, spaceRule } from './brain.adapter'
+import SpaceList from './SpaceList.vue'
+import VersionHistory from './VersionHistory.vue'
 
 type BrainSpace = components['schemas']['BrainSpace']
 type DocumentSummary = DataPlaneComponents['schemas']['DocumentSummary']
@@ -20,7 +21,9 @@ const props = defineProps<{
   authorFilter: AuthorFilter
   canMutate: boolean
   isProjectOwner: boolean
+  spaces: BrainSpace[]
 }>()
+defineEmits<{ 'select-space': [id: string] }>()
 
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -30,6 +33,11 @@ const selectedDocId = ref<string | null>(null)
 const docDetail = ref<BrainDocument | null>(null)
 const docEtag = ref<string>('"0"')
 const versions = ref<Version[]>([])
+// The current version's flags must not depend on the author filter.
+const currentVersion = ref<Version | undefined>(undefined)
+const versionsError = ref<string | null>(null)
+const docCounts = ref<Record<string, number>>({})
+const now = ref(new Date())
 const loadingDocs = ref(false)
 const loadingDetail = ref(false)
 const error = ref<string | null>(null)
@@ -41,12 +49,12 @@ const saving = ref(false)
 const revertBusyId = ref<string | null>(null)
 
 const selectedSummary = computed(() => docs.value.find((d) => d.id === selectedDocId.value) ?? null)
-
-function avatarKind(kind: string): 'person' | 'kroker' | 'agent' {
-  if (kind === 'agent_session' || kind === 'agent') return 'agent'
-  if (kind === 'kroker') return 'kroker'
-  return 'person'
-}
+const lines = computed(() =>
+  docDetail.value ? bodyLines(docDetail.value.body, currentVersion.value) : [],
+)
+const flagged = computed(() => (currentVersion.value?.flags.length ?? 0) > 0)
+const ownerNeeded = computed(() => !!docDetail.value?.space.protected && !props.isProjectOwner)
+const fileName = (path: string) => decodeClassB(path).split('/').pop() ?? ''
 
 function nextIdempotencyKey(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -56,69 +64,91 @@ function nextIdempotencyKey(prefix: string): string {
 }
 
 async function loadDocuments(): Promise<void> {
-  if (!props.space) {
-    docs.value = []
-    selectedDocId.value = null
-    docDetail.value = null
-    versions.value = []
-    return
-  }
-  loadingDocs.value = true
+  const spaceId = props.space?.id
+  docs.value = []
+  selectedDocId.value = null
+  docDetail.value = null
   error.value = null
+  loadingDocs.value = !!spaceId
+  if (!spaceId) return
   try {
     await auth.ensureGatewayToken()
     const res = await dataPlane.GET('/brain/spaces/{space_id}/documents', {
-      params: { path: { space_id: props.space.id } },
+      params: { path: { space_id: spaceId } },
     })
+    if (spaceId !== props.space?.id) return
     if (!res.response.ok || !res.data) {
       error.value = res.error?.detail ?? res.error?.title ?? 'Could not load documents'
-      docs.value = []
-      selectedDocId.value = null
       return
     }
     docs.value = res.data.items
+    docCounts.value = { ...docCounts.value, [spaceId]: res.data.items.length }
     selectedDocId.value = res.data.items[0]?.id ?? null
+  } catch {
+    if (spaceId === props.space?.id) error.value = 'Could not load documents'
   } finally {
-    loadingDocs.value = false
+    if (spaceId === props.space?.id) loadingDocs.value = false
   }
 }
 
+// Each read is numbered: only the newest one lands.
+let detailRead = 0
+
 async function loadDocumentDetail(): Promise<void> {
+  const read = ++detailRead
   const docId = selectedDocId.value
+  const author = props.authorFilter
   if (!docId) {
     docDetail.value = null
     versions.value = []
+    currentVersion.value = undefined
+    loadingDetail.value = false
     return
   }
   loadingDetail.value = true
   error.value = null
+  versionsError.value = null
   try {
-    await auth.ensureGatewayToken()
-    const [docRes, verRes] = await Promise.all([
-      dataPlane.GET('/brain/documents/{doc_id}', {
-        params: { path: { doc_id: docId } },
-      }),
-      dataPlane.GET('/brain/documents/{doc_id}/versions', {
-        params: { path: { doc_id: docId }, query: { author: props.authorFilter } },
-      }),
-    ])
-    if (docRes.response.ok && docRes.data) {
-      docDetail.value = docRes.data
-      docEtag.value = docRes.response.headers.get('etag') ?? docRes.data.etag
-      editText.value = docRes.data.body
-    } else {
-      docDetail.value = null
-      error.value = docRes.error?.detail ?? docRes.error?.title ?? 'Could not load document'
-    }
-
-    if (verRes.response.ok && verRes.data) {
-      versions.value = verRes.data.items
-    } else {
-      versions.value = []
-    }
+    await readDocument(docId, author, read)
+  } catch {
+    if (read !== detailRead) return
+    docDetail.value = null
+    versions.value = []
+    currentVersion.value = undefined
+    error.value = 'Could not load document'
   } finally {
-    loadingDetail.value = false
+    if (read === detailRead) loadingDetail.value = false
   }
+}
+
+async function readDocument(docId: string, author: AuthorFilter, read: number): Promise<void> {
+  await auth.ensureGatewayToken()
+  const history = (filter: AuthorFilter) =>
+    dataPlane.GET('/brain/documents/{doc_id}/versions', {
+      params: { path: { doc_id: docId }, query: { author: filter } },
+    })
+  // The flags read goes first; with no filter one read serves both.
+  const unfiltered = author === 'everyone' ? null : history('everyone')
+  const shown = history(author)
+  const [docRes, verRes, allRes] = await Promise.all([
+    dataPlane.GET('/brain/documents/{doc_id}', { params: { path: { doc_id: docId } } }),
+    shown,
+    unfiltered ?? shown,
+  ])
+  if (read !== detailRead) return
+  now.value = new Date()
+  if (docRes.response.ok && docRes.data) {
+    docDetail.value = docRes.data
+    docEtag.value = docRes.response.headers.get('etag') ?? docRes.data.etag
+    editText.value = docRes.data.body
+  } else {
+    docDetail.value = null
+    error.value = docRes.error?.detail ?? docRes.error?.title ?? 'Could not load document'
+  }
+  versions.value = verRes.response.ok && verRes.data ? verRes.data.items : []
+  if (!verRes.response.ok) versionsError.value = 'The version history could not be loaded.'
+  const current = docRes.data?.current_version.id
+  currentVersion.value = allRes.data?.items.find((v) => v.id === current)
 }
 
 function startEdit(): void {
@@ -243,44 +273,72 @@ watch([selectedDocId, () => props.authorFilter], () => {
 
 <template>
   <div class="docs-layout" data-testid="brain-documents-tab">
-    <aside class="docs-list-panel">
-      <h3 class="subhead">Documents</h3>
-      <p v-if="loadingDocs" class="muted">Loading documents…</p>
-      <p v-else-if="docs.length === 0" class="muted" data-testid="brain-docs-empty">
+    <SpaceList
+      :spaces="spaces"
+      :selected-id="space?.id ?? null"
+      :doc-counts="docCounts"
+      @select="$emit('select-space', $event)"
+    />
+
+    <aside class="space-panel" data-testid="brain-space-panel">
+      <template v-if="space">
+        <div class="space-head">
+          <h2 class="space-name">{{ space.name }}</h2>
+          <span class="fine">{{ spaceRule(space) }}</span>
+        </div>
+        <div class="roles">
+          <span class="fine">Agent roles in this space</span>
+          <span
+            v-for="row in roleRows(space)"
+            :key="row.role"
+            class="role"
+            :data-testid="`space-role-${row.role}`"
+          >
+            <span class="role-name">{{ row.role }}</span>
+            <span :class="{ 'role-write': row.value === 'write' }">{{ row.value }}</span>
+          </span>
+        </div>
+      </template>
+      <p v-if="loadingDocs" class="fine">Loading documents…</p>
+      <p v-else-if="docs.length === 0" class="fine" data-testid="brain-docs-empty">
         No documents in this space.
       </p>
-      <ul v-else class="doc-list">
-        <li v-for="doc in docs" :key="doc.id">
-          <button
-            type="button"
-            class="doc-item"
-            :class="{ active: doc.id === selectedDocId }"
-            :data-testid="`brain-doc-${doc.id}`"
-            @click="selectedDocId = doc.id"
-          >
-            <span class="doc-path">{{ decodeClassB(doc.path) }}</span>
-            <span class="doc-ver">v{{ doc.current_version.number }}</span>
-          </button>
-        </li>
-      </ul>
+      <div v-else class="doc-list">
+        <button
+          v-for="doc in docs"
+          :key="doc.id"
+          type="button"
+          class="doc-item"
+          :aria-pressed="doc.id === selectedDocId"
+          :data-testid="`brain-doc-${doc.id}`"
+          @click="selectedDocId = doc.id"
+        >
+          <span class="doc-name">
+            <span>{{ fileName(doc.path) }}</span>
+            <span
+              v-if="doc.id === selectedDocId && flagged"
+              class="doc-flag"
+              data-testid="doc-flag"
+              aria-label="flagged"
+            >
+              ⚑
+            </span>
+          </span>
+          <span class="doc-path">{{ decodeClassB(doc.path) }}</span>
+        </button>
+      </div>
     </aside>
 
-    <section class="doc-detail-panel">
+    <section class="document" data-testid="brain-document">
       <p v-if="error" class="err" data-testid="brain-docs-error">{{ error }}</p>
-      <p v-if="loadingDetail" class="muted">Loading document…</p>
-      <p v-else-if="!docDetail && !selectedSummary" class="muted">Select a document to read.</p>
+      <p v-if="loadingDetail" class="fine">Loading document…</p>
+      <p v-else-if="!docDetail && !selectedSummary" class="fine">Select a document to read.</p>
       <template v-else-if="docDetail">
         <header class="doc-head">
-          <div>
-            <h3 class="doc-title" data-testid="brain-doc-title">
-              {{ decodeClassB(docDetail.path) }}
-            </h3>
-            <span class="muted">
-              {{ docDetail.space.name }}
-              <template v-if="docDetail.space.protected"> · Protected 🔒</template>
-              · v{{ docDetail.current_version.number }}
-            </span>
-          </div>
+          <h2 class="doc-title" data-testid="brain-doc-title">{{ fileName(docDetail.path) }}</h2>
+          <span class="doc-meta" data-testid="brain-doc-path">
+            {{ decodeClassB(docDetail.path) }} · v{{ docDetail.current_version.number }}
+          </span>
           <button
             v-if="canMutate && !editing"
             type="button"
@@ -314,80 +372,30 @@ watch([selectedDocId, () => props.authorFilter], () => {
           </div>
         </form>
 
-        <pre v-else class="doc-body" data-testid="brain-doc-body">{{
-          decodeClassB(docDetail.body)
-        }}</pre>
-
-        <div class="versions-section">
-          <h4 class="subhead">Version history ({{ versions.length }})</h4>
-          <ul class="version-list">
-            <li
-              v-for="ver in versions"
-              :key="ver.id"
-              class="version-card"
-              :class="{ 'has-flags': ver.flags.length > 0 }"
-              :data-testid="`brain-version-${ver.id}`"
-            >
-              <div class="version-top">
-                <div class="version-author">
-                  <strong>v{{ ver.number }}</strong>
-                  <PrincipalAvatar
-                    :kind="avatarKind(ver.author.kind)"
-                    :name="ver.author.display_name ?? ver.author.id"
-                    :id="ver.author.id"
-                    size="sm"
-                  />
-                  <span class="muted">{{ ver.created_at }}</span>
-                </div>
-
-                <div v-if="canMutate && !ver.reverted_by" class="version-actions">
-                  <button
-                    type="button"
-                    class="btn-secondary"
-                    :disabled="revertBusyId === ver.id"
-                    :data-testid="`revert-version-${ver.id}`"
-                    @click="revertVersion(ver)"
-                  >
-                    {{
-                      docDetail.space.protected && !isProjectOwner
-                        ? 'Ask the Owner to revert'
-                        : 'Revert this edit'
-                    }}
-                  </button>
-                  <button
-                    v-if="
-                      ver.author.kind === 'agent_session' &&
-                      (!docDetail.space.protected || isProjectOwner)
-                    "
-                    type="button"
-                    class="btn-secondary"
-                    :disabled="revertBusyId === ver.author.id"
-                    :data-testid="`revert-session-${ver.author.id}`"
-                    @click="revertSession(ver.author.id, ver.author.display_name ?? ver.author.id)"
-                  >
-                    Revert everything by {{ ver.author.display_name ?? ver.author.id }}
-                  </button>
-                </div>
-              </div>
-
-              <p class="version-note">{{ decodeClassB(ver.note) }}</p>
-
-              <div v-if="ver.flags.length > 0" class="flag-row" data-testid="version-flags">
-                <span v-for="flag in ver.flags" :key="flag" class="flag-chip">{{ flag }}</span>
-              </div>
-
-              <p v-if="ver.reverted_by" class="reverted-note" data-testid="version-reverted">
-                Reverted by {{ ver.reverted_by.display_name ?? ver.reverted_by.id }}
-              </p>
-
-              <DiffView
-                v-if="ver.diff"
-                :path="docDetail.path"
-                :lines="parseUnifiedDiff(ver.diff)"
-              />
-            </li>
-          </ul>
+        <div v-else class="doc-body" data-testid="brain-doc-body">
+          <span
+            v-for="(line, i) in lines"
+            :key="i"
+            class="doc-line"
+            data-testid="doc-line"
+            :data-flagged="line.flagged"
+            >{{ line.text }}</span
+          >
         </div>
+
+        <p v-if="versionsError" class="err">{{ versionsError }}</p>
+        <VersionHistory
+          v-else
+          :versions="versions"
+          :can-mutate="canMutate"
+          :owner-needed="ownerNeeded"
+          :busy-id="revertBusyId"
+          :now="now"
+          @revert="revertVersion"
+          @revert-session="
+            revertSession($event.author.id, $event.author.display_name ?? $event.author.id)
+          "
+        />
       </template>
     </section>
   </div>
@@ -395,100 +403,177 @@ watch([selectedDocId, () => props.authorFilter], () => {
 
 <style scoped>
 .docs-layout {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: start;
+  flex: 1;
+  min-height: 0;
+  display: flex;
 }
 
-@media (max-width: 900px) {
-  .docs-layout {
-    grid-template-columns: 1fr;
-  }
-}
-
-.docs-list-panel,
-.doc-detail-panel {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
-  padding: var(--space-3);
+.space-panel {
+  box-sizing: border-box;
+  flex: none;
+  width: 280px;
+  overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 12px;
+  padding: 14px 14px 20px;
+  border-right: 1px solid var(--line);
 }
 
-.subhead {
+.space-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.space-name {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.fine {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.roles {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--ground-shell);
+}
+
+.role {
+  display: flex;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.role-name {
+  flex: 1;
+  font-family: var(--font-mono);
+  color: var(--ink-secondary);
+}
+
+.role-write {
+  color: var(--ink-primary);
 }
 
 .doc-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 2px;
 }
 
 .doc-item {
-  width: 100%;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 6px 8px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 8px;
+  border: none;
+  border-radius: var(--radius-7);
+  background: none;
   color: var(--ink-primary);
-  font-size: var(--text-xs);
+  font: inherit;
   text-align: left;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.doc-item.active {
-  border-color: var(--line-strong);
-  background: var(--ground-canvas);
+.doc-item[aria-pressed='true'] {
+  background: var(--ground-raised);
+}
+
+.doc-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: var(--text-md);
+}
+
+.doc-flag {
+  color: var(--status-waiting);
+}
+
+.doc-path,
+.doc-meta {
+  font-family: var(--font-mono);
+  color: var(--ink-muted);
 }
 
 .doc-path {
-  font-family: var(--font-mono);
-  word-break: break-all;
+  font-size: var(--text-10-5);
 }
 
-.doc-ver {
-  color: var(--ink-secondary);
+.doc-meta {
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.document {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 26px 28px;
 }
 
 .doc-head {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
 }
 
 .doc-title {
   margin: 0;
-  font-size: var(--text-md);
-  font-family: var(--font-mono);
+  font-size: var(--text-20);
+  font-weight: 600;
+}
+
+.doc-head .btn-secondary {
+  margin-left: auto;
 }
 
 .doc-body {
-  margin: 0;
-  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
+  border-radius: var(--radius-10);
+  background: var(--ground-shell);
+}
+
+.doc-line {
+  min-height: 1.5em;
+  font-size: var(--text-14);
+  line-height: 1.5;
   white-space: pre-wrap;
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.doc-line[data-flagged='true'] {
+  color: var(--status-waiting);
 }
 
 .editor-box {
   display: flex;
   flex-direction: column;
+  gap: var(--space-2);
+}
+
+.editor-actions {
+  display: flex;
+  justify-content: flex-end;
   gap: var(--space-2);
 }
 
@@ -502,105 +587,25 @@ watch([selectedDocId, () => props.authorFilter], () => {
   font-size: var(--text-sm);
 }
 
-.editor-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.versions-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.version-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.version-card {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--ground-canvas);
-  padding: var(--space-3);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.version-card.has-flags {
-  border-color: var(--status-waiting);
-}
-
-.version-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.version-author,
-.version-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.version-note,
-.reverted-note {
-  margin: 0;
+.btn-primary,
+.btn-secondary {
+  padding: 4px 10px;
+  border-radius: var(--radius-6);
+  font: inherit;
   font-size: var(--text-xs);
-}
-
-.reverted-note {
-  color: var(--ink-secondary);
-}
-
-.flag-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.flag-chip {
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--status-waiting);
-  color: var(--status-waiting);
-  font-size: var(--text-xs);
+  cursor: pointer;
 }
 
 .btn-primary {
-  padding: 6px 12px;
   border: 0;
-  border-radius: var(--radius-sm);
   background: var(--ink-primary);
   color: var(--ink-inverse);
-  font-size: var(--text-xs);
-  cursor: pointer;
 }
 
 .btn-secondary {
-  padding: 4px 10px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-primary);
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-
-.muted {
-  margin: 0;
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
 }
 
 .err {

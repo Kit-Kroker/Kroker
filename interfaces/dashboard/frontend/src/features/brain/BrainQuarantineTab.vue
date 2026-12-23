@@ -13,6 +13,11 @@ const props = defineProps<{
   projectId: string | null
   canMutate: boolean
 }>()
+const emit = defineEmits<{ undecided: [count: number] }>()
+
+function report(): void {
+  emit('undecided', items.value.filter((row) => row.decision === null).length)
+}
 
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -53,6 +58,7 @@ async function loadQuarantine(): Promise<void> {
       return
     }
     items.value = res.data.items
+    report()
   } finally {
     loading.value = false
   }
@@ -79,6 +85,7 @@ async function decideItem(
       return
     }
     items.value = items.value.map((row) => (row.id === item.id ? res.data! : row))
+    report()
     ui.toast(decision === 'keep' ? 'Kept in quarantine' : 'Released as quoted text', 'done')
   } finally {
     busyId.value = null

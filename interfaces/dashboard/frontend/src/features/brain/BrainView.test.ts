@@ -39,6 +39,60 @@ describe('BrainView', () => {
     setActivePinia(createPinia())
   })
 
+  it('the frame reads the heading, the lede, the zone chip and the four tabs (T2003)', async () => {
+    seedAuth()
+    const w = mount(BrainView)
+    await flushPromises()
+
+    expect(w.get('h1').text()).toBe('Brain')
+    expect(w.get('[data-testid="brain-view"]').text()).toContain(
+      'Where agents and people work together: how-tos, hypotheses, decisions, discussions and digests. Every edit is a version with its author, and any single edit can be reverted on its own.',
+    )
+    expect(w.get('[data-testid="brain-zone-chip"]').text()).toBe('Agent zone · agents may write')
+
+    const tabs = ['documents', 'edits', 'quarantine', 'recall']
+    for (const tab of tabs) {
+      expect(w.get(`[data-testid="brain-tab-${tab}"]`).exists()).toBe(true)
+    }
+    expect(w.get('[data-testid="brain-tab-documents"]').attributes('aria-selected')).toBe('true')
+    expect(w.get('[data-testid="brain-tab-edits"]').attributes('aria-selected')).toBe('false')
+
+    // the author filter rides the same row
+    const filters = ['everyone', 'people', 'agents', 'kroker']
+    for (const id of filters) {
+      expect(w.get(`[data-testid="brain-author-${id}"]`).exists()).toBe(true)
+    }
+    expect(w.get('[data-testid="brain-author-everyone"]').attributes('aria-pressed')).toBe('true')
+    await w.get('[data-testid="brain-author-agents"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="brain-author-agents"]').attributes('aria-pressed')).toBe('true')
+    expect(w.get('[data-testid="brain-author-everyone"]').attributes('aria-pressed')).toBe('false')
+
+    // the old spaces strip is gone: spaces live in the Documents tab
+    expect(w.find('[data-testid="brain-spaces-strip"]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('the quarantine badge counts undecided items and updates after a decision (T2003)', async () => {
+    seedAuth()
+    const w = mount(BrainView)
+    await flushPromises()
+
+    const badge = w.get('[data-testid="brain-quarantine-badge"]')
+    expect(Number(badge.text())).toBeGreaterThan(0)
+
+    await w.get('[data-testid="brain-tab-quarantine"]').trigger('click')
+    await flushPromises()
+    const before = Number(badge.text())
+    const keep = w.findAll('[data-testid^="quarantine-keep-"]')[0]
+    await keep.trigger('click')
+    await flushPromises()
+    // one item decided: the badge drops, and is gone at zero
+    const after = w.find('[data-testid="brain-quarantine-badge"]')
+    expect(after.exists() ? Number(after.text()) : 0).toBe(before - 1)
+    w.unmount()
+  })
+
   it('renders FR-BRN-007 notice, documents, If-Match edit, and author-filtered versions', async () => {
     seedAuth('person', 'developer')
     let capturedIfMatch: string | null = null
