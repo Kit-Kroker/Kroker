@@ -6,15 +6,16 @@ is in and how that tier was delivered on its host, read from the sandbox itself,
 can mistake a weaker delivery for the tier.
 
 The tiers built at the time of writing are the ``container`` tier
-(:mod:`sdlc.sandbox.container`) and the ``process`` tier (:mod:`sdlc.sandbox.process`), and
-:mod:`sdlc.sandbox.policy` says which is allowed where. Every error here names the sandbox, the
-field or the cause, and what to do about it."""
+(:mod:`sdlc.sandbox.container`), the ``process`` tier (:mod:`sdlc.sandbox.process`) and the
+``script`` tier (:mod:`sdlc.sandbox.script`), and :mod:`sdlc.sandbox.policy` says which is allowed
+where. Every error here names the sandbox, the field or the cause, and what to do about it."""
 
 from __future__ import annotations
 
 import math
 import re
 import threading
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -73,7 +74,8 @@ class SandboxLimits:
 
     The defaults leave a harness CLI, a package install and a test suite room to breathe; a
     task's spec narrows them. A container enforces all four; the ``process`` tier enforces none
-    and says so. ``pids`` counts threads under an engine, and under gVisor the sandbox's own
+    and says so; the ``script`` tier enforces memory, cannot exceed processes or disk, and takes
+    one CPU at least. ``pids`` counts threads under an engine, and under gVisor the sandbox's own
     threads count too (027 T205 measured about 80 of them). In the container tier ``disk_mb`` is
     memory, shared with the task's heap under ``memory_mb``."""
 
@@ -161,6 +163,11 @@ def check_timeout(timeout_s: float | None) -> None:
     """A timeout, when there is one, is a positive number of seconds."""
     if timeout_s is not None and (not math.isfinite(timeout_s) or timeout_s <= 0):
         raise SandboxError(f"timeout_s must be a positive number of seconds, got {timeout_s!r}")
+
+
+def milliseconds_since(started: float) -> int:
+    """Whole milliseconds since ``started`` on the monotonic clock: how long a command took."""
+    return round((time.monotonic() - started) * 1000)
 
 
 def pipe(stream: IO[str] | None) -> IO[str]:

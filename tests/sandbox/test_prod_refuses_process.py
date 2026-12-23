@@ -19,6 +19,7 @@ from sdlc.profile import DEV, DURABLE_STORES, IDP, PROD
 from sdlc.sandbox import SandboxRuntime, SandboxTier, SandboxUnavailable
 from sdlc.sandbox.container import ContainerRuntime
 from sdlc.sandbox.policy import (
+    BUILT_TIERS,
     DEFAULT_TIER,
     SANDBOX_TIER_ENV,
     SandboxPolicyError,
@@ -27,6 +28,7 @@ from sdlc.sandbox.policy import (
     runtime_for,
 )
 from sdlc.sandbox.process import ProcessRuntime
+from sdlc.sandbox.script import ScriptRuntime
 
 ROOT = Path(__file__).resolve().parents[2]
 OTHER_TIERS = tuple(tier for tier in SandboxTier if tier is not SandboxTier.PROCESS)
@@ -73,14 +75,18 @@ def test_the_refusal_is_a_value_error_so_a_worker_turns_it_into_its_exit() -> No
 
 
 @pytest.mark.parametrize("tier", OTHER_TIERS)
-def test_prod_keeps_the_other_os_tiers_except_the_unbuilt_ones(tier: SandboxTier) -> None:
+def test_prod_keeps_the_container_tier_and_refuses_every_other_one_by_name(
+    tier: SandboxTier,
+) -> None:
     environ = {"KROKER_PROFILE": PROD, SANDBOX_TIER_ENV: tier.value}
     if tier is SandboxTier.CONTAINER:
         assert check_sandbox_tier(environ) is tier
     else:
-        # The policy holds; the tree does not build it yet, and says so rather than booting.
-        with pytest.raises(SandboxPolicyError, match="does not build"):
+        # The policy holds: a tier the tree does not build yet says so rather than booting, and
+        # the script tier (built) says it is asked for by name (027 T206).
+        with pytest.raises(SandboxPolicyError) as refused:
             check_sandbox_tier(environ)
+        assert f"{SANDBOX_TIER_ENV}={tier.value}" in str(refused.value)
 
 
 @pytest.mark.parametrize("profile", [DEV, IDP])
@@ -92,7 +98,6 @@ def test_the_other_profiles_take_the_process_tier(profile: str) -> None:
 @pytest.mark.parametrize(
     ("tier", "task"),
     [
-        (SandboxTier.SCRIPT, "T206"),
         (SandboxTier.CONTAINER_NESTED, "T207"),
         (SandboxTier.MICROVM, "T207"),
     ],
@@ -108,16 +113,15 @@ def test_a_tier_the_tree_does_not_build_yet_is_refused_at_boot_by_name(
 
 
 # What the tree gives for a tier today.
-def test_the_container_tier_and_the_process_tier_are_built() -> None:
+def test_the_container_the_process_and_the_script_tiers_are_built() -> None:
     assert isinstance(runtime_for(SandboxTier.CONTAINER), ContainerRuntime)
     assert isinstance(runtime_for("process"), ProcessRuntime)
-    for runtime in (runtime_for(SandboxTier.CONTAINER), runtime_for(SandboxTier.PROCESS)):
-        assert isinstance(runtime, SandboxRuntime)
+    assert isinstance(runtime_for(SandboxTier.SCRIPT), ScriptRuntime)
+    for tier in BUILT_TIERS:
+        assert isinstance(runtime_for(tier), SandboxRuntime)
 
 
-@pytest.mark.parametrize(
-    "tier", [SandboxTier.SCRIPT, SandboxTier.CONTAINER_NESTED, SandboxTier.MICROVM]
-)
+@pytest.mark.parametrize("tier", [SandboxTier.CONTAINER_NESTED, SandboxTier.MICROVM])
 def test_a_tier_that_is_not_built_is_a_named_refusal_never_a_weaker_tier(tier: SandboxTier) -> None:
     with pytest.raises(SandboxUnavailable) as refused:
         runtime_for(tier)

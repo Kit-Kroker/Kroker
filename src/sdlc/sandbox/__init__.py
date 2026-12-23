@@ -3,9 +3,10 @@
 An activity asks for a tier and a runtime decides how (:mod:`sdlc.sandbox.runtime`). Built here
 (027 T205): the ``container`` tier, gVisor where the engine offers it and rootless with a syscall
 filter where it does not (:mod:`sdlc.sandbox.container`), and the ``process`` tier for development
-and tests (:mod:`sdlc.sandbox.process`). :mod:`sdlc.sandbox.policy` says which tier a worker may
-use, and refuses ``process`` under ``prod`` at boot. 027 T206 adds the ``script`` tier and T207 the
-strong two; T208 the egress rules; T209 the sandbox of a code task."""
+and tests (:mod:`sdlc.sandbox.process`); (027 T206) the ``script`` tier, agent-written Python in
+Monty (:mod:`sdlc.sandbox.script`). :mod:`sdlc.sandbox.policy` says which tier a worker may
+use, and refuses ``process`` under ``prod`` at boot. T207 adds the strong two; T208 the egress
+rules; T209 the sandbox of a code task."""
 
 from sdlc.sandbox.container import ContainerRuntime
 from sdlc.sandbox.policy import (
@@ -31,6 +32,7 @@ from sdlc.sandbox.runtime import (
     SandboxTimeout,
     SandboxUnavailable,
 )
+from sdlc.sandbox.script import ScriptRuntime
 
 __all__ = [
     "ID_PATTERN",
@@ -50,6 +52,7 @@ __all__ = [
     "SandboxTier",
     "SandboxTimeout",
     "SandboxUnavailable",
+    "ScriptRuntime",
     "check_sandbox_tier",
     "configured_tier",
     "runtime_for",

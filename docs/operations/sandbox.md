@@ -2,7 +2,8 @@
 
 A code task's work runs in a sandbox of one of the five tiers of FR-PLT-022 (ADR-29, concept §14.5).
 This page is about the tiers that exist in the tree: which one a worker uses, how the `container` tier
-is delivered on a host, what every sandbox of it is made to be, and what is not built yet.
+is delivered on a host, what every sandbox of it is made to be, what the `script` tier hands a script
+and what it holds, and what is not built yet.
 
 ## What is built
 
@@ -11,6 +12,7 @@ is delivered on a host, what every sandbox of it is made to be, and what is not 
 | The one `SandboxRuntime` protocol, the spec, the sandbox, the errors                    | `src/sdlc/sandbox/runtime.py`   | 027 T205 |
 | The `container` tier: gVisor, else rootless with a syscall filter, else a named refusal | `src/sdlc/sandbox/container.py` | 027 T205 |
 | The `process` tier, for development and tests only                                      | `src/sdlc/sandbox/process.py`   | 027 T205 |
+| The `script` tier: agent-written Python in Monty                                        | `src/sdlc/sandbox/script.py`    | 027 T206 |
 | Which tier a worker may use, and the refusals at boot                                   | `src/sdlc/sandbox/policy.py`    | 027 T205 |
 | The syscall filter of the fallback                                                      | `deploy/sandbox/seccomp.json`   | 027 T205 |
 | The image a sandbox is made from                                                        | `Dockerfile`, target `sandbox`  | 027 T205 |
@@ -30,15 +32,23 @@ private workspace with exactly the environment its spec names over a fixed path;
 process group the command started (a process that leaves the group by its own `setsid` outlives it,
 until the worker ends); the tier enforces none of the limits and refuses to run as root.
 
+The `script` tier is the other way round: it is for Python that an agent wrote, and it holds a
+script to what its spec hands in. A script can read no file, reach no network and start no
+process; it ends as `python -c` would end it, inside bounds on time, memory and output. The
+section below says which.
+
 ## Which tier a worker uses
 
 One variable names it, `KROKER_SANDBOX_TIER`; unset or blank is `container`, the Community default.
-A worker reads it once, at boot, beside the store checks, and refuses before anything connects when:
+It is the tier of a worker's code tasks: the `script` tier is asked for by name instead. A worker
+reads it once, at boot, beside the store checks, and refuses before anything connects when:
 
 - the value is not one of the five names (`script`, `container`, `container-nested`, `microvm`,
   `process`);
-- the value is a tier this tree does not build yet: `script` is 027 T206, `container-nested` and
-  `microvm` are T207;
+- the value is a tier this tree does not build yet: `container-nested` and `microvm` are 027 T207;
+- the value is `script`. The tier is built, but it is asked for by name (the `sandbox.run` tool, the
+  builder's dry run) and is no tier for a code task, whose harness CLI needs an OS tier. Name
+  `container` today, or `container-nested` or `microvm` once 027 T207 builds them;
 - the value is `process` under the `prod` profile. There every connected repository is hostile input,
   and its code runs only in a sandbox tier (NFR-P7-08). Unset the variable for `container`, or name
   another tier.
@@ -141,11 +151,120 @@ under `/app/.venv` there, so the runtime does not look for the file beside itsel
 unset it takes the checkout's copy. The engine row of the worker image builds the `runtime` target
 and checks that the variable names a file that is there.
 
+## The `script` tier
+
+The `script` tier is for Python that an agent wrote and nobody reviewed: the orchestration code of
+code mode, the small checks and scripts of a swarm, and the builder's dry run (027 T708). It runs
+in Monty 1.0.0, a Python 3.14 subset implemented in Rust, in a worker subprocess of the worker's own
+process. There is no container, no syscall filter and no virtual machine: the interpreter itself
+implements no operation that touches the host.
+
+| A script                                                | What happens                                                     |
+| ------------------------------------------------------- | ---------------------------------------------------------------- |
+| reads or writes a file, lists a directory               | `PermissionError`                                                |
+| asks for the environment (`os.environ`, `os.getenv`)    | exactly the names its spec gives; none, when the spec gives none |
+| imports `socket`, `subprocess`, `ctypes`, `threading`   | `ModuleNotFoundError`: the modules do not exist                  |
+| imports a third-party package, or the worker's own code | `ModuleNotFoundError`                                            |
+| names `__import__`, `compile`, `globals`, `dir`         | `NameError`: the names do not exist                              |
+| asks for the clock, or for entropy                      | answered: the two exceptions every Monty session reads           |
+| sleeps (`time.sleep`, `asyncio.sleep`)                  | returns at once: a script cannot wait                            |
+
+The environment is the one thing the tier hands in. The spec's `env` answers `os.getenv` and
+`os.environ` inside the sandbox, and nothing else; a script cannot change what the next one is
+given. The worker process starts with an empty environment, so nothing of the worker's own is in its
+memory to begin with.
+
+A spec of this tier names the one image it has, `monty`; any other is refused.
+
+### A command
+
+A command is `python -c <code>`, and nothing else: a shell, a harness CLI or a package install is
+refused by name, and so is a working directory. Each command runs in a worker made for it and ended
+with it, in a few milliseconds; nothing of one command's state reaches the next. A command ends as
+`python -c` would end it: exit 0 when the script finished, exit 1 with the traceback on stderr when
+it raised, a bare `SystemExit` as success, `SystemExit('message')` as exit 1 with the message on
+stderr. The value of the script's last expression is not converted for the host, as `python -c`
+prints nothing: an expression with nothing for a value stands after the code. It completes no
+header that has no body, so incomplete code stays a syntax error; where the last line ends in a
+line continuation nothing stands after the code, which is a syntax error as it stands. An error
+reported at the end of the code is reported a line or two later.
+
+Where Monty 1.0.0 is not CPython, the tier does not hide it. An exception takes no argument or one
+string: `raise SystemExit(0)` and `raise ValueError(404)` are an internal error, exit 1. There is
+no `sys.exit`, so `raise SystemExit(0)` is how an agent writes "stop here, successfully"; on
+1.0.0 it fails, and the script's last line has to be reached instead. `SystemExit('')` reads as
+the bare form, success, where CPython exits 1.
+
+### Bounds
+
+| Bound       | How                                                                                                                                                                                                                               |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| time        | `timeout_s` on the sandbox's execution clock, and one second later on the pool's wall clock                                                                                                                                       |
+| memory      | `memory_mb`; over it is a `MemoryError` the script cannot catch                                                                                                                                                                   |
+| output      | 8 MiB a stream, the rest counted (`ExecResult.truncated`), as in the other tiers; a traceback is output too, and keeps its last line after a note when it will not fit, unless under a hundred characters of the stream were left |
+| concurrency | the host's CPU count of commands at once; a further one waits for its turn                                                                                                                                                        |
+
+A timeout above 3600 s is refused, with the same number.
+
+A script may make 20 000 calls to the host, twenty times Monty's own count (each read of the
+environment is one). A command that spends the count ends as exit 1, with Monty's own words
+(`RuntimeError: suspension limit 20000 exceeded`), as a memory limit does: it is not a timeout.
+
+The count is also the bound on a loop made only of such calls, and the sandbox's clock is not:
+it looks at the time only after some instructions, and a call to the host is about a thousand
+times slower than one; under it alone such a loop ran 29 times its limit. In time the count is
+20 000 times what one call carries. For one command over a small environment a call is about
+45 µs, so the loop ends within about two seconds, whatever the timeout. A call carries what it
+reads: measured, eight such loops at once took 11 s each, a loop reading one value of 1 MiB
+76 s, a loop reading the whole of a 500 KiB environment 41 s. The size of a spec's `env` is the
+caller's. A loop with a few thousand simple operations between the calls is ended by the clock,
+at one to two times its limit; with less work between them, by the count, within the same.
+What a script prints is bounded in the result, not on the way to it: the client decodes a whole
+traceback before the tier cuts it, so a command that raises with a message of 200 MiB costs the
+host about a gigabyte for a moment.
+
+`pids` and `disk_mb` cannot be exceeded, since the sandbox starts no process and has no disk. `cpus`
+below 1 is refused: the sandbox runs one thread (99 per cent of one core in a busy loop, measured)
+and cannot be throttled.
+
+With no timeout given, a command is bounded at 3600 s, the most the `sandbox.run` contract takes
+for `timeout_seconds`. The other tiers wait for ever; this one never does, since every script in it
+is untrusted.
+
+The cap on concurrency is one runtime's. Hold one runtime per worker process: `runtime_for()` makes
+a new one on each call, and each has its own cap.
+
+### The worker
+
+The worker is the `monty` binary that `pydantic-monty-runtime==1.0.0` installs beside the
+interpreter's scripts. The tier finds it by the distribution's own record and names it to the pool
+by its path: neither `MONTY_BIN` nor `PATH` decides which binary is the sandbox. A new sandbox is
+asked what it is (`sys.version` says `3.14.0 (Monty)`), and that is what a sandbox of the tier
+reports as its `isolation`. A worker that is missing, that never answers within 30 s, or that says
+something else, is a named refusal (`SandboxUnavailable`).
+
+A worker process that a signal ends (`SIGKILL`, `SIGTERM`) while a command runs leaves that command's
+worker running, since the wall clock lived in the parent. The sandbox's own clock still ends a
+command it can reach, at the timeout or at the ceiling; one long instruction it cannot reach runs
+until something ends it. A container's PID namespace ends it with the container, which is the case
+on the `prod` stack. Elsewhere, a `monty` process at a full core after a worker was killed is that
+worker, and can be killed.
+
+### The subset
+
+The subset is smaller than Python, and Monty's own limitations pages describe a later version than
+1.0.0. Measured on 1.0.0: no `sys.exit`, `sys.stdout.write` or `flush` (a script prints with
+`print`); no class inheritance, so no exception class of a script's own; no `yield`, `match`, or
+decorator on a method; about 197 levels of nesting; `return` at module level exits 0 silently,
+skipping what follows; nineteen standard modules are present (`asyncio`, `base64`, `binascii`,
+`collections`, `copy`, `dataclasses`, `datetime`, `functools`, `itertools`, `json`, `math`, `os`,
+`pathlib`, `random`, `re`, `sys`, `time`, `typing`, `unicodedata`), and no third-party package.
+The rows of `tests/sandbox/test_script_tier.py` name the modules and hold each of these.
+
 ## What is not built
 
 | Piece                                                                                  | Task     |
 | -------------------------------------------------------------------------------------- | -------- |
-| the `script` tier (Monty)                                                              | 027 T206 |
 | `container-nested` (Sysbox) and `microvm` (Kata); a missing runtime is a named refusal | 027 T207 |
 | egress through an allowlisting proxy; no network at all for evaluation                 | 027 T208 |
 | a sandbox per code task: the deterministic id, create, attach, re-create               | 027 T209 |
@@ -159,10 +278,12 @@ runs as it did.
 
 ```bash
 pytest tests/sandbox                                  # the rows that need no engine
+pytest tests/sandbox/test_script_tier*.py             # the script tier: no engine, the installed worker
 pytest -m docker tests/sandbox/test_container_tier.py # the rows that ask a real sandbox
 ```
 
-The engine rows build the `sandbox` target and skip, by name, where there is no daemon or no `runsc`.
+The engine rows build the `sandbox` target and skip, by name, where there is no daemon or no `runsc`
+(the script tier's one engine row builds the worker image instead).
 The row of the rootless path runs only on a rootless engine; on a rootful one it checks the refusal
 and says that the path was not exercised. A continuous-integration runner that has neither `runsc`
 nor a rootless engine does not exercise the gVisor delivery either: the tier would refuse there, and
@@ -183,3 +304,25 @@ submount "/tmp": ... file exists`. `/tmp` stays a plain directory.
 - A working directory named to the engine (`--workdir`, or the image's `WORKDIR`) is made as root
   inside the writable mount. The keeper makes it instead.
 - A sandbox that is not running keeps its configuration, not its state. It is made again.
+
+And facts of Monty 1.0.0, measured the same day, which shaped the `script` tier:
+
+- A wait costs nothing against the sandbox's execution clock, and the pool's wall clock does not
+  count it either: 12 sleeps of 9.5 s ran 114 s under a limit of 1 s. Hence `sleep='zero'`.
+- The sandbox's clock waits for the interpreter's next checkpoint. `10**10**8` took 56 s with no
+  bound; `10**10**9` runs for ever under that clock alone, and the pool's wall clock ends it.
+- Every call a script makes to the host starts the turn's clock and the wall clock again: work
+  spread between such calls ran 19 times past its limit under the two. Only the clock of the whole
+  command sees the sum, so the tier sets it.
+- The client returns the value of a script's last expression statement, converted on the host
+  outside the sandbox's memory limit and both clocks: 755 MiB of host memory and 3 s for a list the
+  sandbox had already built. An expression with nothing for a value stands after the code.
+- The memory limit and the time limit raise errors a script cannot catch. A limit's own error has
+  no frame; one a script raises has a frame, whatever it says.
+- A loop made only of calls to the host ran 29 times its limit under the sandbox's clock alone (58 s
+  under 2 s); a call costs about 45 µs, so the count of calls is the bound that holds.
+- A worker uses one core (99 per cent in a busy loop) and starts with an empty environment.
+- A pool per command costs 2.6 ms. A pool that is dropped ends its workers; a session keeps its
+  worker alive for as long as it lives.
+- A binary that is not Monty answers nothing, and the pool reports a crashed worker. Hence the
+  tier asks a new sandbox what it is.

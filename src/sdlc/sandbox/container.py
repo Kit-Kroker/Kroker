@@ -53,6 +53,7 @@ from sdlc.sandbox.runtime import (
     SandboxTimeout,
     SandboxUnavailable,
     check_timeout,
+    milliseconds_since,
     pipe,
     validate_id,
 )
@@ -316,10 +317,6 @@ def _env_file(env: Mapping[str, str]) -> Iterator[Path]:
         yield path
     finally:
         path.unlink(missing_ok=True)
-
-
-def _milliseconds(started: float) -> int:
-    return round((time.monotonic() - started) * 1000)
 
 
 def _same_filter(said: str, seccomp: Path) -> bool:
@@ -589,7 +586,7 @@ class ContainerRuntime:
             done.returncode,
             done.stdout,
             done.stderr,
-            _milliseconds(started),
+            milliseconds_since(started),
             getattr(done, "dropped", 0),
         )
 

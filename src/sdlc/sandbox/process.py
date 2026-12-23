@@ -37,16 +37,13 @@ from sdlc.sandbox.runtime import (
     SandboxTimeout,
     SandboxUnavailable,
     check_timeout,
+    milliseconds_since,
     pipe,
     validate_id,
 )
 
 BASE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 """What a command looks programs up with, unless its task's environment names a path of its own."""
-
-
-def _milliseconds(started: float) -> int:
-    return round((time.monotonic() - started) * 1000)
 
 
 class ProcessRuntime:
@@ -124,7 +121,9 @@ class ProcessRuntime:
                 start_new_session=True,
             )
         except (FileNotFoundError, NotADirectoryError, PermissionError) as error:
-            return ExecResult(127, "", f"{type(error).__name__}: {error}\n", _milliseconds(started))
+            return ExecResult(
+                127, "", f"{type(error).__name__}: {error}\n", milliseconds_since(started)
+            )
         out = Head(pipe(process.stdout), MAX_OUTPUT_BYTES)
         err = Head(pipe(process.stderr), MAX_OUTPUT_BYTES)
         out.thread.start()
@@ -143,7 +142,7 @@ class ProcessRuntime:
             process.returncode,
             out.text,
             err.text,
-            _milliseconds(started),
+            milliseconds_since(started),
             out.dropped + err.dropped,
         )
 
