@@ -1,8 +1,12 @@
 // The swarm view's reads (v14 §5.5; FR-SWM-030..032).
 import type { components } from '../../../api/generated/control-plane/schema'
+import type { components as DataPlane } from '../../../api/generated/data-plane/schema'
+import { decodeClassB } from '../../../shared/classB'
 
 type SwarmRun = components['schemas']['SwarmRun']
 type Criterion = SwarmRun['criteria'][number]
+type Task = DataPlane['schemas']['Task']
+type Decision = components['schemas']['Decision']
 
 export type Tone = 'running' | 'waiting' | 'done' | 'failed' | 'muted'
 
@@ -31,11 +35,16 @@ export function swarmState(run: Pick<SwarmRun, 'state' | 'outcome'>): {
   return { label, tone }
 }
 
+function isVerified(c: Criterion): boolean {
+  return c.verification === 'verified_by_kroker' || c.verification === 'verified_by_person'
+}
+
 export function criteriaLine(criteria: Criterion[]): string {
-  const verified = criteria.filter(
-    (c) => c.verification === 'verified_by_kroker' || c.verification === 'verified_by_person',
-  ).length
-  return `${verified} of ${criteria.length} criteria verified`
+  return `${criteria.filter(isVerified).length} of ${criteria.length} criteria verified`
+}
+
+export function allVerified(criteria: Criterion[]): boolean {
+  return criteria.length > 0 && criteria.every(isVerified)
 }
 
 export function agentCell(says: Criterion['agent_says']): { text: string; said: boolean } {
@@ -106,4 +115,77 @@ export function boundTiles(b: SwarmRun['bounds']): BoundTile[] {
       ...share(b.wall_clock_used_h, b.wall_clock_h),
     },
   ]
+}
+
+export function clockText(iso: string): string {
+  const at = new Date(iso)
+  if (Number.isNaN(at.getTime())) return 'not recorded'
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${two(at.getHours())}:${two(at.getMinutes())}`
+}
+
+export interface TaskCard {
+  id: string
+  title: string
+  claimant: string
+  lease: string | null
+  evidence: string | null
+  note: string | null
+  noteTone: Tone
+  diverged: boolean
+}
+
+function leaseText(claim: Task['claim']): string | null {
+  if (!claim) return null
+  return claim.released_at ? 'claim released' : `lease until ${clockText(claim.lease_expires_at)}`
+}
+
+// The wire carries no evidence and no Kroker note, so where v14 draws them the
+// card says they are not recorded (FR-X-018).
+export function taskCard(task: Task): TaskCard {
+  const judged = task.status === 'verified' || task.status === 'rejected'
+  return {
+    id: task.id,
+    title: decodeClassB(task.title),
+    claimant: task.claim?.claimer ?? 'unclaimed',
+    lease: leaseText(task.claim),
+    evidence: judged || task.status === 'evidence_posted' ? 'evidence: not recorded' : null,
+    note: judged ? 'Kroker note: not recorded' : null,
+    noteTone: task.status === 'verified' ? 'done' : task.status === 'rejected' ? 'failed' : 'muted',
+    diverged: task.diverged,
+  }
+}
+
+const GLYPH_TONES: Record<string, Tone> = {
+  '■': 'done',
+  '✕': 'failed',
+  '◉': 'waiting',
+  '✎': 'running',
+}
+
+export function glyphTone(glyph: string): Tone {
+  return GLYPH_TONES[glyph] ?? 'muted'
+}
+
+export function principalKind(id: string): 'person' | 'agent' | 'kroker' | 'unknown' {
+  if (id === 'kroker') return 'kroker'
+  if (id.startsWith('usr_')) return 'person'
+  return id.startsWith('ses_') ? 'agent' : 'unknown'
+}
+
+// The contract does not name the approving answer. The catalogue lists it
+// first, so a first answer that needs text or refuses is never taken for it.
+export function mergeAnswer(
+  decisions: Decision[],
+  runId: string,
+): { decision: Decision; answerId: string } | null {
+  for (const decision of decisions) {
+    if (decision.kind !== 'gate.merge' || decision.state !== 'open') continue
+    if (decision.run_id !== runId) continue
+    const first = decision.answers[0]
+    if (first && !first.requires_text && !/^(Reject|Deny|Stop)/.test(first.label)) {
+      return { decision, answerId: first.id }
+    }
+  }
+  return null
 }

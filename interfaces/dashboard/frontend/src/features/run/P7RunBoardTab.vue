@@ -15,7 +15,7 @@ const props = defineProps<{
   taskLocks: Record<string, TaskLock>
   lockBusyTaskId: string | null
   canMutate: boolean
-  /** The chain run's page head; the swarm run's board is the grid alone. */
+  /** The chain run's page head. */
   runId?: string
   /** An open tool escalation refuses a pull until it is answered. */
   pullBlocked?: boolean

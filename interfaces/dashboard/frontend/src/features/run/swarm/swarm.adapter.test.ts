@@ -210,3 +210,193 @@ describe('boundTiles', () => {
     expect(usedOnZero.map((t) => t.warn)).toEqual([true, true, true])
   })
 })
+
+// --- T2002: the centre and right columns -----------------------------------
+
+import {
+  allVerified,
+  clockText,
+  glyphTone,
+  mergeAnswer,
+  principalKind,
+  taskCard,
+} from './swarm.adapter'
+
+describe('clockText', () => {
+  it('reads the local HH:MM; unparsable reads not recorded', () => {
+    const at = new Date('2026-01-15T14:30:00Z')
+    const expected = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
+    expect(clockText('2026-01-15T14:30:00Z')).toBe(expected)
+    expect(clockText('not a date')).toBe('not recorded')
+  })
+})
+
+describe('allVerified', () => {
+  it('true only when non-empty and every criterion is verified', () => {
+    expect(
+      allVerified([
+        { verification: 'verified_by_kroker' },
+        { verification: 'verified_by_person' },
+      ] as never),
+    ).toBe(true)
+    expect(allVerified([] as never)).toBe(false)
+    expect(
+      allVerified([{ verification: 'verified_by_kroker' }, { verification: 'undecided' }] as never),
+    ).toBe(false)
+  })
+})
+
+describe('taskCard', () => {
+  const task = (over: Record<string, unknown>) =>
+    ({
+      id: 'T-01',
+      title: 'Write the export endpoint',
+      status: 'open',
+      claim: null,
+      diverged: false,
+      ...over,
+    }) as never
+
+  it('an open task reads unclaimed with no lease, evidence or note', () => {
+    expect(taskCard(task({}))).toEqual({
+      id: 'T-01',
+      title: 'Write the export endpoint',
+      claimant: 'unclaimed',
+      lease: null,
+      evidence: null,
+      note: null,
+      noteTone: 'muted',
+      diverged: false,
+    })
+  })
+
+  it('a claim reads its holder and the lease clock; released reads released', () => {
+    const claimed = taskCard(
+      task({
+        status: 'claimed',
+        claim: {
+          id: 'clm_1',
+          claimer: 'ses_01',
+          fencing_value: 1,
+          lease_expires_at: '2026-01-15T14:30:00Z',
+          released_at: null,
+        },
+      }),
+    )
+    expect(claimed.claimant).toBe('ses_01')
+    const at = new Date('2026-01-15T14:30:00Z')
+    const expected = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
+    expect(claimed.lease).toBe(`lease until ${expected}`)
+
+    expect(
+      taskCard(
+        task({
+          status: 'claimed',
+          claim: {
+            id: 'clm_1',
+            claimer: 'ses_01',
+            fencing_value: 1,
+            lease_expires_at: '2026-01-15T14:30:00Z',
+            released_at: '2026-01-15T10:00:00Z',
+          },
+        }),
+      ).lease,
+    ).toBe('claim released')
+  })
+
+  it('the Kroker-written statuses carry the evidence and the note with its tone', () => {
+    expect(taskCard(task({ status: 'evidence_posted' })).evidence).toBe('evidence: not recorded')
+    expect(taskCard(task({ status: 'evidence_posted' })).note).toBeNull()
+    const verified = taskCard(task({ status: 'verified' }))
+    expect(verified.evidence).toBe('evidence: not recorded')
+    expect(verified.note).toBe('Kroker note: not recorded')
+    expect(verified.noteTone).toBe('done')
+    const rejected = taskCard(task({ status: 'rejected' }))
+    expect(rejected.noteTone).toBe('failed')
+    expect(taskCard(task({ status: 'claimed' })).evidence).toBeNull()
+  })
+
+  it('the title decodes and the divergence carries through', () => {
+    expect(taskCard(task({ title: 'Ship the **bold** plan' })).title).toBe('Ship the **bold** plan')
+    expect(taskCard(task({ diverged: true })).diverged).toBe(true)
+  })
+})
+
+describe('glyphTone', () => {
+  it('the four glyphs and the fallback', () => {
+    expect(glyphTone('■')).toBe('done')
+    expect(glyphTone('✕')).toBe('failed')
+    expect(glyphTone('◉')).toBe('waiting')
+    expect(glyphTone('✎')).toBe('running')
+    expect(glyphTone('~')).toBe('muted')
+  })
+})
+
+describe('principalKind', () => {
+  it('persons, agents, the service, and the unknown', () => {
+    expect(principalKind('usr_tess')).toBe('person')
+    expect(principalKind('ses_01')).toBe('agent')
+    expect(principalKind('kroker')).toBe('kroker')
+    expect(principalKind('con_github')).toBe('unknown')
+  })
+})
+
+describe('mergeAnswer', () => {
+  const decision = (over: Record<string, unknown>) =>
+    ({
+      id: 'dec_1',
+      version: 1,
+      kind: 'gate.merge',
+      label: 'Merge gate',
+      run_id: 'swarm-1',
+      routed_role: 'tech_lead',
+      waiting_on: [{ id: 'usr_tess', kind: 'person', display_name: 'Tess' }],
+      title: 'Approve merge?',
+      answers: [{ id: 'approve', label: 'Approve merge', tone: 'primary', requires_text: false }],
+      state: 'open',
+      opened_at: '2026-12-01T10:00:00Z',
+      ...over,
+    }) as never
+
+  it('the first open merge-gate decision of the run with an answerable first option', () => {
+    const decisions = [
+      decision({ id: 'dec_other', kind: 'gate.plan' }),
+      decision({ id: 'dec_1' }),
+      decision({ id: 'dec_2' }),
+    ]
+    expect(mergeAnswer(decisions, 'swarm-1')).toEqual({
+      decision: decisions[1],
+      answerId: 'approve',
+    })
+  })
+
+  it('skips everything that cannot be answered now', () => {
+    expect(mergeAnswer([decision({ run_id: 'other-run' })], 'swarm-1')).toBeNull()
+    expect(mergeAnswer([decision({ state: 'answered' })], 'swarm-1')).toBeNull()
+    expect(
+      mergeAnswer(
+        [decision({ answers: [{ id: 'a', label: 'Approve', requires_text: true }] })],
+        'swarm-1',
+      ),
+    ).toBeNull()
+    expect(
+      mergeAnswer(
+        [decision({ answers: [{ id: 'reject', label: 'Reject merge', requires_text: false }] })],
+        'swarm-1',
+      ),
+    ).toBeNull()
+    expect(
+      mergeAnswer(
+        [decision({ answers: [{ id: 'deny', label: 'Deny', requires_text: false }] })],
+        'swarm-1',
+      ),
+    ).toBeNull()
+    expect(
+      mergeAnswer(
+        [decision({ answers: [{ id: 'stop', label: 'Stop the swarm', requires_text: false }] })],
+        'swarm-1',
+      ),
+    ).toBeNull()
+    expect(mergeAnswer([], 'swarm-1')).toBeNull()
+  })
+})

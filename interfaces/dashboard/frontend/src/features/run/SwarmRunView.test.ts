@@ -92,10 +92,10 @@ const sampleDecisions: Decision[] = [
     thread_id: null,
     title: 'Approve merge?',
     lead: 'All criteria verified',
-    facts: [{ zone: 'system', text: '3 of 3 criteria verified' }],
+    facts: [{ zone: 'system', text: '2 of 2 criteria verified' }],
     answers: [
-      { id: 'approve', label: 'Approve merge', tone: 'primary' },
-      { id: 'reject', label: 'Reject', tone: 'danger' },
+      { id: 'approve', label: 'Approve merge', tone: 'primary', requires_text: false },
+      { id: 'reject', label: 'Reject', tone: 'danger', requires_text: true },
     ],
     technical: { type: 'gate.merge', run: 'feature-search-dark-launch', thread: null },
     prompt: null,
@@ -104,31 +104,43 @@ const sampleDecisions: Decision[] = [
   },
 ]
 
-function seedAuth(kind: 'person' | 'agent_session' = 'person') {
+function seedAuth(
+  kind: 'person' | 'agent_session' = 'person',
+  role: 'tech_lead' | 'developer' = 'tech_lead',
+  id = 'usr_tess',
+) {
   const auth = useAuthStore()
   auth.status = 'authenticated'
   auth.me = {
     principal:
       kind === 'person'
-        ? { id: 'usr_tess', kind: 'person', display_name: 'Tess' }
+        ? { id, kind: 'person', display_name: 'Tess' }
         : { id: 'ses_agent_1', kind: 'agent_session', display_name: 'agent-1' },
     projects: [
       {
         project: { id: 'prj_billing_01', name: 'Billing', colour: 'var(--accent)' },
         description: 'Billing',
-        role: 'tech_lead',
+        role,
       },
     ],
     preferences: { theme: 'dark', pinned_threads: [] },
   }
 }
 
+const mountView = (run: SwarmRun = makeSwarmRun()) =>
+  mount(SwarmRunView, {
+    props: { run, decisions: sampleDecisions },
+    global: {
+      stubs: { RouterLink: { template: '<a><slot /></a>' } },
+    },
+  })
+
 describe('SwarmRunView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
   })
 
-  it('renders Swarm header, 3 bound bars, dual-zone criteria, roster, banners, activity, and steer', async () => {
+  it('renders the frame: header, left column, centre with banners and the board, right with steer', async () => {
     seedAuth('person')
     let steerBody: Record<string, unknown> | null = null
     server.use(
@@ -143,85 +155,105 @@ describe('SwarmRunView', () => {
       }),
     )
 
-    const wrapper = mount(SwarmRunView, {
-      props: { run: makeSwarmRun(), decisions: sampleDecisions },
-      global: {
-        stubs: { RouterLink: { template: '<a><slot /></a>' } },
-      },
-    })
+    const wrapper = mountView()
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="swarm-criteria-count"]').text()).toBe(
-      '2 of 2 criteria verified',
-    )
-    expect(wrapper.get('[data-testid="swarm-bounds"]').text()).toContain('Budget')
-    expect(wrapper.get('[data-testid="swarm-bounds"]').text()).toContain('Claims')
-    expect(wrapper.get('[data-testid="swarm-bounds"]').text()).toContain('Wall-clock')
-    expect(wrapper.get('[data-testid="swarm-rejection-banner"]').text()).toContain(
-      'Review the edit in Brain →',
-    )
+    // the centre: banners then the read-only board; no tabs anywhere
+    expect(wrapper.get('[data-testid="swarm-centre"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="swarm-rejection-banner"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="swarm-board"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="swarm-tab-board"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="swarm-tab-recall"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="swarm-tab-overview"]').exists()).toBe(false)
+
+    // the left column holds criteria and roster
+    expect(wrapper.get('[data-testid="swarm-left"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="swarm-criteria"]').text()).toContain('Agent says: done')
-    expect(wrapper.get('[data-testid="swarm-criteria"]').text()).toContain(
-      'Verified by Tess (person)',
-    )
-    expect(wrapper.get('[data-testid="roster-slot-sess_01"]').text()).toContain(
+    expect(wrapper.get('[data-testid="swarm-roster"]').text()).toContain(
       'role builder · locked · anthropic · claude-sonnet',
     )
+
+    // the right column holds the decisions footnote
+    expect(wrapper.get('[data-testid="swarm-right"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="swarm-decisions"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="swarm-decisions"]').text()).toContain(
+      'The same card is in Inbox. The first answer wins.',
+    )
+
     expect(wrapper.get('[data-testid="swarm-activity"]').text()).toContain('kroker')
 
-    await wrapper.get('[data-testid="swarm-steer-target"]').setValue('sess_01')
+    // steering goes through chips now
+    await wrapper.get('[data-testid="swarm-steer-to-sess_01"]').trigger('click')
     await wrapper.get('[data-testid="swarm-steer-input"]').setValue('Focus on p95 latency')
-    await wrapper.get('.steer-form').trigger('submit')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect(steerBody).toEqual({ text: 'Focus on p95 latency', agent: 'sess_01' })
     expect(wrapper.get('[data-testid="swarm-steer-status"]').text()).toBe('Delivered to swarm')
-
-    await wrapper.get('[data-testid="swarm-tab-board"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.find('[data-testid="run-board-tab"]').exists()).toBe(true)
-    // the swarm board is the grid only: no page head
-    expect(wrapper.find('[data-testid="run-board-head"]').exists()).toBe(false)
-  })
-
-  it('the board loads on mount and the left column holds on every tab (T2001)', async () => {
-    seedAuth('person')
-    const wrapper = mount(SwarmRunView, {
-      props: { run: makeSwarmRun(), decisions: sampleDecisions },
-      global: {
-        stubs: { RouterLink: { template: '<a><slot /></a>' } },
-      },
-    })
-    await flushPromises()
-
-    // the board is the default tab
-    expect(wrapper.find('[data-testid="run-board-tab"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="swarm-left"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="swarm-criteria"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="swarm-roster"]').exists()).toBe(true)
-
-    await wrapper.get('[data-testid="swarm-tab-recall"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.get('[data-testid="swarm-left"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="swarm-criteria"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="swarm-roster"]').exists()).toBe(true)
-
-    // the overview tab is gone
-    expect(wrapper.find('[data-testid="swarm-tab-overview"]').exists()).toBe(false)
   })
 
   it('suppresses steer, cancel, and decision controls for agent principals (rule 15)', async () => {
     seedAuth('agent_session')
-    const wrapper = mount(SwarmRunView, {
-      props: { run: makeSwarmRun(), decisions: sampleDecisions },
-      global: {
-        stubs: { RouterLink: { template: '<a><slot /></a>' } },
-      },
-    })
+    const wrapper = mountView()
     await flushPromises()
 
     expect(wrapper.find('[data-testid="swarm-steer"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="swarm-cancel-btn"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="decision-option-approve"]').exists()).toBe(false)
+  })
+
+  it('approve merge posts the answer body and refreshes for a mapped tech lead (T2002)', async () => {
+    seedAuth('person', 'tech_lead', 'usr_tess')
+    const posts: Array<{ key: string | null; url: string; body: unknown }> = []
+    server.use(
+      http.post('*/api/v1/decisions/dec_merge_1/answer', async ({ request }) => {
+        posts.push({
+          key: request.headers.get('Idempotency-Key'),
+          url: String(new URL(request.url)),
+          body: await request.json(),
+        })
+        return HttpResponse.json({ ok: true })
+      }),
+    )
+    const wrapper = mountView()
+    await flushPromises()
+
+    const approve = wrapper.get('[data-testid="swarm-approve-merge"]')
+    expect(approve.text()).toBe('Approve merge')
+    await approve.trigger('click')
+    await flushPromises()
+
+    expect(posts).toHaveLength(1)
+    expect(posts[0].key).toBeTruthy()
+    expect(posts[0].body).toEqual({
+      outcome: 'approve',
+      decision_version: 1,
+      thaw_tests: false,
+    })
+    expect(wrapper.emitted('refresh')).toHaveLength(1)
+  })
+
+  it('a developer outside waiting_on gets no approve button (T2002)', async () => {
+    seedAuth('person', 'developer', 'usr_dana')
+    const wrapper = mountView()
+    await flushPromises()
+
+    // the banner still reports the gate
+    expect(wrapper.get('[data-testid="swarm-merge-gate-banner"]').text()).toContain(
+      'Reached the merge gate',
+    )
+    expect(wrapper.find('[data-testid="swarm-approve-merge"]').exists()).toBe(false)
+  })
+
+  it('the board is read-only: no mutation buttons at all (T2002)', async () => {
+    seedAuth('person', 'tech_lead', 'usr_tess')
+    const wrapper = mountView()
+    await flushPromises()
+
+    const board = wrapper.get('[data-testid="swarm-board"]')
+    expect(board.findAll('button')).toHaveLength(0)
+    expect(wrapper.findAll('[data-testid^="task-pull-"]')).toHaveLength(0)
+    expect(wrapper.findAll('[data-testid^="task-push-"]')).toHaveLength(0)
+    expect(wrapper.findAll('[data-testid^="task-release-"]')).toHaveLength(0)
   })
 })
