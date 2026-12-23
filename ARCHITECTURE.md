@@ -719,6 +719,13 @@ resumes from its last checkpoint instead of starting over (§11).
   model, so the evaluator runs in the workflow on a deferred call, as
   escalation does; and a harness with no hook layer (opencode today)
   cannot enforce it, so the gap is recorded or, under `strict`, refused.
+- **Sandbox tiers, built in part** (027 T205; ADR-29; operations in
+  [`docs/operations/sandbox.md`](docs/operations/sandbox.md)). One
+  `SandboxRuntime` protocol. The `container` tier is gVisor where the engine
+  offers `runsc` and rootless with a syscall filter where it does not; on an
+  engine with neither it is a named refusal. `process` is for development and
+  tests only, and `prod` refuses it at boot. A sandbox per code task is T209;
+  until then the harness runs as it did.
 - Secrets: never in prompts, history, or memory; scrub hook on retain;
   harness credentials only on harness workers, repo-scoped and short-lived.
 - Budgets per run (steps, wall-clock, cost) — exhaustion escalates.

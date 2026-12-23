@@ -1,0 +1,56 @@
+"""Sandboxes for code tasks (ADR-29, FR-PLT-022): one protocol, and the tiers behind it.
+
+An activity asks for a tier and a runtime decides how (:mod:`sdlc.sandbox.runtime`). Built here
+(027 T205): the ``container`` tier, gVisor where the engine offers it and rootless with a syscall
+filter where it does not (:mod:`sdlc.sandbox.container`), and the ``process`` tier for development
+and tests (:mod:`sdlc.sandbox.process`). :mod:`sdlc.sandbox.policy` says which tier a worker may
+use, and refuses ``process`` under ``prod`` at boot. 027 T206 adds the ``script`` tier and T207 the
+strong two; T208 the egress rules; T209 the sandbox of a code task."""
+
+from sdlc.sandbox.container import ContainerRuntime
+from sdlc.sandbox.policy import (
+    SANDBOX_TIER_ENV,
+    SandboxPolicyError,
+    check_sandbox_tier,
+    configured_tier,
+    runtime_for,
+)
+from sdlc.sandbox.process import ProcessRuntime
+from sdlc.sandbox.runtime import (
+    ID_PATTERN,
+    MAX_OUTPUT_BYTES,
+    NO_ISOLATION,
+    ExecResult,
+    Sandbox,
+    SandboxError,
+    SandboxLimits,
+    SandboxRuntime,
+    SandboxSpec,
+    SandboxSpecError,
+    SandboxTier,
+    SandboxTimeout,
+    SandboxUnavailable,
+)
+
+__all__ = [
+    "ID_PATTERN",
+    "MAX_OUTPUT_BYTES",
+    "NO_ISOLATION",
+    "SANDBOX_TIER_ENV",
+    "ContainerRuntime",
+    "ExecResult",
+    "ProcessRuntime",
+    "Sandbox",
+    "SandboxError",
+    "SandboxLimits",
+    "SandboxPolicyError",
+    "SandboxRuntime",
+    "SandboxSpec",
+    "SandboxSpecError",
+    "SandboxTier",
+    "SandboxTimeout",
+    "SandboxUnavailable",
+    "check_sandbox_tier",
+    "configured_tier",
+    "runtime_for",
+]

@@ -26,7 +26,8 @@ The boot behaviour of every combination — including every refusal
 (`core`/`harness` without a queue; a cap without a queue; a cap < 1) — is the **truth table in
 [the feature's data model](../../.specify/specs/024-two-worker-pools/data-model.md)**, which is
 normative; it is not copied here. Refusals exit non-zero before connecting to Temporal, naming
-the variable and the fix.
+the variable and the fix. The sandbox tier's own refusal at boot (`process` under `prod`) is in
+[`sandbox.md`](sandbox.md).
 
 With none of the three variables set, the worker is exactly the pre-024 single pool (same queue,
 same registration, same startup line) with one addition: `check_test_drift` is newly registered

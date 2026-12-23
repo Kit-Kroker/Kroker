@@ -126,7 +126,37 @@ ENV SDLC_BLUEPRINTS_DIR=/app/blueprints
 ARG KROKER_COMMIT=unknown
 ENV KROKER_COMMIT=${KROKER_COMMIT}
 
+# 027 T205: the container tier's syscall filter. The package is installed under /app/.venv, so a
+# path derived from it is not /app: the variable names the file, as SDLC_CASES_ROOT names its root
+# (same discovery trap, same answer). The worker hands the file to the engine for every rootless
+# sandbox; the engine itself needs nothing but the words.
+COPY deploy/sandbox/seccomp.json ./deploy/sandbox/
+ENV SDLC_SECCOMP_PROFILE=/app/deploy/sandbox/seccomp.json
+
 CMD ["python", "-m", "sdlc.worker"]
+
+
+# --- sandbox image (027 T205, ADR-29) ----------------------------------------
+# What the container tier makes a code task's sandbox from: the base stage's Python, git, node
+# and the pinned harness CLIs, and one unprivileged user. The root filesystem stays read-only
+# when the runtime starts a sandbox: it mounts a sized tmpfs at /tmp, the task's disk limit, and
+# nothing else can be written to. Home, tmp and the workspace live under it; the keeper the
+# runtime starts makes them inside the mount, as the sandbox user: the engine is asked for no
+# working directory, since it would make one as root. /tmp stays a plain directory here on purpose: as a
+# link it breaks the mount under gVisor (027 T205, measured). T209 adds the containment hook.
+FROM base AS sandbox
+# /var/tmp/kroker-sandbox belongs to the sandbox user and is not under the writable mount: a
+# sandbox that could write there does not have a read-only root. The tier's tests write to it.
+RUN addgroup --system --gid 65532 sandbox \
+    && adduser --system --uid 65532 --gid 65532 --home /tmp/home --no-create-home \
+        --shell /bin/sh sandbox \
+    && mkdir -p /var/tmp/kroker-sandbox \
+    && chown sandbox:sandbox /var/tmp/kroker-sandbox
+ENV HOME=/tmp/home \
+    TMPDIR=/tmp
+USER 65532:65532
+WORKDIR /tmp
+
 
 
 # --- dev container (the .devcontainer/ target) --------------------------------

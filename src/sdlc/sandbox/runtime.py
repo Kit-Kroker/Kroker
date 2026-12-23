@@ -1,0 +1,220 @@
+"""The one ``SandboxRuntime`` protocol, and what every tier shares (ADR-29; concept D8 and §14.5).
+
+All tiers sit behind it: an activity asks for a tier, the runtime decides how. What a task asks
+for is a :class:`SandboxSpec`; what it gets back is a :class:`Sandbox`, which says which tier it
+is in and how that tier was delivered on its host, read from the sandbox itself, so no caller
+can mistake a weaker delivery for the tier.
+
+The tiers built at the time of writing are the ``container`` tier
+(:mod:`sdlc.sandbox.container`) and the ``process`` tier (:mod:`sdlc.sandbox.process`), and
+:mod:`sdlc.sandbox.policy` says which is allowed where. Every error here names the sandbox, the
+field or the cause, and what to do about it."""
+
+from __future__ import annotations
+
+import math
+import re
+import threading
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import IO, Any, ClassVar, Protocol, runtime_checkable
+
+
+class SandboxTier(StrEnum):
+    """The five tiers of FR-PLT-022, by the names the ``sandbox.run`` tool's contract takes."""
+
+    SCRIPT = "script"
+    CONTAINER = "container"
+    CONTAINER_NESTED = "container-nested"
+    MICROVM = "microvm"
+    PROCESS = "process"
+
+
+class SandboxError(Exception):
+    """A sandbox could not be made, used or stopped. The message names the sandbox and the cause."""
+
+
+class SandboxSpecError(SandboxError, ValueError):
+    """What a task asked for cannot be a sandbox. The message names the field."""
+
+
+class SandboxUnavailable(SandboxError):
+    """This host cannot offer the tier as defined: a named refusal, never a weaker delivery."""
+
+
+class SandboxTimeout(SandboxError):
+    """A command ran past its timeout and was ended, with the processes it started."""
+
+
+ID_PATTERN = re.compile(r"[a-z0-9][a-z0-9._-]{0,127}")
+"""A sandbox id: one that is as good as a container's name as a directory's (027 T209 derives it).
+"""
+
+ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+"""A name the engines' ``--env-file`` takes: letters, digits and underscores, never a digit first.
+"""
+
+
+def validate_id(sandbox_id: str) -> None:
+    """A sandbox id that could not be a container's name or a directory's is refused, before any
+    tier, any engine or any directory hears of it."""
+    if not ID_PATTERN.fullmatch(sandbox_id):
+        raise SandboxSpecError(
+            f"sandbox_id {sandbox_id!r} must match {ID_PATTERN.pattern!r}: "
+            "a lowercase letter or a digit, then lowercase letters, digits, dots, dashes or "
+            "underscores, 128 characters at most"
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SandboxLimits:
+    """What an OS-level tier bounds (FR-PLT-023): CPU, memory, processes and disk.
+
+    The defaults leave a harness CLI, a package install and a test suite room to breathe; a
+    task's spec narrows them. A container enforces all four; the ``process`` tier enforces none
+    and says so. ``pids`` counts threads under an engine, and under gVisor the sandbox's own
+    threads count too (027 T205 measured about 80 of them). In the container tier ``disk_mb`` is
+    memory, shared with the task's heap under ``memory_mb``."""
+
+    cpus: float = 2.0
+    memory_mb: int = 4096
+    pids: int = 1024
+    disk_mb: int = 2048
+
+    def validate(self) -> None:
+        for name in ("cpus", "memory_mb", "pids", "disk_mb"):
+            value: Any = getattr(self, name)
+            if not math.isfinite(value) or value <= 0:
+                raise SandboxSpecError(f"limits.{name} must be a positive number, got {value!r}")
+
+
+@dataclass(frozen=True, slots=True)
+class SandboxSpec:
+    """What a task asks for: the deterministic id of its sandbox, the image, the bounds, the
+    environment.
+
+    ``env`` is exactly what the task's grants resolve to (027 T215 builds it); it is handed to each
+    command and never written into a container's configuration, and it stays out of the repr.
+    """
+
+    sandbox_id: str
+    image: str
+    limits: SandboxLimits = SandboxLimits()
+    env: Mapping[str, str] = field(default_factory=dict, repr=False)
+
+    def validate(self) -> None:
+        validate_id(self.sandbox_id)
+        if not self.image.strip() or self.image != self.image.strip():
+            raise SandboxSpecError("image must name the image the sandbox is made from")
+        if self.image.startswith("-"):
+            raise SandboxSpecError(
+                f"image {self.image!r} starts with a dash, "
+                "and the engine would read it as an option"
+            )
+        self.limits.validate()
+        for name, value in self.env.items():
+            if not ENV_NAME.fullmatch(name):
+                raise SandboxSpecError(
+                    f"env name {name!r} is not a name an environment variable can have"
+                )
+            if "\n" in value or "\x00" in value:
+                raise SandboxSpecError(
+                    f"env {name!r} holds a newline or a NUL, which no engine's env file carries"
+                )
+
+
+NO_ISOLATION = "none (process tier)"
+"""How the ``process`` tier is delivered; the only value that names no boundary."""
+
+
+@dataclass(frozen=True, slots=True)
+class Sandbox:
+    """A sandbox that exists: its id, its tier, and how the tier was delivered on its host."""
+
+    sandbox_id: str
+    tier: SandboxTier
+    isolation: str
+
+
+MAX_OUTPUT_BYTES = 8 * 2**20
+"""How much of each stream of a command a runtime keeps. A sandbox can produce output faster than a
+worker can hold it (027 T205 measured 400 MiB in four seconds from a sandbox capped at 64 MiB); the
+rest is counted, not kept (``ExecResult.truncated``)."""
+
+
+@dataclass(frozen=True, slots=True)
+class ExecResult:
+    """How a command ended. The ``sandbox.run`` tool's contract reports the same four fields.
+
+    ``truncated`` is how many characters the command produced beyond the head the runtime kept,
+    both streams together; zero when nothing was dropped."""
+
+    exit_code: int
+    stdout: str
+    stderr: str
+    duration_ms: int
+    truncated: int = 0
+
+
+def check_timeout(timeout_s: float | None) -> None:
+    """A timeout, when there is one, is a positive number of seconds."""
+    if timeout_s is not None and (not math.isfinite(timeout_s) or timeout_s <= 0):
+        raise SandboxError(f"timeout_s must be a positive number of seconds, got {timeout_s!r}")
+
+
+def pipe(stream: IO[str] | None) -> IO[str]:
+    """A pipe a process was started with (it always is, here)."""
+    assert stream is not None
+    return stream
+
+
+class Head:
+    """Reads a command's stream to its end in a thread, keeping its first ``keep`` characters."""
+
+    def __init__(self, stream: IO[str], keep: int) -> None:
+        self._stream = stream
+        self._keep = keep
+        self.text = ""
+        self.dropped = 0
+        self.thread = threading.Thread(target=self._read, daemon=True)
+
+    def _read(self) -> None:
+        kept: list[str] = []
+        held = 0
+        total = 0
+        while True:
+            chunk = self._stream.read(65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if held < self._keep:
+                kept.append(chunk[: self._keep - held])
+                held += len(kept[-1])
+        self.text = "".join(kept)
+        self.dropped = total - held
+
+
+@runtime_checkable
+class SandboxRuntime(Protocol):
+    """A tier. ``ensure`` makes the sandbox if it is absent and attaches to it if it is the sandbox
+    this spec asks for (ADR-29); a command runs inside it by ``exec``; ``stop`` ends it."""
+
+    tier: ClassVar[SandboxTier]
+
+    def available(self) -> None:
+        """Raises :class:`SandboxUnavailable` when this host cannot offer the tier as defined."""
+        ...
+
+    def ensure(self, spec: SandboxSpec) -> Sandbox: ...
+
+    def exec(
+        self,
+        sandbox: Sandbox,
+        command: Sequence[str],
+        *,
+        timeout_s: float | None = None,
+        workdir: str | None = None,
+    ) -> ExecResult: ...
+
+    def stop(self, sandbox: Sandbox) -> None: ...

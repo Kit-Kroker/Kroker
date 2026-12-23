@@ -536,7 +536,7 @@ gate 1 (`.specify/assessments/production-console/open-questions.md`).
   single install; the split is paid for now so hybrid (M10) is a deployment
   change, not a data migration.
 - **ADR-29 Sandbox per code task, no worker affinity; sandbox tiers**
-  *(accepted 2026-11-24 at P7 gate 1; not built; supersedes AP-2.6;
+  *(accepted 2026-11-24 at P7 gate 1; tiers partly built since 027 T205; supersedes AP-2.6;
   implements ARCHITECTURE §10's container tier; concept D8, §14.1, §14.5)*.
   Every code task runs in its own sandbox, addressed by a deterministic id.
   The harness activity creates it if absent, attaches if present, and
