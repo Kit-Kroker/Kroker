@@ -314,6 +314,29 @@ describe('FactoryPipelineTab (T2101)', () => {
     expect(w.get('[data-testid="draft-publish-btn"]').exists()).toBe(true)
   })
 
+  it('a draft that changes nothing reads as no draft', async () => {
+    await signIn()
+    mockHappy()
+    server.use(
+      http.get('*/api/v1/pipelines/:id/draft', () =>
+        HttpResponse.json(
+          draftFor('def_standard', {
+            change_count: 0,
+            changes: {
+              added_steps: [],
+              steps_made_live: [],
+              removed_steps: [],
+              gate_policy_changes: [],
+            },
+          }),
+        ),
+      ),
+    )
+    const { w } = await mountAt()
+    expect(w.find('[data-testid="pipeline-change-strip"]').exists()).toBe(false)
+    expect(w.get('[data-testid="pipeline-live-strip"]').exists()).toBe(true)
+  })
+
   it('publishing unmeasured asks first; the confirm posts unmeasured or cancels', async () => {
     await signIn()
     const posts: Array<{ body: unknown; key: string | null }> = []

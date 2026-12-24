@@ -5,6 +5,7 @@ defineProps<{
   canJudge: boolean
   confirming: boolean
   busy: boolean
+  moved: string | null
 }>()
 defineEmits<{
   discard: []
@@ -13,6 +14,7 @@ defineEmits<{
   confirm: []
   cancel: []
   history: []
+  compare: []
 }>()
 </script>
 
@@ -67,6 +69,20 @@ defineEmits<{
         Publish
       </button>
     </template>
+  </div>
+
+  <div v-else-if="moved" class="strip" data-testid="pipeline-live-strip">
+    <span>You moved {{ moved }}</span>
+    <span class="muted">just now · not measured</span>
+    <span class="grow" />
+    <button
+      type="button"
+      class="link"
+      data-testid="pipeline-measure-link"
+      @click="$emit('compare')"
+    >
+      Measure →
+    </button>
   </div>
 
   <div v-else class="strip" data-testid="pipeline-live-strip">

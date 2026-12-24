@@ -86,8 +86,8 @@ async function frameSweep(page: Page, attempt: Attempt): Promise<void> {
 }
 
 async function pipelineSweep(page: Page, attempt: Attempt): Promise<void> {
-  await attempt('the pipeline tab body pads 18px 28px 40px 36px (P:1231)', async () => {
-    const body = page.locator(sid('factory-pipeline-tab'))
+  await attempt('the pipeline body pads 18px 28px 40px 36px (P:1231)', async () => {
+    const body = page.locator(sid('pipeline-main'))
     await expect(body).toBeVisible()
     await expect(body).toHaveCSS('padding', '18px 28px 40px 36px')
   })
