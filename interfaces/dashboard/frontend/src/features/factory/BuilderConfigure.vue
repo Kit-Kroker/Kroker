@@ -99,7 +99,10 @@ const controls = (h: Harness): [string, boolean][] => [
 ]
 function pick(h: Harness): void {
   if (h.status === 'installed') emit('update', { harness: harnessKey(h) })
-  else ui.toast(`${h.name}: install from the registry first`, 'failed')
+  else {
+    const why = h.status === 'registry' ? 'install from the registry first' : h.status
+    ui.toast(`${h.name}: ${why}`, 'failed')
+  }
 }
 
 const value = (event: Event) => (event.target as HTMLInputElement).value

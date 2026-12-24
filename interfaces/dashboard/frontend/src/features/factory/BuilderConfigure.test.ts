@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { http, HttpResponse } from 'msw'
 import { useMswServer } from '../../api/msw.node'
 import { useAuthStore } from '../../app/auth.store'
+import { useUiStore } from '../../app/ui.store'
 import AgentBuilderModal from './AgentBuilderModal.vue'
 
 // T2105 RED: the configure panel (v14 §10.4). The empty state, the draft
@@ -42,6 +43,7 @@ const AGENTS = [
 const HARNESS_ITEMS = [
   ['hrn_claude', 'Claude Code', '2.1.0', true, false, true, true, 'installed'],
   ['hrn_opencode', 'OpenCode', '0.6.0', false, false, false, true, 'installed'],
+  ['hrn_aider', 'Aider', '0.3.0', true, true, true, true, 'benchmark missing'],
   ['hrn_codex', 'Codex CLI', '1.0.0', true, true, true, true, 'registry'],
   ['hrn_gemini', 'Gemini CLI', '0.9.0', true, true, true, false, 'registry'],
 ].map(([id, name, version, limits, asks, visible, cost, status]) => ({
@@ -266,7 +268,7 @@ describe('BuilderConfigure (T2105)', () => {
     expect(selected).toContain('Counts cost')
     expect(selected).toContain('✕')
     expect(w.get('[data-testid="builder-harness-count"]').text()).toBe(
-      '4 in the registry · 2 installed',
+      '5 in the registry · 2 installed',
     )
     await w.get('[data-testid="builder-harness-search"]').setValue('codex')
     await flushPromises()
@@ -281,6 +283,27 @@ describe('BuilderConfigure (T2105)', () => {
     const rows = w.findAll('[data-testid^="builder-harness-hrn_"]').map((r) => r.text())
     expect(rows[0]).toContain('Claude Code')
     expect(rows.at(-1)).toContain('Gemini CLI')
+  })
+
+  it('a non-installed harness toasts its status; a registry one keeps the install line', async () => {
+    await signIn()
+    mockReads()
+    const ui = useUiStore()
+    const w = await mountModal({ mode: 'agent' })
+    await send(w, 'Update the README and API docs to match the change')
+    await pickChip(w, 'Claude Code')
+
+    await w.get('[data-testid="builder-harness-search"]').setValue('aider')
+    await flushPromises()
+    await w.get('[data-testid="builder-harness-hrn_aider"]').trigger('click')
+    await flushPromises()
+    expect(ui.toasts.at(-1)?.msg).toBe('Aider: benchmark missing')
+
+    await w.get('[data-testid="builder-harness-search"]').setValue('codex')
+    await flushPromises()
+    await w.get('[data-testid="builder-harness-hrn_codex"]').trigger('click')
+    await flushPromises()
+    expect(ui.toasts.at(-1)?.msg).toBe('Codex CLI: install from the registry first')
   })
 
   it('check reads the problem chips; ask and write read their who chips', async () => {

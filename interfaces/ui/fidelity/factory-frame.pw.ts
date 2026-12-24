@@ -117,12 +117,22 @@ async function liveSweep(page: Page, attempt: Attempt): Promise<void> {
 }
 
 async function tabsSweep(page: Page, attempt: Attempt): Promise<void> {
-  await attempt('the harness tab body pads 18px 36px 32px (P:1231)', async () => {
-    await page.locator(sid('factory-tab-harnesses')).click()
-    const table = page.locator(sid('harnesses-table'))
-    await expect(table).toBeVisible()
-    await expect(page.locator('.tab-body')).toHaveCSS('padding', '18px 36px 32px')
-  })
+  await attempt(
+    'the connected-agents tab keeps the padded body; the harnesses tab is flush (P:1231, P:1322)',
+    async () => {
+      await page.locator(sid('factory-tab-connected-agents')).click()
+      const padded = page.locator(sid('connected-agents-view'))
+      await expect(padded).toBeVisible()
+      await expect(padded.locator('xpath=..')).toHaveCSS('padding', '18px 36px 32px')
+      await page.locator(sid('factory-tab-harnesses')).click()
+      const table = page.locator(sid('harnesses-table'))
+      await expect(table).toBeVisible()
+      await expect(page.locator(sid('factory-harnesses-tab')).locator('xpath=..')).toHaveCSS(
+        'padding',
+        '0px',
+      )
+    },
+  )
   await attempt('the agents columns run to the tab body edges (P:1155)', async () => {
     await page.locator(sid('factory-tab-agents')).click()
     const tab = page.locator(sid('factory-agents-tab'))

@@ -1,161 +1,367 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+// Factory → Harnesses (v14 §9): who runs an agent's loop, what Kroker controls
+// in each, and the registry to install from.
+import { computed, onMounted, ref } from 'vue'
+import { Modal } from '@kroker/ui'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
 import { useUiStore } from '../../app/ui.store'
+import { idempotencyKey } from '../../shared/idempotency'
+import { detailLine, listed, registry, statusView, usedBy } from './harnesses.adapter'
 
 type Harness = components['schemas']['Harness']
+
+const emit = defineEmits<{ changed: [] }>()
 
 const auth = useAuthStore()
 const ui = useUiStore()
 
-const harnesses = ref<Harness[]>([])
-const loading = ref(false)
+const items = ref<Harness[]>([])
+const loading = ref(true)
+const failed = ref(false)
+const adding = ref(false)
 const installingId = ref<string | null>(null)
+const installError = ref<string | null>(null)
 
-async function loadHarnesses(): Promise<void> {
-  loading.value = true
+const rows = computed(() => listed(items.value))
+const available = computed(() => registry(items.value))
+const canInstall = computed(() => auth.canJudge && auth.isCompanyOwner)
+
+const COLUMNS = [
+  'Runs the loop',
+  'Limits access',
+  'Asks a person',
+  'Session visible',
+  'Counts cost',
+  'Status',
+  'Used by',
+]
+const CAPABILITIES = [
+  { id: 'limits', label: 'Limits access', field: 'limits_access' },
+  { id: 'asks', label: 'Asks a person', field: 'asks_a_person' },
+  { id: 'visible', label: 'Session visible', field: 'session_visible' },
+  { id: 'cost', label: 'Counts cost', field: 'counts_cost' },
+] as const
+
+async function load(): Promise<void> {
   try {
     const { data, response } = await controlPlane.GET('/harnesses')
-    if (response.ok && data) {
-      harnesses.value = data.items
-    }
+    failed.value = !response.ok || !data
+    if (response.ok && data) items.value = data.items
+  } catch {
+    failed.value = true
   } finally {
     loading.value = false
   }
 }
 
-async function installHarness(harnessId: string): Promise<void> {
-  installingId.value = harnessId
+function open(): void {
+  installError.value = null
+  adding.value = true
+}
+
+async function install(harness: Harness): Promise<void> {
+  if (installingId.value) return
+  installingId.value = harness.id
+  installError.value = null
+  const fallback = `Could not install ${harness.name}`
   try {
-    const { data, response } = await controlPlane.POST('/harnesses/{harness_id}/install', {
+    const { data, error, response } = await controlPlane.POST('/harnesses/{harness_id}/install', {
       params: {
-        path: { harness_id: harnessId },
-        header: { 'Idempotency-Key': `har_${harnessId}_${Date.now()}` },
+        path: { harness_id: harness.id },
+        header: { 'Idempotency-Key': idempotencyKey('har') },
       },
     })
-    if (response.ok && data) {
-      harnesses.value = harnesses.value.map((h) => (h.id === harnessId ? data : h))
-      ui.toast(`${data.name} installed`, 'done')
-    } else {
-      ui.toast('Could not install harness', 'failed')
+    if (!response.ok || !data) {
+      installError.value = error?.detail ?? fallback
+      return
     }
+    items.value = items.value.map((h) => (h.id === harness.id ? data : h))
+    ui.toast(`${data.name} installed`, 'done')
+    emit('changed')
+  } catch {
+    installError.value = fallback
   } finally {
     installingId.value = null
   }
 }
 
-onMounted(() => {
-  void loadHarnesses()
-})
+onMounted(() => void load())
 </script>
 
 <template>
-  <div class="harnesses-tab" data-testid="factory-harnesses-tab">
-    <p v-if="loading" class="muted">Loading harnesses…</p>
-    <table v-else class="table" data-testid="harnesses-table">
+  <div class="harnesses" data-testid="factory-harnesses-tab">
+    <div class="intro">
+      <p class="lede" data-testid="harnesses-lede">
+        Who runs the agent’s loop. Kroker runs it, or a harness does: a coding agent working in the
+        task worktree that Kroker fences, records and pays for. Each harness enforces different
+        things.
+      </p>
+      <button
+        type="button"
+        class="add"
+        data-testid="add-harness"
+        :disabled="!canInstall"
+        :title="canInstall ? undefined : 'Only a company owner installs a harness'"
+        @click="open"
+      >
+        + Add harness
+      </button>
+    </div>
+
+    <p v-if="loading" class="note" data-testid="harnesses-loading">Loading harnesses…</p>
+    <p v-else-if="failed" class="note is-error" data-testid="harnesses-error">
+      Could not load harnesses
+    </p>
+    <p v-else-if="!rows.length" class="note" data-testid="harnesses-empty">
+      No harnesses are installed.
+    </p>
+    <table v-else class="table" role="table" data-testid="harnesses-table">
       <thead>
-        <tr>
-          <th>Harness</th>
-          <th>Version</th>
-          <th>Rule layers</th>
-          <th>Limits access</th>
-          <th>Asks a person</th>
-          <th>Session visible</th>
-          <th>Counts cost</th>
-          <th>Status</th>
-          <th>Used by</th>
-          <th v-if="auth.canJudge && auth.isCompanyOwner">Action</th>
+        <tr class="grid head" role="row">
+          <th v-for="column in COLUMNS" :key="column" role="columnheader">{{ column }}</th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="h in harnesses" :key="h.id" :data-testid="`harness-row-${h.id}`">
-          <td>
-            <strong>{{ h.name }}</strong>
+        <tr
+          v-for="h in rows"
+          :key="h.id"
+          class="grid row"
+          role="row"
+          :data-testid="`harness-row-${h.id}`"
+        >
+          <td role="cell" class="who">
+            <span class="name">{{ h.name }}</span>
+            <span class="detail" data-testid="harness-detail">{{ detailLine(h) }}</span>
           </td>
-          <td class="mono">
-            {{ h.detail.version }}
-            <span class="chip">{{ h.detail.pinned ? 'pinned' : 'unpinned' }}</span>
-          </td>
-          <td>{{ h.detail.rule_layers.join(', ') }}</td>
-          <td>{{ h.limits_access ? 'yes' : 'no' }}</td>
-          <td>{{ h.asks_a_person ? 'yes' : 'no' }}</td>
-          <td>{{ h.session_visible ? 'yes' : 'no' }}</td>
-          <td>{{ h.counts_cost ? 'yes' : 'no' }}</td>
-          <td>
+          <td v-for="c in CAPABILITIES" :key="c.id" role="cell">
             <span
-              class="status-chip"
-              :class="{ 'is-refused': h.status.toLowerCase().includes('refused') }"
+              class="mark"
+              role="img"
+              :class="h[c.field] ? 'is-yes' : 'is-no'"
+              :aria-label="`${c.label}: ${h[c.field] ? 'yes' : 'no'}`"
+              :data-testid="`harness-cell-${c.id}`"
+              >{{ h[c.field] ? '✓' : '✕' }}</span
             >
-              {{ h.status }}
-            </span>
           </td>
-          <td>{{ h.used_by.length ? h.used_by.join(', ') : '—' }}</td>
-          <td v-if="auth.canJudge && auth.isCompanyOwner">
-            <button
-              v-if="h.status === 'registry'"
-              type="button"
-              class="btn"
-              :disabled="installingId === h.id"
-              :data-testid="`install-harness-${h.id}`"
-              @click="installHarness(h.id)"
+          <td role="cell">
+            <span
+              class="status"
+              :class="`is-${statusView(h.status).tone}`"
+              data-testid="harness-status"
+              >{{ statusView(h.status).text }}</span
             >
-              {{ installingId === h.id ? 'Installing…' : 'Install' }}
-            </button>
-            <span v-else class="muted">—</span>
+          </td>
+          <td role="cell">
+            <span
+              class="used"
+              data-testid="harness-used"
+              :title="h.used_by.length ? h.used_by.join(', ') : undefined"
+              >{{ usedBy(h.used_by) }}</span
+            >
           </td>
         </tr>
       </tbody>
     </table>
+
+    <div class="rules" data-testid="harnesses-rules">
+      <span class="rules-title">Company rules</span> · Strict containment: a harness that enforces
+      nothing is refused · A judge runs where its model is checked by id (ADR-6) · A new harness
+      runs one benchmark case before any agent can use it · Version drift is reported by sdlc doctor
+    </div>
+    <p class="footnote" data-testid="harnesses-footnote">
+      Today harnesses receive provider keys through their environment; the per-run proxy token is
+      planned. Planned: SDK harness, sandbox, A2A.
+    </p>
+
+    <Modal
+      :open="adding"
+      title="Add a harness"
+      data-testid="add-harness-dialog"
+      @close="adding = false"
+    >
+      <p v-if="installError" class="note is-error" role="alert" data-testid="add-harness-error">
+        {{ installError }}
+      </p>
+      <p v-if="!available.length" class="note" data-testid="registry-empty">
+        Nothing left to install from the registry.
+      </p>
+      <ul v-else class="registry">
+        <li v-for="h in available" :key="h.id" :data-testid="`registry-row-${h.id}`">
+          <span class="name">{{ h.name }}</span>
+          <span class="detail">{{ h.detail.version }}</span>
+          <button
+            type="button"
+            class="install"
+            :data-testid="`install-harness-${h.id}`"
+            :disabled="installingId !== null"
+            @click="install(h)"
+          >
+            {{ installingId === h.id ? 'Installing…' : 'Install' }}
+          </button>
+        </li>
+      </ul>
+    </Modal>
   </div>
 </template>
 
 <style scoped>
-.harnesses-tab {
-  background: var(--ground-canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  padding: var(--space-3);
-  overflow-x: auto;
+.harnesses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 1200px;
+  padding: 20px 36px 48px;
+}
+.intro {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.lede {
+  max-width: 780px;
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+.add {
+  flex: none;
+  padding: 7px 13px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+.add:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
+  display: block;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
 }
-.table th,
-.table td {
+.table thead,
+.table tbody {
+  display: block;
+  min-width: 800px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(4, 110px) 170px 90px;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 16px;
+}
+.grid th,
+.grid td {
+  min-width: 0;
+  padding: 0;
   text-align: left;
-  padding: var(--space-2);
-  border-bottom: 1px solid var(--line);
 }
-.chip,
-.status-chip {
-  font-size: var(--text-xs);
-  padding: 2px 6px;
-  border-radius: var(--radius-sm, 4px);
-  border: 1px solid var(--line);
-  background: var(--ground-raised);
-}
-.status-chip.is-refused {
-  border-color: var(--status-failed);
-  color: var(--status-failed);
-}
-.btn {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-  cursor: pointer;
-  font-size: var(--text-xs);
-}
-.muted {
+.head {
+  padding-block: 9px;
+  background: var(--ground-shell);
   color: var(--ink-muted);
   font-size: var(--text-xs);
 }
-.mono {
-  font-family: var(--font-mono);
+.head th {
+  font-weight: 400;
+}
+.row {
+  border-top: 1px solid var(--line);
+  font-size: var(--text-md);
+}
+.who {
+  display: flex;
+  flex-direction: column;
+}
+.name {
+  font-weight: 600;
+}
+.detail {
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+}
+.mark {
+  font-weight: 600;
+}
+.mark.is-yes {
+  color: var(--status-done);
+}
+.mark.is-no {
+  color: var(--status-failed);
+}
+.status {
+  font-size: var(--text-sm);
+}
+.status.is-ready {
+  color: var(--ink-secondary);
+}
+.status.is-refused {
+  color: var(--status-failed);
+}
+.status.is-other {
+  color: var(--status-waiting);
+}
+.used {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+.rules {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--ground-shell);
+  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+.rules-title {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+.footnote,
+.note {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+}
+.note.is-error {
+  color: var(--status-failed);
+}
+.registry {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.registry li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-md);
+}
+.install {
+  margin-left: auto;
+  padding: 5px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-7);
+  background: transparent;
+  color: var(--ink-primary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.install:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 </style>

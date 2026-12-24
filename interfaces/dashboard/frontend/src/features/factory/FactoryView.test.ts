@@ -349,4 +349,55 @@ describe('FactoryView frame (T2101)', () => {
     await flushPromises()
     expect(hits.length).toBeGreaterThan(before)
   })
+
+  it('the harnesses count lists the installed rows and re-reads after an install', async () => {
+    seedStores('Acme', 'community')
+    await signInWith([{ id: 'prj_billing', name: 'Billing', role: 'owner' }])
+    const harness = (over: Record<string, unknown> & { id: string; name: string }) => ({
+      detail: { version: '1.0.0', pinned: false, rule_layers: [] },
+      limits_access: true,
+      asks_a_person: true,
+      session_visible: true,
+      counts_cost: true,
+      status: 'installed',
+      used_by: [],
+      benchmark: { adapter: true, verified_case: true },
+      ...over,
+    })
+    let catalog = [
+      harness({ id: 'hrn_claude', name: 'Claude Code' }),
+      harness({ id: 'hrn_opencode', name: 'OpenCode' }),
+      harness({
+        id: 'hrn_cursor',
+        name: 'Cursor',
+        status: 'Refused under strict containment',
+      }),
+      harness({ id: 'hrn_codex', name: 'Codex CLI', status: 'registry' }),
+      harness({ id: 'hrn_gemini', name: 'Gemini CLI', status: 'registry' }),
+    ]
+    const harnessHits: number[] = []
+    server.use(
+      http.get('*/api/v1/harnesses', () => {
+        harnessHits.push(1)
+        return HttpResponse.json({ items: catalog, next_cursor: null })
+      }),
+      http.post('*/api/v1/harnesses/:id/install', () => {
+        catalog = catalog.map((h) => (h.id === 'hrn_codex' ? { ...h, status: 'installed' } : h))
+        return HttpResponse.json(catalog.find((h) => h.id === 'hrn_codex'))
+      }),
+    )
+    const { w } = await mountAt('/factory?tab=harnesses')
+    expect(w.get('[data-testid="factory-count-harnesses"]').text()).toBe('3')
+
+    await w.get('[data-testid="add-harness"]').trigger('click')
+    await flushPromises()
+    await w.get('[data-testid="install-harness-hrn_codex"]').trigger('click')
+    await flushPromises()
+    expect(harnessHits.length).toBeGreaterThan(1)
+    expect(w.get('[data-testid="factory-count-harnesses"]').text()).toBe('4')
+    expect(w.get('[data-testid="factory-harnesses-tab"]').exists()).toBe(true)
+    const body = w.get('[data-testid="factory-harnesses-tab"]').element.parentElement
+    expect(body?.classList.contains('tab-body')).toBe(true)
+    expect(body?.classList.contains('is-padded')).toBe(false)
+  })
 })

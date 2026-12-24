@@ -8,6 +8,7 @@ import { useShellStore } from '../../app/shell.store'
 import { tabCount } from './factory.adapter'
 import FactoryAgentsTab from './FactoryAgentsTab.vue'
 import FactoryHarnessesTab from './FactoryHarnessesTab.vue'
+import { listed } from './harnesses.adapter'
 import FactoryPipelineTab from './FactoryPipelineTab.vue'
 
 type FactoryTab = 'pipeline' | 'agents' | 'connected-agents' | 'harnesses'
@@ -92,7 +93,7 @@ async function loadCounts(): Promise<void> {
     }),
     put('harnesses', async () => {
       const { data } = await controlPlane.GET('/harnesses')
-      return data ? tabCount(data.items, data.next_cursor) : null
+      return data ? tabCount(listed(data.items), data.next_cursor) : null
     }),
   ])
 }
@@ -167,10 +168,7 @@ watch([activeTab, scope, () => auth.selectedProjectId], () => void loadCounts(),
       </div>
     </header>
 
-    <div
-      class="tab-body"
-      :class="{ 'is-padded': activeTab !== 'pipeline' && activeTab !== 'agents' }"
-    >
+    <div class="tab-body" :class="{ 'is-padded': activeTab === 'connected-agents' }">
       <FactoryPipelineTab
         v-if="activeTab === 'pipeline'"
         :scope="scope"
@@ -183,7 +181,7 @@ watch([activeTab, scope, () => auth.selectedProjectId], () => void loadCounts(),
         :project-id="project?.id ?? null"
       />
       <slot v-else-if="activeTab === 'connected-agents'" name="connected-agents" />
-      <FactoryHarnessesTab v-else-if="activeTab === 'harnesses'" />
+      <FactoryHarnessesTab v-else-if="activeTab === 'harnesses'" @changed="loadCounts" />
     </div>
   </div>
 </template>
