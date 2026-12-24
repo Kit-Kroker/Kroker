@@ -1,53 +1,76 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { dataPlane } from '../../api/clients'
-import type { components, operations } from '../../api/generated/data-plane/schema'
+import type { components } from '../../api/generated/data-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
 import LabCaseSetsTab from './LabCaseSetsTab.vue'
 import LabExperimentsTab from './LabExperimentsTab.vue'
 import LabHealthTab from './LabHealthTab.vue'
 import LabIslandsTab from './LabIslandsTab.vue'
 import LabRulesTab from './LabRulesTab.vue'
+import { finalistLine, type ExperimentSummary, type Finalist } from './lab.adapter'
 
-type LabTab = 'experiments' | 'islands' | 'case-sets' | 'rules' | 'health'
+const TABS = [
+  { id: 'experiments', label: 'Experiments' },
+  { id: 'islands', label: 'Islands and lineage' },
+  { id: 'case-sets', label: 'Case sets' },
+  { id: 'rules', label: 'Lab rules' },
+  { id: 'health', label: 'Lab health' },
+] as const
 
 const auth = useAuthStore()
 
-const activeTab = ref<LabTab>('experiments')
+const activeTab = ref<(typeof TABS)[number]['id']>('experiments')
 const viewAs = ref<'person' | 'agent'>('person')
-const loading = ref(false)
-const experiments = ref<
-  operations['lab_listExperiments']['responses'][200]['content']['application/json']['items']
->([])
+const loading = ref(true)
+const experimentsFailed = ref(false)
+const experiments = ref<ExperimentSummary[]>([])
 const islands = ref<components['schemas']['Island'][]>([])
 const caseSets = ref<components['schemas']['CaseSet'][]>([])
 const rules = ref<components['schemas']['LabRules'] | null>(null)
 const health = ref<components['schemas']['LabHealth'] | null>(null)
-const finalists = ref<components['schemas']['Finalist'][]>([])
+const finalists = ref<Finalist[]>([])
 
 const viewingAsAgent = computed(() => auth.isAgentPrincipal || viewAs.value === 'agent')
+const banner = computed(() => (viewingAsAgent.value ? null : finalistLine(finalists.value)))
+
+// Each read stands alone: one that fails leaves the others on screen.
+async function read<T>(get: () => Promise<{ data?: T }>): Promise<T | undefined> {
+  try {
+    return (await get()).data
+  } catch {
+    return undefined
+  }
+}
 
 async function loadLab(): Promise<void> {
-  loading.value = true
   try {
     await auth.ensureGatewayToken()
-    const [expRes, islRes, csRes, rulesRes, healthRes, finRes] = await Promise.all([
-      dataPlane.GET('/lab/experiments'),
-      dataPlane.GET('/lab/islands'),
-      dataPlane.GET('/lab/case-sets'),
-      dataPlane.GET('/lab/rules'),
-      dataPlane.GET('/lab/health'),
-      dataPlane.GET('/lab/finalists'),
-    ])
-    if (expRes.response.ok && expRes.data) experiments.value = expRes.data.items
-    if (islRes.response.ok && islRes.data) islands.value = islRes.data.items
-    if (csRes.response.ok && csRes.data) caseSets.value = csRes.data.items
-    if (rulesRes.response.ok && rulesRes.data) rules.value = rulesRes.data
-    if (healthRes.response.ok && healthRes.data) health.value = healthRes.data
-    if (finRes.response.ok && finRes.data) finalists.value = finRes.data.items
-  } finally {
-    loading.value = false
+  } catch {
+    // The reads then fail on their own and say so.
   }
+  await Promise.all([
+    read(() => dataPlane.GET('/lab/experiments')).then((d) => {
+      experimentsFailed.value = !d
+      if (d) experiments.value = d.items
+    }),
+    read(() => dataPlane.GET('/lab/islands')).then((d) => {
+      if (d) islands.value = d.items
+    }),
+    read(() => dataPlane.GET('/lab/case-sets')).then((d) => {
+      if (d) caseSets.value = d.items
+    }),
+    read(() => dataPlane.GET('/lab/rules')).then((d) => {
+      if (d) rules.value = d
+    }),
+    read(() => dataPlane.GET('/lab/health')).then((d) => {
+      if (d) health.value = d
+    }),
+    read(() => dataPlane.GET('/lab/finalists')).then((d) => {
+      if (d) finalists.value = d.items
+    }),
+  ])
+  loading.value = false
 }
 
 onMounted(() => {
@@ -58,109 +81,77 @@ onMounted(() => {
 <template>
   <div class="lab-view" data-testid="lab-view">
     <header class="lab-header">
-      <div>
-        <h1 class="page-title">Lab</h1>
-        <p class="subtitle">deveval · registry written only by Kroker</p>
+      <div class="title-row">
+        <div>
+          <h1 class="page-title">Lab</h1>
+          <p class="lede" data-testid="lab-lede">
+            How the factory improves itself. Agents propose and build experiments; Kroker gates,
+            evaluates and records them; a person approves which finalists run on the hidden set.
+            Only the hidden score publishes a new version.
+          </p>
+        </div>
+        <span class="grow"></span>
+        <div class="header-side">
+          <div v-if="!auth.isAgentPrincipal" class="view-as">
+            <span class="faint">View as</span>
+            <div class="switch" role="group" aria-label="View as">
+              <button
+                type="button"
+                class="switch-btn"
+                :aria-pressed="!viewingAsAgent"
+                data-testid="lab-view-as-person"
+                @click="viewAs = 'person'"
+              >
+                You · DRI
+              </button>
+              <button
+                type="button"
+                class="switch-btn"
+                :aria-pressed="viewingAsAgent"
+                data-testid="lab-view-as-agent"
+                @click="viewAs = 'agent'"
+              >
+                An agent session
+              </button>
+            </div>
+          </div>
+          <span class="faint" data-testid="lab-registry-note">
+            Kroker SDLC bench · registry written only by Kroker
+          </span>
+        </div>
       </div>
 
-      <div v-if="!auth.isAgentPrincipal" class="view-as" role="group" aria-label="View as">
-        <span class="muted">View as:</span>
+      <div v-if="banner" class="banner" data-testid="lab-finalist-banner">
+        <span class="grow">{{ banner }}</span>
+        <router-link to="/inbox" class="banner-link">Review in Inbox →</router-link>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Lab tabs">
         <button
+          v-for="tab in TABS"
+          :key="tab.id"
           type="button"
-          class="view-btn"
-          :class="{ 'is-active': !viewingAsAgent }"
-          data-testid="lab-view-as-person"
-          @click="viewAs = 'person'"
+          role="tab"
+          class="tab-btn"
+          :aria-selected="activeTab === tab.id"
+          :data-testid="`lab-tab-${tab.id}`"
+          @click="activeTab = tab.id"
         >
-          You · DRI
-        </button>
-        <button
-          type="button"
-          class="view-btn"
-          :class="{ 'is-active': viewingAsAgent }"
-          data-testid="lab-view-as-agent"
-          @click="viewAs = 'agent'"
-        >
-          An agent session
+          {{ tab.label }}
         </button>
       </div>
     </header>
 
-    <div
-      v-if="!viewingAsAgent && finalists.length > 0"
-      class="finalist-banner"
-      data-testid="lab-finalist-banner"
-    >
-      <span>{{ finalists.length }} finalists wait on DRI today</span>
-      <router-link to="/inbox" class="banner-link">Review in Inbox →</router-link>
-    </div>
-
-    <div class="tabs" role="tablist" aria-label="Lab tabs">
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'experiments'"
-        class="tab-btn"
-        :class="{ 'is-active': activeTab === 'experiments' }"
-        data-testid="lab-tab-experiments"
-        @click="activeTab = 'experiments'"
-      >
-        Experiments
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'islands'"
-        class="tab-btn"
-        :class="{ 'is-active': activeTab === 'islands' }"
-        data-testid="lab-tab-islands"
-        @click="activeTab = 'islands'"
-      >
-        Islands and lineage
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'case-sets'"
-        class="tab-btn"
-        :class="{ 'is-active': activeTab === 'case-sets' }"
-        data-testid="lab-tab-case-sets"
-        @click="activeTab = 'case-sets'"
-      >
-        Case sets
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'rules'"
-        class="tab-btn"
-        :class="{ 'is-active': activeTab === 'rules' }"
-        data-testid="lab-tab-rules"
-        @click="activeTab = 'rules'"
-      >
-        Lab rules
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'health'"
-        class="tab-btn"
-        :class="{ 'is-active': activeTab === 'health' }"
-        data-testid="lab-tab-health"
-        @click="activeTab = 'health'"
-      >
-        Lab health
-      </button>
-    </div>
-
-    <p v-if="loading" class="muted">Loading Lab…</p>
-    <template v-else>
-      <LabExperimentsTab
-        v-if="activeTab === 'experiments'"
-        :experiments="experiments"
-        :viewing-as-agent="viewingAsAgent"
-      />
-      <LabIslandsTab v-else-if="activeTab === 'islands'" :islands="islands" />
+    <p v-if="loading" class="faint tab-body">Loading Lab…</p>
+    <LabExperimentsTab
+      v-else-if="activeTab === 'experiments'"
+      :experiments="experiments"
+      :finalists="finalists"
+      :viewing-as-agent="viewingAsAgent"
+      :load-failed="experimentsFailed"
+    />
+    <div v-else class="tab-body">
+      <LabIslandsTab v-if="activeTab === 'islands'" :islands="islands" />
       <LabCaseSetsTab
         v-else-if="activeTab === 'case-sets'"
         :case-sets="caseSets"
@@ -172,93 +163,145 @@ onMounted(() => {
         :viewing-as-agent="viewingAsAgent"
         @published="loadLab"
       />
-      <LabHealthTab
-        v-else-if="activeTab === 'health'"
-        :health="health"
-        :viewing-as-agent="viewingAsAgent"
-      />
-    </template>
+      <LabHealthTab v-else :health="health" :viewing-as-agent="viewingAsAgent" />
+    </div>
   </div>
 </template>
 
 <style scoped>
 .lab-view {
-  padding: var(--space-5);
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
 }
+
 .lab-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3);
+  flex: none;
+  padding: 24px 36px 0;
 }
+
+.title-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+
 .page-title {
   margin: 0;
-  font-size: var(--text-xl);
+  font-size: var(--text-24);
+  font-weight: 600;
 }
-.subtitle {
-  margin: 2px 0 0;
-  font-size: var(--text-xs);
-  color: var(--ink-muted);
+
+.lede {
+  max-width: 900px;
+  margin: 6px 0 0;
+  font-size: var(--text-13-5);
+  line-height: 1.5;
+  color: var(--ink-secondary);
 }
+
+.grow {
+  flex: 1;
+}
+
+.header-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
 .view-as {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 6px;
 }
-.view-btn {
-  padding: var(--space-1) var(--space-2);
+
+.switch {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-canvas);
-  color: var(--ink-secondary);
-  cursor: pointer;
-  font-size: var(--text-xs);
+  border-radius: var(--radius-9);
+  background: var(--ground-raised);
 }
-.view-btn.is-active {
-  border-color: var(--accent);
+
+.switch-btn {
+  padding: 5px 11px;
+  border: none;
+  border-radius: var(--radius-6);
+  background: none;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.switch-btn[aria-pressed='true'] {
+  background: var(--ground-canvas);
   color: var(--ink-primary);
 }
-.finalist-banner {
+
+.banner {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: var(--space-3);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-md, 8px);
-  background: var(--ground-canvas);
-  font-size: var(--text-sm);
+  gap: 12px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--status-waiting);
+  border-radius: var(--radius-10);
+  background: var(--status-waiting-tint);
+  font-size: var(--text-md);
 }
+
 .banner-link {
-  color: var(--accent);
-  text-decoration: none;
+  flex: none;
+  padding: 5px 12px;
+  border-radius: var(--radius-7);
+  background: var(--status-waiting);
+  color: var(--ink-inverse);
+  font-size: var(--text-sm);
   font-weight: 600;
+  text-decoration: none;
 }
+
 .tabs {
   display: flex;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  gap: 22px;
+  margin-top: 16px;
   border-bottom: 1px solid var(--line);
-  padding-bottom: var(--space-2);
 }
+
 .tab-btn {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm, 6px);
-  background: transparent;
+  padding: 0 0 10px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
   color: var(--ink-secondary);
+  font: inherit;
+  font-size: var(--text-14);
+  font-weight: 500;
   cursor: pointer;
-  font-size: var(--text-sm);
 }
-.tab-btn.is-active {
-  background: var(--ground-canvas);
-  border-color: var(--line);
+
+.tab-btn[aria-selected='true'] {
+  border-bottom-color: var(--ink-primary);
   color: var(--ink-primary);
 }
-.muted {
-  color: var(--ink-muted);
+
+.tab-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 14px 36px 24px;
+}
+
+.faint {
   font-size: var(--text-xs);
+  color: var(--ink-muted);
 }
 </style>

@@ -1,358 +1,358 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { TrustZoneFrame } from '@kroker/ui'
-import { controlPlane, dataPlane } from '../../api/clients'
-import type { operations } from '../../api/generated/data-plane/schema'
-import { useAuthStore } from '../../app/auth.store'
-import { useUiStore } from '../../app/ui.store'
-
-type Experiment =
-  operations['lab_listExperiments']['responses'][200]['content']['application/json']['items'][number]
-type ExperimentDetail =
-  operations['lab_getExperiment']['responses'][200]['content']['application/json']
+import { computed, onMounted, ref, watch } from 'vue'
+import { controlPlane } from '../../api/clients'
+import ExperimentDetail from './ExperimentDetail.vue'
+import {
+  cost,
+  duration,
+  gapHigh,
+  gapText,
+  hiddenText,
+  score,
+  splitChange,
+  stageCounts,
+  statusTone,
+  type ExperimentSummary,
+  type Finalist,
+  type Status,
+} from './lab.adapter'
 
 const props = defineProps<{
-  experiments: Experiment[]
+  experiments: ExperimentSummary[]
+  finalists: Finalist[]
   viewingAsAgent: boolean
+  loadFailed: boolean
 }>()
 
-const auth = useAuthStore()
-const ui = useUiStore()
+const COLUMNS = [
+  'Exp.',
+  'Change',
+  'Island',
+  'Parent',
+  'Status',
+  'Valid.',
+  'Hidden',
+  'Gap',
+  'Cost/case',
+  'Time',
+  'Flags',
+]
 
-const statusFilter = ref<string>('all')
-const selectedDetail = ref<ExperimentDetail | null>(null)
-const loadingDetail = ref(false)
-const publishingDraft = ref(false)
+const filter = ref<Status | 'all'>('all')
+const selectedId = ref<string | null>(null)
+const people = ref(new Map<string, string>())
 
-const statusCounts = computed(() => {
-  const counts = new Map<string, number>()
-  for (const exp of props.experiments) {
-    counts.set(exp.status, (counts.get(exp.status) ?? 0) + 1)
-  }
-  return Array.from(counts.entries())
-})
+const stages = computed(() => stageCounts(props.experiments))
+const rows = computed(() =>
+  props.experiments
+    .filter((e) => filter.value === 'all' || e.status === filter.value)
+    .map((e) => ({
+      ...e,
+      ...splitChange(e.change, e.id),
+      parentShort: parentShort(e.parent),
+    })),
+)
 
-const filteredExperiments = computed(() => {
-  if (statusFilter.value === 'all') return props.experiments
-  return props.experiments.filter((e) => e.status === statusFilter.value)
-})
-
-function formatHidden(val: number | 'hidden' | null | undefined): string {
-  if (props.viewingAsAgent || val === 'hidden' || val === null || val === undefined) return 'hidden'
-  return val.toFixed(2)
+function parentShort(id: string | null | undefined): string {
+  if (!id) return 'root'
+  const parent = props.experiments.find((e) => e.id === id)
+  return parent ? splitChange(parent.change, parent.id).short : id
 }
 
-function formatGap(val: number | 'hidden' | null | undefined): string {
-  if (props.viewingAsAgent || val === 'hidden' || val === null || val === undefined) return '—'
-  return val.toFixed(2)
-}
+watch(
+  () => props.experiments,
+  (list) => {
+    if (!list.some((e) => e.id === selectedId.value)) selectedId.value = list[0]?.id ?? null
+  },
+  { immediate: true },
+)
 
-function isGapHigh(val: number | 'hidden' | null | undefined): boolean {
-  return !props.viewingAsAgent && typeof val === 'number' && val > 0.08
-}
-
-async function openDetail(id: string): Promise<void> {
-  loadingDetail.value = true
+onMounted(async () => {
   try {
-    await auth.ensureGatewayToken()
-    const { data, response } = await dataPlane.GET('/lab/experiments/{experiment_id}', {
-      params: { path: { experiment_id: id } },
-    })
-    if (response.ok && data) {
-      selectedDetail.value = data
-    }
-  } finally {
-    loadingDetail.value = false
+    const { data } = await controlPlane.GET('/people')
+    if (data) people.value = new Map(data.items.map((p) => [p.id, p.display_name]))
+  } catch {
+    // The lifecycle then names writers by their ids.
   }
-}
-
-async function publishAsDraft(experimentId: string): Promise<void> {
-  publishingDraft.value = true
-  try {
-    const { response } = await controlPlane.POST('/lab/experiments/{experiment_id}/draft', {
-      params: {
-        path: { experiment_id: experimentId },
-        header: { 'Idempotency-Key': `labdraft_${experimentId}_${Date.now()}` },
-      },
-    })
-    if (response.ok) {
-      ui.toast('Created factory draft from experiment · review in Factory', 'done')
-    } else {
-      ui.toast('Could not create draft from experiment', 'failed')
-    }
-  } finally {
-    publishingDraft.value = false
-  }
-}
+})
 </script>
 
 <template>
-  <div class="lab-experiments" data-testid="lab-experiments-tab">
-    <div class="filter-bar">
-      <button
-        type="button"
-        class="filter-chip"
-        :class="{ 'is-active': statusFilter === 'all' }"
-        @click="statusFilter = 'all'"
-      >
-        All ({{ experiments.length }})
-      </button>
-      <button
-        v-for="[status, count] in statusCounts"
-        :key="status"
-        type="button"
-        class="filter-chip"
-        :class="{ 'is-active': statusFilter === status }"
-        :data-testid="`lab-filter-${status}`"
-        @click="statusFilter = status"
-      >
-        {{ status }} ({{ count }})
-      </button>
-    </div>
-
-    <div class="table-wrap">
-      <table class="table" data-testid="lab-experiments-table">
-        <thead>
-          <tr>
-            <th>Exp.</th>
-            <th>Change</th>
-            <th>Island</th>
-            <th>Parent</th>
-            <th>Status</th>
-            <th>Valid.</th>
-            <th>Hidden</th>
-            <th>Gap</th>
-            <th>Cost/case</th>
-            <th>Time</th>
-            <th>Flags</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="exp in filteredExperiments"
-            :key="exp.id"
-            class="exp-row"
-            :data-testid="`lab-exp-row-${exp.id}`"
-            @click="openDetail(exp.id)"
-          >
-            <td class="mono">{{ exp.id }}</td>
-            <td>{{ exp.change }}</td>
-            <td>{{ exp.island }}</td>
-            <td class="mono">{{ exp.parent ?? 'root' }}</td>
-            <td>
-              <span class="chip">{{ exp.status }}</span>
-            </td>
-            <td class="mono">
-              {{
-                exp.validation !== undefined && exp.validation !== null
-                  ? exp.validation.toFixed(2)
-                  : '—'
-              }}
-            </td>
-            <td class="mono" :data-testid="`lab-hidden-${exp.id}`">
-              {{ formatHidden(exp.hidden) }}
-            </td>
-            <td
-              class="mono"
-              :class="{ 'is-high-gap': isGapHigh(exp.gap) }"
-              :data-testid="`lab-gap-${exp.id}`"
-            >
-              {{ formatGap(exp.gap) }}
-            </td>
-            <td class="mono">
-              {{ exp.cost !== undefined && exp.cost !== null ? `$${exp.cost.toFixed(2)}` : '—' }}
-            </td>
-            <td class="mono">
-              {{
-                exp.latency_ms !== undefined && exp.latency_ms !== null
-                  ? `${exp.latency_ms}ms`
-                  : '—'
-              }}
-            </td>
-            <td class="mono">{{ exp.flag_count }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <section v-if="loadingDetail" class="muted">Loading experiment details…</section>
-
-    <aside v-else-if="selectedDetail" class="detail-panel" data-testid="lab-exp-detail">
-      <header class="detail-head">
-        <div>
-          <h3 class="detail-title">{{ selectedDetail.change }}</h3>
-          <span class="mono muted">{{ selectedDetail.id }} · {{ selectedDetail.island }}</span>
-        </div>
-        <button
-          v-if="!viewingAsAgent && auth.canJudge && selectedDetail.status === 'scored'"
-          type="button"
-          class="btn btn-primary"
-          :disabled="publishingDraft"
-          data-testid="lab-publish-draft-btn"
-          @click="publishAsDraft(selectedDetail.id)"
-        >
-          Publish as a new version (draft)
-        </button>
-      </header>
-
-      <p v-if="selectedDetail.hypothesis_ref" class="meta-line">
-        Hypothesis:
-        <router-link :to="`/brain?doc=${encodeURIComponent(selectedDetail.hypothesis_ref)}`">
-          {{ selectedDetail.hypothesis_ref }}
-        </router-link>
+  <div class="experiments" data-testid="lab-experiments-tab">
+    <div class="list">
+      <p v-if="loadFailed" class="state is-failed" role="alert" data-testid="lab-experiments-error">
+        Could not load experiments
       </p>
-
-      <TrustZoneFrame zone="system" label="System zone · only Kroker writes">
-        <div class="metrics-grid">
-          <div>
-            <span class="muted">Validation</span>
-            <strong class="mono">{{ selectedDetail.validation ?? '—' }}</strong>
-          </div>
-          <div>
-            <span class="muted">Hidden</span>
-            <strong class="mono">{{ formatHidden(selectedDetail.hidden) }}</strong>
-          </div>
-          <div>
-            <span class="muted">Gap</span>
-            <strong class="mono" :class="{ 'is-high-gap': isGapHigh(selectedDetail.gap) }">
-              {{ formatGap(selectedDetail.gap) }}
-            </strong>
-          </div>
-          <div>
-            <span class="muted">Eligible as parent</span>
-            <strong class="mono">{{
-              selectedDetail.eligible_as_parent ? 'yes' : 'not a parent'
-            }}</strong>
-          </div>
+      <p v-else-if="experiments.length === 0" class="state" data-testid="lab-experiments-empty">
+        No experiments yet.
+      </p>
+      <template v-else>
+        <div class="filters">
+          <button
+            type="button"
+            class="chip"
+            :aria-pressed="filter === 'all'"
+            data-testid="lab-filter-all"
+            @click="filter = 'all'"
+          >
+            All <span class="mono" data-testid="lab-filter-count">{{ experiments.length }}</span>
+          </button>
+          <button
+            v-for="stage in stages"
+            :key="stage.status"
+            type="button"
+            class="chip"
+            :aria-pressed="filter === stage.status"
+            :data-testid="`lab-filter-${stage.status}`"
+            @click="filter = stage.status"
+          >
+            {{ stage.status }}
+            <span class="mono" data-testid="lab-filter-count">{{ stage.count }}</span>
+          </button>
         </div>
-      </TrustZoneFrame>
 
-      <div v-if="selectedDetail.transitions?.length" class="transitions-block">
-        <h4>Lifecycle</h4>
-        <ul class="transitions-list">
-          <li v-for="t in selectedDetail.transitions" :key="t.seq" class="mono">
-            {{ t.from_state }} → {{ t.to_state }} · by {{ t.writer }} · {{ t.at }}
-          </li>
-        </ul>
-      </div>
-    </aside>
+        <table class="registry" role="table" data-testid="lab-experiments-table">
+          <thead role="rowgroup">
+            <tr class="cells head" role="row">
+              <th v-for="name in COLUMNS" :key="name" role="columnheader" scope="col">
+                <span :class="{ 'visually-hidden': name === 'Flags' }">{{ name }}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr
+              v-for="row in rows"
+              :key="row.id"
+              class="cells row"
+              role="row"
+              :class="{ 'is-selected': row.id === selectedId }"
+              :aria-current="row.id === selectedId ? 'true' : undefined"
+              :data-testid="`lab-exp-row-${row.id}`"
+              @click="selectedId = row.id"
+            >
+              <td role="cell">
+                <button type="button" class="pick mono" :aria-label="`${row.short} ${row.title}`">
+                  {{ row.short }}
+                </button>
+              </td>
+              <td role="cell" class="title" :title="row.title">{{ row.title }}</td>
+              <td role="cell" class="soft">{{ row.island }}</td>
+              <td role="cell" class="mono faint">{{ row.parentShort }}</td>
+              <td role="cell" class="status" :class="`tone-${statusTone(row.status)}`">
+                ● {{ row.status }}
+              </td>
+              <td role="cell" class="mono">{{ score(row.validation) }}</td>
+              <td role="cell" class="mono" :data-testid="`lab-hidden-${row.id}`">
+                {{ hiddenText(row.hidden, viewingAsAgent) }}
+              </td>
+              <td
+                role="cell"
+                class="mono"
+                :class="{ 'is-high-gap': gapHigh(row.gap, viewingAsAgent) }"
+                :data-testid="`lab-gap-${row.id}`"
+              >
+                {{ gapText(row.gap, viewingAsAgent) }}
+              </td>
+              <td role="cell" class="mono soft small">{{ cost(row.cost) }}</td>
+              <td role="cell" class="mono soft small">{{ duration(row.latency_ms) }}</td>
+              <td role="cell" class="flags">
+                <template v-if="row.flag_count > 0">⚑ {{ row.flag_count }}</template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p class="note" data-testid="lab-gap-note">
+          Gap = validation − hidden. A large gap means the change fits the open cases, not the work;
+          such an experiment is flagged and cannot become a parent.
+        </p>
+      </template>
+    </div>
+
+    <ExperimentDetail
+      v-if="selectedId"
+      :id="selectedId"
+      :experiments="experiments"
+      :finalists="finalists"
+      :people="people"
+      :viewing-as-agent="viewingAsAgent"
+    />
   </div>
 </template>
 
 <style scoped>
-.lab-experiments {
+.experiments {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.list {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 14px 24px 24px 36px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 10px;
 }
-.filter-bar {
+
+.filters {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.filter-chip {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-canvas);
-  color: var(--ink-secondary);
-  cursor: pointer;
-  font-size: var(--text-xs);
-}
-.filter-chip.is-active {
-  border-color: var(--accent);
-  color: var(--ink-primary);
-}
-.table-wrap {
-  background: var(--ground-canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  overflow-x: auto;
-}
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-xs);
-}
-.table th,
-.table td {
-  text-align: left;
-  padding: var(--space-2);
-  border-bottom: 1px solid var(--line);
-}
-.exp-row {
-  cursor: pointer;
-}
-.exp-row:hover {
-  background: var(--ground-raised);
-}
-.is-high-gap {
-  color: var(--status-failed);
-  font-weight: 700;
-}
-.chip {
-  padding: 1px 6px;
-  border-radius: var(--radius-sm, 4px);
-  border: 1px solid var(--line);
-  background: var(--ground-raised);
-}
-.detail-panel {
-  background: var(--ground-canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.detail-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
-.detail-title {
-  margin: 0;
-  font-size: var(--text-md);
-}
-.metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-.metrics-grid > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.transitions-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  font-size: var(--text-xs);
-  display: flex;
-  flex-direction: column;
   gap: 4px;
 }
-.btn {
-  padding: var(--space-1) var(--space-3);
+
+.chip {
+  display: flex;
+  gap: 6px;
+  padding: 4px 10px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
+  border-radius: var(--radius-14);
+  background: none;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
   background: var(--ground-raised);
   color: var(--ink-primary);
-  cursor: pointer;
+}
+
+/* The change column keeps a readable width; a narrow screen scrolls the list. */
+.registry {
+  display: block;
+  min-width: 850px;
+}
+
+.registry thead,
+.registry tbody {
+  display: flex;
+  flex-direction: column;
+}
+
+.registry tbody {
+  gap: 10px;
+}
+
+.cells {
+  display: grid;
+  grid-template-columns: 62px minmax(140px, 1fr) 78px 62px 82px 54px 54px 50px 64px 50px 34px;
+  gap: 10px;
+  align-items: center;
+}
+
+.cells > * {
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+}
+
+.head {
+  padding: 0 12px 8px;
   font-size: var(--text-xs);
+  color: var(--ink-muted);
 }
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--ink-inverse, var(--ink-primary));
+
+.head th {
+  font-weight: 400;
 }
-.muted {
+
+.row {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-9);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.row.is-selected {
+  background: var(--ground-raised);
+}
+
+.row:focus-within {
+  border-color: var(--ink-secondary);
+}
+
+.pick {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.soft {
+  color: var(--ink-secondary);
+}
+
+.faint {
   color: var(--ink-muted);
   font-size: var(--text-xs);
 }
+
+.small,
+.status,
+.flags {
+  font-size: var(--text-xs);
+}
+
+.flags,
+.is-high-gap,
+.tone-failed,
+.is-failed {
+  color: var(--status-failed);
+}
+
+.tone-done {
+  color: var(--status-done);
+}
+
+.tone-waiting {
+  color: var(--status-waiting);
+}
+
+.tone-running {
+  color: var(--status-running);
+}
+
+.tone-muted {
+  color: var(--ink-muted);
+}
+
+.tone-plain {
+  color: var(--ink-secondary);
+}
+
 .mono {
   font-family: var(--font-mono);
+}
+
+.note,
+.state {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.note {
+  color: var(--ink-muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 </style>
