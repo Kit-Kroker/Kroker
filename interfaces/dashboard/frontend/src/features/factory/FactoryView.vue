@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { controlPlane } from '../../api/clients'
+import { useAuthStore } from '../../app/auth.store'
+import { useCapabilitiesStore } from '../../app/capabilities.store'
+import { useShellStore } from '../../app/shell.store'
+import { tabCount } from './factory.adapter'
 import FactoryAgentsTab from './FactoryAgentsTab.vue'
 import FactoryHarnessesTab from './FactoryHarnessesTab.vue'
 import FactoryPipelineTab from './FactoryPipelineTab.vue'
@@ -10,7 +15,35 @@ type FactoryTab = 'pipeline' | 'agents' | 'connected-agents' | 'harnesses'
 const route = useRoute()
 const router = useRouter()
 
-const scope = ref<'instance' | 'project'>('instance')
+const auth = useAuthStore()
+const caps = useCapabilitiesStore()
+const shell = useShellStore()
+
+const TABS: Array<{ id: FactoryTab; label: string }> = [
+  { id: 'pipeline', label: 'Pipeline' },
+  { id: 'agents', label: 'Agents' },
+  { id: 'connected-agents', label: 'Connected agents' },
+  { id: 'harnesses', label: 'Harnesses' },
+]
+
+const project = computed(
+  () =>
+    (auth.projects.find((p) => p.project.id === auth.selectedProjectId) ?? auth.projects[0])
+      ?.project,
+)
+const chosenScope = ref<'instance' | 'project'>('project')
+const scope = computed(() => (project.value ? chosenScope.value : 'instance'))
+
+const instanceLabel = computed(() => {
+  const kind = caps.isCommunity ? 'instance' : 'company'
+  if (shell.companyName) return `${shell.companyName} · ${kind}`
+  return caps.isCommunity ? 'Instance' : 'Company'
+})
+const where = computed(() =>
+  scope.value === 'project' && project.value
+    ? project.value.name
+    : shell.companyName || 'this instance',
+)
 
 const activeTab = computed<FactoryTab>(() => {
   const q = route.query.tab
@@ -23,91 +56,119 @@ const activeTab = computed<FactoryTab>(() => {
 function setTab(tab: FactoryTab): void {
   void router.replace({ path: '/factory', query: { ...route.query, tab } })
 }
+
+// The tab counts; a read that fails shows no number.
+const counts = ref<Partial<Record<FactoryTab, string>>>({})
+let latest = 0
+
+async function loadCounts(): Promise<void> {
+  const read = ++latest
+  counts.value = {}
+  const put = async (tab: FactoryTab, count: () => Promise<string | null>) => {
+    try {
+      const text = await count()
+      if (read === latest && text !== null) counts.value = { ...counts.value, [tab]: text }
+    } catch {
+      // no number for this tab
+    }
+  }
+  await Promise.all([
+    put('pipeline', async () => {
+      const { data } = await controlPlane.GET('/pipelines', {
+        params: { query: scope.value === 'instance' ? { scope: 'instance' } : {} },
+      })
+      return data ? tabCount(data.items, data.next_cursor) : null
+    }),
+    put('agents', async () => {
+      const { data } = await controlPlane.GET('/agents')
+      return data ? tabCount(data.items, data.next_cursor) : null
+    }),
+    put('connected-agents', async () => {
+      const { data } = await controlPlane.GET('/agent-connections')
+      if (!data) return null
+      const selected = auth.selectedProjectId
+      const items = selected ? data.items.filter((c) => c.project.id === selected) : data.items
+      return tabCount(items, data.page.next_cursor)
+    }),
+    put('harnesses', async () => {
+      const { data } = await controlPlane.GET('/harnesses')
+      return data ? tabCount(data.items, data.next_cursor) : null
+    }),
+  ])
+}
+
+watch([activeTab, scope, () => auth.selectedProjectId], () => void loadCounts(), {
+  immediate: true,
+})
 </script>
 
 <template>
   <div class="factory-view" data-testid="factory-view">
     <header class="factory-header">
-      <div class="title-block">
-        <h1 class="page-title">Factory</h1>
+      <div class="title-row">
+        <div>
+          <h1 class="page-title">Factory</h1>
+          <p class="lede" data-testid="factory-lede">
+            How work gets done in {{ where }}: the pipeline work follows and the agents that do each
+            step.
+          </p>
+        </div>
+        <span class="grow" />
+        <span class="configuring">Configuring</span>
         <div class="scope-switch" role="group" aria-label="Scope">
           <button
             type="button"
             class="scope-btn"
-            :class="{ 'is-active': scope === 'instance' }"
+            :aria-pressed="scope === 'instance'"
             data-testid="scope-instance"
-            @click="scope = 'instance'"
+            @click="chosenScope = 'instance'"
           >
-            Instance
+            {{ instanceLabel }}
           </button>
           <button
+            v-if="project"
             type="button"
             class="scope-btn"
-            :class="{ 'is-active': scope === 'project' }"
+            :aria-pressed="scope === 'project'"
             data-testid="scope-project"
-            @click="scope = 'project'"
+            @click="chosenScope = 'project'"
           >
-            Project
+            {{ project.name }} · project
           </button>
         </div>
       </div>
 
-      <nav class="secondary-links" aria-label="Factory secondary views">
-        <router-link to="/graphs" class="sec-link">Detailed editor</router-link>
-        <router-link to="/compare" class="sec-link">Compare</router-link>
-        <router-link to="/interfaces" class="sec-link">Interfaces</router-link>
-      </nav>
+      <div class="tab-row">
+        <div class="tabs" role="tablist" aria-label="Factory tabs">
+          <button
+            v-for="tab in TABS"
+            :key="tab.id"
+            type="button"
+            role="tab"
+            class="tab-btn"
+            :aria-selected="activeTab === tab.id"
+            :data-testid="`factory-tab-${tab.id}`"
+            @click="setTab(tab.id)"
+          >
+            {{ tab.label }}
+            <span
+              v-if="counts[tab.id] !== undefined"
+              class="count"
+              :data-testid="`factory-count-${tab.id}`"
+              >{{ counts[tab.id] }}</span
+            >
+          </button>
+        </div>
+        <nav class="secondary-links" aria-label="Factory secondary views">
+          <router-link to="/graphs" class="sec-link">Detailed editor</router-link>
+          <router-link to="/compare" class="sec-link">Compare</router-link>
+          <router-link to="/interfaces" class="sec-link">Interfaces</router-link>
+        </nav>
+      </div>
     </header>
 
-    <div class="tabs" role="tablist" aria-label="Factory tabs">
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'pipeline'"
-        class="tab-btn"
-        :class="{ 'is-active': activeTab === 'pipeline' }"
-        data-testid="factory-tab-pipeline"
-        @click="setTab('pipeline')"
-      >
-        Pipeline
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'agents'"
-        class="tab-btn"
-        :class="{ 'is-active': activeTab === 'agents' }"
-        data-testid="factory-tab-agents"
-        @click="setTab('agents')"
-      >
-        Agents
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'connected-agents'"
-        class="tab-btn"
-        :class="{ 'is-active': activeTab === 'connected-agents' }"
-        data-testid="factory-tab-connected-agents"
-        @click="setTab('connected-agents')"
-      >
-        Connected agents
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'harnesses'"
-        class="tab-btn"
-        :class="{ 'is-active': activeTab === 'harnesses' }"
-        data-testid="factory-tab-harnesses"
-        @click="setTab('harnesses')"
-      >
-        Harnesses
-      </button>
-    </div>
-
-    <div class="tab-body">
-      <FactoryPipelineTab v-if="activeTab === 'pipeline'" :scope="scope" />
+    <div class="tab-body" :class="{ 'is-padded': activeTab !== 'pipeline' }">
+      <FactoryPipelineTab v-if="activeTab === 'pipeline'" :scope="scope" @changed="loadCounts" />
       <FactoryAgentsTab v-else-if="activeTab === 'agents'" :scope="scope" />
       <slot v-else-if="activeTab === 'connected-agents'" name="connected-agents" />
       <FactoryHarnessesTab v-else-if="activeTab === 'harnesses'" />
@@ -117,72 +178,134 @@ function setTab(tab: FactoryTab): void {
 
 <style scoped>
 .factory-view {
-  padding: var(--space-5);
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
 }
+
 .factory-header {
+  flex: none;
+  padding: 24px 36px 0;
+}
+
+.title-row {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  align-items: flex-end;
+  gap: 16px;
 }
-.title-block {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
+
 .page-title {
   margin: 0;
-  font-size: var(--text-xl);
+  font-size: var(--text-24);
+  font-weight: 600;
 }
-.scope-switch {
-  display: inline-flex;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  overflow: hidden;
-}
-.scope-btn {
-  padding: var(--space-1) var(--space-2);
-  border: none;
-  background: transparent;
+
+.lede {
+  margin: 6px 0 0;
+  font-size: var(--text-13-5);
   color: var(--ink-secondary);
-  cursor: pointer;
-  font-size: var(--text-xs);
 }
-.scope-btn.is-active {
-  background: var(--ground-raised);
-  color: var(--ink-primary);
+
+.grow {
+  flex: 1;
 }
-.secondary-links {
-  display: flex;
-  gap: var(--space-3);
-}
-.sec-link {
-  color: var(--accent);
-  text-decoration: none;
+
+.configuring {
   font-size: var(--text-sm);
+  color: var(--ink-muted);
 }
+
+.scope-switch {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-9);
+  background: var(--ground-raised);
+}
+
+.scope-btn {
+  padding: 6px 12px;
+  border: none;
+  border-radius: var(--radius-6);
+  background: none;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.scope-btn[aria-pressed='true'] {
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
+}
+
+.tab-row {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 8px;
+  margin-top: 20px;
+}
+
 .tabs {
   display: flex;
-  gap: var(--space-2);
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 22px;
   border-bottom: 1px solid var(--line);
-  padding-bottom: var(--space-2);
 }
+
 .tab-btn {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm, 6px);
-  background: transparent;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 0 10px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
   color: var(--ink-secondary);
+  font: inherit;
+  font-size: var(--text-14);
   cursor: pointer;
-  font-size: var(--text-sm);
 }
-.tab-btn.is-active {
-  background: var(--ground-canvas);
-  border-color: var(--line);
+
+.tab-btn[aria-selected='true'] {
+  border-bottom-color: var(--ink-primary);
   color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.count {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.secondary-links {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  padding: 0 0 10px 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sec-link {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+
+.tab-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.tab-body.is-padded {
+  padding: 18px 36px 32px;
 }
 </style>

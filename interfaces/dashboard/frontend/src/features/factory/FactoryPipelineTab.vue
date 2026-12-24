@@ -5,7 +5,12 @@ import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
 import { useUiStore } from '../../app/ui.store'
+import { idempotencyKey } from '../../shared/idempotency'
 import AgentBuilderModal from './AgentBuilderModal.vue'
+import ChangeStrip from './ChangeStrip.vue'
+import { draftLine, lastChangeLine } from './factory.adapter'
+import NewPipelineModal from './NewPipelineModal.vue'
+import PipelineTopBar from './PipelineTopBar.vue'
 
 type Pipeline = components['schemas']['Pipeline']
 type PipelineDraft = components['schemas']['PipelineDraft']
@@ -35,6 +40,8 @@ const props = defineProps<{
   scope: 'instance' | 'project'
 }>()
 
+const emit = defineEmits<{ changed: [] }>()
+
 const auth = useAuthStore()
 const ui = useUiStore()
 const route = useRoute()
@@ -43,18 +50,23 @@ const router = useRouter()
 const pipelines = ref<Pipeline[]>([])
 const selectedPipelineId = ref<string | null>(null)
 const draft = ref<PipelineDraft | null>(null)
+const draftState = ref<'loading' | 'ready' | 'failed'>('loading')
 const versions = ref<PipelineVersion[]>([])
-const showHistory = ref(false)
+const people = ref(new Map<string, string>())
+const now = ref(new Date())
 const selectedStepKey = ref<string | null>(null)
 const removeError = ref<string | null>(null)
-const measurementId = ref<string | null>(null)
-const confirmUnmeasured = ref(false)
+// A measurement publishes only the draft it measured.
+const measurement = ref<{ id: string; pipeline: string; etag: string } | null>(null)
+const confirming = ref(false)
+const busy = ref(false)
 const loading = ref(false)
-
+const loadError = ref<string | null>(null)
 const showNewModal = ref(false)
-const newName = ref('')
-const newCopyOf = ref('')
-const newError = ref<string | null>(null)
+
+const selected = computed(
+  () => pipelines.value.find((p) => p.id === selectedPipelineId.value) ?? null,
+)
 
 /** Detailed opens the shipped graph of the pipeline's name; with none, the catalog. */
 async function openDetailed(): Promise<void> {
@@ -72,12 +84,7 @@ async function openDetailed(): Promise<void> {
 const builderOpen = ref(false)
 const builderStage = ref<CanonicalStage>('build')
 
-const activePipeline = computed<Pipeline | null>(() => {
-  if (draft.value?.definition) return draft.value.definition
-  return (
-    pipelines.value.find((p) => p.id === selectedPipelineId.value) ?? pipelines.value[0] ?? null
-  )
-})
+const activePipeline = computed<Pipeline | null>(() => draft.value?.definition ?? selected.value)
 
 const selectedStepInfo = computed<{ stage: CanonicalStage; step: PipelineStep } | null>(() => {
   if (!activePipeline.value || !selectedStepKey.value) return null
@@ -88,66 +95,94 @@ const selectedStepInfo = computed<{ stage: CanonicalStage; step: PipelineStep } 
   return null
 })
 
+// Each read is numbered, so a late answer for another pipeline or scope is
+// dropped.
+let listRead = 0
+let detailRead = 0
+
 async function loadPipelines(): Promise<void> {
+  const read = ++listRead
   loading.value = true
+  loadError.value = null
   try {
-    const { data, response } = await controlPlane.GET('/pipelines')
-    if (response.ok && data) {
-      pipelines.value = data.items
-      // A link may name the definition to show (the Graphs screen's New graph).
-      const asked = data.items.find((p) => p.id === route.query.pipeline)
-      if (asked) {
-        selectedPipelineId.value = asked.id
-      } else if (!selectedPipelineId.value && data.items[0]) {
-        selectedPipelineId.value = data.items[0].id
-      }
-    }
+    const { data, response } = await controlPlane.GET('/pipelines', {
+      params: { query: props.scope === 'instance' ? { scope: 'instance' } : {} },
+    })
+    if (read !== listRead) return
+    if (!response.ok || !data) throw new Error('pipelines')
+    pipelines.value = data.items
+    const listed = (id: unknown) => data.items.find((p) => p.id === id)?.id
+    // A link may name the definition to show (the Graphs screen's New graph).
+    selectedPipelineId.value =
+      listed(selectedPipelineId.value) ?? listed(route.query.pipeline) ?? data.items[0]?.id ?? null
+    await loadPipelineDetails()
+  } catch {
+    if (read !== listRead) return
+    pipelines.value = []
+    selectedPipelineId.value = null
+    loadError.value = 'Could not load pipelines'
+    void loadPipelineDetails()
   } finally {
-    loading.value = false
+    if (read === listRead) loading.value = false
   }
 }
 
 async function loadPipelineDetails(): Promise<void> {
+  const read = ++detailRead
   const id = selectedPipelineId.value
-  if (!id) return
+  draft.value = null
+  versions.value = []
+  draftState.value = 'loading'
   removeError.value = null
-  const [draftRes, verRes] = await Promise.all([
-    controlPlane.GET('/pipelines/{pipeline_id}/draft', { params: { path: { pipeline_id: id } } }),
-    controlPlane.GET('/pipelines/{pipeline_id}/versions', {
-      params: { path: { pipeline_id: id } },
-    }),
+  confirming.value = false
+  if (!id) return
+  const params = { path: { pipeline_id: id } }
+  const [draftRes, versionRes] = await Promise.all([
+    controlPlane.GET('/pipelines/{pipeline_id}/draft', { params }).catch(() => null),
+    controlPlane.GET('/pipelines/{pipeline_id}/versions', { params }).catch(() => null),
   ])
-  draft.value = draftRes.response.ok && draftRes.data ? draftRes.data : null
-  versions.value = verRes.response.ok && verRes.data ? verRes.data.items : []
-  if (activePipeline.value?.stages[0]?.steps[0]) {
-    selectedStepKey.value = activePipeline.value.stages[0].steps[0].key
+  if (read !== detailRead) return
+  draft.value = draftRes?.response.ok ? (draftRes.data ?? null) : null
+  draftState.value = draftRes?.response.ok || draftRes?.response.status === 404 ? 'ready' : 'failed'
+  versions.value = versionRes?.data?.items ?? []
+  now.value = new Date()
+  selectedStepKey.value = activePipeline.value?.stages[0]?.steps[0]?.key ?? null
+}
+
+// Without the directory the strip names the saver by id.
+async function loadPeople(): Promise<void> {
+  try {
+    const res = await controlPlane.GET('/people')
+    if (res.data) people.value = new Map(res.data.items.map((p) => [p.id, p.display_name]))
+  } catch {
+    people.value = new Map()
   }
 }
 
-async function createPipeline(): Promise<void> {
-  const name = newName.value.trim()
-  if (!/^[a-z0-9-]+$/.test(name)) {
-    newError.value = 'Use lowercase letters, digits, and hyphens only.'
-    return
-  }
-  newError.value = null
-  const { data, response } = await controlPlane.POST('/pipelines', {
-    params: { header: { 'Idempotency-Key': `pipe_${Date.now()}` } },
-    body: newCopyOf.value ? { name, copy_of: newCopyOf.value } : { name },
-  })
-  if (response.ok && data) {
-    pipelines.value.push(data)
-    selectedPipelineId.value = data.id
-    showNewModal.value = false
-    newName.value = ''
-    ui.toast(`Pipeline "${data.name}" opened as a draft`, 'done')
-  } else {
-    newError.value = 'Could not create pipeline'
-  }
+const lastChange = computed(() => {
+  const change = selected.value?.last_change
+  const saver = versions.value.find((v) => v.id === change?.version)?.saved_by
+  return lastChangeLine(change, saver && (people.value.get(saver) ?? saver), now.value)
+})
+
+function selectPipeline(id: string): void {
+  if (id === selectedPipelineId.value) return
+  selectedPipelineId.value = id
+  measurement.value = null
+  void loadPipelineDetails()
+}
+
+async function created(pipeline: Pipeline): Promise<void> {
+  showNewModal.value = false
+  pipelines.value = [...pipelines.value, pipeline]
+  ui.toast(`Pipeline "${pipeline.name}" opened as a draft`, 'done')
+  selectPipeline(pipeline.id)
+  emit('changed')
 }
 
 async function patchDraft(patch: components['schemas']['PipelineDraftPatch']): Promise<void> {
   if (!activePipeline.value) return
+  const read = detailRead
   const { data, response } = await controlPlane.PATCH('/pipelines/{pipeline_id}/draft', {
     params: {
       path: { pipeline_id: activePipeline.value.id },
@@ -156,7 +191,10 @@ async function patchDraft(patch: components['schemas']['PipelineDraftPatch']): P
     body: patch,
   })
   if (response.ok && data) {
-    draft.value = data
+    if (read === detailRead) {
+      draft.value = data
+      draftState.value = 'ready'
+    }
     ui.toast('Draft updated', 'done')
   } else if (response.status === 412) {
     ui.toast('Draft changed elsewhere — reloaded', 'failed')
@@ -166,76 +204,89 @@ async function patchDraft(patch: components['schemas']['PipelineDraftPatch']): P
   }
 }
 
-async function discardDraft(): Promise<void> {
-  if (!activePipeline.value || !draft.value) return
-  const { response } = await controlPlane.DELETE('/pipelines/{pipeline_id}/draft', {
-    params: {
-      path: { pipeline_id: activePipeline.value.id },
-      header: { 'If-Match': draft.value.etag },
-    },
-  })
-  if (response.ok) {
-    draft.value = null
-    measurementId.value = null
-    confirmUnmeasured.value = false
+// One draft write at a time; a refusal shows the server's words.
+async function draftWrite(fallback: string, write: () => Promise<string | null>): Promise<void> {
+  if (busy.value) return
+  busy.value = true
+  try {
+    const refused = await write()
+    if (refused !== null) ui.toast(refused || fallback, 'failed')
+  } catch {
+    ui.toast(fallback, 'failed')
+  } finally {
+    busy.value = false
+  }
+}
+
+async function reload(): Promise<void> {
+  measurement.value = null
+  confirming.value = false
+  emit('changed')
+  await loadPipelines()
+}
+
+function discardDraft(): void {
+  const id = selectedPipelineId.value
+  const etag = draft.value?.etag
+  if (!id || !etag) return
+  void draftWrite('Could not discard the draft', async () => {
+    const res = await controlPlane.DELETE('/pipelines/{pipeline_id}/draft', {
+      params: { path: { pipeline_id: id }, header: { 'If-Match': etag } },
+    })
+    if (!res.response.ok) {
+      if (res.response.status === 412) await loadPipelineDetails()
+      return res.error?.detail ?? ''
+    }
     ui.toast('Draft discarded · returned to last published version', 'done')
-    await loadPipelines()
-  }
+    await reload()
+    return null
+  })
 }
 
-async function measureDraft(): Promise<void> {
-  if (!activePipeline.value) return
-  const { data, response } = await controlPlane.POST('/pipelines/{pipeline_id}/draft/measure', {
-    params: {
-      path: { pipeline_id: activePipeline.value.id },
-      header: { 'Idempotency-Key': `meas_${Date.now()}` },
-    },
+function measureDraft(): void {
+  const id = selectedPipelineId.value
+  const etag = draft.value?.etag
+  if (!id || !etag) return
+  void draftWrite('Could not start the measurement', async () => {
+    const res = await controlPlane.POST('/pipelines/{pipeline_id}/draft/measure', {
+      params: {
+        path: { pipeline_id: id },
+        header: { 'Idempotency-Key': idempotencyKey('meas') },
+      },
+    })
+    if (!res.response.ok || !res.data) return res.error?.detail ?? ''
+    measurement.value = { id: res.data.id, pipeline: id, etag }
+    ui.toast('Measurement started · the result lands in your Inbox', 'done')
+    return null
   })
-  if (response.ok && data) {
-    measurementId.value = data.id
-    ui.toast('Measurement started', 'done')
-  }
 }
 
-async function publishDraft(): Promise<void> {
-  if (!activePipeline.value) return
-  if (!measurementId.value && !confirmUnmeasured.value) return
-  const body: components['schemas']['PipelinePublishRequest'] = measurementId.value
-    ? { measurement_id: measurementId.value }
-    : { unmeasured: true }
-  const { response } = await controlPlane.POST('/pipelines/{pipeline_id}/publish', {
-    params: {
-      path: { pipeline_id: activePipeline.value.id },
-      header: { 'Idempotency-Key': `pub_${Date.now()}` },
-    },
-    body,
-  })
-  if (response.ok) {
-    draft.value = null
-    measurementId.value = null
-    confirmUnmeasured.value = false
-    ui.toast('Pipeline published · running runs keep theirs', 'done')
-    await loadPipelines()
-    await loadPipelineDetails()
+function publishDraft(): void {
+  const held = measurement.value
+  if (held && held.pipeline === selectedPipelineId.value && held.etag === draft.value?.etag) {
+    publish({ measurement_id: held.id })
   } else {
-    ui.toast('Could not publish draft', 'failed')
+    confirming.value = true
   }
 }
 
-async function makeVersionLive(versionId: string): Promise<void> {
-  if (!activePipeline.value) return
-  const { response } = await controlPlane.PUT('/pipelines/{pipeline_id}/live', {
-    params: {
-      path: { pipeline_id: activePipeline.value.id },
-      header: { 'If-Match': draft.value?.etag ?? '"0"' },
-    },
-    body: { version: versionId },
+function publish(body: components['schemas']['PipelinePublishRequest']): void {
+  const id = selectedPipelineId.value
+  if (!id) return
+  confirming.value = false
+  void draftWrite('Could not publish draft', async () => {
+    const res = await controlPlane.POST('/pipelines/{pipeline_id}/publish', {
+      params: {
+        path: { pipeline_id: id },
+        header: { 'Idempotency-Key': idempotencyKey('pub') },
+      },
+      body,
+    })
+    if (!res.response.ok) return res.error?.detail ?? ''
+    ui.toast('Pipeline published · running runs keep theirs', 'done')
+    await reload()
+    return null
   })
-  if (response.ok) {
-    ui.toast(`Version ${versionId} is now live`, 'done')
-    await loadPipelines()
-    await loadPipelineDetails()
-  }
 }
 
 async function onGatePolicyChange(stepKey: string, policy: GatePolicy): Promise<void> {
@@ -261,122 +312,46 @@ function openBuilderForStage(stage: CanonicalStage): void {
   builderOpen.value = true
 }
 
-watch(selectedPipelineId, () => {
-  void loadPipelineDetails()
-})
-
 watch(
   () => props.scope,
-  () => {
-    void loadPipelines()
-  },
+  () => void loadPipelines(),
 )
 
-onMounted(async () => {
-  await loadPipelines()
-  await loadPipelineDetails()
+onMounted(() => {
+  void loadPipelines()
+  void loadPeople()
 })
 </script>
 
 <template>
   <div class="pipeline-tab" data-testid="factory-pipeline-tab">
-    <div class="top-bar">
-      <div class="picker-group">
-        <label class="muted" for="pipeline-select">Pipeline</label>
-        <select
-          id="pipeline-select"
-          v-model="selectedPipelineId"
-          class="select"
-          data-testid="pipeline-picker"
-        >
-          <option v-for="p in pipelines" :key="p.id" :value="p.id">
-            {{ p.name }} ({{ p.scope }})
-          </option>
-        </select>
-        <div class="view-toggle" role="group" aria-label="View mode">
-          <button type="button" class="toggle-btn is-active">Simple</button>
-          <button
-            type="button"
-            class="toggle-btn"
-            data-testid="pipeline-detailed-btn"
-            @click="openDetailed"
-          >
-            Detailed
-          </button>
-        </div>
-      </div>
+    <PipelineTopBar
+      :pipelines="pipelines"
+      :selected="selected"
+      :can-judge="auth.canJudge"
+      @select="selectPipeline"
+      @detailed="openDetailed"
+      @create="showNewModal = true"
+    />
 
-      <div class="top-actions">
-        <button
-          type="button"
-          class="btn"
-          data-testid="pipeline-history-btn"
-          @click="showHistory = !showHistory"
-        >
-          History →
-        </button>
-        <button
-          v-if="auth.canJudge"
-          type="button"
-          class="btn btn-primary"
-          data-testid="new-pipeline-btn"
-          @click="showNewModal = true"
-        >
-          + New pipeline
-        </button>
-      </div>
-    </div>
-
-    <!-- Change strip (FR-FAC-007) -->
-    <div v-if="draft" class="change-strip" data-testid="pipeline-change-strip">
-      <div class="strip-summary">
-        <strong>Draft · {{ draft.change_count }} unpublished changes:</strong>
-        <span v-if="draft.changes.added_steps.length">
-          + {{ draft.changes.added_steps.map((s) => s.key).join(', ') }}
-        </span>
-        <span v-if="draft.changes.steps_made_live.length">
-          live: {{ draft.changes.steps_made_live.join(', ') }}
-        </span>
-        <span v-if="draft.changes.removed_steps.length">
-          removed: {{ draft.changes.removed_steps.join(', ') }}
-        </span>
-        <span v-if="draft.changes.gate_policy_changes.length">
-          gates:
-          {{ draft.changes.gate_policy_changes.map((g) => `${g.step}=${g.policy}`).join(', ') }}
-        </span>
-      </div>
-      <div v-if="auth.canJudge" class="strip-actions">
-        <button type="button" class="btn" data-testid="draft-discard-btn" @click="discardDraft">
-          Discard
-        </button>
-        <button type="button" class="btn" data-testid="draft-measure-btn" @click="measureDraft">
-          Measure
-        </button>
-        <label v-if="!measurementId" class="unmeasured-check">
-          <input v-model="confirmUnmeasured" type="checkbox" data-testid="unmeasured-confirm" />
-          Publish unmeasured
-        </label>
-        <button
-          type="button"
-          class="btn btn-primary"
-          :disabled="!measurementId && !confirmUnmeasured"
-          data-testid="draft-publish-btn"
-          @click="publishDraft"
-        >
-          Publish
-        </button>
-      </div>
-    </div>
-    <div
-      v-else-if="activePipeline?.live"
-      class="change-strip is-clean"
-      data-testid="pipeline-live-strip"
-    >
-      <span>
-        Live version <span class="mono">{{ activePipeline.live.version }}</span> · moved
-        {{ activePipeline.live.moved_at }}
-      </span>
-    </div>
+    <p v-if="loadError" class="err-box" data-testid="pipelines-error">{{ loadError }}</p>
+    <p v-else-if="selected && draftState === 'failed'" class="err-box" data-testid="draft-error">
+      Could not load the draft
+    </p>
+    <ChangeStrip
+      v-else-if="selected && draftState === 'ready'"
+      :draft-text="draft ? draftLine(draft) : null"
+      :last="lastChange"
+      :can-judge="auth.canJudge"
+      :confirming="confirming"
+      :busy="busy"
+      @discard="discardDraft"
+      @measure="measureDraft"
+      @publish="publishDraft"
+      @confirm="publish({ unmeasured: true })"
+      @cancel="confirming = false"
+      @history="router.push('/graphs')"
+    />
 
     <div v-if="loading" class="muted">Loading pipelines…</div>
 
@@ -482,68 +457,12 @@ onMounted(async () => {
       </aside>
     </div>
 
-    <!-- Version history drawer -->
-    <section v-if="showHistory" class="history-box" data-testid="pipeline-history-panel">
-      <h3>Definition history</h3>
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Version</th>
-            <th>Saved by</th>
-            <th>Created</th>
-            <th v-if="auth.canJudge">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="v in versions" :key="v.id">
-            <td class="mono">{{ v.id }}</td>
-            <td>{{ v.saved_by }}</td>
-            <td>{{ v.created_at }}</td>
-            <td v-if="auth.canJudge">
-              <button
-                v-if="activePipeline?.live?.version !== v.id"
-                type="button"
-                class="btn"
-                @click="makeVersionLive(v.id)"
-              >
-                Make live
-              </button>
-              <span v-else class="badge">live</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-
-    <!-- New pipeline modal -->
-    <div v-if="showNewModal" class="modal-backdrop" data-testid="new-pipeline-modal">
-      <div class="modal-card">
-        <h3>New pipeline</h3>
-        <label class="field-label">
-          Name (lowercase, digits, hyphens)
-          <input v-model="newName" type="text" class="input" data-testid="new-pipeline-name" />
-        </label>
-        <label class="field-label">
-          Copy of (optional)
-          <select v-model="newCopyOf" class="select">
-            <option value="">Blank pipeline</option>
-            <option v-for="p in pipelines" :key="p.id" :value="p.id">{{ p.name }}</option>
-          </select>
-        </label>
-        <p v-if="newError" class="err-box">{{ newError }}</p>
-        <div class="modal-actions">
-          <button type="button" class="btn" @click="showNewModal = false">Cancel</button>
-          <button
-            type="button"
-            class="btn btn-primary"
-            data-testid="create-pipeline-submit"
-            @click="createPipeline"
-          >
-            Create draft
-          </button>
-        </div>
-      </div>
-    </div>
+    <NewPipelineModal
+      v-if="showNewModal"
+      :pipelines="pipelines"
+      @created="created"
+      @close="showNewModal = false"
+    />
 
     <AgentBuilderModal
       :open="builderOpen"
@@ -560,69 +479,8 @@ onMounted(async () => {
 .pipeline-tab {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-}
-.top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.picker-group,
-.top-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.view-toggle {
-  display: inline-flex;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  overflow: hidden;
-}
-.toggle-btn {
-  padding: var(--space-1) var(--space-2);
-  border: none;
-  background: transparent;
-  color: var(--ink-secondary);
-  cursor: pointer;
-}
-.toggle-btn.is-active {
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-}
-.change-strip {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-md, 8px);
-  background: var(--ground-canvas);
-  font-size: var(--text-sm);
-}
-.change-strip.is-clean {
-  border-color: var(--line);
-}
-.strip-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.strip-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.unmeasured-check {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
+  gap: 14px;
+  padding: 18px 28px 40px 36px;
 }
 .pipeline-layout {
   display: grid;
@@ -656,7 +514,7 @@ onMounted(async () => {
 .add-step-btn {
   border: none;
   background: transparent;
-  color: var(--accent);
+  color: var(--ink-primary);
   font-size: var(--text-xs);
   cursor: pointer;
 }
@@ -681,7 +539,7 @@ onMounted(async () => {
   border-style: dashed;
 }
 .step-card.is-selected {
-  border-color: var(--accent);
+  border-color: var(--ink-primary);
 }
 .step-top {
   display: flex;
@@ -712,8 +570,7 @@ onMounted(async () => {
 .badge.is-shadow {
   border-style: dashed;
 }
-.step-panel,
-.history-box {
+.step-panel {
   background: var(--ground-canvas);
   border: 1px solid var(--line);
   border-radius: var(--radius-md, 8px);
@@ -744,8 +601,7 @@ onMounted(async () => {
   font-size: var(--text-xs);
   color: var(--ink-secondary);
 }
-.select,
-.input {
+.select {
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm, 6px);
@@ -763,57 +619,20 @@ onMounted(async () => {
   font-size: var(--text-sm);
 }
 .btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--ink-inverse, var(--ink-primary));
-}
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-xs);
-}
-.table th,
-.table td {
-  text-align: left;
-  padding: var(--space-2);
-  border-bottom: 1px solid var(--line);
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: var(--ink-inverse);
 }
 .err-box {
+  margin: 0;
   padding: var(--space-2);
   border-radius: var(--radius-sm, 6px);
   border: 1px solid var(--status-failed);
   color: var(--status-failed);
   font-size: var(--text-xs);
 }
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background: var(--backdrop, var(--ground-shell));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.modal-card {
-  width: min(420px, 92vw);
-  background: var(--ground-canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
 .muted {
   color: var(--ink-muted);
   font-size: var(--text-xs);
-}
-.mono {
-  font-family: var(--font-mono);
 }
 </style>
