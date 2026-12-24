@@ -2,7 +2,11 @@
 import type { components } from '../../api/generated/control-plane/schema'
 import type { components as DataPlane } from '../../api/generated/data-plane/schema'
 import { decodeClassB } from '../../shared/classB'
+import { idempotencyKey } from '../../shared/idempotency'
+import { whenText } from '../../shared/when'
 import { parseUnifiedDiff } from './diffUtils'
+
+export { idempotencyKey, whenText }
 
 type BrainSpace = components['schemas']['BrainSpace']
 type Version = DataPlane['schemas']['Version']
@@ -36,18 +40,6 @@ export function authorTag(kind: string): string {
   return kind
 }
 
-const two = (n: number) => String(n).padStart(2, '0')
-
-export function whenText(iso: string, now: Date): string {
-  const at = new Date(iso)
-  if (Number.isNaN(at.getTime())) return 'not recorded'
-  const clock = `${two(at.getHours())}:${two(at.getMinutes())}`
-  if (at.toDateString() === now.toDateString()) return `today ${clock}`
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
-  if (at.toDateString() === yesterday.toDateString()) return `yesterday ${clock}`
-  return `${at.toLocaleString('en-US', { month: 'short' })} ${at.getDate()} · ${clock}`
-}
-
 export function diffRows(diff: string | null): Array<{ kind: string; text: string }> {
   return parseUnifiedDiff(diff?.replace(/\n$/, '') ?? null).map((line) => ({
     kind: line.kind,
@@ -78,13 +70,6 @@ export function avatarKind(kind: string): 'person' | 'kroker' | 'agent' {
   if (kind === 'agent_session' || kind === 'agent') return 'agent'
   if (kind === 'kroker') return 'kroker'
   return 'person'
-}
-
-export function idempotencyKey(prefix: string): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}_${crypto.randomUUID()}`
-  }
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 }
 
 // Only an agent's edit is reverted from the list (v14 P:1704-1717); people

@@ -10,6 +10,7 @@ test.describe('P7 v14 Agent layer (MSW)', () => {
     await page.goto(`${BASE}/#/factory?tab=connected-agents`)
     await expect(page.getByTestId('connected-agents-view')).toBeVisible()
     await expect(page.getByTestId('agent-session-ses_dana-claude')).toBeVisible()
+    await page.getByTestId('connect-toggle').click()
     await expect(page.getByTestId('never-available-line')).toContainText(
       'Never available to agents: score · approve · verify · registry write · hidden set · lab rules write',
     )
