@@ -14,7 +14,8 @@ test.describe('P7 v14 Factory and reach (MSW)', () => {
 
     await page.getByTestId('factory-tab-agents').click()
     await expect(page.getByTestId('factory-agents-tab')).toBeVisible()
-    await expect(page.getByTestId('agent-config-table')).toBeVisible()
+    await expect(page.getByTestId('agent-fields')).toBeVisible()
+    await expect(page.getByTestId('agent-item-def_reviewer')).toBeVisible()
 
     await page.getByTestId('factory-tab-harnesses').click()
     await expect(page.getByTestId('harnesses-table')).toContainText(

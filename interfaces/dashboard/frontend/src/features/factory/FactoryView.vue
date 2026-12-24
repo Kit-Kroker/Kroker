@@ -167,14 +167,21 @@ watch([activeTab, scope, () => auth.selectedProjectId], () => void loadCounts(),
       </div>
     </header>
 
-    <div class="tab-body" :class="{ 'is-padded': activeTab !== 'pipeline' }">
+    <div
+      class="tab-body"
+      :class="{ 'is-padded': activeTab !== 'pipeline' && activeTab !== 'agents' }"
+    >
       <FactoryPipelineTab
         v-if="activeTab === 'pipeline'"
         :scope="scope"
         :project-id="project?.id ?? null"
         @changed="loadCounts"
       />
-      <FactoryAgentsTab v-else-if="activeTab === 'agents'" :scope="scope" />
+      <FactoryAgentsTab
+        v-else-if="activeTab === 'agents'"
+        :scope="scope"
+        :project-id="project?.id ?? null"
+      />
       <slot v-else-if="activeTab === 'connected-agents'" name="connected-agents" />
       <FactoryHarnessesTab v-else-if="activeTab === 'harnesses'" />
     </div>

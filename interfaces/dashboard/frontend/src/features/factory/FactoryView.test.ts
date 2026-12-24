@@ -135,7 +135,7 @@ describe('FactoryView', () => {
     expect(wrapper.find('[data-testid="phase-build"]').exists()).toBe(true)
   })
 
-  it('renders Agents tab with layered config and read-only dry run', async () => {
+  it('renders the Agents tab as three columns with its field rows', async () => {
     await signInAs('person')
     const router = makeRouter('/factory?tab=agents')
     await router.isReady()
@@ -146,11 +146,11 @@ describe('FactoryView', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="factory-agents-tab"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="agent-config-table"]').exists()).toBe(true)
-
-    await wrapper.get('[data-testid="agent-dry-run-btn"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.find('[data-testid="agent-dry-run-results"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="agents-list"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="agent-detail"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="agent-will-run"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="agent-fields"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="agent-item-def_reviewer"]').exists()).toBe(true)
   })
 
   it('renders Harnesses tab with containment status', async () => {

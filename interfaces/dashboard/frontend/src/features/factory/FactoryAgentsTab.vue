@@ -1,509 +1,606 @@
 <script setup lang="ts">
+// Factory → Agents (v14 §8.1-8.4): the list, the agent's page and what will run.
 import { computed, onMounted, ref, watch } from 'vue'
-import { controlPlane } from '../../api/clients'
-import type { components } from '../../api/generated/control-plane/schema'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../../app/auth.store'
 import { useUiStore } from '../../app/ui.store'
 import AgentBuilderModal from './AgentBuilderModal.vue'
-
-type Agent = components['schemas']['Agent']
-type AgentConfig = components['schemas']['AgentConfig']
-type AgentDraft = components['schemas']['AgentDraft']
-type AgentDryRunResult = components['schemas']['AgentDryRunResult']
-
-const CHECK_TEMPLATES = new Set(['reviewer', 'qa', 'merge_verdict', 'risk'])
-const CODE_TEMPLATES = new Set(['dev', 'test', 'devops'])
-
-const WHAT_WILL_RUN_LABELS: Record<string, string> = {
-  same_family_as_dev: "Checks never run on dev's model family (ADR-6)",
-  thin_prompt: 'Prompt under 100 words',
-  no_eval_cases: 'No eval cases attached',
-  cursor_enforces_no_access_rules: 'Cursor enforces no access rules',
-  opencode_cannot_ask_person: 'OpenCode cannot ask a person',
-  no_budget: 'No budget set',
-}
+import AgentFields from './AgentFields.vue'
+import NewAgentModal from './NewAgentModal.vue'
+import WhatWillRun from './WhatWillRun.vue'
+import {
+  checks,
+  effectiveYaml,
+  execName,
+  execOf,
+  groupOf,
+  isCustom,
+  offReason,
+  ROWS,
+  SECTIONS,
+  wordCount,
+  type Group,
+  type SectionId,
+} from './agents.adapter'
+import { useAgents } from './useAgents'
 
 const props = defineProps<{
   scope: 'instance' | 'project'
+  projectId: string | null
 }>()
 
 const auth = useAuthStore()
 const ui = useUiStore()
+const route = useRoute()
+const router = useRouter()
 
-const agents = ref<Agent[]>([])
-const selectedAgentId = ref<string | null>(null)
-const config = ref<AgentConfig | null>(null)
-const draft = ref<AgentDraft | null>(null)
-const dryRun = ref<AgentDryRunResult | null>(null)
-const searchQuery = ref('')
-const builderOpen = ref(false)
-const measurementId = ref<string | null>(null)
-const confirmUnmeasured = ref(false)
-const loading = ref(false)
-
-function groupOf(agent: Agent): 'Check' | 'Write' | 'Change code' {
-  if (CHECK_TEMPLATES.has(agent.template)) return 'Check'
-  if (CODE_TEMPLATES.has(agent.template)) return 'Change code'
-  return 'Write'
-}
-
-const filteredAgents = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  if (!q) return agents.value
-  return agents.value.filter(
-    (a) => a.name.toLowerCase().includes(q) || a.template.toLowerCase().includes(q),
-  )
-})
-
-const groupedAgents = computed(() => {
-  const groups: { title: 'Check' | 'Write' | 'Change code'; items: Agent[] }[] = [
-    { title: 'Check', items: [] },
-    { title: 'Write', items: [] },
-    { title: 'Change code', items: [] },
-  ]
-  for (const agent of filteredAgents.value) {
-    const g = groups.find((x) => x.title === groupOf(agent))
-    if (g) g.items.push(agent)
-  }
-  return groups
-})
-
-const selectedAgent = computed(
-  () => agents.value.find((a) => a.id === selectedAgentId.value) ?? agents.value[0] ?? null,
+const {
+  agents,
+  configs,
+  sources,
+  selectedId,
+  selected,
+  config,
+  draft,
+  versions,
+  busy,
+  errors,
+  confirming,
+  loadAgents,
+  loadSources,
+  loadSelected,
+  select,
+  patch,
+  discard,
+  measure,
+  publish,
+  publishUnmeasured,
+  cancelPublish,
+} = useAgents(
+  () => props.scope,
+  () => props.projectId,
 )
 
-async function loadAgents(): Promise<void> {
-  loading.value = true
-  try {
-    const { data, response } = await controlPlane.GET('/agents')
-    if (response.ok && data) {
-      agents.value = data.items
-      if (!selectedAgentId.value && data.items[0]) {
-        selectedAgentId.value = data.items[0].id
-      }
-    }
-  } finally {
-    loading.value = false
-  }
+const search = ref('')
+const section = ref<SectionId>('essentials')
+const creating = ref(false)
+const duplicating = ref(false)
+
+const GROUPS: Group[] = ['Check', 'Write', 'Change code']
+
+function agentExec(id: string): string {
+  const agent = agents.value.find((a) => a.id === id)
+  if (!agent) return ''
+  return execOf(agent, configs.value[id]?.fields.find((f) => f.name === 'harness')?.value)
 }
 
-async function loadAgentDetail(): Promise<void> {
-  const id = selectedAgentId.value
-  if (!id) return
-  dryRun.value = null
-  const projectQuery =
-    props.scope === 'project' && auth.selectedProjectId ? auth.selectedProjectId : undefined
-  const scopeQuery = props.scope === 'project' ? 'project' : 'instance'
-  const [cfgRes, draftRes] = await Promise.all([
-    controlPlane.GET('/agents/{agent_id}/config', {
-      params: {
-        path: { agent_id: id },
-        ...(projectQuery ? { query: { project: projectQuery } } : {}),
-      },
-    }),
-    controlPlane.GET('/agents/{agent_id}/draft', {
-      params: { path: { agent_id: id }, query: { scope: scopeQuery } },
-    }),
-  ])
-  config.value = cfgRes.response.ok && cfgRes.data ? cfgRes.data : null
-  draft.value = draftRes.response.ok && draftRes.data ? draftRes.data : null
-}
-
-async function updateField(field: string, value: unknown): Promise<void> {
-  if (!selectedAgent.value) return
-  const scopeQuery = props.scope === 'project' ? 'project' : 'instance'
-  const { data, response } = await controlPlane.PATCH('/agents/{agent_id}/draft', {
-    params: {
-      path: { agent_id: selectedAgent.value.id },
-      query: { scope: scopeQuery },
-      header: { 'If-Match': draft.value?.etag ?? '"0"' },
-    },
-    body: { changes: [{ field, value }] },
-  })
-  if (response.ok && data) {
-    draft.value = data
-    ui.toast(`Updated ${field} in draft`, 'done')
-  } else {
-    ui.toast('Could not update agent draft', 'failed')
-  }
-}
-
-async function discardDraft(): Promise<void> {
-  if (!selectedAgent.value || !draft.value) return
-  const scopeQuery = props.scope === 'project' ? 'project' : 'instance'
-  const { response } = await controlPlane.DELETE('/agents/{agent_id}/draft', {
-    params: {
-      path: { agent_id: selectedAgent.value.id },
-      query: { scope: scopeQuery },
-      header: { 'If-Match': draft.value.etag },
-    },
-  })
-  if (response.ok) {
-    draft.value = null
-    measurementId.value = null
-    confirmUnmeasured.value = false
-    ui.toast('Agent draft discarded', 'done')
-    await loadAgentDetail()
-  }
-}
-
-async function measureDraft(): Promise<void> {
-  if (!selectedAgent.value) return
-  const { data, response } = await controlPlane.POST('/agents/{agent_id}/draft/measure', {
-    params: {
-      path: { agent_id: selectedAgent.value.id },
-      header: { 'Idempotency-Key': `agm_${Date.now()}` },
-    },
-  })
-  if (response.ok && data) {
-    measurementId.value = data.id
-    ui.toast('Agent measurement started', 'done')
-  }
-}
-
-async function publishDraft(): Promise<void> {
-  if (!selectedAgent.value) return
-  if (!measurementId.value && !confirmUnmeasured.value) return
-  const body: components['schemas']['AgentPublishRequest'] = measurementId.value
-    ? { measurement_id: measurementId.value }
-    : { unmeasured: true }
-  const { response } = await controlPlane.POST('/agents/{agent_id}/publish', {
-    params: {
-      path: { agent_id: selectedAgent.value.id },
-      header: { 'Idempotency-Key': `agp_${Date.now()}` },
-    },
-    body,
-  })
-  if (response.ok) {
-    draft.value = null
-    measurementId.value = null
-    confirmUnmeasured.value = false
-    ui.toast('Agent published', 'done')
-    await loadAgents()
-    await loadAgentDetail()
-  }
-}
-
-async function runDryRun(): Promise<void> {
-  if (!selectedAgent.value) return
-  const { data, response } = await controlPlane.POST('/agents/{agent_id}/dry-run', {
-    params: {
-      path: { agent_id: selectedAgent.value.id },
-      header: { 'Idempotency-Key': `agdry_${Date.now()}` },
-    },
-  })
-  if (response.ok && data) {
-    dryRun.value = data
-  }
-}
-
-watch([selectedAgentId, () => props.scope], () => {
-  void loadAgentDetail()
+const listed = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  return GROUPS.map((label) => ({
+    label,
+    items: agents.value
+      .filter((a) => groupOf(a.template) === label && (!q || a.name.toLowerCase().includes(q)))
+      .map((a) => {
+        const found = configs.value[a.id]
+        const model = found?.fields.find((f) => f.name === 'model')?.value
+        const run = found?.what_will_run ?? []
+        return {
+          id: a.id,
+          name: a.name,
+          custom: isCustom(a),
+          sub: [execName(agentExec(a.id)), model].filter(Boolean).join(' · '),
+          dot: run.includes('same_family_as_dev')
+            ? 'is-same-family'
+            : run.includes('thin_prompt')
+              ? 'is-thin'
+              : '',
+        }
+      }),
+  })).filter((group) => group.items.length)
 })
 
+const scopeSources = computed(() =>
+  props.scope === 'project' && props.projectId
+    ? sources.value.filter((s) => s.projects.some((p) => p.id === props.projectId))
+    : sources.value,
+)
+
+/** Served values overlaid with the draft; a null change is a reset. */
+const values = computed<Record<string, unknown>>(() => {
+  const merged: Record<string, unknown> = {}
+  for (const f of config.value?.fields ?? []) merged[f.name] = f.value
+  for (const c of draft.value?.changes ?? []) if (c.value !== null) merged[c.field] = c.value
+  return merged
+})
+
+const kind = computed(() => ({
+  template: selected.value?.template ?? '',
+  custom: selected.value ? isCustom(selected.value) : false,
+}))
+
+const exec = computed(() => (selected.value ? execOf(selected.value, values.value.harness) : ''))
+
+const words = computed(() => {
+  const prompt = values.value.prompt
+  return typeof prompt === 'string' ? wordCount(prompt) : undefined
+})
+
+const note = computed(() => {
+  if (!selected.value) return ''
+  const name = selected.value.name.toLowerCase()
+  const tail = 'values come from company → project → this agent; you only change what differs'
+  const harnessRole =
+    groupOf(kind.value.template) === 'Change code' && !kind.value.custom && exec.value !== 'kroker'
+  if (harnessRole) return `agents/${name}/agent.yaml · harness role · ${tail}`
+  const count = words.value === undefined ? '' : ` · ${words.value}-word prompt`
+  return `agents/${name}/${count} · ${tail}`
+})
+
+const yaml = computed(() => {
+  if (!selected.value || !config.value) return null
+  const applied = Object.fromEntries(
+    Object.entries(values.value).filter(([field]) => !offReason(field, exec.value, kind.value)),
+  )
+  if (exec.value !== 'kroker') applied.harness = exec.value
+  else delete applied.harness
+  const project =
+    props.scope === 'project'
+      ? (auth.projects.find((p) => p.project.id === props.projectId)?.project.name ?? null)
+      : null
+  return effectiveYaml(selected.value.name.toLowerCase(), project, applied)
+})
+
+const warnings = computed(() => checks(config.value?.what_will_run ?? [], words.value))
+
+const changes = computed(() => draft.value?.changes ?? [])
+const draftText = computed(() => {
+  const n = changes.value.length
+  const fields = changes.value.map((c) => c.field).join(', ')
+  return `${n} unpublished change${n === 1 ? '' : 's'}: ${fields}`
+})
+
+/** The sections holding a row the draft changes. */
+const edited = computed(() => {
+  const found = new Set<SectionId>()
+  for (const { field } of changes.value) {
+    const home = SECTIONS.find((s) => ROWS[s.id].some((r) => r.field === field))
+    found.add(home?.id ?? 'essentials')
+  }
+  return found
+})
+
+function wanted(query: string): string | null {
+  const q = query.toLowerCase()
+  const find = (test: (a: (typeof agents.value)[number]) => boolean) => agents.value.find(test)?.id
+  return (
+    find((a) => a.name.toLowerCase() === q || a.id === q || a.id === `def_${q}`) ??
+    find((a) => a.template.toLowerCase() === q) ??
+    null
+  )
+}
+
+function pick(): void {
+  const query = typeof route.query.agent === 'string' ? route.query.agent : ''
+  const id =
+    (query && wanted(query)) || selectedId.value || wanted('reviewer') || agents.value[0]?.id
+  if (id) select(id)
+}
+
+function created(id: string, setupError: string | null): void {
+  creating.value = false
+  if (setupError) ui.toast(setupError, 'failed')
+  void loadAgents().then(() => select(id))
+}
+
+watch(() => route.query.agent, pick)
+
 onMounted(async () => {
+  void loadSources()
   await loadAgents()
-  await loadAgentDetail()
+  pick()
 })
 </script>
 
 <template>
   <div class="agents-tab" data-testid="factory-agents-tab">
-    <aside class="agents-sidebar">
-      <div class="sidebar-top">
+    <aside class="list" data-testid="agents-list">
+      <div class="list-top">
         <input
-          v-model="searchQuery"
+          v-model="search"
           type="search"
-          class="input"
-          placeholder="Search agents…"
+          class="search"
+          aria-label="Search agents"
+          placeholder="Search agents"
           data-testid="agents-search"
         />
         <button
           v-if="auth.canJudge"
           type="button"
-          class="btn btn-primary"
+          class="btn is-primary"
           data-testid="new-agent-btn"
-          @click="builderOpen = true"
+          @click="creating = true"
         >
           + New
         </button>
       </div>
 
-      <div v-for="group in groupedAgents" :key="group.title" class="agent-group">
-        <div class="group-title">{{ group.title }}</div>
+      <div v-for="group in listed" :key="group.label" class="group">
+        <span class="group-label">{{ group.label }}</span>
         <button
-          v-for="ag in group.items"
-          :key="ag.id"
+          v-for="a in group.items"
+          :key="a.id"
           type="button"
-          class="agent-item"
-          :class="{ 'is-active': selectedAgent?.id === ag.id }"
-          :data-testid="`agent-item-${ag.id}`"
-          @click="selectedAgentId = ag.id"
+          class="item"
+          :class="{ 'is-on': selectedId === a.id }"
+          :aria-pressed="selectedId === a.id"
+          :data-testid="`agent-item-${a.id}`"
+          @click="select(a.id)"
         >
-          <span>{{ ag.name }}</span>
-          <span class="chip">{{ ag.runtime }}</span>
+          <span class="item-text">
+            <span class="item-name">
+              {{ a.name }}
+              <span v-if="a.custom" class="new" :data-testid="`agent-new-${a.id}`">new</span>
+            </span>
+            <span class="item-sub" :data-testid="`agent-sub-${a.id}`">{{ a.sub }}</span>
+          </span>
+          <span class="dot" :class="a.dot" :data-testid="`agent-dot-${a.id}`" />
         </button>
       </div>
     </aside>
 
-    <section v-if="selectedAgent" class="agent-detail" data-testid="agent-detail">
-      <header class="detail-head">
-        <div>
-          <h2 class="detail-title">{{ selectedAgent.name }}</h2>
-          <div class="chips">
-            <span class="chip">template: {{ selectedAgent.template }}</span>
-            <span class="chip">runtime: {{ selectedAgent.runtime }}</span>
-            <span class="chip">scope: {{ props.scope }}</span>
+    <section class="detail" data-testid="agent-detail">
+      <template v-if="selected">
+        <header class="head">
+          <div class="title-row">
+            <span class="name" data-testid="agent-name">{{ selected.name }}</span>
+            <span class="chip" data-testid="agent-template">{{ groupOf(selected.template) }}</span>
+            <span class="chip" data-testid="agent-runtime">{{ execName(exec) }}</span>
+            <span class="grow" />
+            <button
+              type="button"
+              class="btn"
+              data-testid="agent-see-pipeline"
+              @click="router.push({ path: '/factory', query: { tab: 'pipeline' } })"
+            >
+              See in pipeline
+            </button>
+            <button
+              v-if="auth.canJudge"
+              type="button"
+              class="btn"
+              data-testid="agent-duplicate"
+              @click="duplicating = true"
+            >
+              Duplicate
+            </button>
           </div>
-        </div>
-        <div class="head-actions">
-          <button type="button" class="btn" data-testid="agent-dry-run-btn" @click="runDryRun">
-            Test on last 5 runs
-          </button>
-        </div>
-      </header>
+          <div class="note" data-testid="agent-note">{{ note }}</div>
 
-      <div v-if="draft && auth.canJudge" class="draft-bar" data-testid="agent-draft-bar">
-        <span>Draft · {{ draft.changes.length }} changes</span>
-        <div class="draft-actions">
-          <button type="button" class="btn" @click="discardDraft">Discard</button>
-          <button type="button" class="btn" @click="measureDraft">Measure</button>
-          <label v-if="!measurementId" class="unmeasured-check">
-            <input v-model="confirmUnmeasured" type="checkbox" />
-            Publish unmeasured
-          </label>
-          <button
-            type="button"
-            class="btn btn-primary"
-            :disabled="!measurementId && !confirmUnmeasured"
-            @click="publishDraft"
-          >
-            Publish
-          </button>
-        </div>
-      </div>
-
-      <div
-        v-if="config?.what_will_run?.length"
-        class="warnings-box"
-        data-testid="agent-what-will-run"
-      >
-        <strong>What will run · checks</strong>
-        <ul>
-          <li v-for="w in config.what_will_run" :key="w">
-            {{ WHAT_WILL_RUN_LABELS[w] ?? w }}
-          </li>
-        </ul>
-      </div>
-
-      <table v-if="config" class="table" data-testid="agent-config-table">
-        <thead>
-          <tr>
-            <th>Field</th>
-            <th>Effective value</th>
-            <th>Source</th>
-            <th v-if="auth.canJudge">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="f in config.fields" :key="f.name" :data-testid="`config-field-${f.name}`">
-            <td class="mono">{{ f.name }}</td>
-            <td>{{ String(f.value) }}</td>
-            <td>
-              <span class="chip">{{ f.source }}</span>
-            </td>
-            <td v-if="auth.canJudge">
-              <button v-if="f.reset" type="button" class="btn" @click="updateField(f.name, null)">
-                {{ f.reset }}
+          <div v-if="changes.length" class="draft" data-testid="agent-draft-bar">
+            <span class="tag">Draft</span>
+            <span class="draft-text" data-testid="agent-draft-text" :title="draftText">
+              {{ draftText }}
+            </span>
+            <span class="grow" />
+            <template v-if="auth.canJudge && confirming">
+              <span class="ask" data-testid="agent-publish-confirm">
+                Not measured. Publish anyway? The audit records it.
+              </span>
+              <button
+                type="button"
+                class="btn is-primary"
+                :disabled="busy"
+                data-testid="agent-publish-unmeasured"
+                @click="publishUnmeasured"
+              >
+                Publish unmeasured
               </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+              <button
+                type="button"
+                class="btn"
+                data-testid="agent-publish-cancel"
+                @click="cancelPublish"
+              >
+                Cancel
+              </button>
+            </template>
+            <template v-else-if="auth.canJudge">
+              <button
+                type="button"
+                class="btn"
+                :disabled="busy"
+                data-testid="agent-draft-discard"
+                @click="discard"
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                class="btn"
+                :disabled="busy"
+                data-testid="agent-draft-measure"
+                @click="measure"
+              >
+                Measure
+              </button>
+              <button
+                type="button"
+                class="btn is-primary"
+                :disabled="busy"
+                data-testid="agent-draft-publish"
+                @click="publish"
+              >
+                Publish
+              </button>
+            </template>
+          </div>
 
-      <section v-if="dryRun" class="dry-run-box" data-testid="agent-dry-run-results">
-        <h3>Read-only replay</h3>
-        <ul class="dry-list">
-          <li v-for="r in dryRun.runs" :key="r.run" class="dry-row">
-            <span class="mono">{{ r.run }}</span>
-            <span class="chip">{{ r.verdict }}</span>
-            <span>{{ r.detail }}</span>
-          </li>
-        </ul>
-      </section>
+          <div role="tablist" class="sections">
+            <button
+              v-for="s in SECTIONS"
+              :key="s.id"
+              type="button"
+              role="tab"
+              class="section-tab"
+              :class="{ 'is-on': section === s.id }"
+              :aria-selected="section === s.id"
+              :data-testid="`agent-sec-${s.id}`"
+              @click="section = s.id"
+            >
+              {{ s.label
+              }}<span
+                v-if="edited.has(s.id)"
+                class="section-dot"
+                :data-testid="`agent-sec-dot-${s.id}`"
+                >●</span
+              >
+            </button>
+          </div>
+        </header>
+
+        <div class="body">
+          <AgentFields
+            v-if="config"
+            :key="selected.id"
+            :section="section"
+            :config="config"
+            :draft="draft"
+            :values="values"
+            :exec="exec"
+            :kind="kind"
+            :sources="scopeSources"
+            :versions="versions"
+            :can-judge="auth.canJudge"
+            :busy="busy"
+            :errors="errors"
+            @patch="patch"
+          />
+        </div>
+      </template>
     </section>
 
+    <WhatWillRun :checks="warnings" :yaml="yaml" />
+
+    <NewAgentModal
+      v-if="creating"
+      :sources="scopeSources"
+      :scope="scope"
+      @close="creating = false"
+      @created="created"
+    />
     <AgentBuilderModal
-      :open="builderOpen"
+      :open="duplicating"
       mode="agent"
-      :agent-id="selectedAgent?.id ?? 'def_reviewer'"
-      @close="builderOpen = false"
-      @saved="loadAgents"
+      :agent-id="selected?.id ?? ''"
+      @close="duplicating = false"
+      @saved="loadSelected"
     />
   </div>
 </template>
 
 <style scoped>
 .agents-tab {
-  display: grid;
-  grid-template-columns: 260px 1fr;
-  gap: var(--space-4);
-  align-items: start;
+  display: flex;
+  height: 100%;
+  min-height: 0;
 }
-.agents-sidebar {
-  background: var(--ground-canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  padding: var(--space-3);
+.list {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  width: 260px;
+  overflow: auto;
+  padding: 16px 14px 24px;
+  border-right: 1px solid var(--line);
 }
-.sidebar-top {
+.list-top {
   display: flex;
-  gap: var(--space-2);
+  gap: 6px;
 }
-.agent-group {
+.search {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-7);
+  background: var(--ground-canvas);
+  color: var(--ink-primary);
+  font-size: var(--text-sm);
+}
+.group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 2px;
 }
-.group-title {
+.group-label {
+  padding: 0 var(--space-2) var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius-7);
+  background: none;
+  color: var(--ink-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.item.is-on {
+  background: var(--ground-raised);
+}
+.item-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.item-name {
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.new {
+  font-size: var(--text-xs);
+  color: var(--status-waiting);
+}
+.item-sub {
+  overflow: hidden;
   font-size: var(--text-xs);
   color: var(--ink-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.agent-item {
+.dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-round);
+}
+.dot.is-same-family {
+  background: var(--status-failed);
+}
+.dot.is-thin {
+  background: var(--status-waiting);
+}
+.detail {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: var(--space-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm, 6px);
-  background: transparent;
-  color: var(--ink-primary);
-  cursor: pointer;
-  text-align: left;
-  font-size: var(--text-sm);
-}
-.agent-item.is-active {
-  background: var(--ground-raised);
-  border-color: var(--accent);
-}
-.agent-detail {
-  background: var(--ground-canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  padding: var(--space-4);
-  display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--space-3);
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
 }
-.detail-head {
+.head {
+  flex: none;
+  padding: 18px 28px 0;
+}
+.title-row {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-.detail-title {
-  margin: 0 0 var(--space-1) 0;
-  font-size: var(--text-lg);
-}
-.chips {
-  display: flex;
-  gap: var(--space-2);
+  align-items: center;
   flex-wrap: wrap;
+  gap: 10px;
+}
+.name {
+  font-family: var(--font-mono);
+  font-size: var(--text-22);
+  font-weight: 600;
 }
 .chip {
-  font-size: var(--text-xs);
   padding: 2px 8px;
-  border-radius: var(--radius-sm, 4px);
-  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
   background: var(--ground-raised);
-}
-.draft-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-raised);
-}
-.draft-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.unmeasured-check {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+  color: var(--ink-secondary);
   font-size: var(--text-xs);
 }
-.warnings-box {
-  padding: var(--space-3);
+.grow {
+  flex: 1;
+}
+.note {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.draft {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: var(--space-3);
+  padding: 8px 12px;
   border: 1px solid var(--status-waiting);
-  border-radius: var(--radius-sm, 6px);
+  border-radius: var(--radius-9);
+  background: var(--status-waiting-tint);
   font-size: var(--text-sm);
 }
-.warnings-box ul {
-  margin: var(--space-1) 0 0 var(--space-4);
-  padding: 0;
+.tag {
+  font-weight: 600;
+  color: var(--status-waiting);
 }
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-.table th,
-.table td {
-  text-align: left;
-  padding: var(--space-2);
-  border-bottom: 1px solid var(--line);
-}
-.dry-run-box {
-  border-top: 1px solid var(--line);
-  padding-top: var(--space-3);
-}
-.dry-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.dry-row {
-  display: grid;
-  grid-template-columns: auto auto 1fr;
-  gap: var(--space-2);
-  font-size: var(--text-xs);
-}
-.input {
-  width: 100%;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-raised);
-  color: var(--ink-primary);
+.draft-text {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .btn {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-raised);
+  padding: 5px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-7);
+  background: none;
   color: var(--ink-primary);
+  font-size: var(--text-sm);
   cursor: pointer;
-  font-size: var(--text-xs);
 }
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--ink-inverse, var(--ink-primary));
+.btn.is-primary {
+  border-color: var(--ink-primary);
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
+  font-weight: 600;
 }
-.mono {
-  font-family: var(--font-mono);
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.sections {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  margin-top: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.section-tab {
+  flex: none;
+  padding: 0 0 9px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-secondary);
+  font-size: var(--text-md);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.section-tab.is-on {
+  border-bottom-color: var(--ink-primary);
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+.section-dot {
+  margin-left: 3px;
+  color: var(--status-waiting);
+  font-size: var(--text-9-5);
+  vertical-align: top;
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 28px 40px;
 }
 </style>
