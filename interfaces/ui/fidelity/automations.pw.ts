@@ -68,21 +68,18 @@ async function mainSweep(page: Page, attempt: Attempt): Promise<void> {
       await expectToken(lede, 'font-size', '--text-13-5')
     },
   )
-  await attempt(
-    'the builder button reads disabled with its radius and weight (P:1982)',
-    async () => {
-      const fresh = page.locator(sid('new-automation'))
-      await expect(fresh).toBeDisabled()
-      const radius = await fresh.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
-      if (radius !== '8px') {
-        await expectToken(fresh, 'border-top-left-radius', '--radius-md')
-      } else {
-        expect(radius, 'the builder rounds at 8px').toBe('8px')
-      }
-      await expectToken(fresh, 'font-size', '--text-md')
-      await expectType(fresh, { weight: 600 })
-    },
-  )
+  await attempt('the builder button is live with its radius and weight (P:1982)', async () => {
+    const fresh = page.locator(sid('new-automation'))
+    await expect(fresh).toBeEnabled()
+    const radius = await fresh.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
+    if (radius !== '8px') {
+      await expectToken(fresh, 'border-top-left-radius', '--radius-md')
+    } else {
+      expect(radius, 'the builder rounds at 8px').toBe('8px')
+    }
+    await expectToken(fresh, 'font-size', '--text-md')
+    await expectType(fresh, { weight: 600 })
+  })
 }
 
 async function templatesSweep(page: Page, attempt: Attempt): Promise<void> {

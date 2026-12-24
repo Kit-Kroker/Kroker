@@ -315,6 +315,14 @@ describe('FactoryAgentsTab (T2103)', () => {
     await back.get('[data-testid="agent-duplicate"]').trigger('click')
     await flushPromises()
     expect(back.get('[data-testid="agent-builder-modal"]').exists()).toBe(true)
+    expect(back.get('[data-testid="builder-title"]').text()).toBe('New agent')
+    expect((back.get('[data-testid="builder-name"]').element as HTMLInputElement).value).toBe(
+      'reviewer-copy',
+    )
+    expect((back.get('[data-testid="builder-desc"]').element as HTMLInputElement).value).toBe(
+      'Review changes for security problems',
+    )
+    expect(back.get('[data-testid="builder-primary"]').attributes('disabled')).toBeUndefined()
   })
 
   it('an unknown harness runtime reads Harness; the note carries the word count', async () => {

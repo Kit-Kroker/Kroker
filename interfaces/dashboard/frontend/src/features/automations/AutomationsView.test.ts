@@ -45,7 +45,7 @@ async function seed(kind: 'person' | 'agent' = 'person') {
 const rowsOf = (w: ReturnType<typeof mount>) => w.findAll('[data-testid^="automation-row-"]')
 
 describe('AutomationsView', () => {
-  it('the head names the screen, the lede, and offers the unbuilt builder', async () => {
+  it('the head names the screen, the lede, and keeps the builder button off without a builder', async () => {
     await seed()
     const w = mount(AutomationsView, { global: { stubs: { RouterLink: RouterLinkStub } } })
     await flushPromises()
@@ -57,9 +57,6 @@ describe('AutomationsView', () => {
     )
     const fresh = w.get('[data-testid="new-automation"]')
     expect((fresh.element as HTMLButtonElement).disabled).toBe(true)
-    expect(fresh.attributes('title')).toBe(
-      'The automation builder is not built yet. Start from a template.',
-    )
   })
 
   it('the templates read name and trigger, and a judge can start from one', async () => {

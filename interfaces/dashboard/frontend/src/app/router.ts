@@ -13,7 +13,7 @@ import CompareView from '../features/compare/CompareView.vue'
 import InterfacesView from '../features/interfaces/InterfacesView.vue'
 import SettingsView from '../features/settings/SettingsView.vue'
 import LabView from '../features/lab/LabView.vue'
-import AutomationsView from '../features/automations/AutomationsView.vue'
+import AutomationsPage from './AutomationsPage.vue'
 import MetricsView from '../features/metrics/MetricsView.vue'
 import SignInView from './SignInView.vue'
 
@@ -39,7 +39,7 @@ export const router = createRouter({
     { path: '/brain', name: 'brain', component: BrainView },
     { path: '/factory', name: 'factory', component: FactoryPage },
     { path: '/lab', name: 'lab', component: LabView },
-    { path: '/automations', name: 'automations', component: AutomationsView },
+    { path: '/automations', name: 'automations', component: AutomationsPage },
     { path: '/metrics', name: 'metrics', component: MetricsView },
     { path: '/compare', name: 'compare', component: CompareView },
     { path: '/interfaces', name: 'interfaces', component: InterfacesView },

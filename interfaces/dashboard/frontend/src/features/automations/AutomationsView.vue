@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, useSlots } from 'vue'
 import { RouterLink } from 'vue-router'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
@@ -183,6 +183,15 @@ function toggleRuns(autId: string): void {
   expandedId.value = expandedId.value === autId ? null : autId
 }
 
+// The builder lives in another feature; the app hands it in through a slot.
+const slots = useSlots()
+const building = ref(false)
+function built(): void {
+  building.value = false
+  ui.toast('Automation created · it starts in shadow', 'done')
+  void loadAutomations()
+}
+
 onMounted(() => {
   void loadAutomations()
   void loadTemplates()
@@ -204,8 +213,8 @@ onMounted(() => {
           type="button"
           class="new-btn"
           data-testid="new-automation"
-          disabled
-          title="The automation builder is not built yet. Start from a template."
+          :disabled="!slots.builder || !auth.canJudge"
+          @click="building = true"
         >
           + New automation
         </button>
@@ -362,6 +371,7 @@ onMounted(() => {
         </div>
       </section>
     </div>
+    <slot name="builder" :open="building" :close="() => (building = false)" :created="built" />
   </div>
 </template>
 

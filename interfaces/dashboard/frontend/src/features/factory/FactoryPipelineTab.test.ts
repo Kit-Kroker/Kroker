@@ -627,4 +627,128 @@ describe('FactoryPipelineTab (T2101)', () => {
     expect(w.get('[data-testid="pipeline-live-strip"]').exists()).toBe(true)
     expect(w.find('[data-testid="pipeline-change-strip"]').exists()).toBe(false)
   })
+
+  it('+ Add a step opens the builder for the stage; created adds the step to the draft', async () => {
+    await signIn()
+    mockHappy()
+    const base = draftFor('def_standard').definition
+    server.use(
+      http.get('*/api/v1/agents', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'def_dev',
+              name: 'dev',
+              scope: 'instance',
+              template: 'dev',
+              runtime: 'harness',
+              saved_by: 'usr_max',
+              saved_at: '2026-12-01T10:00:00Z',
+              live: null,
+              draft: null,
+            },
+          ],
+          next_cursor: null,
+        }),
+      ),
+      http.get('*/api/v1/agents/:id/config', () =>
+        HttpResponse.json({
+          agent: 'def_dev',
+          fields: [{ name: 'model', value: 'glm-5.3', source: 'project' }],
+          rules: [],
+          what_will_run: [],
+        }),
+      ),
+      http.post('*/api/v1/agents', () =>
+        HttpResponse.json(
+          {
+            id: 'agt_lint-shim',
+            name: 'lint-shim',
+            scope: 'project',
+            template: 'reviewer',
+            runtime: 'builtin',
+            saved_by: 'usr_dana',
+            saved_at: '2026-12-24T10:00:00Z',
+            live: null,
+            draft: { base_version: 'av_0', etag: '"an-1"' },
+          },
+          { status: 201 },
+        ),
+      ),
+      http.patch('*/api/v1/agents/:id/draft', () =>
+        HttpResponse.json({
+          base_version: 'av_0',
+          scope: 'project',
+          changes: [],
+          etag: '"an-2"',
+        }),
+      ),
+      http.get('*/api/v1/models', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'src_anthropic',
+              kind: 'api_key',
+              models: ['claude-sonnet-4-6'],
+              projects: [{ id: 'prj_billing', name: 'Billing' }],
+              spend_30d: { amount: 1, currency: 'USD' },
+              set_by: 'usr_ann',
+              set_at: '2026-12-01T10:00:00Z',
+            },
+          ],
+          page: { next_cursor: null },
+        }),
+      ),
+      http.get('*/api/v1/harnesses', () => HttpResponse.json({ items: [], next_cursor: null })),
+      http.patch('*/api/v1/pipelines/:id/draft', async ({ request }) => {
+        pipelinePatches.push({
+          body: await request.json(),
+          ifMatch: request.headers.get('If-Match'),
+        })
+        return HttpResponse.json({
+          etag: '"d-2"',
+          base_version: 'ver_2',
+          change_count: 1,
+          changes: {
+            added_steps: [{ key: 'lint-shim', stage: 'build', who: 'reviewer' }],
+            steps_made_live: [],
+            removed_steps: [],
+            gate_policy_changes: [],
+          },
+          definition: {
+            ...base,
+            stages: base.stages.map((st) =>
+              st.stage === 'build'
+                ? {
+                    ...st,
+                    steps: [...st.steps, { key: 'lint-shim', who: 'reviewer', shadow: true }],
+                  }
+                : st,
+            ),
+          },
+        })
+      }),
+    )
+    const pipelinePatches: Array<{ body: unknown; ifMatch: string | null }> = []
+    const { w } = await mountAt()
+
+    await w.get('[data-testid="add-step-build"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="agent-builder-modal"]').exists()).toBe(true)
+    expect(w.get('[data-testid="builder-title"]').text()).toBe('New step · Build, after Code')
+
+    await w.get('[data-testid="builder-input"]').setValue('Check the lint findings')
+    await w.get('[data-testid="builder-send"]').trigger('click')
+    await flushPromises()
+    await w.get('[data-testid="builder-name"]').setValue('lint-shim')
+    await w.get('[data-testid="builder-primary"]').trigger('click')
+    await flushPromises()
+
+    expect(pipelinePatches).toHaveLength(1)
+    expect(pipelinePatches[0].body).toEqual({
+      added_steps: [{ key: 'lint-shim', stage: 'build', who: 'reviewer' }],
+    })
+    expect(pipelinePatches[0].ifMatch).toBe('"d-1"')
+    expect(w.get('[data-testid="step-lint-shim"]').attributes('aria-pressed')).toBe('true')
+  })
 })

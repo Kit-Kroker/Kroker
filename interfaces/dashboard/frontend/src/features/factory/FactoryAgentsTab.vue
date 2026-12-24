@@ -8,6 +8,7 @@ import AgentBuilderModal from './AgentBuilderModal.vue'
 import AgentFields from './AgentFields.vue'
 import NewAgentModal from './NewAgentModal.vue'
 import WhatWillRun from './WhatWillRun.vue'
+import { kindOf } from './builder.adapter'
 import {
   checks,
   effectiveYaml,
@@ -23,6 +24,7 @@ import {
   type SectionId,
 } from './agents.adapter'
 import { useAgents } from './useAgents'
+import type { Seed } from './useBuilder'
 
 const props = defineProps<{
   scope: 'instance' | 'project'
@@ -48,7 +50,6 @@ const {
   confirming,
   loadAgents,
   loadSources,
-  loadSelected,
   select,
   patch,
   discard,
@@ -65,6 +66,7 @@ const search = ref('')
 const section = ref<SectionId>('essentials')
 const creating = ref(false)
 const duplicating = ref(false)
+const copySeed = ref<Seed | undefined>(undefined)
 
 const GROUPS: Group[] = ['Check', 'Write', 'Change code']
 
@@ -192,6 +194,30 @@ function created(id: string, setupError: string | null): void {
   void loadAgents().then(() => select(id))
 }
 
+/** A copy starts from the agent's job and prompt, drafted in the builder. */
+function duplicate(): void {
+  const agent = selected.value
+  if (!agent) return
+  const { job, prompt } = values.value
+  copySeed.value = {
+    name: `${agent.name}-copy`,
+    description: typeof job === 'string' && job ? job : agent.name,
+    instructions: typeof prompt === 'string' ? prompt : undefined,
+    kind: kindOf(agent.template),
+  }
+  duplicating.value = true
+}
+
+// The builder's Test tab can have saved the agent already, so re-read on close.
+function closeBuilder(): void {
+  duplicating.value = false
+  void loadAgents()
+}
+
+function copied(made: { agentId: string }): void {
+  void loadAgents().then(() => select(made.agentId))
+}
+
 watch(() => route.query.agent, pick)
 
 onMounted(async () => {
@@ -269,7 +295,7 @@ onMounted(async () => {
               type="button"
               class="btn"
               data-testid="agent-duplicate"
-              @click="duplicating = true"
+              @click="duplicate"
             >
               Duplicate
             </button>
@@ -391,9 +417,10 @@ onMounted(async () => {
     <AgentBuilderModal
       :open="duplicating"
       mode="agent"
-      :agent-id="selected?.id ?? ''"
-      @close="duplicating = false"
-      @saved="loadSelected"
+      :project-id="projectId"
+      :seed="copySeed"
+      @close="closeBuilder"
+      @created="copied"
     />
   </div>
 </template>

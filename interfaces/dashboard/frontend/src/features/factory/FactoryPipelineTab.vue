@@ -7,12 +7,14 @@ import { useAuthStore } from '../../app/auth.store'
 import { useUiStore } from '../../app/ui.store'
 import { idempotencyKey } from '../../shared/idempotency'
 import AgentBuilderModal from './AgentBuilderModal.vue'
+import { stepWho, type Kind } from './builder.adapter'
 import ChangeStrip from './ChangeStrip.vue'
 import { draftLine, lastChangeLine } from './factory.adapter'
 import NewPipelineModal from './NewPipelineModal.vue'
 import PhaseColumns from './PhaseColumns.vue'
 import PipelineTopBar from './PipelineTopBar.vue'
 import StepPanel from './StepPanel.vue'
+import { stepInfo } from './steps.adapter'
 import { useStepContext } from './useStepContext'
 
 type Pipeline = components['schemas']['Pipeline']
@@ -317,6 +319,21 @@ function openBuilderForStage(stage: CanonicalStage): void {
   builderOpen.value = true
 }
 
+const builderAfter = computed(() => {
+  const steps = activePipeline.value?.stages.find((s) => s.stage === builderStage.value)?.steps
+  const last = steps?.[steps.length - 1]
+  return last ? stepInfo(last.key).name : ''
+})
+
+// The new agent joins the draft after the stage's last step, in shadow.
+async function addStep(made: { name: string }, kind: Kind): Promise<void> {
+  const stage = builderStage.value
+  await patchDraft({ added_steps: [{ key: made.name, stage, who: stepWho(kind) }] })
+  if (activePipeline.value?.stages.some((s) => s.steps.some((st) => st.key === made.name))) {
+    selectedStepKey.value = made.name
+  }
+}
+
 watch(
   () => props.scope,
   () => {
@@ -412,10 +429,11 @@ onMounted(() => {
     <AgentBuilderModal
       :open="builderOpen"
       mode="step"
-      agent-id="def_reviewer"
       :stage="builderStage"
+      :after="builderAfter"
+      :project-id="projectId"
       @close="builderOpen = false"
-      @saved="loadPipelineDetails"
+      @created="addStep"
     />
   </div>
 </template>
