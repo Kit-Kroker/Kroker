@@ -1,216 +1,273 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/data-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
 import { useUiStore } from '../../app/ui.store'
-
-type LabRules = components['schemas']['LabRules']
+import { idempotencyKey } from '../../shared/idempotency'
 
 const props = defineProps<{
-  rules: LabRules | null
+  rules: components['schemas']['LabRules'] | null
   viewingAsAgent: boolean
 }>()
 
-const emit = defineEmits<{
-  published: []
-}>()
+const emit = defineEmits<{ published: [] }>()
 
 const auth = useAuthStore()
 const ui = useUiStore()
 
-const draftText = ref('')
-const draftEtag = ref<string | null>(null)
+const open = ref(false)
+const loaded = ref(false)
+const text = ref('')
+const saved = ref('')
+const etag = ref('')
+const error = ref('')
 const saving = ref(false)
 const publishing = ref(false)
 
-const canEditRules = () => auth.canJudge && auth.isCompanyOwner && !props.viewingAsAgent
+const mayEdit = computed(() => auth.canJudge && auth.isCompanyOwner && !props.viewingAsAgent)
+const entries = computed(() => Object.entries(props.rules?.document ?? {}))
 
 async function loadDraft(): Promise<void> {
-  if (!canEditRules()) return
-  const { data, response } = await controlPlane.GET('/lab/rules/draft')
-  if (response.ok && data) {
-    draftText.value = data.text
-    draftEtag.value = data.etag
+  try {
+    const { data } = await controlPlane.GET('/lab/rules/draft')
+    if (data) {
+      text.value = saved.value = data.text
+      etag.value = data.etag
+      loaded.value = true
+      return
+    }
+  } catch {
+    // Falls through to the same line as a refusal.
   }
+  loaded.value = false
+  error.value = 'Could not load the draft'
 }
 
-async function saveDraft(): Promise<void> {
-  if (!draftText.value.trim()) return
+function edit(): void {
+  if (open.value) return
+  open.value = true
+  loaded.value = false
+  error.value = ''
+  void loadDraft()
+}
+
+async function save(): Promise<void> {
+  if (saving.value || publishing.value) return
   saving.value = true
+  error.value = ''
+  const sent = text.value
   try {
-    const { data, response } = await controlPlane.PATCH('/lab/rules/draft', {
-      params: { header: { 'If-Match': draftEtag.value ?? '"0"' } },
-      body: { text: draftText.value },
+    const {
+      data,
+      response,
+      error: problem,
+    } = await controlPlane.PATCH('/lab/rules/draft', {
+      params: { header: { 'If-Match': etag.value } },
+      body: { text: sent },
     })
-    if (response.ok && data) {
-      draftEtag.value = data.etag
+    if (data) {
+      // The textarea keeps what was typed while the save was in flight.
+      saved.value = sent
+      etag.value = data.etag
       ui.toast('Lab rules draft saved', 'done')
     } else if (response.status === 412) {
-      ui.toast('Rules draft changed elsewhere — reloaded', 'failed')
       await loadDraft()
+      ui.toast('Rules draft changed elsewhere — reloaded', 'failed')
     } else {
-      ui.toast('Could not save rules draft', 'failed')
+      error.value = problem?.detail || 'Could not save the draft'
     }
+  } catch {
+    error.value = 'Could not save the draft'
   } finally {
     saving.value = false
   }
 }
 
-async function publishRules(): Promise<void> {
+async function publish(): Promise<void> {
+  if (publishing.value || saving.value || text.value !== saved.value) return
   publishing.value = true
+  error.value = ''
   try {
-    const { response } = await controlPlane.POST('/lab/rules/publish', {
-      params: { header: { 'Idempotency-Key': `labrules_${Date.now()}` } },
+    const { response, error: problem } = await controlPlane.POST('/lab/rules/publish', {
+      params: { header: { 'Idempotency-Key': idempotencyKey('labrules') } },
     })
     if (response.ok) {
       ui.toast('Lab rules published', 'done')
+      open.value = false
       emit('published')
     } else {
-      ui.toast('Could not publish Lab rules', 'failed')
+      error.value = problem?.detail || 'Could not publish the rules'
     }
+  } catch {
+    error.value = 'Could not publish the rules'
   } finally {
     publishing.value = false
   }
 }
 
-watch(
-  () => props.viewingAsAgent,
-  () => {
-    void loadDraft()
-  },
-)
-
-onMounted(() => {
-  void loadDraft()
+watch(mayEdit, (may) => {
+  if (!may) open.value = false
 })
 </script>
 
 <template>
-  <div class="lab-rules" data-testid="lab-rules-tab">
-    <section v-if="rules" class="rules-card">
-      <header class="card-head">
-        <h3>Published Lab rules · v{{ rules.version }}</h3>
-        <span class="muted">Read-only to every agent role · {{ rules.published_at }}</span>
-      </header>
-      <dl class="rules-list">
-        <div v-for="(val, key) in rules.document" :key="key" class="rule-row">
-          <dt class="mono">{{ key }}</dt>
-          <dd>{{ val }}</dd>
-        </div>
-      </dl>
-    </section>
+  <div class="rules" data-testid="lab-rules-tab">
+    <div class="head">
+      <span v-if="rules" class="line" data-testid="lab-rules-line">
+        lab-rules/rules.md · v{{ rules.version }} · read-only to every agent role
+      </span>
+      <span v-else class="line" data-testid="lab-rules-empty">Lab rules are not available.</span>
+      <button
+        v-if="mayEdit"
+        type="button"
+        class="btn edit"
+        data-testid="lab-rules-edit"
+        @click="edit"
+      >
+        Edit as a draft · Owner
+      </button>
+    </div>
 
-    <section
-      v-if="auth.canJudge && auth.isCompanyOwner && !viewingAsAgent"
-      class="rules-card"
-      data-testid="lab-rules-owner-draft"
-    >
-      <header class="card-head">
-        <h3>Owner draft</h3>
-        <div class="actions">
-          <button type="button" class="btn" :disabled="saving" @click="saveDraft">
-            {{ saving ? 'Saving…' : 'Save draft' }}
+    <section v-if="open && mayEdit" class="draft" data-testid="lab-rules-owner-draft">
+      <textarea
+        v-if="loaded"
+        v-model="text"
+        rows="12"
+        class="editor"
+        aria-label="Lab rules draft"
+        data-testid="lab-rules-editor"
+      />
+      <p v-if="error" class="failed" role="alert" data-testid="lab-rules-error">{{ error }}</p>
+      <div class="actions">
+        <template v-if="loaded">
+          <button
+            type="button"
+            class="btn"
+            :disabled="saving || publishing"
+            data-testid="lab-rules-save"
+            @click="save"
+          >
+            Save draft
           </button>
           <button
             type="button"
-            class="btn btn-primary"
-            :disabled="publishing"
-            @click="publishRules"
+            class="btn primary"
+            :disabled="saving || publishing || text !== saved"
+            data-testid="lab-rules-publish"
+            @click="publish"
           >
-            {{ publishing ? 'Publishing…' : 'Publish rules' }}
+            Publish rules
           </button>
-        </div>
-      </header>
-      <textarea
-        v-model="draftText"
-        rows="10"
-        class="textarea mono"
-        data-testid="lab-rules-editor"
-      />
+        </template>
+        <button type="button" class="btn" data-testid="lab-rules-close" @click="open = false">
+          Close
+        </button>
+      </div>
     </section>
+
+    <ol class="list">
+      <li v-for="([key, rule], i) in entries" :key="key" class="rule" data-testid="lab-rule-row">
+        <span class="number">{{ i + 1 }}</span>
+        <span>{{ rule }}</span>
+      </li>
+    </ol>
   </div>
 </template>
 
 <style scoped>
-.lab-rules {
+.rules,
+.list,
+.draft {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 8px;
 }
-.rules-card {
-  background: var(--ground-canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+
+.rules,
+.list {
+  max-width: 900px;
 }
-.card-head {
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  justify-content: space-between;
+  gap: 10px;
 }
-.card-head h3 {
-  margin: 0;
-  font-size: var(--text-md);
-}
-.rules-list {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.rule-row {
-  display: grid;
-  grid-template-columns: 160px 1fr;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border-bottom: 1px solid var(--line);
-}
-.rule-row dt {
-  font-weight: 600;
-  font-size: var(--text-xs);
-}
-.rule-row dd {
-  margin: 0;
+
+.line {
   font-size: var(--text-sm);
+  color: var(--ink-muted);
 }
-.textarea {
-  width: 100%;
-  padding: var(--space-2);
+
+.rule {
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-  font-size: var(--text-xs);
+  border-radius: var(--radius-9);
+  background: var(--ground-shell);
+  font-size: var(--text-14);
+  line-height: 1.5;
 }
+
+.number {
+  font-family: var(--font-mono);
+  color: var(--ink-muted);
+}
+
+.btn {
+  padding: 5px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-7);
+  background: none;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.edit {
+  margin-left: auto;
+}
+
+.primary {
+  border-color: var(--ink-primary);
+  background: var(--ink-primary);
+  color: var(--ground-canvas);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.editor {
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-9);
+  background: var(--ground-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  resize: vertical;
+}
+
 .actions {
   display: flex;
-  gap: var(--space-2);
+  gap: 8px;
 }
-.btn {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-raised);
-  color: var(--ink-primary);
-  cursor: pointer;
-  font-size: var(--text-xs);
-}
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--ink-inverse, var(--ink-primary));
-}
-.muted {
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
-}
-.mono {
-  font-family: var(--font-mono);
+
+.failed {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--status-failed);
 }
 </style>

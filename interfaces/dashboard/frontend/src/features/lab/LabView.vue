@@ -25,8 +25,9 @@ const viewAs = ref<'person' | 'agent'>('person')
 const loading = ref(true)
 const experimentsFailed = ref(false)
 const experiments = ref<ExperimentSummary[]>([])
-const islands = ref<components['schemas']['Island'][]>([])
-const caseSets = ref<components['schemas']['CaseSet'][]>([])
+const islands = ref<components['schemas']['Island'][] | null>(null)
+const caseSets = ref<components['schemas']['CaseSet'][] | null>(null)
+const opened = ref<string | null>(null)
 const rules = ref<components['schemas']['LabRules'] | null>(null)
 const health = ref<components['schemas']['LabHealth'] | null>(null)
 const finalists = ref<Finalist[]>([])
@@ -71,6 +72,11 @@ async function loadLab(): Promise<void> {
     }),
   ])
   loading.value = false
+}
+
+function openExperiment(id: string): void {
+  opened.value = id
+  activeTab.value = 'experiments'
 }
 
 onMounted(() => {
@@ -149,9 +155,15 @@ onMounted(() => {
       :finalists="finalists"
       :viewing-as-agent="viewingAsAgent"
       :load-failed="experimentsFailed"
+      :open="opened"
     />
     <div v-else class="tab-body">
-      <LabIslandsTab v-if="activeTab === 'islands'" :islands="islands" />
+      <LabIslandsTab
+        v-if="activeTab === 'islands'"
+        :islands="islands"
+        :experiments="experiments"
+        @open="openExperiment"
+      />
       <LabCaseSetsTab
         v-else-if="activeTab === 'case-sets'"
         :case-sets="caseSets"
@@ -297,7 +309,7 @@ onMounted(() => {
   min-height: 0;
   overflow: auto;
   margin: 0;
-  padding: 14px 36px 24px;
+  padding: 18px 36px 28px;
 }
 
 .faint {

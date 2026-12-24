@@ -22,6 +22,8 @@ const props = defineProps<{
   finalists: Finalist[]
   viewingAsAgent: boolean
   loadFailed: boolean
+  /** An experiment another tab asked to see. */
+  open?: string | null
 }>()
 
 const COLUMNS = [
@@ -39,7 +41,7 @@ const COLUMNS = [
 ]
 
 const filter = ref<Status | 'all'>('all')
-const selectedId = ref<string | null>(null)
+const selectedId = ref<string | null>(props.open ?? null)
 const people = ref(new Map<string, string>())
 
 const stages = computed(() => stageCounts(props.experiments))

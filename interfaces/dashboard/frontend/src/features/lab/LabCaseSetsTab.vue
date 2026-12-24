@@ -1,96 +1,112 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { components } from '../../api/generated/data-plane/schema'
+import { caseSetCards } from './lab-tabs.adapter'
 
-type CaseSet = components['schemas']['CaseSet']
-
-defineProps<{
-  caseSets: CaseSet[]
+const props = defineProps<{
+  caseSets: components['schemas']['CaseSet'][] | null
   viewingAsAgent: boolean
 }>()
+
+const cards = computed(() => caseSetCards(props.caseSets ?? [], props.viewingAsAgent))
 </script>
 
 <template>
-  <div class="case-sets-grid" data-testid="lab-case-sets-tab">
-    <article
-      v-for="cs in caseSets"
-      :key="cs.id"
-      class="case-card"
-      :data-testid="`case-set-${cs.tier}`"
-    >
-      <header class="card-head">
-        <h3 class="tier-title">{{ cs.tier }}</h3>
-        <span class="mono muted">{{ cs.id }}</span>
-      </header>
-
-      <template v-if="cs.tier === 'hidden'">
-        <p v-if="viewingAsAgent" class="hidden-notice" data-testid="hidden-case-set-notice">
-          Not visible to agents.
-        </p>
-        <div v-else class="meta-rows">
-          <div>
-            Cases: <strong class="mono">{{ cs.hidden_count ?? '—' }}</strong>
-          </div>
-          <div>
-            Last refreshed: <strong class="mono">{{ cs.hidden_refreshed_on ?? '—' }}</strong>
-          </div>
-          <p class="muted">No case text is ever shown, including to admins.</p>
-        </div>
-      </template>
-
-      <template v-else>
-        <div class="meta-rows">
-          <div>
-            Bucket: <span class="mono">{{ cs.bucket }}</span>
-          </div>
-          <div v-for="(val, key) in cs.metadata" :key="key">
-            <span>{{ key }}:</span> <strong>{{ val }}</strong>
-          </div>
-        </div>
-      </template>
-    </article>
+  <div data-testid="lab-case-sets-tab">
+    <p v-if="!caseSets" class="failed" role="alert" data-testid="lab-case-sets-error">
+      Could not load the case sets
+    </p>
+    <template v-else>
+      <div class="grid">
+        <article
+          v-for="card in cards"
+          :key="card.tier"
+          class="card"
+          :data-testid="`case-set-${card.tier}`"
+        >
+          <header class="head">
+            <h2 class="name">{{ card.name }}</h2>
+            <span class="count">{{ card.count }}</span>
+          </header>
+          <span class="who">{{ card.who }}</span>
+          <span class="rule">{{ card.rule }}</span>
+          <span
+            class="body"
+            :data-testid="card.tier === 'hidden' ? 'hidden-case-set-notice' : undefined"
+            >{{ card.body }}</span
+          >
+        </article>
+      </div>
+      <p class="note" data-testid="lab-case-sets-note">
+        The hidden set lives with the hidden evaluator in the system zone. It writes only aggregates
+        to the registry, so no case text reaches Brain, logs or this screen.
+      </p>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.case-sets-grid {
+p,
+h2 {
+  margin: 0;
+}
+
+.grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: 12px;
+  max-width: 1100px;
 }
-.case-card {
-  background: var(--ground-canvas);
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.tier-title {
-  margin: 0;
-  text-transform: capitalize;
-  font-size: var(--text-md);
-}
-.meta-rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  border-radius: var(--radius-lg);
+  background: var(--ground-shell);
   font-size: var(--text-sm);
 }
-.hidden-notice {
-  font-size: var(--text-sm);
-  color: var(--ink-muted);
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
 }
-.muted {
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
+
+.name {
+  font-size: var(--text-lg);
+  font-weight: 600;
 }
-.mono {
+
+.count {
   font-family: var(--font-mono);
+  color: var(--ink-muted);
+}
+
+.who {
+  font-weight: 500;
+}
+
+.rule {
+  color: var(--ink-secondary);
+}
+
+.body {
+  color: var(--ink-muted);
+  line-height: 1.5;
+}
+
+.note {
+  max-width: 1000px;
+  margin-top: 14px;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.failed {
+  color: var(--status-failed);
 }
 </style>

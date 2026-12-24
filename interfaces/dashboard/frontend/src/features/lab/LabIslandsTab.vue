@@ -1,116 +1,169 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { components } from '../../api/generated/data-plane/schema'
-
-type Island = components['schemas']['Island']
-
-const ISLAND_LABELS: Record<Island['name'], string> = {
-  review: 'Review',
-  planning: 'Planning',
-  build: 'Build',
-  research: 'Research',
-  design: 'Design',
-}
-
-const ORDERED_ISLANDS: Island['name'][] = ['review', 'planning', 'build', 'research', 'design']
+import { islandColumns } from './lab-tabs.adapter'
+import { score, statusTone, type ExperimentSummary } from './lab.adapter'
 
 const props = defineProps<{
-  islands: Island[]
+  islands: components['schemas']['Island'][] | null
+  experiments: ExperimentSummary[]
 }>()
 
-function experimentsFor(name: Island['name']) {
-  return props.islands.find((i) => i.name === name)?.experiments ?? []
-}
+const emit = defineEmits<{ open: [id: string] }>()
+
+const columns = computed(() => islandColumns(props.islands ?? [], props.experiments))
 </script>
 
 <template>
-  <div class="islands-grid" data-testid="lab-islands-tab">
-    <section
-      v-for="name in ORDERED_ISLANDS"
-      :key="name"
-      class="island-col"
-      :data-testid="`island-col-${name}`"
-    >
-      <h3 class="island-title">{{ ISLAND_LABELS[name] }}</h3>
-      <p v-if="experimentsFor(name).length === 0" class="muted">No experiments yet.</p>
-      <div v-else class="card-list">
-        <article
-          v-for="exp in experimentsFor(name)"
-          :key="exp.id"
-          class="exp-card"
-          :data-testid="`island-exp-${exp.id}`"
+  <div data-testid="lab-islands-tab">
+    <p v-if="!islands" class="failed" role="alert" data-testid="lab-islands-error">
+      Could not load the islands
+    </p>
+    <template v-else>
+      <p class="note">
+        Islands are parallel lines of approach. A parent is picked by quality and novelty; flagged
+        experiments stay in the archive but are not parents.
+      </p>
+      <div class="grid">
+        <section
+          v-for="column in columns"
+          :key="column.name"
+          class="column"
+          :data-testid="`island-col-${column.name}`"
         >
-          <div class="exp-id mono">{{ exp.id }}</div>
-          <div class="exp-change">{{ exp.change }}</div>
-          <div class="exp-lineage">
-            <span class="muted">
-              {{ exp.lineage ?? 'root' }}
+          <h2 class="name">{{ column.label }}</h2>
+          <button
+            v-for="card in column.cards"
+            :key="card.id"
+            type="button"
+            class="card"
+            :style="{ marginLeft: `${Math.min(card.depth, 4) * 14}px` }"
+            :data-testid="`island-exp-${card.id}`"
+            @click="emit('open', card.id)"
+          >
+            <span class="top">
+              <span class="mono short">{{ card.short }}</span>
+              <span v-if="card.status" :class="`tone-${statusTone(card.status)}`">
+                ● {{ card.status }}
+              </span>
+              <span v-if="card.validation !== undefined" class="mono faint value">
+                {{ score(card.validation) }}
+              </span>
             </span>
-            <span v-if="exp.lineage === 'not a parent'" class="flag-chip">not a parent</span>
-          </div>
-        </article>
+            <span class="title">{{ card.title }}</span>
+            <span v-if="card.from || card.notParent" class="from">
+              {{ card.from }}
+              <span v-if="card.notParent" class="tone-failed">not a parent</span>
+            </span>
+          </button>
+        </section>
       </div>
-    </section>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.islands-grid {
+p,
+h2 {
+  margin: 0;
+}
+
+.note {
+  margin-bottom: 12px;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: 12px;
 }
-.island-col {
-  background: var(--ground-canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  padding: var(--space-3);
+
+.column {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 6px;
+  min-width: 0;
 }
-.island-title {
-  margin: 0;
+
+.name {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--ground-shell);
+  color: var(--ink-primary);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: var(--text-xs);
+}
+
+.short {
+  font-weight: 600;
+}
+
+.value {
+  margin-left: auto;
+}
+
+.title {
   font-size: var(--text-sm);
+  line-height: 1.35;
 }
-.card-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.exp-card {
-  padding: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--ground-raised);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.exp-id {
-  font-size: var(--text-xs);
+
+.from {
+  font-size: var(--text-10-5);
   color: var(--ink-muted);
 }
-.exp-change {
-  font-size: var(--text-xs);
-}
-.exp-lineage {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-1);
-}
-.flag-chip {
-  font-size: var(--text-xs);
-  padding: 1px 6px;
-  border-radius: var(--radius-sm, 4px);
-  border: 1px solid var(--status-failed);
-  color: var(--status-failed);
-}
-.muted {
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
-}
+
 .mono {
   font-family: var(--font-mono);
+}
+
+.faint {
+  color: var(--ink-muted);
+}
+
+.failed,
+.tone-failed {
+  color: var(--status-failed);
+}
+
+.tone-done {
+  color: var(--status-done);
+}
+
+.tone-waiting {
+  color: var(--status-waiting);
+}
+
+.tone-running {
+  color: var(--status-running);
+}
+
+.tone-muted {
+  color: var(--ink-muted);
+}
+
+.tone-plain {
+  color: var(--ink-secondary);
 }
 </style>

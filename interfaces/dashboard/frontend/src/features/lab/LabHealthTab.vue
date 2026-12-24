@@ -1,99 +1,127 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { components } from '../../api/generated/data-plane/schema'
-
-type LabHealth = components['schemas']['LabHealth']
-type TileKey = LabHealth['tiles'][number]['key']
-
-const TILE_TITLES: Record<TileKey, string> = {
-  hidden_score: 'Hidden score',
-  gap: 'Validation − hidden gap',
-  gate_refusals: 'Gate refusals',
-  flagged_share: 'Flagged share',
-  cost_per_point: 'Cost per point gained',
-  island_diversity: 'Island diversity',
-}
+import { healthTiles } from './lab-tabs.adapter'
 
 const props = defineProps<{
-  health: LabHealth | null
+  health: components['schemas']['LabHealth'] | null
   viewingAsAgent: boolean
 }>()
 
-function formatPoint(tileKey: TileKey, val: number | 'hidden' | null | undefined): string {
-  if (props.viewingAsAgent && (tileKey === 'hidden_score' || tileKey === 'gap')) return 'hidden'
-  if (val === 'hidden' || val === null || val === undefined)
-    return val === 'hidden' ? 'hidden' : '—'
-  return String(val)
-}
+const tiles = computed(() => healthTiles(props.health?.tiles ?? [], props.viewingAsAgent))
 </script>
 
 <template>
-  <div class="lab-health" data-testid="lab-health-tab">
-    <p v-if="!health" class="muted">No health series available.</p>
+  <div data-testid="lab-health-tab">
+    <p v-if="!health" class="failed" role="alert" data-testid="lab-health-error">
+      Could not load Lab health
+    </p>
     <template v-else>
-      <p class="muted">Computed at {{ health.as_of }} · 8-day series</p>
-      <div class="tiles-grid">
+      <div class="grid">
         <article
-          v-for="tile in health.tiles"
+          v-for="tile in tiles"
           :key="tile.key"
-          class="health-tile"
+          class="tile"
+          :class="{ 'is-alarm': tile.alarm }"
           :data-testid="`health-tile-${tile.key}`"
         >
-          <h3 class="tile-title">{{ TILE_TITLES[tile.key] }}</h3>
-          <p v-if="tile.series.length === 0" class="muted">No registry data yet.</p>
-          <ul v-else class="series-list">
-            <li v-for="pt in tile.series" :key="pt.date" class="series-row mono">
-              <span>{{ pt.date }}</span>
-              <strong>{{ formatPoint(tile.key, pt.value) }}</strong>
-            </li>
-          </ul>
+          <h2 class="title">{{ tile.title }}</h2>
+          <div class="figures">
+            <span class="value" data-testid="health-value">{{ tile.value }}</span>
+            <span class="bars" aria-hidden="true">
+              <span
+                v-for="(height, i) in tile.bars"
+                :key="i"
+                class="bar"
+                :style="{ height: `${height}px` }"
+                data-testid="health-bar"
+              ></span>
+            </span>
+          </div>
+          <span class="note" data-testid="health-note">{{ tile.note }}</span>
         </article>
       </div>
+      <p class="foot" data-testid="lab-health-note">
+        Last 8 days. Thresholds are set after the first week of real runs.
+      </p>
     </template>
   </div>
 </template>
 
 <style scoped>
-.lab-health {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+p,
+h2 {
+  margin: 0;
 }
-.tiles-grid {
+
+.grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: 12px;
+  max-width: 1100px;
 }
-.health-tile {
-  background: var(--ground-canvas);
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  padding: var(--space-3);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--ground-shell);
 }
-.tile-title {
-  margin: 0;
+
+.title {
   font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--ink-secondary);
 }
-.series-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+
+.figures {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: var(--text-xs);
-}
-.series-row {
-  display: flex;
+  align-items: flex-end;
   justify-content: space-between;
+  gap: 12px;
 }
-.muted {
-  color: var(--ink-muted);
+
+.value {
+  font-size: var(--text-24);
+  font-weight: 600;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 34px;
+}
+
+.bar {
+  width: 6px;
+  border-radius: var(--radius-1);
+  background: var(--ink-muted);
+}
+
+.note {
   font-size: var(--text-xs);
+  color: var(--ink-secondary);
 }
-.mono {
-  font-family: var(--font-mono);
+
+.is-alarm .note {
+  color: var(--status-waiting);
+}
+
+.is-alarm .bar {
+  background: var(--status-waiting);
+}
+
+.foot {
+  margin-top: 14px;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.failed {
+  color: var(--status-failed);
 }
 </style>
