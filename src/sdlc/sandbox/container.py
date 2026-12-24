@@ -25,7 +25,14 @@ was delivered is read from the sandbox, not from what the engine offers today.
 
 The engine is whatever CLI answers to the engine's name: Docker's, or Podman's, which takes the
 same words and whose ``info`` has another shape. The tier is driven through that CLI and nothing
-else, so nothing here needs a container library."""
+else, so nothing here needs a container library.
+
+The two strong tiers are this tier under another runtime (027 T207): ``container-nested`` asks the
+engine for Sysbox (:mod:`sdlc.sandbox.nested`) and ``microvm`` for Kata
+(:mod:`sdlc.sandbox.microvm`). Each is chosen only where the engine offers its runtime, and a
+missing one is a named refusal. They share everything here: the words for the limits, the attach
+rule, the life of a command. What they change is the runtime they ask for, and for Sysbox what is
+left to it (root and capabilities inside its user namespace)."""
 
 from __future__ import annotations
 
@@ -71,11 +78,42 @@ ROOTLESS_MARK = "name=rootless"
 ROOTFUL = " on a rootful engine"
 NAME_PREFIX = "kroker-sandbox-"
 SANDBOX_USER = "65532:65532"
+ROOT_USER = "0:0"
+"""What a Sysbox sandbox is started as: the inner Docker needs root inside (027 T207)."""
 SCRATCH = "/tmp"
 WORKSPACE = "/tmp/workspace"
 HOME = "/tmp/home"
 TMPDIR = "/tmp"
 PIDS_FLOOR = 128
+RUN = "/run"
+RUN_TMPFS_MB = 16
+"""The size of ``/run`` in a Sysbox sandbox, where the inner Docker keeps its socket. Memory, like
+``/tmp``, and counted with it."""
+
+SYSBOX_RUNTIME = "sysbox-runc"
+"""What the engine calls Sysbox once it is installed: its installer registers the name."""
+
+KATA_RUNTIME = "kata-runtime"
+"""What the engine calls Kata under its classic registration."""
+KATA_PREFIX = "kata-"
+"""Kata's other registrations name their hypervisor: ``kata-qemu``, ``kata-clh``."""
+KATA_SHIM_RUNTIME = "io.containerd.kata.v2"
+"""Kata as a containerd shim of the second kind. The engine starts it without listing it: on
+Docker 29 with the containerd image store ``info`` names only ``runc``, ``runsc`` and
+``io.containerd.runc.v2``, and a sandbox under this name starts (027 T207 measured)."""
+
+KATA_SHIM_BINARY = "containerd-shim-kata-v2"
+"""The binary containerd starts for :data:`KATA_SHIM_RUNTIME`. Its being on the path is what says
+a host has Kata where the engine's list does not."""
+
+MISSING_RUNTIME_SAID = (
+    "unknown or invalid runtime name",
+    "binary not installed",
+    "failed to start shim",
+    "failed to resolve runtime path",
+)
+"""How the engine words a runtime it has not: at ``create`` for a registered name, at ``start``
+for a shim's, whose container it creates first (027 T207 measured)."""
 KEEPER_DIRS = '"$HOME" /tmp/workspace'
 KEEPER = "mkdir -p " + KEEPER_DIRS + " && chmod 700 " + KEEPER_DIRS + "; sleep infinity & wait"
 _ABSENT = ("no such object", "no such container", "not found")
@@ -94,6 +132,8 @@ class Containment(StrEnum):
 
     GVISOR = "gVisor (runsc)"
     ROOTLESS_SECCOMP = "rootless + seccomp"
+    SYSBOX = "Sysbox"
+    KATA = "Kata"
 
 
 class EngineError(SandboxError):
@@ -103,6 +143,16 @@ class EngineError(SandboxError):
         super().__init__(message)
         self.returncode = returncode
         self.stderr = stderr
+
+
+class NotStarted(EngineError):
+    """A container this call made did not start. ``left`` is True when it could not be removed."""
+
+    def __init__(
+        self, message: str, *, returncode: int, stderr: str = "", left: bool = False
+    ) -> None:
+        super().__init__(message, returncode=returncode, stderr=stderr)
+        self.left = left
 
 
 @dataclass(frozen=True, slots=True)
@@ -235,28 +285,48 @@ def containment_of(info: EngineInfo, seccomp: Path) -> Containment:
 
 
 def create_argv(
-    engine: str, name: str, spec: SandboxSpec, containment: Containment, seccomp: Path
+    engine: str,
+    name: str,
+    spec: SandboxSpec,
+    containment: Containment,
+    seccomp: Path,
+    *,
+    runtime: str = "",
+    tier: SandboxTier = SandboxTier.CONTAINER,
 ) -> list[str]:
-    """The words that create one sandbox: every hardening flag, the four limits, then the keeper.
+    """The words that create one sandbox: the runtime, every hardening flag, the four limits,
+    then the keeper.
 
     No working directory is named: the engine would make it as root inside the writable mount, and
     the sandbox user could not write to it. The keeper makes the workspace as that user. A ``--``
     stands before the image, so nothing after the flags can be read as one.
+
+    Kata takes every word the gVisor delivery takes, and only the runtime differs (measured: the
+    hardening holds inside the microVM). Sysbox takes the read-only root, ``no-new-privileges``, the
+    network, the limits and ``/tmp``, and a second writable mount at ``/run`` for the inner Docker's
+    socket. Capabilities it leaves to Sysbox, which gives a sandbox started as root every capability
+    inside its user namespace and none on the host, and one started as another user none at all: so
+    the sandbox is root inside, whoever the image names as its user, and no ``--cap-drop`` is sent
+    (Sysbox does not honor it by default). A seccomp profile Sysbox does not take. ``runtime`` is
+    the engine's name of the Kata runtime; with none it is the containerd shim's.
     """
     limits = spec.limits
     argv = [engine, "create", "--name", name]
     if containment is Containment.GVISOR:
         argv += ["--runtime", GVISOR_RUNTIME]
+    elif containment is Containment.KATA:
+        argv += ["--runtime", runtime or KATA_SHIM_RUNTIME]
+    elif containment is Containment.SYSBOX:
+        argv += ["--runtime", SYSBOX_RUNTIME]
     else:
         argv += ["--security-opt", f"seccomp={seccomp}"]
+    left_to_sysbox = containment is Containment.SYSBOX
+    argv += ["--read-only"]
+    if not left_to_sysbox:
+        argv += ["--cap-drop", "ALL"]
+    argv += ["--security-opt", "no-new-privileges"]
+    argv += ["--user", ROOT_USER if left_to_sysbox else SANDBOX_USER]
     argv += [
-        "--read-only",
-        "--cap-drop",
-        "ALL",
-        "--security-opt",
-        "no-new-privileges",
-        "--user",
-        SANDBOX_USER,
         "--network",
         "none",
         "--pids-limit",
@@ -269,6 +339,10 @@ def create_argv(
         f"{limits.cpus:g}",
         "--tmpfs",
         f"{SCRATCH}:rw,nosuid,nodev,size={limits.disk_mb}m,mode=1777",
+    ]
+    if left_to_sysbox:
+        argv += ["--tmpfs", f"{RUN}:rw,nosuid,nodev,size={RUN_TMPFS_MB}m,mode=755"]
+    argv += [
         "--env",
         f"HOME={HOME}",
         "--env",
@@ -276,7 +350,7 @@ def create_argv(
         "--label",
         f"kroker.sandbox={spec.sandbox_id}",
         "--label",
-        "kroker.tier=container",
+        f"kroker.tier={tier.value}",
         "--label",
         f"kroker.containment={containment.value}",
         "--",
@@ -354,7 +428,11 @@ def _same_record(container: Record, reference: Record) -> bool:
 
 
 class ContainerRuntime:
-    """The ``container`` tier, through an engine's CLI. Each sandbox is one named container."""
+    """The ``container`` tier, through an engine's CLI. Each sandbox is one named container.
+
+    The strong tiers are this class under another runtime (:mod:`sdlc.sandbox.nested`,
+    :mod:`sdlc.sandbox.microvm`): each overrides :meth:`delivery` and the hooks below it, and
+    changes nothing else."""
 
     tier: ClassVar[SandboxTier] = SandboxTier.CONTAINER
 
@@ -368,6 +446,53 @@ class ContainerRuntime:
         self._seccomp = seccomp_profile() if seccomp is None else seccomp
         self._run: Run = run or cli_run
         self._specs: dict[str, SandboxSpec] = {}
+
+    def delivery(self, info: EngineInfo) -> Containment:
+        """How this engine delivers the tier, or the refusal (:class:`SandboxUnavailable`), from
+        what the engine says of itself; nothing else is asked. The doctor asks a tier this too. A
+        strong tier overrides it."""
+        return containment_of(info, self._seccomp)
+
+    def _isolation(self, containment: Containment, info: EngineInfo) -> str:
+        """What a sandbox reports as its ``isolation``. A strong tier overrides it."""
+        return containment.value + ("" if info.rootless else ROOTFUL)
+
+    def _words(
+        self, name: str, spec: SandboxSpec, containment: Containment, info: EngineInfo
+    ) -> list[str]:
+        """The words that make one sandbox of this tier, as this engine is now."""
+        return create_argv(
+            self._engine,
+            name,
+            spec,
+            containment,
+            self._seccomp,
+            runtime=self._runtime_of(containment, info),
+            tier=self.tier,
+        )
+
+    def _missing_runtime(self, error: EngineError) -> str | None:
+        """Why the engine's failure is that it has not this tier's runtime, when it is. A
+        strong tier overrides it."""
+        del error
+        return None
+
+    def _writable_mb(self, spec: SandboxSpec) -> int:
+        """How much memory the writable mounts of a sandbox take. A strong tier overrides it."""
+        return spec.limits.disk_mb
+
+    def _too_little_memory(self, spec: SandboxSpec) -> str | None:
+        """Why a sandbox of this tier cannot come up with this little memory, or None where nothing
+        was measured against it. A strong tier overrides it."""
+        del spec
+        return None
+
+    def _runtime_of(self, containment: Containment, info: EngineInfo) -> str:
+        """The engine's name of the runtime the words ask for, where the tier has a choice among
+        the names the engine lists; empty where the delivery names it. Read from ``info`` at every
+        call, so a runtime keeps nothing of one call for the next. A strong tier overrides it."""
+        del containment, info
+        return ""
 
     def _name(self, sandbox_id: str) -> str:
         return NAME_PREFIX + sandbox_id
@@ -383,7 +508,7 @@ class ContainerRuntime:
         return done
 
     def available(self) -> None:
-        containment_of(engine_info(self._engine, self._run), self._seccomp)
+        self.delivery(engine_info(self._engine, self._run))
 
     def _state(self, name: str) -> tuple[str | None, Record | None]:
         """``running``, ``stopped`` or None, and the engine's record of the container when there is
@@ -404,7 +529,9 @@ class ContainerRuntime:
             raise _failed(f"inspect {name}: not the engine's record of a container", done)
         return ("running" if running else "stopped"), record
 
-    def _matches(self, record: Record | None, spec: SandboxSpec, containment: Containment) -> bool:
+    def _matches(
+        self, record: Record | None, spec: SandboxSpec, containment: Containment, info: EngineInfo
+    ) -> bool:
         """Whether a container is the sandbox these words would make.
 
         The engine's record of it must equal the engine's record of a container made by these very
@@ -419,24 +546,26 @@ class ContainerRuntime:
         labels = config.get("Labels") or {}
         wanted = {
             "kroker.sandbox": spec.sandbox_id,
-            "kroker.tier": "container",
+            "kroker.tier": self.tier.value,
             "kroker.containment": containment.value,
         }
         if config.get("Image") != spec.image or any(
             labels.get(key) != value for key, value in wanted.items()
         ):
             return False  # most strangers stop here, before a reference is made
-        reference = self._reference(spec, containment)
+        reference = self._reference(spec, containment, info)
         return reference is not None and _same_record(record, reference)
 
-    def _reference(self, spec: SandboxSpec, containment: Containment) -> Record | None:
+    def _reference(
+        self, spec: SandboxSpec, containment: Containment, info: EngineInfo
+    ) -> Record | None:
         """The engine's record of a container made by these words, under another name. A leftover
         of an earlier attempt goes first; this one is removed on every path."""
         name = self._name(spec.sandbox_id) + "-reference"
         self._remove(name)
         try:
             self._ask(
-                create_argv(self._engine, name, spec, containment, self._seccomp),
+                self._words(name, spec, containment, info),
                 180,
                 f"create {name}",
             )
@@ -468,44 +597,110 @@ class ContainerRuntime:
 
     def _remove(self, name: str) -> None:
         try:
-            self._ask([self._engine, "rm", "--force", name], 120, f"rm {name}")
+            # --volumes: an image that declares a VOLUME gets an anonymous volume on the host's
+            # disk at every create, a place no limit bounds; it goes with the container (027 T207
+            # measured it left behind). Named volumes are never made by these words, and are
+            # never removed by that flag.
+            self._ask([self._engine, "rm", "--force", "--volumes", name], 120, f"rm {name}")
         except EngineError as error:
             if not (error.returncode == 1 and _is_absent(error.stderr)):
                 raise
 
     def _create(
-        self, name: str, spec: SandboxSpec, containment: Containment, *, again: bool
+        self,
+        name: str,
+        spec: SandboxSpec,
+        containment: Containment,
+        info: EngineInfo,
+        *,
+        again: bool,
     ) -> bool:
         """Make the container. False when the name was taken meanwhile, once; a second time is
         raised."""
-        done = self._run(create_argv(self._engine, name, spec, containment, self._seccomp), 180)
+        done = self._run(self._words(name, spec, containment, info), 180)
         if done.returncode == 0:
             return True
         if not again and _said(done.stderr or "", (_CONFLICT,)):
             return False
         raise _failed(f"create {name}", done)
 
+    def _start(self, name: str, containment: Containment, info: EngineInfo) -> None:
+        """Start the container this call made. One the engine cannot start goes before the failure
+        is raised, whatever the engine's reason and even when the start runs past its time, so
+        nothing of the attempt stays behind (027 T207 measured: a shim the engine has not, and a
+        Kata VM that does not come up, each left a container in state ``created``). What is raised
+        names the tier and its delivery, and says whether the container went; a start that timed out
+        is raised as a timeout."""
+        try:
+            self._ask([self._engine, "start", name], 180, f"start {name}")
+        except SandboxError as error:
+            gone = "the container made for it is removed"
+            left = False
+            try:
+                self._remove(name)
+            except (
+                SandboxError
+            ) as removal:  # the engine's refusal or a timeout: the start's words stay
+                gone = (
+                    f"the container made for it could not be removed ({removal}); "
+                    f"`{self._engine} rm --force --volumes {name}` removes it"
+                )
+                left = True
+            said = (
+                f"a sandbox of the {self.tier.value} tier, delivered as "
+                f"{self._isolation(containment, info)}, could not be started on this engine; "
+                f"{gone}. The engine said: {error}"
+            )
+            if isinstance(error, EngineError):
+                raise NotStarted(
+                    said, returncode=error.returncode, stderr=error.stderr, left=left
+                ) from None
+            if isinstance(error, SandboxTimeout):
+                raise SandboxTimeout(said) from None
+            raise SandboxError(said) from None
+
     def ensure(self, spec: SandboxSpec) -> Sandbox:
+        try:
+            return self._ensure(spec)
+        except EngineError as error:
+            missing = self._missing_runtime(error)
+            if missing is None:
+                raise
+            if isinstance(error, NotStarted) and error.left:
+                missing += (
+                    " The container the engine made for it is still there; "
+                    f"`{self._engine} rm --force --volumes {self._name(spec.sandbox_id)}` "
+                    "removes it"
+                )
+            raise SandboxUnavailable(missing) from None
+
+    def _ensure(self, spec: SandboxSpec) -> Sandbox:
         spec.validate()
         if spec.limits.pids < PIDS_FLOOR:
             raise SandboxSpecError(
-                f"limits.pids = {spec.limits.pids}: a gVisor sandbox keeps a share of the limit "
-                "for its own threads. Measured 2026-12-23 (gVisor release-20261222): a limit of 16 "
-                f"ends the sandbox before its container starts, and {PIDS_FLOOR} leaves it 48 "
-                f"processes. The container tier takes {PIDS_FLOOR} at least"
+                f"limits.pids = {spec.limits.pids}: a sandbox keeps a share of the limit for its "
+                f"own processes. Every tier through an engine takes {PIDS_FLOOR} at least. "
+                "Measured 2026-12-23 under gVisor (release-20261222): a limit of 16 ends the "
+                f"sandbox before its container starts, and {PIDS_FLOOR} leaves it 48 processes; "
+                "under Kata a limit of 16 started, so there the floor is a convention"
             )
-        if spec.limits.disk_mb >= spec.limits.memory_mb:
+        too_little = self._too_little_memory(spec)
+        if too_little is not None:
+            raise SandboxSpecError(too_little)
+        writable = self._writable_mb(spec)
+        if writable >= spec.limits.memory_mb:
             raise SandboxSpecError(
-                f"limits.disk_mb = {spec.limits.disk_mb}: the writable mount is memory, shared "
-                f"with the task's heap under limits.memory_mb = {spec.limits.memory_mb}; a disk "
-                "or above it cannot be reached without the sandbox being killed for memory"
+                f"limits.disk_mb = {spec.limits.disk_mb}: the writable mounts are memory, shared "
+                f"with the task's heap under limits.memory_mb = {spec.limits.memory_mb} (they take "
+                f"{writable} MiB); a disk or above it cannot be reached without the sandbox being "
+                "killed for memory"
             )
         info = engine_info(self._engine, self._run)
-        containment = containment_of(info, self._seccomp)
+        containment = self.delivery(info)
         name = self._name(spec.sandbox_id)
         state, record = self._state(name)
         if state is not None and not (
-            state == "running" and self._matches(record, spec, containment)
+            state == "running" and self._matches(record, spec, containment, info)
         ):
             # Not running, or not what this spec asks for: a plain container of that name, a sandbox
             # made before the engine offered gVisor, one with other limits. It holds nothing worth
@@ -513,19 +708,18 @@ class ContainerRuntime:
             self._remove(name)
             state = None
         if state is None:
-            if self._create(name, spec, containment, again=False):
-                self._ask([self._engine, "start", name], 180, f"start {name}")
+            if self._create(name, spec, containment, info, again=False):
+                self._start(name, containment, info)
             else:
                 # Taken between the look and the make, by another worker or by anything else.
                 state, record = self._state(name)
-                if not (state == "running" and self._matches(record, spec, containment)):
+                if not (state == "running" and self._matches(record, spec, containment, info)):
                     self._remove(name)
-                    self._create(name, spec, containment, again=True)
-                    self._ask([self._engine, "start", name], 180, f"start {name}")
+                    self._create(name, spec, containment, info, again=True)
+                    self._start(name, containment, info)
         self._wait_until_ready(name)
         self._specs[spec.sandbox_id] = spec
-        how = containment.value + ("" if info.rootless else ROOTFUL)
-        return Sandbox(spec.sandbox_id, self.tier, how)
+        return Sandbox(spec.sandbox_id, self.tier, self._isolation(containment, info))
 
     def _gone(self, spec: SandboxSpec, name: str, record: Record | None) -> SandboxError:
         """Why a sandbox is no longer running, from the engine's record of it."""

@@ -3,7 +3,8 @@
 A code task's work runs in a sandbox of one of the five tiers of FR-PLT-022 (ADR-29, concept §14.5).
 This page is about the tiers that exist in the tree: which one a worker uses, how the `container` tier
 is delivered on a host, what every sandbox of it is made to be, what the `script` tier hands a script
-and what it holds, and what is not built yet.
+and what it holds, the two strong tiers that are the `container` tier under another runtime, and
+what is not built yet.
 
 ## What is built
 
@@ -13,6 +14,8 @@ and what it holds, and what is not built yet.
 | The `container` tier: gVisor, else rootless with a syscall filter, else a named refusal | `src/sdlc/sandbox/container.py` | 027 T205 |
 | The `process` tier, for development and tests only                                      | `src/sdlc/sandbox/process.py`   | 027 T205 |
 | The `script` tier: agent-written Python in Monty                                        | `src/sdlc/sandbox/script.py`    | 027 T206 |
+| The `container-nested` tier: the container tier under Sysbox where the engine offers it | `src/sdlc/sandbox/nested.py`    | 027 T207 |
+| The `microvm` tier: the container tier under Kata, where the host offers it             | `src/sdlc/sandbox/microvm.py`   | 027 T207 |
 | Which tier a worker may use, and the refusals at boot                                   | `src/sdlc/sandbox/policy.py`    | 027 T205 |
 | The syscall filter of the fallback                                                      | `deploy/sandbox/seccomp.json`   | 027 T205 |
 | The image a sandbox is made from                                                        | `Dockerfile`, target `sandbox`  | 027 T205 |
@@ -37,6 +40,12 @@ script to what its spec hands in. A script can read no file, reach no network an
 process; it ends as `python -c` would end it, inside bounds on time, memory and output. The
 section below says which.
 
+The two strong tiers are the `container` tier under another runtime. `container-nested` asks the
+engine for Sysbox, for work that starts containers of its own; `microvm` asks it for Kata, a
+microVM of its own for each sandbox. Each is taken only where the host offers that runtime, and a
+host that does not is a named refusal, never the `container` tier quietly in its place. The
+section below says what each changes.
+
 ## Which tier a worker uses
 
 One variable names it, `KROKER_SANDBOX_TIER`; unset or blank is `container`, the Community default.
@@ -45,15 +54,26 @@ reads it once, at boot, beside the store checks, and refuses before anything con
 
 - the value is not one of the five names (`script`, `container`, `container-nested`, `microvm`,
   `process`);
-- the value is a tier this tree does not build yet: `container-nested` and `microvm` are 027 T207;
 - the value is `script`. The tier is built, but it is asked for by name (the `sandbox.run` tool, the
   builder's dry run) and is no tier for a code task, whose harness CLI needs an OS tier. Name
-  `container` today, or `container-nested` or `microvm` once 027 T207 builds them;
+  `container`, `container-nested` or `microvm`;
 - the value is `process` under the `prod` profile. There every connected repository is hostile input,
   and its code runs only in a sandbox tier (NFR-P7-08). Unset the variable for `container`, or name
   another tier.
 
 Each refusal names the variable, the value it met, and what to do instead.
+
+Every tier of the contract is built since 027 T207, so boot refuses no tier as unbuilt. Whether the
+host can deliver `container-nested` or `microvm` is the tier's own to say, at the first sandbox it
+is asked for: a named refusal (`SandboxUnavailable`) that names the install, never a quieter tier.
+`container-nested` runs a task's commands as root inside the sandbox; the section on the strong
+tiers says why.
+`kroker doctor` says beforehand, in its row "sandbox runtimes": it reads what the engine offers
+without starting a sandbox, passes when the configured tier can be delivered here, warns when Kata
+rests on a shim the engine's list does not show, fails when the tier cannot be delivered here,
+fails where no engine answers a tier that needs one, and fails on a configuration the boot would
+refuse (`script`, or `process` under `prod`), since it reads the tier as a worker does. Only the
+`process` tier skips it, on a host without an engine.
 
 ## How the `container` tier is delivered
 
@@ -104,7 +124,8 @@ command line. With a timeout, `timeout` bounds the command inside the sandbox, s
 with the sandbox's own processes, not only with the client that asked. A command's output is kept up
 to 8 MiB a stream and the rest is counted (`ExecResult.truncated`): a sandbox can produce output
 faster than a worker can hold it. A sandbox that ends while a command runs is an error naming the
-sandbox and the cause, never the command's own exit code.
+sandbox and the cause, never the command's own exit code. Under gVisor exceeding memory ends the
+sandbox; under Kata and `runc` it ends the command (exit 137) and the sandbox runs on.
 
 ### Limits
 
@@ -119,11 +140,14 @@ A task's spec narrows them; a value that is not a positive number is refused.
 
 `pids` counts threads, and under gVisor the sandbox's own threads count too. Measured 2026-12-23
 (gVisor release-20261222): a limit of 16 ends the sandbox before its container starts, and a limit of
-128 leaves the task 48 processes. The tier therefore takes 128 at least and refuses less, saying so.
+128 leaves the task 48 processes. Every tier through an engine takes 128 at least and refuses less,
+saying so: a floor by one measurement, since under Kata a limit of 16 starts (the guest reads 152
+whatever the limit), and there it is a convention.
 
 The four are not independent. `/tmp` is memory: the files a task writes there and its heap share
 `memory_mb`, and a disk limit at or above the memory limit is refused, since it cannot be reached
-without the sandbox being killed for memory first. Exceeding memory ends the whole sandbox (the
+without the sandbox being killed for memory first. In `container-nested` the second writable mount
+(`/run`, 16 MiB) is counted with `/tmp`. Exceeding memory ends the whole sandbox (the
 engine kills it; 027 T205 measured it three times of three), and the next command is told so by
 name. Exceeding pids is the task's own fork failing. What no row shows is that the CPU, memory and
 pids bounds refuse: the rows check that the engine recorded them, and only the disk bound is
@@ -145,11 +169,101 @@ its own: the engine would make one as root inside the writable mount, and the sa
 write to it. The keeper the runtime starts makes home and the workspace as that user. 027 T209 adds
 the containment hook to the image.
 
+The `container-nested` tier needs an image with a container engine in it; the `sandbox` target has
+none, since it is the `container` tier's. The tier does not check: in an image without one, the
+task's first `docker` command fails in the shell's own words.
+
 The worker image (the `runtime` target) copies the syscall filter to
 `/app/deploy/sandbox/seccomp.json` and names it by `SDLC_SECCOMP_PROFILE`. The package is installed
 under `/app/.venv` there, so the runtime does not look for the file beside itself: with the variable
 unset it takes the checkout's copy. The engine row of the worker image builds the `runtime` target
 and checks that the variable names a file that is there.
+
+## The strong tiers: `container-nested` (Sysbox) and `microvm` (Kata)
+
+Both are `ContainerRuntime` under another runtime (`src/sdlc/sandbox/nested.py`,
+`src/sdlc/sandbox/microvm.py`): the limits, the attach rule and the life of a command are the
+`container` tier's, and each changes what it asks the engine for and how it decides that the host
+has it.
+
+| Tier               | Asks the engine for                                                                  | Root inside                                 |
+| ------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------- |
+| `container`        | `--runtime runsc`, or the fallback's `seccomp=`                                      | no: `--user 65532:65532`, `--cap-drop ALL`  |
+| `container-nested` | `--runtime sysbox-runc`                                                              | yes: `--user 0:0`, no `--cap-drop`          |
+| `microvm`          | `--runtime kata-runtime`, a listed `kata-<hypervisor>`, else `io.containerd.kata.v2` | no: the container tier's words, all of them |
+
+**`microvm` sends every word of the gVisor delivery, and only the runtime differs.** Measured on
+Kata Containers 4.4.0 under Docker 29: inside the microVM the root is read-only, the capabilities
+are none, the user is the sandbox's, the network is unreachable, the scratch mount has its size,
+and the kernel is the guest's, not the host's. A host says it has Kata in one of two ways, and the
+engine's list shows only the first: a listed runtime named `kata-runtime` or `kata-<hypervisor>`
+(the tier takes `kata-runtime` first, then the alphabetically first); or the containerd shim of
+second kind, `io.containerd.kata.v2`, which Docker 22.06 and later start without listing it. The
+tier takes a listed name first and the shim's name otherwise, and takes the shim for offered when
+`containerd-shim-kata-v2` is on the path. That is a reading of the host, not a proof: an engine
+that then finds no runtime says so in its own words (at `create` for a registered name; at
+`start` for a shim's, after it created the container), the tier removes what was created and
+refuses by name. Kata does not support Podman, so on any other engine the tier is a refusal.
+
+A sandbox the engine made but could not start, for any reason of the host's own, is removed before
+the failure is raised, and what is raised names the tier and the runtime with the engine's words
+(measured: a VM with too little memory is created, and its start fails after ten seconds). Kata
+waits ten seconds for the VM's agent. A VM of 32 MiB never answered and one of 64 MiB did (nothing
+between was measured), so the tier refuses below the smallest that booted, by name. Measured in the
+guest, for whoever chooses this tier: a new user namespace can be created inside (`unshare -Ur`
+answers root, confined to the VM); no syscall filter is
+applied there (`Seccomp: 0`; the boundary is the VM); and on the host measured the root
+filesystem is shared from the host (`df /` shows the host's disk), so the boundary there includes
+the host-side filesystem server.
+
+**`container-nested` leaves root and capabilities to Sysbox.** A Sysbox system container's init
+owned by root starts with every capability, and they reach only what the system container owns:
+on the host the process is unprivileged. An init owned by another user starts with none, and then
+the inner Docker cannot run; `--cap-drop` has no effect unless the host's `sysbox-mgr` is told to
+honor it; a seccomp profile is not supported. So the tier sends neither, and starts the sandbox as
+root whatever user the image names (`--user 0:0`): the project's sandbox image names an
+unprivileged user, which under Sysbox would be a sandbox with no capability at all. A command in
+this tier runs as root inside. What it keeps is the read-only root, `no-new-privileges` (which
+holds the processes of lesser privilege inside), no network, the four limits and `/tmp`; what it
+adds is a second writable mount, `/run` (16 MiB), for the inner Docker's socket, counted with
+`/tmp` against memory. Sysbox does not work with `--privileged`, `--userns=host`, `--pid=host` or
+`--net=host`, none of which the tier sends, and it must run as root on the host, so a rootless
+engine is a refusal. The inner Docker keeps its images on the host's disk under `/var/lib/sysbox`,
+not in the writable mounts: they are destroyed with the sandbox, and the task's disk limit does
+not reach them. An image that declares a `VOLUME` gets an anonymous volume on the host's disk at
+every create; removal takes it, and nothing sizes it while the sandbox lives. With no network the
+inner Docker pulls nothing, as in every tier until T208.
+
+**A decision for the owner.** FR-PLT-023 asks of every OS-level tier "no capabilities". In
+`container-nested` a command has every capability inside the sandbox's user namespace and none
+beyond it, and runs as root inside. That is Sysbox's model, and the price of containers inside a
+sandbox.
+
+**None of the Sysbox tier was measured.** No host of this project had Sysbox on 2026-12-23; its
+engine rows skip by name. What Sysbox does with capabilities, the syscall filter, the four options
+above and root on the host is from its user guide (`security.md`, `dind.md`, `limitations.md`,
+`configuration.md`). Its source says that a spec's own `/run` and `/tmp` mounts stand over the ones
+Sysbox adds, and stay read-write unless the spec marks them (`spec.go:719–736`), which is what the
+tier's two tmpfs mounts rest on; what it does with `--network none` and `--pids-limit` on a system
+container is in neither, and those two words rest on the engine's own meaning.
+
+**A read-only root and containers inside do not meet in these words.** Sysbox's source does say
+what a read-only root does in a system container (`sysbox-runc`, `libsysbox/syscont/spec.go` at
+`583e8008fcf5`; `sysbox-mgr`, `main.go` at `a14866548fcb`): the mounts Sysbox adds are made
+read-only with the root, the inner Docker's data-root among them, unless `sysbox-mgr` runs with
+`--relaxed-read-only` (off by default); and the paths Sysbox emulates, `/proc/sys` among them, are
+made read-only with no such exception. The inner Docker writes to both. So the tier's words are
+expected to keep an inner Docker from running on a host whose Sysbox runs as installed (the
+review of round 2 made both conditions by hand under plain `runc`: `dockerd` exited at once on a
+read-only data-root, and with a writable one the inner `docker run` failed on a read-only
+`/proc/sys`). FR-PLT-023 asks a read-only root and FR-PLT-022 containers inside; which gives way
+is the owner's decision, on the card about this tier running as root inside: a host run with
+`--relaxed-read-only` (which by the source opens the data-root and not `/proc/sys`), a tier that
+sends no `--read-only` and so owns a writable root layer the disk limit does not reach, or a third
+design. The first host with Sysbox is to run `pytest -m docker
+tests/sandbox/test_strong_tiers_engine.py`: one row checks from the inside that the root is
+read-only and `/run` writable, another starts an inner container, and they are to report what
+they show.
 
 ## The `script` tier
 
@@ -263,13 +377,12 @@ The rows of `tests/sandbox/test_script_tier.py` name the modules and hold each o
 
 ## What is not built
 
-| Piece                                                                                  | Task     |
-| -------------------------------------------------------------------------------------- | -------- |
-| `container-nested` (Sysbox) and `microvm` (Kata); a missing runtime is a named refusal | 027 T207 |
-| egress through an allowlisting proxy; no network at all for evaluation                 | 027 T208 |
-| a sandbox per code task: the deterministic id, create, attach, re-create               | 027 T209 |
-| checkpoints and session snapshots                                                      | 027 T210 |
-| a sandbox gets exactly its task's secrets                                              | 027 T215 |
+| Piece                                                                    | Task     |
+| ------------------------------------------------------------------------ | -------- |
+| egress through an allowlisting proxy; no network at all for evaluation   | 027 T208 |
+| a sandbox per code task: the deterministic id, create, attach, re-create | 027 T209 |
+| checkpoints and session snapshots                                        | 027 T210 |
+| a sandbox gets exactly its task's secrets                                | 027 T215 |
 
 Until T209 nothing makes a sandbox for a task: the tiers exist and are tested, and the harness still
 runs as it did.
@@ -280,6 +393,7 @@ runs as it did.
 pytest tests/sandbox                                  # the rows that need no engine
 pytest tests/sandbox/test_script_tier*.py             # the script tier: no engine, the installed worker
 pytest -m docker tests/sandbox/test_container_tier.py # the rows that ask a real sandbox
+pytest -m docker tests/sandbox/test_strong_tiers_engine.py # Kata where it starts; Sysbox skips by name
 ```
 
 The engine rows build the `sandbox` target and skip, by name, where there is no daemon or no `runsc`
@@ -288,6 +402,15 @@ The row of the rootless path runs only on a rootless engine; on a rootful one it
 and says that the path was not exercised. A continuous-integration runner that has neither `runsc`
 nor a rootless engine does not exercise the gVisor delivery either: the tier would refuse there, and
 so would a worker that needed it.
+The strong tiers' engine rows run where the host offers the runtime: the Kata rows where the engine
+lists a Kata runtime or `containerd-shim-kata-v2` is on the path (on the host measured below, under
+the shim's name), the Sysbox rows where the engine lists `sysbox-runc`; elsewhere each skips by
+name, and the row that checks the refusal by name runs instead. They are in
+`tests/sandbox/test_strong_tiers_engine.py`: each row that makes a sandbox uses an id of its own,
+and the two refusal rows make nothing. The Kata rows build the `sandbox` target for their image;
+two rows pull `docker:dind` instead (pinned by digest). The two Sysbox rows have not run anywhere
+yet: one holds what the words ask of the engine and what holds from the inside, the other starts
+a container inside.
 
 ## Measured on one host
 
@@ -304,6 +427,35 @@ submount "/tmp": ... file exists`. `/tmp` stays a plain directory.
 - A working directory named to the engine (`--workdir`, or the image's `WORKDIR`) is made as root
   inside the writable mount. The keeper makes it instead.
 - A sandbox that is not running keeps its configuration, not its state. It is made again.
+
+And facts of Kata Containers 4.4.0 on the same host, which shaped the `microvm` tier. Kata runs
+there only as `--runtime io.containerd.kata.v2`, a name `docker info` does not list:
+
+- The container tier's words hold inside the microVM, with only the runtime swapped: read-only
+  root (errno 30), no capability, `no_new_privs`, uid 65532, `ENETUNREACHABLE`, the 32 MiB scratch.
+- A sandbox takes 8.6–12.75 s to start, against 0.7–0.85 s under `runc` and `runsc`; `exec` costs
+  74 ms, stop 0.44 s, remove 0.27 s; no hypervisor is left behind. A VM of 64 MiB boots.
+- Too much memory ends the command, not the sandbox: 96 MiB under a limit of 128 MiB is exit 137,
+  the sandbox still runs, and the next command runs (under gVisor the whole sandbox dies).
+- Inside, `memory.max` is the limit; `pids.max` reads 152 under `--pids-limit 128` and `nproc`
+  reads 2 under `--cpus 1`. The limits are checked from the engine's record, as in the container
+  tier.
+- For a runtime it has not, the engine fails at `create` for a registered name (`unknown or
+  invalid runtime name: kata-runtime`). A shim's name passes `create` and fails at `start`
+  (`failed to start shim: failed to resolve runtime path: ... binary not installed
+  "containerd-shim-kata2-v2": file does not exist`), leaving the container in state `created`.
+  Hence the tier removes it, and refuses by name.
+- Under a load of 5 one start in 13 failed for a reason of the host's own (not timed):
+  `failed to create shim task: Others("... vsock: failed to connect ... within 10s")`, the
+  container left in state `created`. Kata waits ten seconds for the VM's agent. Hence a start
+  that fails removes the container, and names the tier and the runtime.
+- A VM of 32 MiB never comes up, and says so after 10.6 s; one of 64 MiB does, in 9.5 s. Nothing
+  between was measured. Hence the tier's floor, the smallest that booted.
+- An image that declares a `VOLUME` (`docker:dind`) got an anonymous volume on the host's disk at
+  every create, and `stop()` left it there. Hence removal takes the volumes.
+- From the inside, for the owner of the hardened profile: `unshare -Ur id` is root in a new user
+  namespace of the guest; `Seccomp: 0`; `df /` shows the host's disk (218G/137G/71G), the root
+  being shared from the host on this engine. `--pids-limit 16` starts, and reads 152 inside.
 
 And facts of Monty 1.0.0, measured the same day, which shaped the `script` tier:
 

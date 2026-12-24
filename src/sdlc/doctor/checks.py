@@ -1,4 +1,4 @@
-"""F2 doctor: the twelve checks and the CHECKS registry (spec section 5).
+"""F2 doctor: the checks and the CHECKS registry (spec section 5).
 
 Every check returns a CheckResult and NEVER raises -- a check owns its own
 failure modes, so run_doctor needs no rescue wrapper that would swallow the
@@ -493,6 +493,114 @@ def check_provider_keys() -> CheckResult:
     return CheckResult.ok(name, detail)
 
 
+def _sandbox_runtimes(name: str) -> CheckResult:
+    """The row's answer; :func:`check_sandbox_runtimes` owns the guard that keeps it from
+    raising."""
+    from ..sandbox.container import (
+        GVISOR_RUNTIME,
+        KATA_SHIM_BINARY,
+        KATA_SHIM_RUNTIME,
+        SYSBOX_RUNTIME,
+        ContainerRuntime,
+        EngineError,
+        engine_info,
+    )
+    from ..sandbox.microvm import kata_runtime
+    from ..sandbox.policy import (
+        SANDBOX_TIER_ENV,
+        SandboxPolicyError,
+        check_sandbox_tier,
+        runtime_for,
+    )
+    from ..sandbox.runtime import SandboxError, SandboxTier, SandboxUnavailable
+
+    try:
+        info = engine_info("docker")
+    except EngineError as error:
+        info, unanswered = None, str(error)
+    inventory = ""
+    kata = None
+    if info is not None:
+        kata = kata_runtime(info.runtimes)
+        if kata is not None:
+            kata_said = f"Kata ({kata}): listed by the engine"
+        elif shutil.which(KATA_SHIM_BINARY) is not None:
+            kata_said = (
+                f"Kata: not listed by the engine; its containerd shim {KATA_SHIM_BINARY} is on the "
+                f"path, and the engine starts Kata under {KATA_SHIM_RUNTIME} without listing it"
+            )
+        else:
+            kata_said = "Kata: not offered"
+        gvisor = "offered" if GVISOR_RUNTIME in info.runtimes else "not offered"
+        sysbox = "offered" if SYSBOX_RUNTIME in info.runtimes else "not offered"
+        rootless = "yes" if info.rootless else "no"
+        inventory = (
+            f"the engine offers: gVisor ({GVISOR_RUNTIME}): {gvisor}; rootless engine: {rootless}; "
+            f"Sysbox ({SYSBOX_RUNTIME}): {sysbox}; {kata_said}"
+        )
+
+    def said(words: str) -> str:
+        """The row's words, with what the engine offers when it answered."""
+        return f"{words}; {inventory}" if inventory else words
+
+    # The tier as a worker may use it: a configuration the boot refuses is one no sandbox of.
+    try:
+        tier = check_sandbox_tier()
+    except SandboxPolicyError as error:
+        return CheckResult.fail(name, said(str(error)))
+    if tier is SandboxTier.PROCESS:
+        if info is None:
+            return CheckResult.skip(
+                name,
+                f"{SANDBOX_TIER_ENV}=process: no engine runtime is needed, and no engine answered: "
+                f"{unanswered}",
+            )
+        return CheckResult.ok(name, said(f"{SANDBOX_TIER_ENV}=process: no engine runtime"))
+    if info is None:
+        return CheckResult.fail(
+            name,
+            f"{SANDBOX_TIER_ENV}={tier.value} needs an engine, and no engine answered: "
+            f"{unanswered}. Outside prod, {SANDBOX_TIER_ENV}=process takes the development tier",
+        )
+    try:
+        runtime = runtime_for(tier)
+        if not isinstance(runtime, ContainerRuntime):
+            raise SandboxError(f"the {tier.value} tier is not run through an engine")
+        how = runtime.delivery(info)
+    except SandboxUnavailable as error:
+        return CheckResult.fail(
+            name, said(f"{SANDBOX_TIER_ENV}={tier.value} cannot be delivered on this host: {error}")
+        )
+    if tier is SandboxTier.MICROVM and kata is None:
+        return CheckResult.warn(
+            name,
+            said(
+                f"{SANDBOX_TIER_ENV}=microvm rests on the containerd shim {KATA_SHIM_BINARY}, "
+                "which the engine does not list: the first sandbox is the proof"
+            ),
+        )
+    return CheckResult.ok(name, said(f"{SANDBOX_TIER_ENV}={tier.value}: delivered as {how.value}"))
+
+
+def check_sandbox_runtimes() -> CheckResult:
+    """Row 14 (027 T207, FR-PLT-022): what the engine offers among the runtimes of the sandbox
+    tiers, and whether the tier a worker is configured for can be delivered on this host.
+
+    The doctor starts no sandbox. It reads the engine's own account of its runtimes, looks for
+    Kata's containerd shim on the path, and asks the tier what its first sandbox asks it
+    (``ContainerRuntime.delivery``); so it is a reading of the host, not a proof. The tier is read
+    as a worker reads it at boot, so a configuration the boot refuses fails here too. A host
+    without an engine fails a tier that needs one, and skips only a tier that does not. A host
+    without Sysbox or Kata is no failure unless the configured tier needs one. It never raises
+    (SG-3).
+    """
+    name = "sandbox runtimes"
+    try:
+        return _sandbox_runtimes(name)
+    except Exception as e:  # noqa: BLE001 -- a check never raises (SG-3)
+        return CheckResult.fail(name, f"cannot say ({e})")
+
+
 class Check(NamedTuple):
     """One row of the registry. `fn` is stored as a reference, so a test that
     wants to substitute a check must replace CHECKS itself -- monkeypatching
@@ -513,6 +621,7 @@ CHECKS: tuple[Check, ...] = (
     Check("GH_TOKEN", check_gh_token, False),
     Check("temporal", check_temporal, True),
     Check("worker pools", check_worker_pools, True),
+    Check("sandbox runtimes", check_sandbox_runtimes, False),
     Check("board db", check_board_db, False),
     Check("provider keys", check_provider_keys, False),
     Check("containment policy", check_containment_policy, False),

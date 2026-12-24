@@ -4,11 +4,15 @@ An activity asks for a tier and a runtime decides how (:mod:`sdlc.sandbox.runtim
 (027 T205): the ``container`` tier, gVisor where the engine offers it and rootless with a syscall
 filter where it does not (:mod:`sdlc.sandbox.container`), and the ``process`` tier for development
 and tests (:mod:`sdlc.sandbox.process`); (027 T206) the ``script`` tier, agent-written Python in
-Monty (:mod:`sdlc.sandbox.script`). :mod:`sdlc.sandbox.policy` says which tier a worker may
-use, and refuses ``process`` under ``prod`` at boot. T207 adds the strong two; T208 the egress
-rules; T209 the sandbox of a code task."""
+Monty (:mod:`sdlc.sandbox.script`); (027 T207) the strong two, the ``container-nested`` tier
+under Sysbox (:mod:`sdlc.sandbox.nested`) and the ``microvm`` tier under Kata
+(:mod:`sdlc.sandbox.microvm`). :mod:`sdlc.sandbox.policy` says which tier a worker may
+use, and refuses ``process`` under ``prod`` at boot. T208 adds the egress rules; T209 the
+sandbox of a code task."""
 
 from sdlc.sandbox.container import ContainerRuntime
+from sdlc.sandbox.microvm import MicrovmRuntime
+from sdlc.sandbox.nested import NestedRuntime
 from sdlc.sandbox.policy import (
     SANDBOX_TIER_ENV,
     SandboxPolicyError,
@@ -40,6 +44,8 @@ __all__ = [
     "NO_ISOLATION",
     "SANDBOX_TIER_ENV",
     "ContainerRuntime",
+    "MicrovmRuntime",
+    "NestedRuntime",
     "ExecResult",
     "ProcessRuntime",
     "Sandbox",

@@ -63,12 +63,16 @@ class Engine:
         spec: SandboxSpec,
         containment: Containment,
         seccomp: Path = SECCOMP_PROFILE,
+        *,
+        words: dict[str, Any] | None = None,
         **alter: Any,
     ) -> None:
-        """A container of this sandbox's name exists, made by the runtime's own words; ``alter``
-        changes fields of its record, by a dotted path."""
+        """A container of this sandbox's name exists, made by the runtime's own words; ``words`` are
+        the rest of them (the runtime's name, the tier); ``alter`` changes fields of its record, by
+        a dotted path."""
         name = NAME_PREFIX + spec.sandbox_id
-        self.records[name] = record_of(create_argv("docker", name, spec, containment, seccomp))
+        argv = create_argv("docker", name, spec, containment, seccomp, **(words or {}))
+        self.records[name] = record_of(argv)
         # a started container reads OomKillDisable as None where a created one reads False
         self.records[name]["HostConfig"]["OomKillDisable"] = None
         for path, value in alter.items():
@@ -163,7 +167,9 @@ def record_of(argv: Sequence[str]) -> dict[str, Any]:
         "HostConfig": {
             "Runtime": value("--runtime") if "--runtime" in argv else "runc",
             "ReadonlyRootfs": "--read-only" in argv,
-            "CapDrop": [value("--cap-drop")] if "--cap-drop" in argv else [],
+            # The engine records null, not [], for a container made without --cap-drop (027 T207
+            # measured).
+            "CapDrop": [value("--cap-drop")] if "--cap-drop" in argv else None,
             "Privileged": False,
             "SecurityOpt": security,
             "NetworkMode": value("--network"),
@@ -171,7 +177,11 @@ def record_of(argv: Sequence[str]) -> dict[str, Any]:
             "Memory": int(value("--memory")[:-1]) * 2**20,
             "MemorySwap": int(value("--memory-swap")[:-1]) * 2**20,
             "NanoCpus": round(float(value("--cpus")) * 1e9),
-            "Tmpfs": {"/tmp": value("--tmpfs").partition(":")[2]},
+            "Tmpfs": {
+                w.partition(":")[0]: w.partition(":")[2]
+                for w in argv
+                if w.startswith(("/tmp:", "/run:"))
+            },
             "CapAdd": None,
             "Binds": None,
             "UsernsMode": "",
@@ -179,7 +189,7 @@ def record_of(argv: Sequence[str]) -> dict[str, Any]:
             "OomKillDisable": False,
         },
         "Config": {
-            "User": value("--user"),
+            "User": value("--user") if "--user" in argv else "",
             "Labels": labels,
             "Image": argv[argv.index("--") + 1],
             "Env": [argv[i + 1] for i, word in enumerate(argv) if word == "--env"],

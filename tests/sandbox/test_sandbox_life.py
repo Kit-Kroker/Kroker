@@ -439,7 +439,7 @@ def test_stop_removes_the_container_and_forgets_the_sandbox() -> None:
 
     runtime.stop(sandbox)
 
-    assert cli.calls[before] == ("docker", "rm", "--force", NAME)
+    assert cli.calls[before] == ("docker", "rm", "--force", "--volumes", NAME)
     with pytest.raises(SandboxError, match="sbx_run_t04"):
         runtime.exec(sandbox, ["true"])
 

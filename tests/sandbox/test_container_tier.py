@@ -129,7 +129,9 @@ def test_a_rootless_engine_without_the_profile_is_refused_naming_the_file(tmp_pa
 
 
 # The command lines.
-@pytest.mark.parametrize("containment", list(Containment))
+# Sysbox leaves root and capabilities to its own user namespace: its words are the strong tiers'
+# rows' (027 T207, tests/sandbox/test_strong_tiers.py).
+@pytest.mark.parametrize("containment", [c for c in Containment if c is not Containment.SYSBOX])
 def test_create_carries_every_hardening_flag_once(containment: Containment) -> None:
     argv = create_argv("docker", NAME, SPEC, containment, SECCOMP_PROFILE)
 

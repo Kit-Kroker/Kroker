@@ -50,7 +50,10 @@ def no_leftover_sandboxes() -> Iterator[list[str]]:
     names: list[str] = []
     yield names
     for name in names:
-        subprocess.run(["docker", "rm", "--force", name], capture_output=True, check=False)
+        # volumes too: an image that declares a VOLUME leaves one otherwise (027 T207 measured)
+        subprocess.run(
+            ["docker", "rm", "--force", "--volumes", name], capture_output=True, check=False
+        )
 
 
 @pytest.fixture(scope="module")
