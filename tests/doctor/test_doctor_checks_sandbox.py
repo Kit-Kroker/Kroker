@@ -4,6 +4,7 @@ and Kata, and whether the tier a worker is configured for can be delivered on th
 from __future__ import annotations
 
 import shutil
+import subprocess
 
 import pytest
 
@@ -18,7 +19,12 @@ from sdlc.sandbox.container import (
     EngineError,
     EngineInfo,
 )
-from sdlc.sandbox.policy import SANDBOX_TIER_ENV
+from sdlc.sandbox.policy import (
+    EGRESS_NETWORK,
+    SANDBOX_EGRESS_ENV,
+    SANDBOX_NETWORK_ENV,
+    SANDBOX_TIER_ENV,
+)
 
 SHIM = "containerd-shim-kata-v2"
 
@@ -42,6 +48,7 @@ def _engine(
         return EngineInfo(frozenset(runtimes), rootless)
 
     monkeypatch.setattr(container, "engine_info", info)
+    monkeypatch.setattr(container, "egress_trouble", lambda egress, run=None, engine="docker": None)
     monkeypatch.setattr(
         shutil, "which", (lambda name: f"/usr/local/bin/{name}") if shim else (lambda _name: None)
     )
@@ -230,3 +237,103 @@ def test_the_row_is_in_the_registry_and_is_not_async() -> None:
     row = next(check for check in checks.CHECKS if check.name == "sandbox runtimes")
     assert row.fn is checks.check_sandbox_runtimes
     assert row.is_async is False
+
+
+def test_it_fails_where_the_engine_has_not_the_sandbox_network(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 027 T208: every sandbox with egress sits on the internal network the egress proxy makes.
+    _engine(monkeypatch, runtimes=("runc", "runsc"))
+    monkeypatch.setattr(
+        container,
+        "egress_trouble",
+        lambda egress, run=None, engine="docker": (
+            f"this engine has no network named {egress.network}"
+        ),
+    )
+
+    result = _check(monkeypatch, "container")
+
+    assert result.status is Status.FAIL
+    # the inventory, before the refusal
+    assert (
+        f"egress network {EGRESS_NETWORK}: this engine has no network named {EGRESS_NETWORK}"
+        in result.detail
+    )
+    assert "docker compose" in result.detail
+
+
+def test_it_names_the_egress_network_the_engine_has(monkeypatch: pytest.MonkeyPatch) -> None:
+    # 027 T208: the row's inventory says whether the sandboxes' network is there and where the
+    # proxy is.
+    _engine(monkeypatch, runtimes=("runc", "runsc"))
+
+    result = _check(monkeypatch, "container")
+
+    assert result.status is Status.PASS
+    assert (
+        f"egress network {EGRESS_NETWORK}: internal, the proxy at 10.208.0.2 running"
+        in result.detail
+    )
+
+
+# The doctor says beforehand whether the egress is there.
+def test_the_doctor_fails_where_the_engine_has_not_the_network(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def engine(engine: str) -> object:
+        from sdlc.sandbox.container import EngineInfo
+
+        return EngineInfo(frozenset({"runc", "runsc"}), False)
+
+    monkeypatch.setattr("sdlc.sandbox.container.engine_info", engine)
+    monkeypatch.setattr(
+        "sdlc.sandbox.container.cli_run",
+        lambda argv, timeout, *a: subprocess.CompletedProcess(
+            list(argv), 1, "", "Error: No such network: kroker-sandbox"
+        ),
+    )
+    monkeypatch.delenv(SANDBOX_EGRESS_ENV, raising=False)
+
+    result = checks.check_sandbox_runtimes()
+
+    assert result.status is Status.FAIL
+    # the one sentence, for the tier and for this row, naming how to bring the network up
+    assert f"egress network {EGRESS_NETWORK}: " in result.detail
+    assert "docker compose" in result.detail
+
+
+def test_it_names_the_stack_s_network_where_the_worker_was_told_another(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 027 T208 (the review's round 2): a worker told another name than the engine gave the
+    # sandboxes' network refuses every sandbox while the proxy is up; the row says which network
+    # the stack did make, and by what a worker is told the name.
+    trouble = container.egress_trouble  # the real one: _engine stands in a network that is there
+    _engine(monkeypatch, runtimes=("runc", "runsc"))
+    monkeypatch.setattr(container, "egress_trouble", trouble)
+    monkeypatch.setattr(
+        container,
+        "cli_run",
+        lambda argv, timeout, *a: (
+            subprocess.CompletedProcess(
+                list(argv),
+                0,
+                "acme_kroker-sandbox\n",
+                "",
+            )
+            if argv[1:3] == ["network", "ls"]
+            else subprocess.CompletedProcess(
+                list(argv), 1, "", "Error: No such network: " + argv[-1]
+            )
+        ),
+    )
+
+    result = _check(monkeypatch, "container")
+
+    assert result.status is Status.FAIL
+    assert (
+        "this engine has no network named kroker-prod_kroker-sandbox; the engine has "
+        "acme_kroker-sandbox, which a compose stack made" in result.detail
+    )
+    assert SANDBOX_NETWORK_ENV in result.detail

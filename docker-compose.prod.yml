@@ -10,7 +10,8 @@
 # (`config -q`), and the service that needs it then refuses to start, naming the variable.
 # Every variable is listed, with its meaning, in .env.prod.example.
 #
-# Fourteen services start in a chain, each waiting for the ones before it:
+# Fifteen services start in a chain, each waiting for the ones before it
+# (sandbox-egress waits for nothing):
 #   pki             -> the certificate authority and one pair per service in the volume `pki`,
 #                     then exits (one-shot)
 #   postgres        -> healthy (TLS, a client certificate required)
@@ -24,6 +25,8 @@
 #   rustfs-init     -> the six buckets and seven policies of T108, then the logins; exits
 #   hindsight       -> healthy, on the Postgres above and not on a local directory
 #   worker-core, worker-harness -> the engine, each with its own login and its own certificate
+#   sandbox-egress  -> 027 T208: the sandboxes' one way out (Squid on an allowlist), on no
+#                      network of the system zone; healthy when it refuses
 #   edge            -> 027 T114: the TLS edge proxy (Caddy 2.11.9-alpine), publishing ports 80
 #                      and 443 on `${KROKER_EDGE_BIND:-127.0.0.1}`
 #
@@ -568,6 +571,66 @@ services:
     restart: unless-stopped
     networks: [kroker-internal]
 
+  # 027 T208 (stage BE-2): the sandboxes' one way out. Squid, with the configuration and the
+  # allowlist under deploy/sandbox/egress/, on two networks and only two: kroker-sandbox, which is
+  # internal and holds the sandboxes, and kroker-egress, the door to the internet. It publishes no
+  # port, is on neither kroker-internal nor the default network, and its address on the sandbox
+  # network is fixed: a sandbox resolves no name, so it is given the proxy by address.
+  #
+  # Its image is built from this checkout (deploy/sandbox/egress/Dockerfile): the proxy reads the
+  # server name a sandbox sends inside a CONNECT tunnel, and only Squid's OpenSSL build can
+  # (deploy/sandbox/egress/README.md). install.sh and upgrade.sh build it in every mode but
+  # --no-pull; no registry has it.
+  sandbox-egress:
+    image: ghcr.io/kit-kroker/kroker-sandbox-egress:${KROKER_IMAGE_TAG:-latest}
+    build:
+      context: ./deploy/sandbox/egress
+    restart: unless-stopped
+    # The least the engine can leave it (measured on the image before it came into the tree): the
+    # root is read-only, no capability is kept, nothing can gain one, and the only memory that is
+    # written is Squid's certificate database, made at each start.
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /run/squid:uid=13,gid=13,mode=0750,size=16m
+    # 027 T208 (the review's round 1): every refusal is a log line, and a sandbox can make
+    # five hundred a second; the engine keeps at most this much of them.
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "3"
+    # A tunnel takes two descriptors and a sandbox may hold 4,096 connections (squid.conf): with
+    # 16,384 no one sandbox takes the proxy's descriptors from the others.
+    ulimits:
+      nofile:
+        soft: 16384
+        hard: 16384
+    networks:
+      kroker-sandbox:
+        ipv4_address: ${KROKER_SANDBOX_EGRESS_ADDRESS:-10.208.0.2}
+      kroker-egress: {}
+    volumes:
+      - ./deploy/sandbox/egress/squid.conf:/etc/squid/squid.conf:ro
+      - ./deploy/sandbox/egress/allowlist.txt:/etc/squid/allowlist.txt:ro
+    healthcheck:
+      # Plain HTTP, for TLS's own port, must be answered 403: a plain request is refused by its
+      # method alone, so 403 proves the proxy is up, on its port, and refusing what is not a
+      # tunnel. (A CONNECT proves nothing: every one is answered 200, squid.conf; so the check
+      # cannot prove the list is loaded.) The line is kept off the access log there, which holds
+      # the sandboxes' refusals alone.
+      test:
+        [
+          "CMD",
+          "/usr/bin/perl",
+          "-MIO::Socket",
+          "-e",
+          '$$s=IO::Socket::INET->new("127.0.0.1:3128")or exit 1;print $$s "GET http://healthcheck.invalid:443/ HTTP/1.0\r\nHost: healthcheck.invalid\r\n\r\n";$$l=<$$s>;exit($$l=~m{ 403 }?0:1)',
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 volumes:
   postgres-data:
   caddy-data:
@@ -581,3 +644,12 @@ volumes:
 
 networks:
   kroker-internal:
+  # 027 T208 (stage BE-2): the sandboxes' network is internal (no route out, and the engine's DNS
+  # does not answer for the outside on it); the proxy is its only other member. kroker-egress is
+  # the proxy's door to the internet. Neither is the system zone's kroker-internal.
+  kroker-sandbox:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${KROKER_SANDBOX_SUBNET:-10.208.0.0/24}
+  kroker-egress:

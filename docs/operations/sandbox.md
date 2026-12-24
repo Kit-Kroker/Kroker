@@ -2,9 +2,9 @@
 
 A code task's work runs in a sandbox of one of the five tiers of FR-PLT-022 (ADR-29, concept §14.5).
 This page is about the tiers that exist in the tree: which one a worker uses, how the `container` tier
-is delivered on a host, what every sandbox of it is made to be, what the `script` tier hands a script
-and what it holds, the two strong tiers that are the `container` tier under another runtime, and
-what is not built yet.
+is delivered on a host, what every sandbox of it is made to be and what it may reach, what the
+`script` tier hands a script and what it holds, the two strong tiers that are the `container` tier
+under another runtime, and what is not built yet.
 
 ## What is built
 
@@ -102,16 +102,16 @@ worker says so at the first sandbox it is asked for.
 
 Every sandbox is one named container, `kroker-sandbox-<id>`, labelled `kroker.sandbox=<id>`, and:
 
-| Property                                                 | How                                                                           |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| read-only root filesystem                                | `--read-only`                                                                 |
-| no capabilities, none to gain                            | `--cap-drop ALL`, `--security-opt no-new-privileges`                          |
-| one unprivileged user                                    | `--user 65532:65532`                                                          |
-| no network, until the egress allowlist exists (027 T208) | `--network none`                                                              |
-| bounded on CPU                                           | `--cpus <n>`                                                                  |
-| bounded on memory, with no swap beyond it                | `--memory <n>m --memory-swap <n>m`                                            |
-| bounded on processes                                     | `--pids-limit <n>`                                                            |
-| bounded on disk                                          | one sized tmpfs at `/tmp`: `--tmpfs /tmp:rw,nosuid,nodev,size=<n>m,mode=1777` |
+| Property                                                    | How                                                                                              |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| read-only root filesystem                                   | `--read-only`                                                                                    |
+| no capabilities, none to gain                               | `--cap-drop ALL`, `--security-opt no-new-privileges`                                             |
+| one unprivileged user                                       | `--user 65532:65532`                                                                             |
+| egress only through the allowlist proxy (027 T208), or none | `--network kroker-sandbox` and the proxy's variables; `--network none` for an evaluation sandbox |
+| bounded on CPU                                              | `--cpus <n>`                                                                                     |
+| bounded on memory, with no swap beyond it                   | `--memory <n>m --memory-swap <n>m`                                                               |
+| bounded on processes                                        | `--pids-limit <n>`                                                                               |
+| bounded on disk                                             | one sized tmpfs at `/tmp`: `--tmpfs /tmp:rw,nosuid,nodev,size=<n>m,mode=1777`                    |
 
 `/tmp` is the one writable place: home (`/tmp/home`), the workspace (`/tmp/workspace`) and
 everything a tool writes under `TMPDIR` live inside it, under the one limit. A sandbox that is not
@@ -179,6 +179,114 @@ under `/app/.venv` there, so the runtime does not look for the file beside itsel
 unset it takes the checkout's copy. The engine row of the worker image builds the `runtime` target
 and checks that the variable names a file that is there.
 
+## Egress: what a sandbox may reach
+
+Every OS-level tier's sandbox sits on one engine network, the compose's `kroker-sandbox`
+(`kroker-prod_kroker-sandbox` on the engine, which names a network after the compose project),
+and it is marked internal: it has no route to anywhere, and the engine's own DNS does not answer for the outside on
+it (measured: a direct connection is `Network is unreachable` at once, and a name does not
+resolve). The only other member of that network is the egress proxy, the compose service
+`sandbox-egress`: Squid, built from this tree, with the configuration and the allowlist under
+`deploy/sandbox/egress/`, on that network and on `kroker-egress`, the door to the internet, and on
+no network of the system zone. A sandbox reaches a destination only by asking the proxy, and only
+when its name is on the allowlist, over TLS to 443. Every decision is on the proxy's access log.
+An evaluation sandbox has no network at all (`SandboxSpec(egress=False)`, FR-PLT-024).
+
+**Why the image is built here.** A `CONNECT` tunnel is let by the name that was asked for and is
+then opaque: through a listed name that sits behind a shared edge (`api.openai.com` is
+Cloudflare's) a sandbox otherwise reaches any host of that edge, on no list (measured). So the
+proxy reads the server name of the sandbox's first TLS message and holds it to the same list, and
+only Squid's build with OpenSSL can do that. The image is `deploy/sandbox/egress/Dockerfile`
+(Ubuntu 24.04 by digest, Squid by the version of its package); `install.sh` and `upgrade.sh` build
+it, and no registry has it yet.
+
+**What the proxy answers.** Every `CONNECT` is answered `200`: the proxy cannot refuse a tunnel
+until it has read that first TLS message, and one refused earlier would kill Squid (measured;
+`deploy/sandbox/egress/README.md`). So the sandbox sees `200`, and then the tunnel lives or ends
+at that message. The status line proves nothing; the log says which (AS-PLT-07: an attempt that
+is not allowed fails and is logged). A tunnel is made only when each of these says yes, and to no
+host it refuses does the proxy connect (measured):
+
+| Asked for by a sandbox                                                        | What happens                                                                 |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| a listed name, over TLS to 443, the first TLS message naming that same name   | the tunnel is made; nothing is cached                                        |
+| a name that is not on the list                                                | `200`, then the tunnel ends: `NONE_NONE/200` with `bump=[terminate]` on the log |
+| a listed name, the first TLS message naming another host of its edge          | `200`, then the tunnel ends: the same line, with `sni=[` that name `]`        |
+| an address, whatever its reverse name is                                      | `200`, then the tunnel ends, and a line on the log                           |
+| a listed name on another port than 443                                        | `200`, then the tunnel ends, and a line on the log                           |
+| plain HTTP of any kind, to any port                                           | `403` there and then, and a `TCP_DENIED/403` line on the log                 |
+| a `CONNECT`, then bytes that are not TLS                                     | `200`, then the proxy closes it: `bump=[peek]` on the log                    |
+| a `CONNECT`, and then silence                                                | `200`, and the connection is held until the sandbox closes it              |
+| anything, without the proxy                                                   | no route: `Network is unreachable`                                           |
+
+**Two things the proxy cannot hold.** The first: a first TLS message that names no server is
+let to the host that was asked for, and to nothing else. The name of the `CONNECT` stands in for
+the missing one (measured). Such a tunnel reaches a listed name on 443, and no other host, port or
+name; a client that sends no server name gives up nothing more than that.
+
+The second: inside a tunnel that carries a listed server name, the `Host` header of the request
+picks another tenant of the same edge, because a spliced tunnel is not read. Two of the shipped
+names' edges answer another tenant's `Host`. Fastly's: through the allowance for `pypi.org` (and
+`files.pythonhosted.org`) a sandbox reaches any Fastly-fronted site (measured by the review's
+round 2: `200` for `Host: www.fastly.com` and `docs.fastly.com`). GitHub's: `raw.githubusercontent.com`
+and `objects.githubusercontent.com` are on the front door that serves GitHub Pages, and through
+them a sandbox reaches every `*.github.io` site (measured by the review's round 3: `200` for
+`octocat.github.io`). Cloudflare's edge refuses it (`403`) for the model APIs and the npm
+registry. The shipped list names the GitHub hosts one by one instead of a dot-form: that took the
+Pages hostnames (`pages.github.com`, `raw.github.com`) off it, and `gist.github.com` and
+`uploads.github.com` with them, and does not close this residual, for raw files and release
+assets come from that front door too. Both halves are the owner's to rule on alike, and the owner
+took them as a documented residual on 2026-12-24, overridable: a package mirror of this project's
+own in front of PyPI, a qualification of AS-PLT-07 to the server name, or doing without those two
+GitHub hosts (card filed).
+
+**What no time limit ends.** A `CONNECT` that is answered `200` and then says nothing is held
+until the sandbox closes it: no limit of the proxy's configuration ends one (measured), and the
+4,096-connection ceiling does not count it, for the ceiling is looked at when a TLS message
+comes. A sandbox can take the proxy's descriptors that way (measured by the review of round 2:
+20,371 accepted in 24 seconds); a limit per task, or on a sandbox's own descriptors, is what
+bounds it (card filed). A tunnel on which nothing passes for 30 minutes is closed
+(`read_timeout`: measured).
+
+The allowlist is the deployment's (`deploy/sandbox/egress/allowlist.txt`): the model API, the git
+host and the package mirror, one destination name a line. A sandbox is given the proxy in its own
+environment, both spellings: `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`, pointing at the proxy's
+fixed address, `http://10.208.0.2:3128` by default. The address is fixed because a sandbox resolves
+no name: measured under gVisor and Kata, the engine's embedded DNS answers for no container name. A
+tool that ignores the proxy variables reaches nothing; there is no other way out, and the task's
+own environment can open none: without the proxy there is no route.
+
+A deployment says its sandboxes have no network at all with `KROKER_SANDBOX_EGRESS=none`; then
+every sandbox is made with `--network none`, as an evaluation sandbox always is. Where the engine
+has not the network a worker was told of (`KROKER_SANDBOX_EGRESS_NETWORK`; the engine names a
+network after the compose project, `<project>_kroker-sandbox`), the tier refuses by name before
+anything is made, naming the network the stack did make if there is one, and saying to start the
+proxy otherwise (`docker compose --env-file .env.prod -f docker-compose.prod.yml up -d
+sandbox-egress`); the doctor's row "sandbox runtimes" says the same
+beforehand, asking the engine the same three things of the network. A runtime made directly
+(`ContainerRuntime()`) asks for no network; only `policy.runtime_for()` reads the three variables,
+so the rows of `tests/sandbox` that are not about egress need no proxy.
+
+**Reading a refusal.** Every line of the access log names the time, the sandbox's address on the
+network, what it asked for, and `sni=[…] bump=[…]`: the server name it sent and what the proxy did.
+`policy.decisions()` and `policy.refusals()` read them, with or without the prefix `docker compose
+logs` puts on them. A line names a sandbox by an address the engine hands out again: reading a
+refusal per task is T209's or T216's.
+
+**One sandbox can reach another.** Every sandbox shares the one network, and on a bridge network
+a container reaches the others (measured: a second sandbox connected to a first one's port). The
+bridge's own switch for that, `enable_icc=false`, cuts the proxy off with them (measured: the
+proxy timed out). So the egress is closed and the side is open: one task's sandbox is a host
+another task's sandbox can reach, and AS-PLT-07 would have that fail and be logged. The rules are
+one runtime's (`Egress(network=…, proxy=…)`), so a sandbox can be given a network of its own with
+the proxy on it; making that is T209's, with the sandbox per code task. Card filed.
+
+**Not measured:** the Sysbox tier's inner containers (no host of this project had Sysbox). They
+leave through the outer sandbox's network, but an inner container is given no proxy variables of
+its own. And one rule is written against a measurement of the hole it closes: a destination given
+as an address was let through by its reverse name, so addresses are refused by the shape of the
+request, whatever the name resolves to.
+
 ## The strong tiers: `container-nested` (Sysbox) and `microvm` (Kata)
 
 Both are `ContainerRuntime` under another runtime (`src/sdlc/sandbox/nested.py`,
@@ -224,15 +332,17 @@ honor it; a seccomp profile is not supported. So the tier sends neither, and sta
 root whatever user the image names (`--user 0:0`): the project's sandbox image names an
 unprivileged user, which under Sysbox would be a sandbox with no capability at all. A command in
 this tier runs as root inside. What it keeps is the read-only root, `no-new-privileges` (which
-holds the processes of lesser privilege inside), no network, the four limits and `/tmp`; what it
-adds is a second writable mount, `/run` (16 MiB), for the inner Docker's socket, counted with
+holds the processes of lesser privilege inside), egress through the proxy (above), the four limits
+and `/tmp`; what it adds is a second writable mount, `/run` (16 MiB), for the inner Docker's
+socket, counted with
 `/tmp` against memory. Sysbox does not work with `--privileged`, `--userns=host`, `--pid=host` or
 `--net=host`, none of which the tier sends, and it must run as root on the host, so a rootless
 engine is a refusal. The inner Docker keeps its images on the host's disk under `/var/lib/sysbox`,
 not in the writable mounts: they are destroyed with the sandbox, and the task's disk limit does
 not reach them. An image that declares a `VOLUME` gets an anonymous volume on the host's disk at
-every create; removal takes it, and nothing sizes it while the sandbox lives. With no network the
-inner Docker pulls nothing, as in every tier until T208.
+every create; removal takes it, and nothing sizes it while the sandbox lives. An inner container
+is given no proxy variables of its own: nothing hands them over yet (unmeasured, with all of this
+tier).
 
 **A decision for the owner.** FR-PLT-023 asks of every OS-level tier "no capabilities". In
 `container-nested` a command has every capability inside the sandbox's user namespace and none
@@ -244,8 +354,8 @@ engine rows skip by name. What Sysbox does with capabilities, the syscall filter
 above and root on the host is from its user guide (`security.md`, `dind.md`, `limitations.md`,
 `configuration.md`). Its source says that a spec's own `/run` and `/tmp` mounts stand over the ones
 Sysbox adds, and stay read-write unless the spec marks them (`spec.go:719–736`), which is what the
-tier's two tmpfs mounts rest on; what it does with `--network none` and `--pids-limit` on a system
-container is in neither, and those two words rest on the engine's own meaning.
+tier's two tmpfs mounts rest on; what it does with the sandbox network and with `--pids-limit` on
+a system container is in neither, and those words rest on the engine's own meaning.
 
 **A read-only root and containers inside do not meet in these words.** Sysbox's source does say
 what a read-only root does in a system container (`sysbox-runc`, `libsysbox/syscont/spec.go` at
@@ -379,7 +489,6 @@ The rows of `tests/sandbox/test_script_tier.py` name the modules and hold each o
 
 | Piece                                                                    | Task     |
 | ------------------------------------------------------------------------ | -------- |
-| egress through an allowlisting proxy; no network at all for evaluation   | 027 T208 |
 | a sandbox per code task: the deterministic id, create, attach, re-create | 027 T209 |
 | checkpoints and session snapshots                                        | 027 T210 |
 | a sandbox gets exactly its task's secrets                                | 027 T215 |
@@ -394,6 +503,7 @@ pytest tests/sandbox                                  # the rows that need no en
 pytest tests/sandbox/test_script_tier*.py             # the script tier: no engine, the installed worker
 pytest -m docker tests/sandbox/test_container_tier.py # the rows that ask a real sandbox
 pytest -m docker tests/sandbox/test_strong_tiers_engine.py # Kata where it starts; Sysbox skips by name
+pytest -m docker tests/sandbox/test_egress.py # the proxy through the compose file, on a project of its own
 ```
 
 The engine rows build the `sandbox` target and skip, by name, where there is no daemon or no `runsc`
@@ -411,6 +521,11 @@ and the two refusal rows make nothing. The Kata rows build the `sandbox` target 
 two rows pull `docker:dind` instead (pinned by digest). The two Sysbox rows have not run anywhere
 yet: one holds what the words ask of the engine and what holds from the inside, the other starts
 a container inside.
+The egress rows bring the proxy up through `docker-compose.prod.yml` on a project, a network name
+and a subnet of the run's own, and take them down again; they need the engine's compose and a
+daemon, and nothing else. They ask a real sandbox of the container tier and of the `microvm`
+tier (where the host has Kata), read the proxy's log through the engine, and skip by name where
+there is no gVisor.
 
 ## Measured on one host
 

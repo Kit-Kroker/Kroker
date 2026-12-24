@@ -36,17 +36,18 @@ What Sysbox changes, by its own words (the Sysbox user guide: ``security.md``, `
   removal takes it (``--volumes``), and nothing sizes it while the sandbox lives.
 
 What the tier adds is one writable mount, ``/run``, for the inner Docker's socket. Everything else
-is the container tier's: the read-only root, ``/tmp``, no network until the egress allowlist exists
-(027 T208), the limits, the attach rule and the life of a command. With no network the inner Docker
-pulls nothing and its containers reach nothing outside, as in the other tiers until T208.
+is the container tier's: the read-only root, ``/tmp``, egress through the proxy (027 T208), the
+limits, the attach rule and the life of a command. An inner container is given no proxy variables
+of its own (unmeasured, with all of this tier): nothing hands them over yet.
 
 **None of this was measured.** No host of this project had Sysbox when the tier was written
 (2026-12-23): its engine rows skip by name where the engine offers no ``sysbox-runc``. The
 documents say what Sysbox does with capabilities, the syscall filter, the four options above and
 root on the host. Its source says that a spec's own ``/run`` and ``/tmp`` mounts stand over the
 ones Sysbox adds, and stay read-write unless the spec marks them (``spec.go:719–736``), which is
-what this tier's two tmpfs mounts rest on; what it does with ``--network none`` or ``--pids-limit``
-on a system container is in neither, and those two words rest on the engine's own meaning.
+what this tier's two tmpfs mounts rest on; what it does with the sandbox network (027 T208) or
+with ``--pids-limit`` on a system container is in neither, and those words rest on the engine's
+own meaning.
 
 **``--read-only`` and the inner Docker do not meet in these words.** Sysbox's source does say what
 a read-only root does in a system container (``sysbox-runc``, ``libsysbox/syscont/spec.go`` at

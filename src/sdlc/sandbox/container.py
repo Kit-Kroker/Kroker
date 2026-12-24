@@ -12,9 +12,10 @@ How the tier is delivered on a host, and never silently otherwise:
 -   tier.
 
 Either way a sandbox is a container that is read-only at the root, has no capabilities, may gain
-none, runs as one unprivileged user, is bounded on CPU, memory, processes and disk, and has no
-network until the egress allowlist exists (027 T208). Its one writable place is ``/tmp``, a
-sized tmpfs: the task's disk limit, and nothing else can be written to. The task's environment
+none, runs as one unprivileged user, is bounded on CPU, memory, processes and disk, and reaches the
+network only through the egress proxy's allowlist (027 T208: ``egress`` below), or not at
+all. Its one writable place is ``/tmp``, a sized tmpfs: the task's disk limit, and nothing
+else can be written to. The task's environment
 is handed to each command by a private file, never written into the container's configuration
 and never placed on a command line.
 
@@ -36,6 +37,7 @@ left to it (root and capabilities inside its user namespace)."""
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import subprocess
@@ -50,6 +52,7 @@ from typing import Any, ClassVar, TextIO
 
 from sdlc.sandbox.runtime import (
     MAX_OUTPUT_BYTES,
+    Egress,
     ExecResult,
     Head,
     Sandbox,
@@ -60,6 +63,7 @@ from sdlc.sandbox.runtime import (
     SandboxTimeout,
     SandboxUnavailable,
     check_timeout,
+    egress_refusal,
     milliseconds_since,
     pipe,
     validate_id,
@@ -263,6 +267,125 @@ def engine_info(engine: str, run: Run | None = None) -> EngineInfo:
         raise _failed(f"{engine} info", done) from None
 
 
+@dataclass(frozen=True)
+class NetworkState:
+    """What the engine says of a network (027 T208): whether it is internal, its subnets, and the
+    addresses its running containers hold."""
+
+    internal: bool
+    subnets: tuple[str, ...]
+    addresses: frozenset[str]
+
+    @classmethod
+    def of(cls, payload: Any) -> NetworkState:
+        """Read from ``network inspect``: a list with one record, or the record itself."""
+        if isinstance(payload, list):
+            payload = payload[0] if payload else {}
+        if not isinstance(payload, dict):
+            return cls(False, (), frozenset())
+        ipam = payload.get("IPAM") or {}
+        config = ipam.get("Config") if isinstance(ipam, dict) else None
+        subnets = tuple(
+            str(entry.get("Subnet"))
+            for entry in (config or [])
+            if isinstance(entry, dict) and entry.get("Subnet")
+        )
+        containers = payload.get("Containers") or {}
+        addresses = frozenset(
+            str(record.get("IPv4Address", "")).partition("/")[0]
+            for record in containers.values()
+            if isinstance(record, dict) and record.get("IPv4Address")
+        )
+        return cls(payload.get("Internal") is True, subnets, addresses)
+
+
+def network_state(
+    network: str, run: Run | None = None, engine: str = "docker"
+) -> NetworkState | None:
+    """The engine's record of a network, or None where there is none of that name."""
+    done = (run or cli_run)([engine, "network", "inspect", network], 60)
+    if done.returncode != 0:
+        return None
+    try:
+        return NetworkState.of(json.loads(done.stdout))
+    except ValueError:
+        return None
+
+
+STACK_NETWORK_LABEL = "com.docker.compose.network=kroker-sandbox"
+"""The label the compose gives the sandboxes' network under every project: the engine names
+the network after the project, the label after the compose's own key for it."""
+
+
+def stack_networks(run: Run | None = None, engine: str = "docker") -> tuple[str, ...]:
+    """The networks compose stacks made for their sandboxes, by name. Where the one a worker was
+    told of is not among them, the refusal names these: a worker told another name than the
+    engine gave refuses every sandbox while the proxy is up (027 T208, the review's round 2)."""
+    done = (run or cli_run)(
+        [
+            engine,
+            "network",
+            "ls",
+            "--filter",
+            f"label={STACK_NETWORK_LABEL}",
+            "--format",
+            "{{.Name}}",
+        ],
+        60,
+    )
+    return tuple(done.stdout.split()) if done.returncode == 0 else ()
+
+
+def egress_trouble(egress: Egress, run: Run | None = None, engine: str = "docker") -> str | None:
+    """Why the egress cannot be used on this engine, or None when it can. Three things are read of
+    the engine's record and not its name (027 T208, the review's round 1): a network of the right
+    name that is not internal let a sandbox straight out; a stopped proxy was reported there; a
+    sandbox made meanwhile took the proxy's own address."""
+    state = network_state(egress.network, run, engine)
+    if state is None:
+        made = stack_networks(run, engine)
+        if made:
+            # three names and a count are enough to act on; a host of test stacks runs on
+            named = " and ".join(made)
+            who = "a compose stack made"
+            if len(made) > 3:
+                named = f"{', '.join(made[:2])} and {made[2]}, and {len(made) - 3} more"
+                who = "compose stacks made"
+            elif len(made) > 1:
+                who = "compose stacks made"
+            return (
+                f"this engine has no network named {egress.network}; the engine has {named}, "
+                f"which {who} (the engine names a network after its compose project)"
+            )
+        return f"this engine has no network named {egress.network}"
+    if not state.internal:
+        return (
+            f"the network {egress.network} is not internal: a sandbox on it would have a way out "
+            "that is not the proxy"
+        )
+    address = ipaddress.ip_address(egress.address)
+    inside = False
+    for subnet in state.subnets:
+        try:
+            network_of = ipaddress.ip_network(subnet, strict=False)
+        except ValueError:
+            continue
+        if network_of.version == address.version and address in network_of:
+            inside = True
+    if not inside:
+        said = ", ".join(state.subnets) or "no subnet"
+        return (
+            f"the proxy's address {egress.address} is not in the subnet of {egress.network} "
+            f"({said})"
+        )
+    if egress.address not in state.addresses:
+        return (
+            f"no running container holds the proxy's address {egress.address} on "
+            f"{egress.network}: the egress proxy is not running"
+        )
+    return None
+
+
 def containment_of(info: EngineInfo, seccomp: Path) -> Containment:
     """How this engine delivers the tier, or the refusal that names what it lacks."""
     if GVISOR_RUNTIME in info.runtimes:
@@ -293,6 +416,7 @@ def create_argv(
     *,
     runtime: str = "",
     tier: SandboxTier = SandboxTier.CONTAINER,
+    egress: Egress | None = None,
 ) -> list[str]:
     """The words that create one sandbox: the runtime, every hardening flag, the four limits,
     then the keeper.
@@ -309,7 +433,19 @@ def create_argv(
     the sandbox is root inside, whoever the image names as its user, and no ``--cap-drop`` is sent
     (Sysbox does not honor it by default). A seccomp profile Sysbox does not take. ``runtime`` is
     the engine's name of the Kata runtime; with none it is the containerd shim's.
+
+    The network is ``none`` unless ``egress`` says otherwise and the spec asks for it (027 T208,
+    FR-PLT-023): then the sandbox is made on the internal network and given the proxy's variables,
+    both spellings, by address. An evaluation sandbox keeps no network at all (FR-PLT-024).
     """
+    network, proxy_variables = "none", []
+    if egress is not None and egress.enabled and spec.egress:
+        network = egress.network
+        proxy_variables = [
+            word
+            for name_, value in egress.variables().items()
+            for word in ("--env", f"{name_}={value}")
+        ]
     limits = spec.limits
     argv = [engine, "create", "--name", name]
     if containment is Containment.GVISOR:
@@ -328,7 +464,7 @@ def create_argv(
     argv += ["--user", ROOT_USER if left_to_sysbox else SANDBOX_USER]
     argv += [
         "--network",
-        "none",
+        network,
         "--pids-limit",
         str(limits.pids),
         "--memory",
@@ -347,6 +483,7 @@ def create_argv(
         f"HOME={HOME}",
         "--env",
         f"TMPDIR={TMPDIR}",
+        *proxy_variables,
         "--label",
         f"kroker.sandbox={spec.sandbox_id}",
         "--label",
@@ -441,11 +578,19 @@ class ContainerRuntime:
         engine: str = "docker",
         seccomp: Path | None = None,
         run: Run | None = None,
+        egress: Egress | None = None,
     ) -> None:
         self._engine = engine
         self._seccomp = seccomp_profile() if seccomp is None else seccomp
         self._run: Run = run or cli_run
+        self._egress = egress  # None: a runtime built directly asks for no network (027 T208)
         self._specs: dict[str, SandboxSpec] = {}
+
+    @property
+    def egress(self) -> Egress | None:
+        """How a sandbox of this runtime may reach the outside (027 T208); None when it asks for
+        no network. The policy's ``runtime_for`` reads the environment for the engine tiers."""
+        return self._egress
 
     def delivery(self, info: EngineInfo) -> Containment:
         """How this engine delivers the tier, or the refusal (:class:`SandboxUnavailable`), from
@@ -469,6 +614,7 @@ class ContainerRuntime:
             self._seccomp,
             runtime=self._runtime_of(containment, info),
             tier=self.tier,
+            egress=self._egress,
         )
 
     def _missing_runtime(self, error: EngineError) -> str | None:
@@ -697,6 +843,10 @@ class ContainerRuntime:
             )
         info = engine_info(self._engine, self._run)
         containment = self.delivery(info)
+        if self._egress is not None and self._egress.enabled and spec.egress:
+            trouble = egress_trouble(self._egress, self._run, self._engine)
+            if trouble is not None:
+                raise SandboxUnavailable(egress_refusal(self._egress.network, trouble))
         name = self._name(spec.sandbox_id)
         state, record = self._state(name)
         if state is not None and not (

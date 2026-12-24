@@ -7,7 +7,6 @@ host offers nothing to run, and says so."""
 from __future__ import annotations
 
 import json
-import secrets
 import shutil
 import subprocess
 
@@ -26,40 +25,12 @@ from sdlc.sandbox.container import (
     SYSBOX_RUNTIME,
     ContainerRuntime,
     Containment,
+    engine_info,
 )
 from sdlc.sandbox.microvm import MicrovmRuntime, kata_runtime
 from sdlc.sandbox.nested import NestedRuntime
 from tests.sandbox.engine import INSIDE, assert_hardened, inside
 from tests.sandbox.recorder import LIMITS, SPEC
-
-
-def _engine_runtimes() -> list[str]:
-    """The names the engine lists, read once; nothing where no daemon answers."""
-    asked = subprocess.run(
-        ["docker", "info", "--format", "{{json .Runtimes}}"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    return sorted(json.loads(asked.stdout)) if asked.returncode == 0 else []
-
-
-@pytest.fixture
-def needs_kata() -> None:
-    """Skip where the engine neither lists a Kata runtime nor has the containerd shim on PATH."""
-    if not (kata_runtime(_engine_runtimes()) or shutil.which(KATA_SHIM_BINARY)):
-        pytest.skip("the engine offers no Kata runtime")
-
-
-@pytest.fixture
-def needs_sysbox() -> None:
-    if SYSBOX_RUNTIME not in _engine_runtimes():
-        pytest.skip(f"the engine does not offer {SYSBOX_RUNTIME}")
-
-
-@pytest.fixture
-def unique_id() -> str:
-    return f"t207_{secrets.token_hex(5)}"
 
 
 def _ids(name: str) -> list[str]:
@@ -81,7 +52,7 @@ def _kata_spec(image: str, sandbox_id: str) -> SandboxSpec:
 def test_docker_where_the_engine_offers_no_sysbox_the_nested_tier_refuses_by_name(
     needs_engine: None, unique_id: str
 ) -> None:
-    if SYSBOX_RUNTIME in _engine_runtimes():
+    if SYSBOX_RUNTIME in engine_info("docker").runtimes:
         pytest.skip("this engine offers Sysbox")
     spec = SandboxSpec(sandbox_id=unique_id, image=SPEC.image, limits=LIMITS)
 

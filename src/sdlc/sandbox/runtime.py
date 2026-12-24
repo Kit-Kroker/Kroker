@@ -98,17 +98,24 @@ class SandboxSpec:
 
     ``env`` is exactly what the task's grants resolve to (027 T215 builds it); it is handed to each
     command and never written into a container's configuration, and it stays out of the repr.
+    ``egress`` is False for an evaluation sandbox, which has no network at all (FR-PLT-024).
     """
 
     sandbox_id: str
     image: str
     limits: SandboxLimits = SandboxLimits()
     env: Mapping[str, str] = field(default_factory=dict, repr=False)
+    egress: bool = True
 
     def validate(self) -> None:
         validate_id(self.sandbox_id)
         if not self.image.strip() or self.image != self.image.strip():
             raise SandboxSpecError("image must name the image the sandbox is made from")
+        if not isinstance(self.egress, bool):
+            raise SandboxSpecError(
+                "egress must be true or false: whether the sandbox may reach the network through "
+                "the allowlist at all"
+            )
         if self.image.startswith("-"):
             raise SandboxSpecError(
                 f"image {self.image!r} starts with a dash, "
@@ -225,3 +232,69 @@ class SandboxRuntime(Protocol):
     ) -> ExecResult: ...
 
     def stop(self, sandbox: Sandbox) -> None: ...
+
+
+# ---- The egress of the sandboxes (027 T208, FR-PLT-023, FR-PLT-024) -----------------------------
+#
+# Every OS-level tier's sandbox sits on an engine network marked internal, whose only other member
+# is a proxy, and reaches the outside only through it: by destination name, over TLS to 443. An
+# evaluation sandbox has no network at all (``SandboxSpec.egress=False``). What a deployment says
+# is read by :mod:`sdlc.sandbox.policy`; a bare runtime has none.
+
+SANDBOX_EGRESS_ENV = "KROKER_SANDBOX_EGRESS"
+"""``allowlist`` (unset) or ``none``: whether the worker's sandboxes reach the network at all."""
+SANDBOX_NETWORK_ENV = "KROKER_SANDBOX_EGRESS_NETWORK"
+"""The engine network the sandboxes and the proxy share, as a worker is told it. The engine
+names a network after the compose project that makes it, ``<project>_kroker-sandbox``; a
+worker told another name refuses every sandbox, its proxy up and healthy (027 T208, the
+review's round 2)."""
+EGRESS_PROXY_PORT = 3128
+PROXY_VARIABLES = ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy")
+NO_PROXY_VARIABLES = ("NO_PROXY", "no_proxy")
+NO_PROXY = "localhost,127.0.0.1"
+
+
+@dataclass(frozen=True)
+class Egress:
+    """How a sandbox may reach the outside: through the proxy on its network, or not at all."""
+
+    network: str
+    """The engine network the sandbox is made on; ``none`` for no network at all."""
+    address: str = ""
+    """The proxy's address on that network: a sandbox resolves no name, so it is given one."""
+
+    @property
+    def enabled(self) -> bool:
+        return self.network != "none"
+
+    @property
+    def proxy(self) -> str:
+        host = f"[{self.address}]" if ":" in self.address else self.address
+        return f"http://{host}:{EGRESS_PROXY_PORT}"
+
+    def variables(self) -> dict[str, str]:
+        """The environment a sandbox is given for the proxy, both spellings; nothing with no
+        egress."""
+        if not self.enabled:
+            return {}
+        return {
+            **dict.fromkeys(PROXY_VARIABLES, self.proxy),
+            **dict.fromkeys(NO_PROXY_VARIABLES, NO_PROXY),
+        }
+
+
+NO_EGRESS = Egress(network="none")
+"""A deployment's decision that its sandboxes have no network at all."""
+
+
+def egress_refusal(network: str, trouble: str) -> str:
+    """What a tier and the doctor both say when the egress is not there: one sentence, written
+    once (the review of round 1 found it twice, and without the env file the compose reads)."""
+    return (
+        f"{trouble}. Every sandbox of a tier with egress sits on the engine network {network}, "
+        "whose only other member is the egress proxy (FR-PLT-023). A worker is told the network's "
+        f"name by {SANDBOX_NETWORK_ENV}, and the engine names a network after its compose project. "
+        "Start the proxy, which makes "
+        "the network (`docker compose --env-file .env.prod -f docker-compose.prod.yml up -d "
+        f"sandbox-egress`), or set {SANDBOX_EGRESS_ENV}=none for sandboxes with no network at all"
+    )

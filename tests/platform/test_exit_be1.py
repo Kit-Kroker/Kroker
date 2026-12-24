@@ -1,7 +1,7 @@
 """027 T118 (stage BE-1, the stage exit): a run survives a killed container, and no store is local.
 
 On a prod stack brought up by the documented command, while a token-free demo run is at the start
-of its code stage, each of the seven long-running services is killed in turn (AS-PLT-01) and
+of its code stage, each of the eight long-running services is killed in turn (AS-PLT-01) and
 started again 1 second later. Each run must end completed, with the steps, the children, the
 activity counts and the failed attempts of an uninterrupted reference run of the same inputs.
 Storage is inspected for SQLite files and for writes to local disk (AS-PLT-06).
@@ -49,6 +49,7 @@ import yaml
 from drill_kit import (
     COMPOSE,
     DEMO,
+    EGRESS_IMAGE,
     LOCAL_STORE_VARS,
     REPO,
     SERVICES,
@@ -57,6 +58,7 @@ from drill_kit import (
     Install,
     base_env,
     bounded,
+    build_egress,
     compare,
     demo_kept,
     docker,
@@ -100,6 +102,10 @@ def image(root: Path) -> str:
     done = bounded(["docker", "build", "-q", "--target", "runtime", "-t", tag, str(REPO)], 3600)
     if done.returncode != 0:
         pytest.skip(f"cannot build {tag}: {done.stderr[-400:]}")
+    # 027 T208: install.sh --no-pull needs the egress proxy's image on the host too (it is built
+    # from this tree and no registry has it)
+    if build_egress(TAG) is None:
+        pytest.skip(f"cannot build {EGRESS_IMAGE}:{TAG}")
     return tag
 
 
@@ -113,6 +119,7 @@ def leaked_volumes() -> Iterator[None]:
         docker("volume", "rm", "-f", *listed, timeout=120)
         pytest.fail(f"a volume outlived its stack {TAG}: {listed}")
     docker("image", "rm", "-f", f"{IMAGE}:{TAG}", timeout=120)
+    docker("image", "rm", "-f", f"{EGRESS_IMAGE}:{TAG}", timeout=120)
 
 
 @pytest.fixture(scope="module")
@@ -200,10 +207,10 @@ def _reference(failed: tuple[dict[str, str], ...] = ()) -> dict[str, Any]:
     return _history(run, child)
 
 
-def test_h01_services_are_the_seven_with_a_healthcheck_in_compose_order():
+def test_h01_services_are_the_eight_with_a_healthcheck_in_compose_order():
     spec = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["services"]
     healthy = tuple(name for name, svc in spec.items() if "healthcheck" in svc)
-    assert SERVICES == healthy and len(SERVICES) == 7, healthy
+    assert SERVICES == healthy and len(SERVICES) == 8, healthy
 
 
 def test_h02_demo_arguments_are_python_u_m_and_the_parser_takes_timeout():
@@ -394,13 +401,13 @@ def test_d02_the_reference_run_has_the_shape_the_drill_compares_against(
 
 @pytest.mark.docker
 @DOCKER_ROW
-def test_d01_the_stack_has_seven_healthy_services_and_fourteen_containers(stack: Install) -> None:
+def test_d01_the_stack_has_eight_healthy_services_and_fifteen_containers(stack: Install) -> None:
     for service in SERVICES:
         assert state_of(stack, service) == ("running", "healthy"), service
     labelled = docker(
         "ps", "-aq", "--filter", f"label=com.docker.compose.project={stack.project}"
     ).stdout.split()
-    assert len(labelled) == 14, len(labelled)
+    assert len(labelled) == 15, len(labelled)
 
 
 @pytest.mark.docker

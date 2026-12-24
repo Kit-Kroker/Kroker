@@ -26,3 +26,10 @@ subtraction from Docker's own default profile, and nothing is ever added.
 - **Held by** `tests/sandbox/test_container_tier.py`: the four are named nowhere in the file, what the
   upstream already denies stays unnamed, the file names exactly the upstream's count minus four, and
   an engine row shows a process refused the four while it can still fork and exec.
+
+## `egress/`
+
+The one way out of a sandbox (027 T208): the proxy's image (`Dockerfile`, `entrypoint.sh`: Squid's
+build against OpenSSL, which alone reads a server name inside a tunnel), its configuration and the
+deployment's allowlist.
+See [`egress/README.md`](egress/README.md).

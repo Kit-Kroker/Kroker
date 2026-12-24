@@ -48,6 +48,12 @@ HINDSIGHT_IMAGE = (
     "34ffcd7ab1e06e132362f6835853e09e151da85bd8ea7501fdc98c71a604870e"
 )
 CADDY_IMAGE = "caddy:2.11.9-alpine"  # T114's pins, as tests/platform/test_edge_routes.py has them
+# 027 T208: the egress proxy is built from this tree, named as the kroker image is
+EGRESS_IMAGE = "ghcr.io/kit-kroker/kroker-sandbox-egress:${KROKER_IMAGE_TAG:-latest}"
+EGRESS_MOUNTS = {  # T208's: the proxy's configuration and list, read-only; no store, no certificate
+    "./deploy/sandbox/egress/squid.conf:/etc/squid/squid.conf:ro",
+    "./deploy/sandbox/egress/allowlist.txt:/etc/squid/allowlist.txt:ro",
+}
 HEALTH = ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2020/healthz"]
 # fmt: off
 EDGE_ENV = {
@@ -70,9 +76,11 @@ EXPECTED = {
     "temporal-setup": KROKER, "rustfs": RUSTFS_IMAGE, "rustfs-init": RUSTFS_IMAGE,
     "hindsight": HINDSIGHT_IMAGE, "worker-core": KROKER, "worker-harness": KROKER,
     "edge": CADDY_IMAGE,
+    "sandbox-egress": EGRESS_IMAGE,
 }
 BUILT = ("migrate", "temporal-setup", "worker-core", "worker-harness")
-LONG = ("postgres", "temporal", "rustfs", "hindsight", "worker-core", "worker-harness", "edge")
+LONG = ("postgres", "temporal", "rustfs", "hindsight", "worker-core", "worker-harness", "edge",
+        "sandbox-egress")
 ONE_SHOT = ("pki", "postgres-init", "migrate", "temporal-schema", "temporal-namespace",
             "temporal-setup", "rustfs-init")
 DONE, HEALTHY = "service_completed_successfully", "service_healthy"
@@ -87,6 +95,7 @@ WAITS = {
     "hindsight": {"postgres-init": DONE},
     "worker-core": {"temporal-setup": DONE, "rustfs-init": DONE, "hindsight": HEALTHY},
     "worker-harness": {"temporal-setup": DONE, "rustfs-init": DONE, "hindsight": HEALTHY},
+    "sandbox-egress": {},  # 027 T208: on nothing of the system zone
 }
 S3 = {
     "SDLC_S3_ENDPOINT": "https://s3.example.invalid", "SDLC_S3_ACCESS_KEY": "AKIA-QA",
@@ -228,13 +237,13 @@ def _dsn_user(dsn: str) -> str:
     return match.group(1)
 
 
-def test_h01_the_file_validates_with_no_environment_and_names_the_fourteen():
+def test_h01_the_file_validates_with_no_environment_and_names_the_fifteen():
     done = _compose_cli("config", "-q")
     assert done.returncode == 0, done.stderr
     assert set(configured()["services"]) == set(EXPECTED)
 
 
-def test_h02_the_fourteen_services_with_their_images_and_build_targets():
+def test_h02_the_fifteen_services_with_their_images_and_build_targets():
     services = compose()["services"]
     assert set(services) == set(EXPECTED), set(services) ^ set(EXPECTED)
     for name, image in EXPECTED.items():
@@ -253,6 +262,11 @@ def test_h03_long_running_services_restart_and_heal_and_one_shots_do_not():
     for name in ONE_SHOT:
         assert services[name]["restart"] == "no", name
     for name in EXPECTED:
+        if name == "sandbox-egress":
+            # 027 T208: the sandboxes' one way out is on no network of the system zone, and on
+            # no other network than the sandboxes' and the internet's door (its own rows hold that).
+            assert set(services[name]["networks"]) == {"kroker-sandbox", "kroker-egress"}
+            continue
         assert "kroker-internal" in list(services[name]["networks"]), name
     assert "kroker-internal" in spec["networks"]
 
@@ -269,6 +283,9 @@ def test_h04_no_service_mounts_a_local_path_as_a_store():
                 continue
             is_script = source.startswith("./deploy/") and (ROOT / source).is_file()
             assert is_script and "ro" in opts.split(","), (name, source)
+        if name == "sandbox-egress":
+            assert set(svc["volumes"]) == EGRESS_MOUNTS  # T208's: pinned the same way, no pki
+            continue
         if name not in ("pki", "edge"):  # edge is T114's: its volumes are pinned exactly
             assert ("pki", "/pki", "ro") in _mounts(svc), name
 
@@ -297,7 +314,7 @@ def test_h06_both_workers_carry_exactly_the_section_three_entries():
 def test_h07_the_edge_is_t114s_service_and_the_only_publisher_of_ports():
     spec = compose()
     services = spec["services"]
-    assert set(services) == set(EXPECTED), "the fourteen services are not all here"
+    assert set(services) == set(EXPECTED), "the fifteen services are not all here"
     edge = services["edge"]
     assert edge["image"] == CADDY_IMAGE and set(edge["ports"]) == EDGE_PORTS
     assert set(edge["volumes"]) == EDGE_VOLUMES

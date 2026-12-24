@@ -10,7 +10,11 @@
 #      image store an image whose last tag moves leaves no record, so the tag is made BEFORE
 #      anything moves it (measured both ways, 2026-12-16)
 #   3. the images: pulled by default, built from this checkout with --build, or already here
-#      with --no-pull
+#      with --no-pull. The egress proxy image (deploy/sandbox/egress/Dockerfile,
+#      027 T208) is this checkout's own and no registry has it: built in the first two modes,
+#      and kept like the kroker image before the build takes its name. Then, before anything
+#      is stopped: the workers are told of the network the engine gives (KROKER_SANDBOX_
+#      EGRESS_NETWORK), for a worker told another name refuses every sandbox
 #   4. backup.sh <the backup directory> --leave-stopped: the writers are stopped for the dump and
 #      stay down. A dump taken while the writers write is not a backup (T116)
 #   5. the migration job, with the new image. If it fails, THE PREVIOUS VERSION IS LEFT RUNNING:
@@ -19,8 +23,8 @@
 #      re-runs the migrate one-shot for depends_on, with the new image, and when it fails again
 #      nothing starts (measured)
 #   6. the restart: up -d --wait, no service named. An ordered restart with health gates: the
-#      four services on the kroker image are recreated, the other ten keep their containers
-#      (measured). It is NOT rolled back when it fails: the schema is already migrated and the
+#      four services on the kroker image are recreated, and the egress proxy when its own image
+#      changed; the other ten keep their containers (measured). It is NOT rolled back when it fails: the schema is already migrated and the
 #      job has no down path (ruling R7)
 #   7. the token-free demo, once
 #
@@ -47,8 +51,9 @@ usage() {
   printf 'usage: upgrade.sh [--build | --no-pull] [--backup-dir DIR] [--no-smoke]\n'
   printf 'Backs up, migrates as a one-shot job, restarts. A failed migration leaves the previous\n'
   printf 'version running. The writers are down from the backup to the restart.\n'
-  printf '  --build          build the kroker image from this checkout instead of pulling it\n'
-  printf '  --no-pull        use the images on this host (one loaded by hand); nothing is pulled\n'
+  printf '  --build          build the kroker image and the egress proxy image from this checkout\n'
+  printf '  --no-pull        use the images on this host (ones loaded by hand, the proxy one built);\n'
+  printf '                   nothing is pulled and nothing is built\n'
   printf '  --backup-dir D   where backup.sh writes the set (KROKER_BACKUP_DIR); required\n'
   printf '  --no-smoke       do not run the token-free demo at the end\n'
   printf 'Environment: KROKER_ENV_FILE (.env.prod), KROKER_COMPOSE_FILE (docker-compose.prod.yml),\n'
@@ -122,6 +127,13 @@ ENV_ABS=$(cd "$(dirname "$ENV_FILE")" && pwd -P)/$(basename "$ENV_FILE")
 COMPOSE_ABS=$(cd "$(dirname "$COMPOSE_FILE")" && pwd -P)/$(basename "$COMPOSE_FILE")
 # the install directory: where the compose file's env_file and ./deploy bind mounts resolve
 INSTALL_DIR=$(dirname "$ENV_ABS")
+
+envvar() { # NAME DEFAULT: the environment file's value, else the default. No tool beyond grep and
+  # tail.
+  line=$(grep -E "^$1=" "$ENV_ABS" | tail -1 || true)
+  value=${line#"$1="}
+  printf '%s\n' "${value:-$2}"
+}
 [ -n "$BACKUP_DIR" ] ||
   die "a backup directory is required: --backup-dir DIR or KROKER_BACKUP_DIR" 2
 mkdir -p "$BACKUP_DIR" 2>/dev/null || die "the backup directory cannot be made: $BACKUP_DIR" 2
@@ -159,7 +171,7 @@ compose() {
 # No `.Id` in this template. A template that names it is executed over the decoded JSON, where
 # a one-shot container's absent State.Health is an error and its line is lost; without it the
 # template runs over the typed object, where an absent health is simply none (measured on
-# Docker 29.10.1: seven lines of fourteen). A failure here is not hidden: it ends the script.
+# Docker 29.10.1: eight lines of fifteen). A failure here is not hidden: it ends the script.
 states() {
   ids=$(compose ps -a -q) || return 1
   [ -n "$ids" ] || return 0
@@ -251,6 +263,13 @@ RESTART=1
 KROKER_IMAGE=$(compose config 2>/dev/null |
   awk '/^  migrate:/{f=1;next} f && /^  [^ ]/{exit} f && /^    image:/{print $2; exit}')
 [ -n "$KROKER_IMAGE" ] || die "the kroker image cannot be read from the compose file (the migrate service's image)"
+# The egress proxy's image as the compose names it: the sandbox-egress service's. It is this
+# checkout's own (deploy/sandbox/egress/Dockerfile) and no registry has it, so it is built
+# wherever anything is fetched (027 T208); with --no-pull it must be on the host.
+EGRESS_IMAGE=$(compose config 2>/dev/null |
+  awk '/^  sandbox-egress:/{f=1;next} f && /^  [^ ]/{exit} f && /^    image:/{print $2; exit}')
+[ -n "$EGRESS_IMAGE" ] ||
+  die "the egress proxy's image cannot be read from the compose file (the sandbox-egress service's image)"
 
 # what the stack RUNS is the previous version, not what the tag names: the tag may have moved
 OLD_ID=""
@@ -283,6 +302,32 @@ if [ -n "$OLD_ID" ]; then
   fi
 fi
 
+# The egress proxy's image, the same way (027 T208): the build below takes its name. What the
+# stack runs is kept, whatever the tag names.
+EGRESS_ROLLBACK=""
+cid=$(compose ps -a -q sandbox-egress 2>/dev/null || true)
+if [ -n "$cid" ]; then
+  PROXY_ID=$(docker inspect -f '{{.Image}}' "$cid" 2>/dev/null || true)
+  if [ -n "$PROXY_ID" ]; then
+    case $EGRESS_IMAGE in *@*) repo=${EGRESS_IMAGE%@*} ;; *) repo=${EGRESS_IMAGE%:*} ;; esac
+    EGRESS_ROLLBACK=$repo:rollback-$(date -u +%Y%m%dT%H%M%SZ)
+    if docker tag "$PROXY_ID" "$EGRESS_ROLLBACK" >/dev/null 2>&1; then
+      say "the egress proxy image is kept as $EGRESS_ROLLBACK"
+    else
+      EGRESS_ROLLBACK=""
+    fi
+  fi
+fi
+forget_egress_rollback() { # on every exit before the restart, as for the other tag
+  [ -z "$EGRESS_ROLLBACK" ] || docker image rm "$EGRESS_ROLLBACK" >/dev/null 2>&1 || true
+}
+say_kept() { # what an operator can go back to: the kroker image, and the egress proxy's
+  [ -z "$ROLLBACK" ] || say "the previous image is kept as $ROLLBACK"
+  [ -z "$EGRESS_ROLLBACK" ] || say "the egress proxy image is kept as $EGRESS_ROLLBACK"
+}
+
+
+
 # --- 3. the images ----------------------------------------------------------------------------
 
 case $MODE in
@@ -297,7 +342,14 @@ case $MODE in
       [ "$TAGGED" != 1 ] || docker image rm "$ROLLBACK" >/dev/null 2>&1 || true
       die "the kroker image could not be pulled: $KROKER_IMAGE; nothing was changed: the stack runs as before (a private registry needs docker login; an image built from this checkout needs --build)"
     fi
-    say "the images are pulled"
+    # the proxy image is nobody's to pull: built here, after everything that was pulled
+    if ! compose build --quiet sandbox-egress >"$LOG" 2>&1; then
+      show_log
+      [ "$TAGGED" != 1 ] || docker image rm "$ROLLBACK" >/dev/null 2>&1 || true
+      forget_egress_rollback
+      die "the egress proxy image could not be built from this checkout; nothing was changed: the stack runs as before"
+    fi
+    say "the images are pulled, and the egress proxy image built"
     ;;
   build)
     if ! compose pull --quiet --ignore-buildable >"$LOG" 2>&1; then
@@ -305,22 +357,49 @@ case $MODE in
       [ "$TAGGED" != 1 ] || docker image rm "$ROLLBACK" >/dev/null 2>&1 || true
       die "the pinned images could not be pulled; nothing was changed: the stack runs as before"
     fi
-    if ! compose build --quiet migrate >"$LOG" 2>&1; then
+    if ! compose build --quiet migrate sandbox-egress >"$LOG" 2>&1; then
       show_log
       [ "$TAGGED" != 1 ] || docker image rm "$ROLLBACK" >/dev/null 2>&1 || true
-      die "the kroker image could not be built from this checkout; nothing was changed: the stack runs as before"
+      forget_egress_rollback
+      die "the kroker image, or the egress proxy image, could not be built from this checkout; nothing was changed: the stack runs as before"
     fi
-    say "the kroker image is built from this checkout"
+    say "the kroker image and the egress proxy image are built from this checkout"
     ;;
   none)
     if ! docker image inspect "$KROKER_IMAGE" >/dev/null 2>&1; then
       [ "$TAGGED" != 1 ] || docker image rm "$ROLLBACK" >/dev/null 2>&1 || true
+      forget_egress_rollback
       die "the kroker image is not on this host: $KROKER_IMAGE (pull it, or build it with --build); nothing was changed: the stack runs as before"
+    fi
+    if ! docker image inspect "$EGRESS_IMAGE" >/dev/null 2>&1; then
+      [ "$TAGGED" != 1 ] || docker image rm "$ROLLBACK" >/dev/null 2>&1 || true
+      forget_egress_rollback
+      die "the egress proxy image is not on this host: $EGRESS_IMAGE (it is built from this checkout: docker compose --env-file .env.prod -f docker-compose.prod.yml build sandbox-egress); nothing was changed: the stack runs as before"
     fi
     say "the images on this host are used; nothing is pulled"
     ;;
 esac
 say "the kroker image of this upgrade: $KROKER_IMAGE"
+
+# --- the workers are told of the network the engine gives (027 T208)
+# The engine names a network after the compose project (<project>_kroker-sandbox); a worker
+# takes the name from KROKER_SANDBOX_EGRESS_NETWORK, and its default lives in the image. Told
+# another name, a worker refuses every sandbox while the proxy is up and healthy (the review's
+# round 2). Both names are read here, before anything is started.
+TOLD_FROM=$ENV_FILE
+WORKER_NETWORK=$(envvar KROKER_SANDBOX_EGRESS_NETWORK "")
+if [ -z "$WORKER_NETWORK" ]; then
+  WORKER_NETWORK=$(docker run --rm --network none --entrypoint python \
+    "$KROKER_IMAGE" -c 'from sdlc.sandbox.policy import EGRESS_NETWORK; print(EGRESS_NETWORK)' 2>/dev/null)
+  TOLD_FROM="the image's default"
+fi
+ENGINE_NETWORK=$(compose config 2>/dev/null |
+  awk '/^networks:/{f=1;next} f && /^  kroker-sandbox:/{g=1;next} f && g && /^    name:/{print $2; exit}')
+if [ -z "$WORKER_NETWORK" ] || [ -z "$ENGINE_NETWORK" ] || [ "$WORKER_NETWORK" != "$ENGINE_NETWORK" ]; then
+  [ "$TAGGED" != 1 ] || docker image rm "$ROLLBACK" >/dev/null 2>&1 || true
+  forget_egress_rollback
+  die "the workers are told the sandboxes' network is '${WORKER_NETWORK:-unknown}' (from ${TOLD_FROM}), and the engine names it '${ENGINE_NETWORK:-unknown}' under this project: every sandbox would be refused by name. Set KROKER_SANDBOX_EGRESS_NETWORK in $ENV_FILE to the engine's name; nothing was changed: the stack runs as before"
+fi
 
 # --- 4. the backup ----------------------------------------------------------------------------
 
@@ -345,7 +424,7 @@ if ! compose run --rm --no-deps -T migrate >"$LOG" 2>&1; then
   restart_previous
   RESTART=0
   [ -z "$RUNNING" ] || say "the writers that were running are started again:$RUNNING"
-  [ -z "$ROLLBACK" ] || say "the previous image is kept as $ROLLBACK"
+  say_kept
   die "the migration job failed, so the previous version runs on (the backup set is $SET)"
 fi
 job_lines | sed 's/^/upgrade: job: /'
@@ -357,7 +436,7 @@ say "the restart onto the new image (up to ${WAIT}s)"
 if ! compose up -d --no-build --pull never --wait --wait-timeout "$WAIT" >"$LOG" 2>&1; then
   show_log
   show_status
-  [ -z "$ROLLBACK" ] || say "the previous image is kept as $ROLLBACK"
+  say_kept
   die "the new version did not come up healthy; it is NOT rolled back: the schema is already migrated and the job has no down path"
 fi
 
@@ -366,7 +445,7 @@ fi
 if [ "$SMOKE" = 1 ]; then
   if ! out=$(compose run --rm --no-deps -T worker-core python -m sdlc.demo --timeout 150 2>&1); then
     printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -15 | sed 's/^/    /' >&2
-    [ -z "$ROLLBACK" ] || say "the previous image is kept as $ROLLBACK"
+    say_kept
     die "the smoke run failed; the new version is up"
   fi
   say "the smoke run: $(printf '%s\n' "$out" | grep -E '^outcome:' | tail -1)"
@@ -375,10 +454,12 @@ fi
 # --- 8. what was done, and the way back ---------------------------------------------------------
 
 say "the backup set is $SET"
-[ -z "$ROLLBACK" ] || say "the previous image is kept as $ROLLBACK"
-if [ -n "$ROLLBACK" ]; then
+say_kept
+if [ -n "$ROLLBACK" ] || [ -n "$EGRESS_ROLLBACK" ]; then
   say "to go back to it -- only when the migrations of this upgrade keep the previous version's code working, because the job has no down path:"
-  printf '  docker tag %s %s\n' "$ROLLBACK" "$KROKER_IMAGE"
+  # the egress proxy image went the same way, when it was rebuilt under its name
+  [ -z "$ROLLBACK" ] || printf '  docker tag %s %s\n' "$ROLLBACK" "$KROKER_IMAGE"
+  [ -z "$EGRESS_ROLLBACK" ] || printf '  docker tag %s %s\n' "$EGRESS_ROLLBACK" "$EGRESS_IMAGE"
   printf '  docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --no-build --pull never --wait\n'
 fi
 say "OK"

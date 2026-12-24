@@ -28,7 +28,16 @@ from typing import Any
 
 import pytest
 
-SERVICES = ("postgres", "temporal", "rustfs", "hindsight", "worker-core", "worker-harness", "edge")
+SERVICES = (
+    "postgres",
+    "temporal",
+    "rustfs",
+    "hindsight",
+    "worker-core",
+    "worker-harness",
+    "edge",
+    "sandbox-egress",  # 027 T208: the sandboxes' one way out, healthy when it refuses
+)
 DEMO = ("run", "--rm", "--no-deps", "-T", "worker-core", "python", "-u", "-m", "sdlc.demo",
         "--timeout", "150")  # fmt: skip
 STORE_SWITCHES = {
@@ -42,6 +51,8 @@ REPO = Path(__file__).resolve().parents[2]
 COMPOSE = REPO / "docker-compose.prod.yml"
 HELPER_IMAGE = "pgvector/pgvector:1.0.0-pg16"  # T117's pin, for the volume helper
 TAG = f"kroker-test-t118-{os.getpid()}"
+EGRESS_IMAGE = "ghcr.io/kit-kroker/kroker-sandbox-egress"  # 027 T208, built from this tree
+EGRESS_DOCKERFILE_DIR = REPO / "deploy" / "sandbox" / "egress"
 
 
 def bounded(cmd: list[str], timeout: float, **kwargs: Any) -> subprocess.CompletedProcess[str]:
@@ -94,6 +105,14 @@ def free_port() -> int:
         return sock.getsockname()[1]
 
 
+def build_egress(tag: str) -> str | None:
+    """027 T208: the egress proxy's image of this tree, built under `tag` from its own Dockerfile
+    (install.sh --no-pull needs it on the host: no registry has it). None where it did not build."""
+    name = f"{EGRESS_IMAGE}:{tag}"
+    done = bounded(["docker", "build", "-q", "-t", name, str(EGRESS_DOCKERFILE_DIR)], 1800)
+    return name if done.returncode == 0 else None
+
+
 def wait_until(ready: Callable[[], Any], what: str, seconds: float = 240) -> None:
     deadline = time.monotonic() + seconds
     while not ready():
@@ -139,6 +158,9 @@ def make_install(root: Path, name: str) -> Install:
         KROKER_IMAGE_TAG=TAG,
         KROKER_HTTP_PORT=str(free_port()),
         KROKER_HTTPS_PORT=str(free_port()),
+        # 027 T208: the engine names the sandboxes' network after the project, and the workers
+        # are told it by this variable (install.sh reads that they agree)
+        KROKER_SANDBOX_EGRESS_NETWORK=f"{TAG}_kroker-sandbox",
     )
     return Install(TAG, directory, env)
 

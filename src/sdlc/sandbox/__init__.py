@@ -7,8 +7,8 @@ and tests (:mod:`sdlc.sandbox.process`); (027 T206) the ``script`` tier, agent-w
 Monty (:mod:`sdlc.sandbox.script`); (027 T207) the strong two, the ``container-nested`` tier
 under Sysbox (:mod:`sdlc.sandbox.nested`) and the ``microvm`` tier under Kata
 (:mod:`sdlc.sandbox.microvm`). :mod:`sdlc.sandbox.policy` says which tier a worker may
-use, and refuses ``process`` under ``prod`` at boot. T208 adds the egress rules; T209 the
-sandbox of a code task."""
+use, and refuses ``process`` under ``prod`` at boot, and carries the egress of the sandboxes
+(027 T208). T209 gives a code task its sandbox from it."""
 
 from sdlc.sandbox.container import ContainerRuntime
 from sdlc.sandbox.microvm import MicrovmRuntime

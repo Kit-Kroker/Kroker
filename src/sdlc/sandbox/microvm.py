@@ -20,9 +20,10 @@ KVM, a configuration Kata cannot use), and what is raised names the tier and the
 not support Podman (its own list of limitations), so on any other engine the tier is a refusal.
 
 **Measured** on Kata Containers 4.4.0 under Docker 29 (2026-12-23): inside the microVM the root is
-read-only, the capabilities are none, the user is the sandbox's, the network is unreachable, the
-scratch mount has its size, and the kernel is not the host's. A sandbox takes about nine seconds
-to start, a VM of its own against the container tier's under one; a command costs 74 ms; too much
+read-only, the capabilities are none, the user is the sandbox's, nothing is reachable but the
+egress proxy (027 T208), the scratch mount has its size, and the kernel is not the host's. A
+sandbox takes about nine seconds to start, a VM of its own against the container tier's under one;
+a command costs 74 ms; too much
 memory ends the command and not the sandbox, as under ``runc`` and unlike gVisor. A VM of 64 MiB
 comes up and one of 32 MiB never does: the engine waits ten seconds for an agent that cannot
 answer, so the tier refuses below the smallest that booted, 64 MiB, by name; nothing

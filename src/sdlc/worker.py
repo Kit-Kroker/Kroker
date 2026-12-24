@@ -26,7 +26,7 @@ from temporalio.worker import Worker
 
 from sdlc.converter import sdlc_data_converter
 from sdlc.profile import check_prod_stores
-from sdlc.sandbox.policy import check_sandbox_tier
+from sdlc.sandbox.policy import check_sandbox_tier, egress_rules
 from sdlc.temporal_tls import tls_from_env
 
 from .agents.loader import load_registry, validate_registry
@@ -537,6 +537,8 @@ async def main() -> None:
         # 027 T205: the sandbox tier this worker may use. The process tier is for development
         # and tests only; under prod a worker booted with it refuses here, beside the stores.
         check_sandbox_tier()
+        # 027 T208: the egress those sandboxes get, refused here for a value that is none.
+        egress_rules()
         plan = boot_from_env()
         light_queue = resolve_light_queue()
         early_core = _early_core_process_problem(plan)

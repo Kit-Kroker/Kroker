@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -36,9 +36,18 @@ class Engine:
     would use, so a row can alter one field of its record and watch what the runtime does.
     """
 
-    def __init__(self, *, runtimes: Sequence[str] = ("runc",), rootless: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        runtimes: Sequence[str] = ("runc",),
+        rootless: bool = False,
+        networks: Mapping[str, dict[str, Any]] | None = None,
+        labelled: Sequence[str] = (),
+    ) -> None:
         self.runtimes = tuple(runtimes)
         self.rootless = rootless
+        self.networks = dict(networks or {})  # what `network inspect` answers (027 T208)
+        self.labelled = tuple(labelled)  # the names `network ls --filter label=...` lists
         self.records: dict[str, dict[str, Any]] = {}
         self.calls: list[tuple[str, ...]] = []
         self.environments: list[dict[str, str]] = []  # what each exec was handed, by file
@@ -97,6 +106,14 @@ class Engine:
                     "SecurityOptions": ["name=rootless", "name=seccomp"] if self.rootless else [],
                 }
             )
+        elif verb == "network" and rest[0] == "ls":
+            out = "\n".join(self.labelled) + ("\n" if self.labelled else "")
+        elif verb == "network" and rest[0] == "inspect":
+            if rest[1] not in self.networks:
+                return subprocess.CompletedProcess(
+                    list(argv), 1, "", "Error: No such network: " + rest[1]
+                )
+            out = json.dumps([self.networks[rest[1]]])
         elif verb == "container" and rest[0] == "inspect":
             if rest[1] not in self.records:
                 return subprocess.CompletedProcess(

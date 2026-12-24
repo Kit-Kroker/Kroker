@@ -53,6 +53,9 @@ services:
     depends_on: ["temporal", "hindsight"]
     environment:
       TEMPORAL_HOST: "temporal:7233"
+      # 027 T208: the dev stack has no egress proxy, so its sandboxes have
+      # no network at all (the doctor's row "sandbox runtimes" says so otherwise).
+      KROKER_SANDBOX_EGRESS: "none"
       # merge activity commits on the pipeline's behalf; git refuses to
       # commit with no identity configured ("Committer identity unknown")
       GIT_AUTHOR_NAME: "SDLC Benchmark Worker"

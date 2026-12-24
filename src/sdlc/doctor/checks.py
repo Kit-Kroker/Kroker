@@ -503,13 +503,17 @@ def _sandbox_runtimes(name: str) -> CheckResult:
         SYSBOX_RUNTIME,
         ContainerRuntime,
         EngineError,
+        egress_refusal,
+        egress_trouble,
         engine_info,
     )
     from ..sandbox.microvm import kata_runtime
     from ..sandbox.policy import (
+        SANDBOX_EGRESS_ENV,
         SANDBOX_TIER_ENV,
         SandboxPolicyError,
         check_sandbox_tier,
+        egress_rules,
         runtime_for,
     )
     from ..sandbox.runtime import SandboxError, SandboxTier, SandboxUnavailable
@@ -538,6 +542,21 @@ def _sandbox_runtimes(name: str) -> CheckResult:
             f"the engine offers: gVisor ({GVISOR_RUNTIME}): {gvisor}; rootless engine: {rootless}; "
             f"Sysbox ({SYSBOX_RUNTIME}): {sysbox}; {kata_said}"
         )
+        try:
+            rules = egress_rules()
+        except SandboxPolicyError as error:
+            return CheckResult.fail(name, f"{error}; {inventory}")
+        trouble = egress_trouble(rules) if rules.enabled else None
+        egress_said = (
+            f"sandboxes: no network at all ({SANDBOX_EGRESS_ENV}=none)"
+            if not rules.enabled
+            else (
+                f"egress network {rules.network}: internal, the proxy at {rules.address} running"
+                if trouble is None
+                else f"egress network {rules.network}: {trouble}"
+            )
+        )
+        inventory += f"; {egress_said}"
 
     def said(words: str) -> str:
         """The row's words, with what the engine offers when it answered."""
@@ -567,6 +586,9 @@ def _sandbox_runtimes(name: str) -> CheckResult:
         if not isinstance(runtime, ContainerRuntime):
             raise SandboxError(f"the {tier.value} tier is not run through an engine")
         how = runtime.delivery(info)
+        how = runtime.delivery(info)
+        if runtime.egress is not None and runtime.egress.enabled and trouble is not None:
+            return CheckResult.fail(name, said(egress_refusal(rules.network, trouble)))
     except SandboxUnavailable as error:
         return CheckResult.fail(
             name, said(f"{SANDBOX_TIER_ENV}={tier.value} cannot be delivered on this host: {error}")
