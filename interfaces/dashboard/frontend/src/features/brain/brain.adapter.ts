@@ -6,6 +6,7 @@ import { parseUnifiedDiff } from './diffUtils'
 
 type BrainSpace = components['schemas']['BrainSpace']
 type Version = DataPlane['schemas']['Version']
+type EditRow = DataPlane['schemas']['EditRow']
 
 const ROLES = ['researcher', 'builder', 'reviewer', 'auditor', 'coordinator'] as const
 
@@ -71,4 +72,34 @@ export function bodyLines(
     .replace(/\n+$/, '')
     .split('\n')
     .map((text) => ({ text, flagged: added.has(text) }))
+}
+
+export function avatarKind(kind: string): 'person' | 'kroker' | 'agent' {
+  if (kind === 'agent_session' || kind === 'agent') return 'agent'
+  if (kind === 'kroker') return 'kroker'
+  return 'person'
+}
+
+export function idempotencyKey(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${crypto.randomUUID()}`
+  }
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+}
+
+// Only an agent's edit is reverted from the list (v14 P:1704-1717); people
+// revert each other from a document's history.
+export function editView(row: EditRow, isOwner: boolean, now: Date) {
+  const tag = authorTag(row.author.kind)
+  const ask = row.document.space.protected && !isOwner
+  return {
+    who: row.author.display_name ?? row.author.id,
+    tag,
+    path: decodeClassB(row.document.path),
+    version: `v${row.version.number}`,
+    when: whenText(row.time, now),
+    typeNote: row.type === 'edit' ? null : row.type,
+    flagged: row.type.includes('flagged'),
+    revertLabel: tag !== 'agent' ? null : ask ? 'Ask the Owner to revert' : 'Revert this edit',
+  }
 }

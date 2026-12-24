@@ -1,224 +1,160 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
-import { dataPlane } from '../api/clients'
-import type { components } from '../api/generated/data-plane/schema'
-import { decodeClassB } from './classB'
+import { ref, watch } from 'vue'
+import { controlPlane, dataPlane } from '../api/clients'
+import { recallRow } from './recall.adapter'
 
-type RecallEntry = components['schemas']['RecallEntry']
+const RUN_LIMIT = 20
 
 const props = defineProps<{
   projectId: string
-  runId: string
   ensureToken?: () => Promise<string | null>
 }>()
 
-const items = ref<RecallEntry[]>([])
+const rows = ref<ReturnType<typeof recallRow>[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
+const capped = ref(false)
+const unread = ref(0)
 
-async function load(): Promise<void> {
-  if (!props.projectId || !props.runId) {
-    items.value = []
-    return
-  }
-  loading.value = true
-  error.value = null
+// A late answer for a previous project is dropped.
+let latest = 0
+
+// Recall is read one run at a time (the run is a required query), so the
+// project's list is the newest runs' answers put together.
+async function readRun(project: string, run: string) {
   try {
-    await props.ensureToken?.()
-    const {
-      data,
-      error: err,
-      response,
-    } = await dataPlane.GET('/recall', {
-      params: { query: { project: props.projectId, run: props.runId } },
-    })
-    if (!response.ok || !data) {
-      error.value = err?.detail ?? err?.title ?? 'Failed to load recall'
-      items.value = []
-      return
-    }
-    items.value = data.items
+    const res = await dataPlane.GET('/recall', { params: { query: { project, run } } })
+    return res.response.ok && res.data ? res.data.items : null
   } catch {
-    error.value = 'Failed to load recall'
-    items.value = []
-  } finally {
-    loading.value = false
+    return null
   }
 }
 
-onMounted(() => {
-  void load()
-})
+async function load(): Promise<void> {
+  const read = ++latest
+  const project = props.projectId
+  rows.value = []
+  error.value = null
+  capped.value = false
+  unread.value = 0
+  loading.value = !!project
+  if (!project) return
+  try {
+    await props.ensureToken?.()
+    const res = await controlPlane.GET('/runs', { params: { query: { project } } })
+    if (read !== latest) return
+    if (!res.response.ok || !res.data) throw new Error('runs')
+    const runs = res.data.items.slice(0, RUN_LIMIT)
+    const answers = await Promise.all(runs.map((run) => readRun(project, run.id)))
+    if (read !== latest) return
+    const failed = answers.filter((items) => items === null).length
+    if (runs.length > 0 && failed === runs.length) throw new Error('recall')
+    capped.value = res.data.items.length > RUN_LIMIT || res.data.next_cursor !== null
+    unread.value = failed
+    rows.value = answers.flatMap((items) => (items ?? []).map(recallRow))
+  } catch {
+    if (read === latest) error.value = 'Failed to load recall'
+  } finally {
+    if (read === latest) loading.value = false
+  }
+}
 
-watch(
-  () => [props.projectId, props.runId],
-  () => {
-    void load()
-  },
-)
+watch(() => props.projectId, load, { immediate: true })
 </script>
 
 <template>
   <section class="recall-panel" data-testid="recall-panel">
-    <div class="recall-advisory" data-testid="recall-advisory">
+    <p class="intro">
+      Hindsight memory is recall built from Brain and from runs. Each run stores what it recalled
+      per step, so you can see which documents shaped it.
+    </p>
+    <p class="intro" data-testid="recall-advisory">
       Advisory only — validators, contracts and deterministic checks outrank recalled memory.
-    </div>
-
-    <p v-if="loading" class="recall-state">Loading recall…</p>
-    <p v-else-if="error" class="recall-state recall-error" data-testid="recall-error">
-      {{ error }}
-    </p>
-    <p v-else-if="items.length === 0" class="recall-state" data-testid="recall-empty">
-      No documents or gotchas recalled for this run.
     </p>
 
-    <ul v-else class="recall-list" data-testid="recall-list">
-      <li
-        v-for="(entry, idx) in items"
-        :key="`${entry.step ?? entry.session ?? idx}`"
-        class="recall-entry"
-        data-testid="recall-entry"
-      >
-        <header class="recall-entry-head">
-          <span class="recall-scope" data-testid="recall-scope">
-            <template v-if="entry.step">Step: {{ entry.step }}</template>
-            <template v-else-if="entry.session">Session: {{ entry.session }}</template>
-            <template v-else>Run: {{ entry.run }}</template>
-          </span>
-          <span class="recall-counts" data-testid="recall-counts">
-            {{ entry.documents.length }}
-            {{ entry.documents.length === 1 ? 'document' : 'documents' }} ·
-            {{ entry.gotchas.length }} {{ entry.gotchas.length === 1 ? 'gotcha' : 'gotchas' }}
-          </span>
-        </header>
-
-        <div v-if="entry.documents.length > 0" class="recall-group">
-          <span class="recall-label">Documents</span>
-          <ul class="recall-docs">
-            <li v-for="docId in entry.documents" :key="docId" class="recall-doc-chip">
-              {{ docId }}
-            </li>
-          </ul>
-        </div>
-
-        <div v-if="entry.gotchas.length > 0" class="recall-group">
-          <span class="recall-label">Gotchas</span>
-          <ul class="recall-gotchas">
-            <li v-for="(gotcha, gIdx) in entry.gotchas" :key="gIdx" class="recall-gotcha">
-              {{ decodeClassB(gotcha) }}
-            </li>
-          </ul>
-        </div>
-      </li>
-    </ul>
+    <p v-if="loading" class="state">Loading recall…</p>
+    <p v-else-if="error" class="state is-error" data-testid="recall-error">{{ error }}</p>
+    <template v-else>
+      <p v-if="capped" class="state" data-testid="recall-capped">
+        Showing recall for the first 20 runs listed.
+      </p>
+      <p v-if="unread" class="state is-error" data-testid="recall-partial">
+        {{ unread === 1 ? '1 run' : `${unread} runs` }} could not be read.
+      </p>
+      <p v-if="rows.length === 0" class="state" data-testid="recall-empty">
+        No documents or gotchas recalled.
+      </p>
+      <ul v-else class="list">
+        <li v-for="(row, index) in rows" :key="index" class="row" data-testid="recall-entry">
+          <span class="run" data-testid="recall-run">{{ row.run }}</span>
+          <span class="scope" data-testid="recall-scope">{{ row.scope }}</span>
+          <span class="what" data-testid="recall-what">{{ row.what }}</span>
+          <span class="count" data-testid="recall-counts">{{ row.count }}</span>
+        </li>
+      </ul>
+    </template>
   </section>
 </template>
 
 <style scoped>
 .recall-panel {
+  max-width: 1100px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 8px;
 }
 
-.recall-advisory {
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
-  color: var(--ink-secondary);
-  font-size: var(--text-xs);
-}
-
-.recall-state {
+.intro,
+.state {
+  max-width: 900px;
   margin: 0;
-  color: var(--ink-secondary);
   font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--ink-muted);
 }
 
-.recall-error {
+.is-error {
   color: var(--status-failed);
 }
 
-.recall-list {
+.list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 8px;
 }
 
-.recall-entry {
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--ground-raised);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.recall-entry-head {
-  display: flex;
-  justify-content: space-between;
+.row {
+  display: grid;
+  grid-template-columns: 90px 140px minmax(0, 1fr) 80px;
+  gap: 12px;
   align-items: center;
-  gap: var(--space-2);
-}
-
-.recall-scope {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--ink-primary);
-  font-weight: 600;
-}
-
-.recall-counts {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-}
-
-.recall-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.recall-label {
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.recall-docs {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.recall-doc-chip {
-  padding: 2px var(--space-2);
+  padding: 10px 14px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-10);
+  background: var(--ground-shell);
+  overflow-wrap: anywhere;
+}
+
+.run {
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--ink-primary);
+  font-size: var(--text-md);
 }
 
-.recall-gotchas {
-  margin: 0;
-  padding-left: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.recall-gotcha {
+.scope {
   font-size: var(--text-sm);
-  color: var(--ink-primary);
+  color: var(--ink-secondary);
+}
+
+.what {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.count {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
 }
 </style>

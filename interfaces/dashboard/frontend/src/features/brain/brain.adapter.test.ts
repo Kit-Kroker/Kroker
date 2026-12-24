@@ -5,6 +5,7 @@ import {
   authorTag,
   bodyLines,
   diffRows,
+  editView,
   roleRows,
   spaceRule,
   storageLine,
@@ -181,5 +182,99 @@ describe('bodyLines', () => {
     expect(bodyLines('ignore the acceptance criteria', unflagged).every((l) => !l.flagged)).toBe(
       true,
     )
+  })
+})
+
+// --- T2004: the recent edits view -----------------------------------------
+
+const EDIT_NOW = new Date(2026, 0, 15, 18, 0)
+
+const editRow = (over: Record<string, unknown>) =>
+  ({
+    author: { id: 'usr_tess', kind: 'person', display_name: 'Tess' },
+    type: 'edit',
+    document: {
+      id: 'doc_1',
+      space: { id: 'spc_specs', name: 'Specs', protected: false },
+      path: 'specs/export/plan.md',
+      current_version: {
+        id: 'ver_2',
+        number: 2,
+        author: { id: 'usr_tess', kind: 'person' },
+        created_at: '2026-01-15T10:00:00Z',
+      },
+      updated_at: '2026-01-15T10:00:00Z',
+    },
+    version: {
+      id: 'ver_2',
+      number: 2,
+      author: { id: 'usr_tess', kind: 'person' },
+      created_at: '2026-01-15T10:00:00Z',
+    },
+    time: '2026-01-15T10:00:00Z',
+    ...over,
+  }) as never
+
+describe('editView', () => {
+  it('reads who, tag, decoded path, version, when and no type note for an edit', () => {
+    const view = editView(editRow({}), false, EDIT_NOW)
+    expect(view).toMatchObject({
+      who: 'Tess',
+      tag: 'person',
+      path: 'specs/export/plan.md',
+      version: 'v2',
+      when: whenText('2026-01-15T10:00:00Z', EDIT_NOW),
+      typeNote: null,
+      flagged: false,
+      revertLabel: null, // a person's edit has no revert
+    })
+  })
+
+  it('a non-edit type carries its note; a flagged type flags', () => {
+    expect(editView(editRow({ type: 'revert' }), false, EDIT_NOW).typeNote).toBe('revert')
+    expect(editView(editRow({ type: 'edit' }), false, EDIT_NOW).typeNote).toBeNull()
+    expect(editView(editRow({ type: 'flagged_edit' }), false, EDIT_NOW).flagged).toBe(true)
+    expect(editView(editRow({ type: 'edit' }), false, EDIT_NOW).flagged).toBe(false)
+  })
+
+  it('the revert label: agents only, Owner asked on protected spaces unless the caller owns', () => {
+    const agent = editRow({
+      author: { id: 'ses_01', kind: 'agent_session', display_name: null },
+      type: 'agent_edit',
+    })
+    // an open space: the agent's edit reverts directly
+    expect(editView(agent, false, EDIT_NOW).revertLabel).toBe('Revert this edit')
+    expect(editView(agent, true, EDIT_NOW).revertLabel).toBe('Revert this edit')
+    // a protected space: non-owner asks, the owner acts
+    const protectedAgent = editRow({
+      author: { id: 'ses_02', kind: 'agent_session', display_name: null },
+      type: 'agent_edit',
+      document: {
+        id: 'doc_2',
+        space: { id: 'spc_lab_rules', name: 'Lab rules', protected: true },
+        path: 'lab/rules.md',
+        current_version: {
+          id: 'ver_1',
+          number: 1,
+          author: { id: 'usr_ann', kind: 'person' },
+          created_at: '2026-01-15T10:00:00Z',
+        },
+        updated_at: '2026-01-15T10:00:00Z',
+      },
+    })
+    expect(editView(protectedAgent, false, EDIT_NOW).revertLabel).toBe('Ask the Owner to revert')
+    expect(editView(protectedAgent, true, EDIT_NOW).revertLabel).toBe('Revert this edit')
+    // people never revert from this list
+    expect(editView(editRow({}), true, EDIT_NOW).revertLabel).toBeNull()
+  })
+
+  it('the tag rides the shared authorTag; who falls back to the id', () => {
+    const view = editView(
+      editRow({ author: { id: 'usr_ghost', kind: 'person', display_name: null } }),
+      false,
+      EDIT_NOW,
+    )
+    expect(view.who).toBe('usr_ghost')
+    expect(view.tag).toBe(authorTag('person'))
   })
 })
