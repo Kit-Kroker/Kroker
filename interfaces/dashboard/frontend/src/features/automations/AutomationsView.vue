@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ModeChip } from '@kroker/ui'
 import { onMounted, ref, useSlots } from 'vue'
 import { RouterLink } from 'vue-router'
 import { controlPlane } from '../../api/clients'
@@ -345,6 +346,7 @@ onMounted(() => {
               <p v-else-if="!runsByAutomation[aut.id].length" class="note">No runs recorded yet.</p>
               <ul v-else class="runs">
                 <li v-for="r in runsByAutomation[aut.id]" :key="r.id">
+                  <ModeChip :mode="r.mode" :data-testid="`history-mode-chip-${r.id}`" />
                   <RouterLink :to="`/runs/${r.id}`">{{ r.id }}</RouterLink>
                   · {{ decodeClassB(r.title) }} · {{ r.outcome }}
                 </li>

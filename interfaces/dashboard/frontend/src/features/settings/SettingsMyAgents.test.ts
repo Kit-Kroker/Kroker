@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { http, HttpResponse } from 'msw'
 import { useMswServer } from '../../api/msw.node'
 import { useAuthStore } from '../../app/auth.store'
+import { useCapabilitiesStore } from '../../app/capabilities.store'
 import { useUiStore } from '../../app/ui.store'
 import SettingsMyAgents from './SettingsMyAgents.vue'
 
@@ -78,6 +79,13 @@ async function seed(kind: 'person' | 'agent_session' = 'person') {
 describe('SettingsMyAgents', () => {
   it('the connect card reads its lines, the tabs and the per-client commands', async () => {
     await seed()
+    // The planned sign-in line is an Enterprise one (§16.4).
+    useCapabilitiesStore().capabilities = {
+      edition: 'enterprise',
+      features: {},
+      limits: {},
+      licence: null,
+    }
     const w = mount(SettingsMyAgents)
     await flushPromises()
 
@@ -279,5 +287,20 @@ describe('SettingsMyAgents', () => {
     expect(w.find('[data-testid="pat-revoke-pat_cli_01"]').exists()).toBe(false)
     // the reads still render
     expect(w.findAll('[data-testid="pat-row"]')).toHaveLength(2)
+  })
+
+  it('names company SSO only outside Community (§16.4)', async () => {
+    await seed()
+    const capabilities = useCapabilitiesStore()
+    capabilities.capabilities = { edition: 'community', features: {}, limits: {}, licence: null }
+    const w = mount(SettingsMyAgents)
+    await flushPromises()
+    expect(w.get('[data-testid="mcp-note"]').text()).not.toContain('SSO')
+    expect(w.get('[data-testid="mcp-note"]').text()).toContain('must not be exposed')
+
+    capabilities.capabilities = { edition: 'enterprise', features: {}, limits: {}, licence: null }
+    await flushPromises()
+    expect(w.get('[data-testid="mcp-note"]').text()).toContain('company SSO')
+    w.unmount()
   })
 })

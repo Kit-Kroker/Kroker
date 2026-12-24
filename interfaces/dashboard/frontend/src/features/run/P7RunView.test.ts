@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { http, HttpResponse } from 'msw'
 import { useMswServer } from '../../api/msw.node'
 import { useAuthStore } from '../../app/auth.store'
+import { useShellStore } from '../../app/shell.store'
 import { useUiStore } from '../../app/ui.store'
 import type { components } from '../../api/generated/control-plane/schema'
 import P7RunView from './P7RunView.vue'
@@ -615,6 +616,21 @@ describe('P7RunView', () => {
 
     expect(wrapper.find('[data-testid="run-steer-form"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="run-cancel-btn"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+// T2201 R2: the run view header names the mode of the run it read.
+describe('P7RunView mode chips (T2201)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('a chain run shows the Chain chip', async () => {
+    seedAuth('developer', 'person')
+    const { wrapper } = mountView()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="run-mode-chip"]').text()).toBe('Chain')
     wrapper.unmount()
   })
 })

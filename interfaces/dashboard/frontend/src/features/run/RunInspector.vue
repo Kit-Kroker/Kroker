@@ -111,7 +111,9 @@ function jumpToDecision(): void {
           data-testid="inspector-decision-jump"
           @click="jumpToDecision"
         >
-          <span>◉ Tool escalation · approve or deny</span><span aria-hidden="true">→</span>
+          <span
+            >◉ Tool escalation · {{ canJudge ? 'approve or deny' : 'waiting for a person' }}</span
+          ><span aria-hidden="true">→</span>
         </button>
       </div>
 

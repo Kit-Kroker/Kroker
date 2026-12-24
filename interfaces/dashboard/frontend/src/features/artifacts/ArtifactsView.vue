@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { ModeChip } from '@kroker/ui'
 import Button from '@kroker/ui/components/button/Button.vue'
 import { dataPlane, getGatewayToken } from '../../api/clients'
 import type { components } from '../../api/generated/data-plane/schema'
@@ -258,6 +259,11 @@ watch([selectedKind, scopeProjectIds], () => {
               <span class="what">
                 <span class="title" :title="item.title">{{ item.title }}</span>
                 <span class="sub" :title="`${kindLabel(item.kind)} · ${item.run} · ${item.status}`">
+                  <ModeChip
+                    v-if="shell.runs[item.run]"
+                    :mode="shell.runs[item.run].mode"
+                    :data-testid="`artifact-mode-chip-${item.id}`"
+                  />
                   {{ kindLabel(item.kind) }} · {{ item.run }} · {{ item.status }}
                 </span>
               </span>

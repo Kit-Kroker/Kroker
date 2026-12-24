@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
-import { SegmentedControl, type SegmentOption } from '@kroker/ui'
+import { ModeChip, SegmentedControl, type SegmentOption } from '@kroker/ui'
 import { useAuthStore } from '../../app/auth.store'
 import { useShellStore } from '../../app/shell.store'
 import { useUiStore } from '../../app/ui.store'
@@ -59,6 +59,12 @@ const tabs = computed<SegmentOption[]>(() => [
 function onSelectTab(value: string): void {
   if (value === 'for_me' || value === 'my_projects') selectTab(value)
 }
+
+// Named only for a run the shell knows: a mode is never guessed.
+const selectedRunMode = computed(() => {
+  const id = selectedDecision.value?.run_id
+  return id ? shell.runs[id]?.mode : undefined
+})
 
 // "<project> · <work item>", or the run when the decision names no work item.
 function whereOf(decision: Decision): string {
@@ -396,6 +402,10 @@ onMounted(() => {
       </aside>
 
       <div class="detail-pane" data-testid="inbox-detail-pane">
+        <p v-if="selectedRunMode" class="detail-run">
+          <ModeChip :mode="selectedRunMode" data-testid="inbox-mode-chip" />
+          <span>{{ selectedDecision?.run_id }}</span>
+        </p>
         <P7DecisionCard
           v-if="selectedDecision"
           :decision="selectedDecision"
@@ -581,6 +591,16 @@ onMounted(() => {
 .empty-state {
   font-size: var(--text-sm);
   color: var(--ink-secondary);
+}
+
+.detail-run {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
 }
 
 .detail-pane {

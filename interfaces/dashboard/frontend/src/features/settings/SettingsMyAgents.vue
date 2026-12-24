@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
 import { useAuthStore } from '../../app/auth.store'
+import { useCapabilitiesStore } from '../../app/capabilities.store'
 import { useUiStore } from '../../app/ui.store'
 import { useWrite } from './company.write'
 import {
@@ -19,8 +20,16 @@ import {
 type Pat = components['schemas']['Pat']
 
 const auth = useAuthStore()
+const capabilities = useCapabilitiesStore()
 const ui = useUiStore()
 const { busy, write } = useWrite()
+
+// Company sign-in is an Enterprise matter: Community does not name it (§16.4).
+const plannedSignIn = computed(() =>
+  capabilities.isCommunity
+    ? ''
+    : 'Planned: remote sign-in through your company SSO, with every action recorded as you.',
+)
 
 const client = ref<McpClient>('claude')
 const pats = ref<Pat[] | null>(null)
@@ -129,9 +138,8 @@ onMounted(() => {
       </div>
       <pre class="command" data-testid="mcp-command">{{ mcpCommand(client) }}</pre>
       <p class="fine" data-testid="mcp-note">
-        Planned: remote sign-in through your company SSO, with every action recorded as you. Today
-        the MCP server is local stdio with a self-asserted actor and must not be exposed. The
-        commands above are illustrative.
+        {{ plannedSignIn }} Today the MCP server is local stdio with a self-asserted actor and must
+        not be exposed. The commands above are illustrative.
       </p>
     </div>
 

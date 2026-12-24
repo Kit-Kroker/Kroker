@@ -440,3 +440,47 @@ describe('P7InboxView', () => {
     expect(wrapper.find('[data-testid="proposal-dismiss-btn"]').exists()).toBe(false)
   })
 })
+
+// T2201 R2: the decision detail names the mode of its run when the shell
+// knows it, and nothing when it does not.
+describe('P7InboxView mode chips (T2201)', () => {
+  it('a decision whose run the shell knows shows the mode chip', async () => {
+    const w = mountInbox('person')
+    const shell = useShellStore()
+    shell.runs = {
+      run_01j8k2m3n4: {
+        id: 'run_01j8k2m3n4',
+        project: { id: 'prj_billing_01', name: 'Billing' },
+        mode: 'swarm',
+        source: 'console',
+        outcome: 'running',
+        external_reference: null,
+        title: 'Chip run',
+        where: [],
+        graph_sha: null,
+        graph_name: null,
+        started_by: { id: 'usr_tess', kind: 'person', display_name: 'Tess' },
+        started_at: '2026-01-15T09:00:00Z',
+        ended_at: null,
+        elapsed_s: 60,
+        cost_usd: 0.1,
+        budget_usd: null,
+        needs_me: false,
+        waiting_on: null,
+        rerun_of: null,
+      },
+    } as never
+    await flushPromises()
+    const chip = w.get('[data-testid="inbox-mode-chip"]')
+    expect(chip.text()).toBe('Swarm')
+    w.unmount()
+  })
+
+  it('a decision whose run the shell does not know shows no chip', async () => {
+    const w = mountInbox('person')
+    useShellStore().runs = {}
+    await flushPromises()
+    expect(w.find('[data-testid="inbox-mode-chip"]').exists()).toBe(false)
+    w.unmount()
+  })
+})

@@ -22,7 +22,7 @@ const goal = computed(() => decodeClassB(props.run.title ?? '') || 'not recorded
   <header class="header" data-testid="swarm-header">
     <div class="main">
       <div class="id-line">
-        <ModeChip mode="swarm" />
+        <ModeChip mode="swarm" data-testid="run-mode-chip" />
         <span data-testid="swarm-run-id">{{ run.id }}</span>
         <span aria-hidden="true">·</span>
         <span data-testid="swarm-observe">Observe</span>

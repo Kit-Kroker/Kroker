@@ -556,3 +556,97 @@ describe('ChatView', () => {
     wrapper.unmount()
   })
 })
+
+// T2201 R2: the chat header names the mode of the thread's run when the
+// run can be read, and nothing when it cannot.
+describe('ChatView mode chips (T2201)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  function threadScenario(runId: string | null) {
+    server.use(
+      http.get('*/api/v1/chat/threads/thr_chip', () =>
+        HttpResponse.json({
+          id: 'thr_chip',
+          project_id: 'prj_billing_01',
+          title: 'Chip thread',
+          visibility: 'project',
+          pinned: false,
+          participants: [
+            {
+              thread_id: 'thr_chip',
+              person: { id: 'usr_dana', kind: 'person', display_name: 'Dana' },
+            },
+          ],
+          run_id: runId,
+          created_at: '2026-01-15T02:00:00Z',
+          last_message_at: '2026-01-15T09:00:00Z',
+        }),
+      ),
+      http.get('*/api/v1/chat/threads/thr_chip/messages', () =>
+        HttpResponse.json({ items: [], page_info: { next_cursor: null } }),
+      ),
+      http.get('*/api/v1/runs/:runId', ({ params }) =>
+        params.runId === 'run_chip'
+          ? HttpResponse.json({
+              id: 'run_chip',
+              mode: 'swarm',
+              title: 'Chip run',
+              outcome: 'running',
+              state: 'running',
+              where: [],
+              cost_usd: 0.1,
+              budget_usd: null,
+              elapsed_s: 60,
+              graph_name: null,
+              progress: { done: 0, total: 1 },
+            })
+          : new HttpResponse(null, { status: 404 }),
+      ),
+      http.get('*/api/v1/runs/:runId/decisions', () => HttpResponse.json({ items: [] })),
+    )
+  }
+
+  it('a thread whose run can be read shows the mode chip', async () => {
+    const auth = useAuthStore()
+    auth.status = 'authenticated'
+    auth.me = {
+      principal: { id: 'usr_dana', kind: 'person', display_name: 'Dana' },
+      projects: [
+        {
+          project: { id: 'prj_billing_01', name: 'Billing' },
+          description: 'Billing',
+          role: 'tech_lead',
+        },
+      ],
+      preferences: { theme: 'dark', pinned_threads: [] },
+    }
+    threadScenario('run_chip')
+    const wrapper = mount(ChatView, { props: { threadId: 'thr_chip' } })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="chat-mode-chip"]').text()).toBe('Swarm')
+    wrapper.unmount()
+  })
+
+  it('a thread whose run cannot be read shows no chip', async () => {
+    const auth = useAuthStore()
+    auth.status = 'authenticated'
+    auth.me = {
+      principal: { id: 'usr_dana', kind: 'person', display_name: 'Dana' },
+      projects: [
+        {
+          project: { id: 'prj_billing_01', name: 'Billing' },
+          description: 'Billing',
+          role: 'tech_lead',
+        },
+      ],
+      preferences: { theme: 'dark', pinned_threads: [] },
+    }
+    threadScenario('run_unknown')
+    const wrapper = mount(ChatView, { props: { threadId: 'thr_chip' } })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="chat-mode-chip"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+})

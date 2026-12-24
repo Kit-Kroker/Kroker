@@ -276,6 +276,14 @@ describe('RunInspector', () => {
     w.unmount()
   })
 
+  it('the jump never asks a principal that cannot judge to approve (FR-X-009)', () => {
+    const w = mountInspector({ escalations: [TOOL_ESCALATION], canJudge: false })
+    const jump = w.get('[data-testid="inspector-decision-jump"]')
+    expect(jump.text()).toContain('Tool escalation · waiting for a person')
+    expect(jump.text()).not.toMatch(/approve|deny/i)
+    w.unmount()
+  })
+
   it('only the code node shows escalations', () => {
     const w = mountInspector({
       node: { id: 'review', type: 'review', kind: 'kroker', status: 'pending' },

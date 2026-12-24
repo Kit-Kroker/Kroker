@@ -440,3 +440,21 @@ describe('AutomationsView', () => {
     expect(w.get('[data-testid="lastrun-aut_issue_triage"]').text()).toBe('completed · $0.42')
   })
 })
+
+// T2201 R2: each run in an automation's history names its mode.
+describe('AutomationsView mode chips (T2201)', () => {
+  it('a history run shows its chip', async () => {
+    await seed()
+    const w = mount(AutomationsView, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+    await w.get('[data-testid="lastrun-aut_issue_triage"]').trigger('click')
+    await flushPromises()
+    const panel = w.get('[data-testid="runs-aut_issue_triage"]')
+    const chips = panel.findAll('[data-testid^="history-mode-chip-"]')
+    expect(chips.length).toBeGreaterThan(0)
+    expect(chips.map((c) => c.text())).toEqual(
+      chips.map(() => expect.stringMatching(/Chain|Swarm/)),
+    )
+    w.unmount()
+  })
+})

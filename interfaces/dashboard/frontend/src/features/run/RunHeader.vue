@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ModeChip } from '@kroker/ui'
 import { SegmentedControl } from '@kroker/ui'
 import type { SegmentOption } from '@kroker/ui'
 import { decodeClassB } from '../../shared/classB'
@@ -49,6 +50,7 @@ function onTab(value: string): void {
       <span aria-hidden="true" class="sep">/</span>
       <span class="run-id" data-testid="run-id">{{ props.run.id }}</span>
       <span class="run-title" data-testid="run-title">{{ decodeClassB(props.run.title) }}</span>
+      <ModeChip :mode="props.run.mode" data-testid="run-mode-chip" />
       <span class="run-state" :class="stateTone(props.run.state)" data-testid="run-state">{{
         stateText(props.run.state)
       }}</span>

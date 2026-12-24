@@ -20,6 +20,8 @@ export interface OpenOptions {
   width?: number
   height?: number
   theme?: 'dark' | 'light'
+  /** navigator.platform override (the rules sweep's mod labels). */
+  platform?: string
   /** Response overrides for the console (fixtures/). */
   scenario?: Scenario
 }
@@ -33,6 +35,13 @@ export async function openScreen(page: Page, path: string, options: OpenOptions 
   await page.addInitScript((value) => {
     ;(window as { __krokerScenario?: unknown }).__krokerScenario = value
   }, scenario)
+  if (options.platform) {
+    await page.addInitScript((value) => {
+      Object.defineProperty(navigator, 'platform', { get: () => value })
+      // The app asks userAgentData first where the browser has it.
+      Object.defineProperty(navigator, 'userAgentData', { get: () => ({ platform: value }) })
+    }, options.platform)
+  }
   await page.goto(new URL(path, APP_URL[app]).href, { waitUntil: 'networkidle' })
   // Set last: the console applies the stored preference once it has loaded.
   await page.evaluate(async (name) => {

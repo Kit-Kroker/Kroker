@@ -575,6 +575,7 @@ watch(
           :project-name="projectName"
           :pinned="isPinned"
           :members="thread.participants.map((p) => p.person)"
+          :mode="run && run.id === thread.run_id ? run.mode : undefined"
           @pin="togglePin"
         />
 

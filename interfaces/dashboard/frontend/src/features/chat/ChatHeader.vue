@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ModeChip } from '@kroker/ui'
 import type { components } from '../../api/generated/control-plane/schema'
 import { markKind, markName, markText } from './principalMark'
 
@@ -13,6 +14,8 @@ defineProps<{
   projectName: string
   pinned: boolean
   members: Principal[]
+  /** The mode of the thread's run, when it has one. */
+  mode?: string
 }>()
 
 defineEmits<{ pin: [] }>()
@@ -21,6 +24,7 @@ defineEmits<{ pin: [] }>()
 <template>
   <header class="chat-header" data-testid="chat-header">
     <h1 class="title" data-testid="chat-title">{{ title }}</h1>
+    <ModeChip v-if="mode" :mode="mode" data-testid="chat-mode-chip" />
     <span class="chip" data-testid="chat-visibility-chip">{{
       visibility === 'project' ? `${projectName} · project` : 'Only people here'
     }}</span>

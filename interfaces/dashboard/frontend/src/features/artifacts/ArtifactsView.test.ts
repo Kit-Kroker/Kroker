@@ -329,3 +329,83 @@ describe('ArtifactsView', () => {
     expect(rowsOf(w)[0].text()).not.toContain('Spec - swarm counters')
   })
 })
+
+// T2201 R2: an artifact row naming a run the shell knows carries the mode
+// chip; a row naming an unknown run carries none.
+describe('ArtifactsView mode chips (T2201)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  function seedShell(known: boolean) {
+    const shell = useShellStore()
+    shell.runs = known
+      ? ({
+          'run-7': {
+            id: 'run-7',
+            project: { id: 'prj_billing_01', name: 'Billing' },
+            mode: 'swarm',
+            source: 'console',
+            outcome: 'running',
+            external_reference: null,
+            title: 'Artifact source run seven',
+            where: [],
+            graph_sha: null,
+            graph_name: null,
+            started_by: { id: 'usr_dana', kind: 'person', display_name: 'Dana' },
+            started_at: '2026-01-15T09:00:00Z',
+            ended_at: null,
+            elapsed_s: 60,
+            cost_usd: 0.1,
+            budget_usd: null,
+            needs_me: false,
+            waiting_on: null,
+            rerun_of: null,
+          },
+        } as never)
+      : {}
+  }
+
+  it('the rows naming known runs carry their chips', async () => {
+    seedShell(true)
+    const auth = useAuthStore()
+    auth.status = 'authenticated'
+    auth.me = {
+      principal: { id: 'usr_dana', kind: 'person', display_name: 'Dana' },
+      projects: [
+        {
+          project: { id: 'prj_billing_01', name: 'Billing' },
+          description: 'Billing',
+          role: 'tech_lead',
+        },
+      ],
+      preferences: { theme: 'dark', pinned_threads: [] },
+    }
+    const w = mount(ArtifactsView)
+    await flushPromises()
+    expect(w.get('[data-testid="artifact-mode-chip-art_01h9k2m4"]').text()).toBe('Swarm')
+    expect(w.find('[data-testid="artifact-mode-chip-art_01h9k3p7"]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('no known runs, no chips', async () => {
+    seedShell(false)
+    const auth = useAuthStore()
+    auth.status = 'authenticated'
+    auth.me = {
+      principal: { id: 'usr_dana', kind: 'person', display_name: 'Dana' },
+      projects: [
+        {
+          project: { id: 'prj_billing_01', name: 'Billing' },
+          description: 'Billing',
+          role: 'tech_lead',
+        },
+      ],
+      preferences: { theme: 'dark', pinned_threads: [] },
+    }
+    const w = mount(ArtifactsView)
+    await flushPromises()
+    expect(w.find('[data-testid^="artifact-mode-chip-"]').exists()).toBe(false)
+    w.unmount()
+  })
+})
