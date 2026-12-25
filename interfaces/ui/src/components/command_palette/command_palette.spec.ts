@@ -199,3 +199,24 @@ describe('CommandPalette (chaos, 018 T016 RED)', () => {
     expect(fleet.text()).not.toContain('undefined')
   })
 })
+
+// T2204 K3 (NFR-P7-12): the input is the palette's one tab stop, so the
+// palette traps Tab by refusing it, both ways.
+describe('CommandPalette trap (T2204)', () => {
+  it.each([false, true])('Tab does not leave the palette (shift: %s)', async (shiftKey) => {
+    // clause: COMMAND_PALETTE-5
+    const w = mount(CommandPalette, {
+      props: { open: true, commands: [{ id: 'c1', label: 'One' }] },
+      attachTo: document.body,
+    })
+    const tab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey,
+      bubbles: true,
+      cancelable: true,
+    })
+    w.get('[data-testid="palette-input"]').element.dispatchEvent(tab)
+    expect(tab.defaultPrevented).toBe(true)
+    w.unmount()
+  })
+})

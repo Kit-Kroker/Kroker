@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import ConsoleSidebar from './ConsoleSidebar.vue'
 
 const baseProps = {
@@ -226,5 +226,25 @@ describe('ConsoleSidebar', () => {
 
     await w.find('[data-testid="sidebar-theme-toggle"]').trigger('click')
     expect(w.emitted('toggleTheme')).toHaveLength(1)
+  })
+})
+
+// T2204 K4 (NFR-P7-12): the project switcher is keyboard-closeable and the
+// focus returns to the switcher button.
+describe('ConsoleSidebar project switcher keyboard (T2204)', () => {
+  it('Escape closes the switcher menu and focus returns to the switcher', async () => {
+    // clause: CONSOLE_SIDEBAR-6
+    const w = mount(ConsoleSidebar, { props: baseProps, attachTo: document.body })
+    const switcher = w.get('[data-testid="project-switcher"]')
+    await switcher.trigger('click')
+    await flushPromises()
+    const menu = document.querySelector('[data-testid="project-menu"]')
+    expect(menu, 'the switcher menu opens').not.toBeNull()
+    ;(switcher.element as HTMLElement).focus()
+    switcher.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(w.find('[data-testid="project-menu"]').exists()).toBe(false)
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('project-switcher')
+    w.unmount()
   })
 })

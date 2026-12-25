@@ -60,9 +60,18 @@ function move(to: number) {
   void nextTick(() => list.value?.querySelector('.cmd-on')?.scrollIntoView?.({ block: 'nearest' }))
 }
 
+function keepInput(e: MouseEvent) {
+  if (e.target !== input.value) e.preventDefault()
+}
+
 function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     emit('close')
+    return
+  }
+  // The input is the palette's one tab stop (the list is arrowed), so Tab stays.
+  if (e.key === 'Tab') {
+    e.preventDefault()
     return
   }
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -85,7 +94,7 @@ function onKey(e: KeyboardEvent) {
     class="cmp-command-palette backdrop"
     @click="emit('close')"
   >
-    <div class="card" @click.stop>
+    <div class="card" @click.stop @mousedown="keepInput">
       <div class="search">
         <input
           ref="input"

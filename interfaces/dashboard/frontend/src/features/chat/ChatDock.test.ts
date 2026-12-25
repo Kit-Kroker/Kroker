@@ -37,7 +37,9 @@ afterEach(() => {
   for (const w of mounted.splice(0)) w.unmount()
 })
 
-function mountDock(opts: { open?: boolean; threadId?: string | null; threads?: Thread[] } = {}) {
+function mountDock(
+  opts: { open?: boolean; threadId?: string | null; threads?: Thread[]; attach?: boolean } = {},
+) {
   const pinia = createPinia()
   setActivePinia(pinia)
   // the dock shows only for a signed-in principal who may write; the
@@ -69,7 +71,10 @@ function mountDock(opts: { open?: boolean; threadId?: string | null; threads?: T
     ],
   })
 
-  const wrapper = mount(ChatDock, { global: { plugins: [pinia, router] } })
+  const wrapper = mount(ChatDock, {
+    global: { plugins: [pinia, router] },
+    attachTo: opts.attach ? document.body : undefined,
+  })
   mounted.push(wrapper)
   return { wrapper, router, ui }
 }
@@ -146,5 +151,35 @@ describe('ChatDock', () => {
     expect(wrapper.find('[data-testid="chat-header"]').exists()).toBe(false)
     wrapper.unmount()
     mounted.pop()
+  })
+})
+
+// T2204 K5 (NFR-P7-12): opening the dock moves focus to its message input;
+// Escape on the dock closes it and focus returns to where it was.
+describe('ChatDock keyboard (T2204)', () => {
+  it('opening the dock focuses the composer input', async () => {
+    const { wrapper } = mountDock({ open: true, attach: true })
+    await flushPromises()
+    const input = wrapper.find('[data-testid="chat-composer-input"]')
+    expect(input.exists()).toBe(true)
+    expect(document.activeElement).toBe(input.element)
+    wrapper.unmount()
+    mounted.pop()
+  })
+
+  it('closing the dock returns focus to where it was', async () => {
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    const { wrapper, ui } = mountDock({ open: false, attach: true })
+    opener.focus()
+    ui.toggleChatDock('thr_1')
+    await flushPromises()
+    expect(document.activeElement).not.toBe(opener)
+    ui.closeChatDock()
+    await flushPromises()
+    expect(document.activeElement).toBe(opener)
+    wrapper.unmount()
+    mounted.pop()
+    opener.remove()
   })
 })

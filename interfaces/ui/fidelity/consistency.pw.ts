@@ -512,8 +512,13 @@ test.describe('C3 focus visibility', () => {
               (node): node is Element => Boolean(node),
             )
             const borders = () => chain.map((node) => getComputedStyle(node).borderTopColor)
+            // a graph edge is an SVG line: its focus shows on the stroke
+            const line = el.querySelector('.vue-flow__edge-path')
+            const stroke = () =>
+              line ? `${getComputedStyle(line).stroke} ${getComputedStyle(line).strokeWidth}` : ''
             ;(el as HTMLElement).blur()
             const before = borders()
+            const strokeBefore = stroke()
             ;(el as HTMLElement).focus()
             if (!focused(el)) continue
             stops += 1
@@ -522,7 +527,7 @@ test.describe('C3 focus visibility', () => {
               return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0
             })
             const borderChanged = borders().some((colour, i) => colour !== before[i])
-            if (!showsOutline && !borderChanged) {
+            if (!showsOutline && !borderChanged && stroke() === strokeBefore) {
               const name = (el.getAttribute('aria-label') ?? el.textContent ?? el.tagName).trim()
               problems.push(`${name || el.tagName} (${el.tagName.toLowerCase()})`)
             }

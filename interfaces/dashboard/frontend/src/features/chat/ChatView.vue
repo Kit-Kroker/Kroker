@@ -64,6 +64,11 @@ const composerError = ref<string | null>(null)
 const sending = ref(false)
 
 const newChatText = ref('')
+const newChatInput = ref<HTMLTextAreaElement | null>(null)
+// with no thread yet, the dock's message input is this one
+watch(newChatInput, (el) => {
+  if (props.compact) el?.focus()
+})
 const newChatError = ref<string | null>(null)
 const creatingChat = ref(false)
 
@@ -543,6 +548,7 @@ watch(
       </p>
       <form v-if="canWriteChat" class="chat-new-form" @submit.prevent="createNewThread">
         <textarea
+          ref="newChatInput"
           v-model="newChatText"
           class="chat-input"
           rows="3"
@@ -614,6 +620,7 @@ watch(
           <ChatComposer
             v-if="canWriteChat"
             ref="composer"
+            :take-focus="compact"
             :sending="sending"
             :error="composerError"
             @send="sendMessage"

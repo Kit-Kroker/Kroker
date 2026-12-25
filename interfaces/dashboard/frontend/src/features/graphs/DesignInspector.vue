@@ -6,8 +6,21 @@ defineProps<{
   node: components['schemas']['GraphDocument']['nodes'][number]
   ports: InspectorPort[]
   info: CatalogInfo | null
+  /** Per OUT port, the "<node>/<port>" inputs it may be connected to. */
+  connectTargets?: Record<string, string[]>
 }>()
-defineEmits<{ remove: [] }>()
+const emit = defineEmits<{
+  remove: []
+  connect: [edge: { node: string; port: string; target: string }]
+}>()
+
+// The keyboard way to do what a drag from a port does (NFR-P7-12).
+function pick(node: string, port: string, event: Event): void {
+  const select = event.target as HTMLSelectElement
+  const target = select.value
+  select.value = ''
+  if (target) emit('connect', { node, port, target })
+}
 
 function flag(port: InspectorPort): string {
   if (port.direction === 'out') return port.edges ? `→ ${port.edges}` : 'unrouted'
@@ -48,6 +61,18 @@ function flag(port: InspectorPort): string {
               <span class="payload">{{ p.payload }}</span>
             </span>
             <span class="flag" data-testid="inspector-port-flag">{{ flag(p) }}</span>
+            <select
+              v-if="p.direction === 'out' && connectTargets?.[p.name]?.length"
+              class="connect"
+              :data-testid="`inspector-connect-${p.name}`"
+              :aria-label="`Connect ${p.name} to`"
+              @change="pick(node.id, p.name, $event)"
+            >
+              <option value="">Connect to…</option>
+              <option v-for="target in connectTargets[p.name]" :key="target" :value="target">
+                {{ target.replace('/', ' · ') }}
+              </option>
+            </select>
           </div>
         </div>
       </section>
@@ -133,6 +158,17 @@ function flag(port: InspectorPort): string {
   gap: var(--space-2);
   align-items: center;
   padding: 6px 10px;
+}
+.connect {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-6);
+  background: var(--ground-canvas);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: var(--text-sm);
 }
 .port + .port {
   border-top: 1px solid var(--line);

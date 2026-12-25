@@ -69,6 +69,15 @@ const emit = defineEmits<{
 }>()
 
 const switcherOpen = ref(false)
+const switcherButton = ref<HTMLButtonElement | null>(null)
+
+/** Escape closes the menu only, not what lies under it. */
+function onSwitcherEscape(e: KeyboardEvent): void {
+  if (!switcherOpen.value) return
+  e.stopPropagation()
+  switcherOpen.value = false
+  switcherButton.value?.focus()
+}
 const searchQuery = ref('')
 
 const activeProject = computed(
@@ -157,8 +166,9 @@ function initialsOf(name: string): string {
 
 <template>
   <aside class="cmp-console-sidebar" aria-label="Console navigation">
-    <div class="switcher-wrap">
+    <div class="switcher-wrap" @keydown.esc="onSwitcherEscape">
       <button
+        ref="switcherButton"
         type="button"
         class="switcher-btn"
         data-testid="project-switcher"

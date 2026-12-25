@@ -287,7 +287,27 @@ function onDragStop(ev: NodeDragEvent) {
   for (const n of ev.nodes) emitMove(n.id, n.position)
 }
 
+// vue-flow writes `tabIndex` on the edge's SVG group, and SVG attribute names
+// are case-sensitive, so the edge takes no focus until the name is right.
+const vFocusableEdge = {
+  mounted(el: SVGGElement): void {
+    el.closest('.vue-flow__edge')?.setAttribute('tabindex', '0')
+  },
+}
+
+/** Enter or Space on a focused node or edge selects it, as a click does. */
+function selectFocused(ev: KeyboardEvent): void {
+  const target = ev.target as HTMLElement
+  // a control inside a node keeps its own Enter
+  if (target.closest('button, a, input, select, textarea')) return
+  const id = target.closest<HTMLElement>('.vue-flow__node, .vue-flow__edge')?.dataset.id
+  if (!id) return
+  ev.preventDefault()
+  emit('select', id)
+}
+
 function onKey(ev: KeyboardEvent) {
+  if (ev.key === 'Enter' || ev.key === ' ') return selectFocused(ev)
   if (!props.editable || !props.selectedKey) return
   if (ev.key !== 'Delete' && ev.key !== 'Backspace') return
   const kind = props.nodes.some((n) => n.key === props.selectedKey) ? 'node' : 'edge'
@@ -358,6 +378,7 @@ defineExpose({ relayout })
 
       <template #edge-forward="edge">
         <g
+          v-focusable-edge
           class="cmp-graph-edge"
           :class="[
             {
@@ -416,6 +437,7 @@ defineExpose({ relayout })
 
       <template #edge-backward="edge">
         <g
+          v-focusable-edge
           class="cmp-graph-edge cmp-graph-edge-backward"
           :class="[
             {
@@ -658,6 +680,20 @@ defineExpose({ relayout })
   position: absolute;
   z-index: 5;
   margin: 15px;
+}
+
+.cmp-graph-canvas .vue-flow__node:focus-visible {
+  outline: 2px solid var(--ink-secondary);
+  outline-offset: 2px;
+}
+
+.cmp-graph-canvas .vue-flow__edge:focus-visible {
+  outline: none;
+}
+
+.cmp-graph-canvas .vue-flow__edge:focus-visible .cmp-graph-edge .vue-flow__edge-path {
+  stroke: var(--ink-primary);
+  stroke-width: 3px;
 }
 </style>
 

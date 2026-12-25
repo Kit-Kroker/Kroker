@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 // T1503 (v14 §2.2; P:805-816): the thread's composer. It owns the text and
 // says what was typed; the parent validates, sends and calls clear().
 
-defineProps<{
+const props = defineProps<{
   sending: boolean
   error: string | null
+  /** Take the focus on appearing: the dock was opened to type here. */
+  takeFocus?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -17,6 +19,10 @@ const emit = defineEmits<{
 const input = ref<HTMLTextAreaElement | null>(null)
 const text = ref('')
 const ready = computed(() => text.value.trim().length > 0)
+
+onMounted(() => {
+  if (props.takeFocus) input.value?.focus()
+})
 
 function submit(): void {
   if (!ready.value) {

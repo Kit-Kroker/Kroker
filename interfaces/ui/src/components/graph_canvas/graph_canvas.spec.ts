@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import GraphCanvas from './GraphCanvas.vue'
 import { NODE_WIDTH } from './graph_layout'
@@ -607,5 +607,25 @@ describe('GraphCanvas run look (T1802 RED)', () => {
     const without = mountRun({})
     expect(without.find('[data-testid="graph-legend"]').exists()).toBe(false)
     without.unmount()
+  })
+})
+
+// T2204 K6 (NFR-P7-12): Enter or Space on a focused node or edge selects it,
+// as a click does; vue-flow marks both with data-id.
+describe('GraphCanvas keyboard (T2204 K6)', () => {
+  it.each([
+    ['node', 'vue-flow__node', 'Enter', 'a'],
+    ['node', 'vue-flow__node', ' ', 'b'],
+    ['edge', 'vue-flow__edge', 'Enter', 'a-b'],
+  ])('a focused %s selects on %s', async (_kind, klass, key, id) => {
+    const w = mount(GraphCanvas, { props: { nodes: [node('a'), node('b')], edges: [] } })
+    const target = document.createElement('div')
+    target.className = klass
+    target.dataset.id = id
+    w.element.appendChild(target)
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    await flushPromises()
+    expect(w.emitted('select')).toEqual([[id]])
+    w.unmount()
   })
 })

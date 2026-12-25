@@ -160,6 +160,41 @@ function onConnect({ from, to }: { from: PortRef; to: PortRef }): void {
   if (doc.value && canConnect(doc.value, from, to)) commitEdit(connect(doc.value, from, to))
 }
 
+/** What each OUT port of the selected node may be connected to. */
+const connectTargets = computed(() => {
+  const draft = doc.value
+  const node = selectedNode.value
+  if (!draft || !node) return {}
+  const inputs = draft.nodes.flatMap((n) =>
+    inspectorPorts(draft, n.id)
+      .filter((p) => p.direction === 'in')
+      .map((p) => ({ node: n.id, port: p.name })),
+  )
+  return Object.fromEntries(
+    inspectorPorts(draft, node.id)
+      .filter((p) => p.direction === 'out')
+      .map((out) => [
+        out.name,
+        inputs
+          .filter((to) => canConnect(draft, { node: node.id, port: out.name }, to))
+          .map((to) => `${to.node}/${to.port}`),
+      ]),
+  )
+})
+
+function onPickTarget({
+  node,
+  port,
+  target,
+}: {
+  node: string
+  port: string
+  target: string
+}): void {
+  const at = target.indexOf('/')
+  onConnect({ from: { node, port }, to: { node: target.slice(0, at), port: target.slice(at + 1) } })
+}
+
 function onRefused({ from, to }: { from: PortRef; to: PortRef }): void {
   if (doc.value) notice.value = refusal(doc.value, from, to)
 }
@@ -301,6 +336,8 @@ onMounted(async () => {
           :node="selectedNode"
           :ports="inspectorPorts(doc, selectedNode.id)"
           :info="catalogInfo(catalog, selectedNode.id)"
+          :connect-targets="connectTargets"
+          @connect="onPickTarget"
           @remove="onRemove({ kind: 'node', key: selectedNode.id })"
         />
 

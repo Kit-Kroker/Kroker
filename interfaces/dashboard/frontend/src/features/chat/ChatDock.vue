@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { decodeClassB } from '../../shared/classB'
 import { useShellStore } from '../../app/shell.store'
@@ -22,6 +22,30 @@ const title = computed(() => {
   return decodeClassB(listed?.title ?? '') || 'Chat'
 })
 
+// Opening moves focus to the message input (the composer takes it when it
+// mounts); closing hands it back (NFR-P7-12). The dock is not modal.
+const dock = ref<HTMLElement | null>(null)
+const closeButton = ref<HTMLButtonElement | null>(null)
+let opener: HTMLElement | null = null
+
+watch(
+  () => ui.chatDockOpen,
+  async (open) => {
+    if (open) {
+      opener = document.activeElement as HTMLElement | null
+      await nextTick()
+      // nothing to type into (yet): at least land inside the dock
+      if (!dock.value?.contains(document.activeElement)) closeButton.value?.focus()
+      return
+    }
+    const held = dock.value?.contains(document.activeElement)
+    await nextTick()
+    if (held || document.activeElement === document.body) opener?.focus()
+    opener = null
+  },
+  { immediate: true },
+)
+
 function openFull(): void {
   const id = activeThreadId.value
   ui.closeChatDock()
@@ -34,13 +58,20 @@ function closeDock(): void {
 </script>
 
 <template>
-  <section v-if="ui.chatDockOpen" class="chat-dock" aria-label="Chat" data-testid="chat-dock">
+  <section
+    v-if="ui.chatDockOpen"
+    ref="dock"
+    class="chat-dock"
+    aria-label="Chat"
+    data-testid="chat-dock"
+  >
     <header class="chat-dock-header" data-testid="chat-dock-header">
       <span class="chat-dock-title" data-testid="chat-dock-title">{{ title }}</span>
       <button type="button" class="dock-open" data-testid="chat-dock-open-full" @click="openFull">
         Open full
       </button>
       <button
+        ref="closeButton"
         type="button"
         class="dock-close"
         aria-label="Close chat"

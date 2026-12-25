@@ -242,7 +242,25 @@ function onRunCreated(run: components['schemas']['Run']): void {
   void router.push(run.mode === 'swarm' ? `/runs/${run.id}` : '/work')
 }
 
+/** The open drawer and the button that opened it are the whole tab order. */
+function keepTabInDrawer(e: KeyboardEvent): void {
+  const inside = navFrame.value?.querySelectorAll<HTMLElement>(
+    'a[href], button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+  )
+  if (!navToggle.value || !inside?.length) return
+  const items = [navToggle.value, ...inside]
+  const at = items.indexOf(document.activeElement as HTMLElement)
+  const edge = e.shiftKey ? at <= 0 : at < 0 || at === items.length - 1
+  if (!edge) return
+  e.preventDefault()
+  items[e.shiftKey ? items.length - 1 : 0].focus()
+}
+
 function onKeydown(e: KeyboardEvent): void {
+  if (e.key === 'Tab' && drawerOpen.value) {
+    keepTabInDrawer(e)
+    return
+  }
   if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
     e.preventDefault()
     drawerOpen.value = false // an overlay never opens under the drawer
