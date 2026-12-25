@@ -357,4 +357,15 @@ onMounted(() => {
   font-size: var(--text-xs);
   color: var(--status-failed);
 }
+
+/* NFR-P7-13, D3: narrow windows. */
+@media (max-width: 1279px) {
+  .swarm-left {
+    width: 260px;
+  }
+
+  .swarm-right {
+    width: 320px;
+  }
+}
 </style>

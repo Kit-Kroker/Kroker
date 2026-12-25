@@ -83,4 +83,11 @@ defineProps<{ checks: Check[]; yaml: string | null }>()
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* NFR-P7-13, D3: narrow windows. */
+@media (max-width: 1279px) {
+  .will-run {
+    width: 340px;
+  }
+}
 </style>

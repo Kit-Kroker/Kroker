@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   CommandPalette,
@@ -21,6 +21,7 @@ import Toasts from './shell/Toasts.vue'
 import NewWorkModal from '../features/work/NewWorkModal.vue'
 import ChatDock from '../features/chat/ChatDock.vue'
 import { useUiStore } from './ui.store'
+import { useNarrow } from './useNarrow'
 
 const auth = useAuthStore()
 const caps = useCapabilitiesStore()
@@ -159,12 +160,41 @@ function selectProject(projectId: string | null): void {
   void refreshShell()
 }
 
+// Below 1280px the sidebar is a drawer over the page (NFR-P7-13, D3).
+const narrow = useNarrow()
+const drawerOpen = ref(false)
+const navToggle = ref<HTMLButtonElement | null>(null)
+const navFrame = ref<HTMLElement | null>(null)
+
+async function openDrawer(): Promise<void> {
+  drawerOpen.value = true
+  await nextTick()
+  navFrame.value?.querySelector<HTMLElement>('button, a, input')?.focus()
+}
+
+/** Closed by the person, not by going somewhere: focus returns to the toggle. */
+async function dismissDrawer(): Promise<void> {
+  drawerOpen.value = false
+  await nextTick()
+  navToggle.value?.focus()
+}
+
+watch([narrow, () => route.fullPath], () => {
+  drawerOpen.value = false
+})
+
+/** Every way out of the drawer closes it, also one that stays on this route. */
+function go(path: string): void {
+  drawerOpen.value = false
+  void router.push(path)
+}
+
 function navigateItem(item: SidebarNavItem): void {
-  void router.push(item.to)
+  go(item.to)
 }
 
 function openSettings(section = 'members'): void {
-  void router.push(`/settings/${section}`)
+  go(`/settings/${section}`)
 }
 
 async function toggleTheme(): Promise<void> {
@@ -215,11 +245,18 @@ function onRunCreated(run: components['schemas']['Run']): void {
 function onKeydown(e: KeyboardEvent): void {
   if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
     e.preventDefault()
+    drawerOpen.value = false // an overlay never opens under the drawer
     paletteOpen.value = !paletteOpen.value
   } else if ((e.metaKey || e.ctrlKey) && (e.key === 'j' || e.key === 'J')) {
     e.preventDefault()
+    drawerOpen.value = false
     ui.toggleChatDock(shell.threads[0]?.id ?? null)
   } else if (e.key === 'Escape') {
+    // the drawer is on top, so it closes alone
+    if (drawerOpen.value && !paletteOpen.value) {
+      void dismissDrawer()
+      return
+    }
     paletteOpen.value = false
     ui.closeChatDock()
   }
@@ -260,29 +297,55 @@ onUnmounted(() => {
   <GateScreen v-else-if="auth.status === 'error'" failed data-testid="p7-error" role="alert">
     <p class="p7-gate-error">{{ auth.error ?? 'Failed to load console' }}</p>
   </GateScreen>
-  <div v-else class="p7-shell" data-testid="p7-shell">
-    <ConsoleSidebar
-      :projects="sidebarProjects"
-      :company-name="shell.companyName || undefined"
-      :new-chat-active="route.path === '/' || route.path === '/home'"
-      :selected-project-id="auth.selectedProjectId"
-      :can-create-project="auth.canCreateProject"
-      :nav-items="navItems"
-      :agents-online="shell.agentsOnlineCount"
-      :chats="sidebarChats"
-      :theme="theme"
-      :settings-label="caps.instanceSettingsLabel"
-      @select-project="selectProject"
-      @open-project-settings="openSettings('members')"
-      @new-project="openSettings('members')"
-      @new-chat="router.push('/home')"
-      @navigate="navigateItem"
-      @open-connected-agents="router.push('/factory')"
-      @select-chat="(id) => router.push(`/chat/${id}`)"
-      @open-settings="openSettings('members')"
-      @toggle-theme="toggleTheme"
+  <div v-else class="p7-shell" :class="{ 'is-narrow': narrow }" data-testid="p7-shell">
+    <div v-if="narrow" class="p7-bar">
+      <button
+        ref="navToggle"
+        type="button"
+        class="p7-nav-toggle"
+        data-testid="shell-nav-toggle"
+        aria-label="Open navigation"
+        :aria-expanded="drawerOpen"
+        @click="drawerOpen ? dismissDrawer() : openDrawer()"
+      >
+        <span aria-hidden="true">☰</span>
+      </button>
+    </div>
+    <div
+      v-if="narrow && drawerOpen"
+      class="p7-backdrop"
+      data-testid="shell-nav-backdrop"
+      @click="dismissDrawer"
     />
-    <main class="p7-main">
+    <div
+      ref="navFrame"
+      class="p7-nav"
+      :class="{ 'is-drawer': narrow, 'is-open': drawerOpen }"
+      :inert="narrow && !drawerOpen"
+    >
+      <ConsoleSidebar
+        :projects="sidebarProjects"
+        :company-name="shell.companyName || undefined"
+        :new-chat-active="route.path === '/' || route.path === '/home'"
+        :selected-project-id="auth.selectedProjectId"
+        :can-create-project="auth.canCreateProject"
+        :nav-items="navItems"
+        :agents-online="shell.agentsOnlineCount"
+        :chats="sidebarChats"
+        :theme="theme"
+        :settings-label="caps.instanceSettingsLabel"
+        @select-project="selectProject"
+        @open-project-settings="openSettings('members')"
+        @new-project="openSettings('members')"
+        @new-chat="go('/home')"
+        @navigate="navigateItem"
+        @open-connected-agents="go('/factory')"
+        @select-chat="(id) => go(`/chat/${id}`)"
+        @open-settings="openSettings('members')"
+        @toggle-theme="toggleTheme"
+      />
+    </div>
+    <main class="p7-main" :inert="narrow && drawerOpen">
       <RouterView />
     </main>
     <Toasts />
@@ -306,6 +369,54 @@ onUnmounted(() => {
   color: var(--ink-primary);
   font-family: var(--font-sans);
   overflow: hidden;
+}
+
+.p7-shell.is-narrow {
+  flex-direction: column;
+}
+
+/* Wide: the frame is not there, the sidebar is the shell's own column. */
+.p7-nav {
+  display: contents;
+}
+
+.p7-nav.is-drawer {
+  display: block;
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 60;
+  visibility: hidden;
+}
+
+.p7-nav.is-drawer.is-open {
+  visibility: visible;
+}
+
+.p7-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: var(--backdrop);
+}
+
+.p7-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  background: var(--ground-shell);
+}
+
+.p7-nav-toggle {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-7);
+  background: none;
+  color: var(--ink-primary);
+  font: inherit;
+  cursor: pointer;
 }
 
 .p7-main {

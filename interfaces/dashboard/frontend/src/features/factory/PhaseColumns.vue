@@ -323,4 +323,15 @@ function flag(step: Step): string {
   line-height: 1.5;
   color: var(--ink-muted);
 }
+
+/* NFR-P7-13, D3: narrow windows. */
+@media (max-width: 1279px) {
+  .columns {
+    overflow-x: auto;
+  }
+
+  .column {
+    min-width: 140px;
+  }
+}
 </style>

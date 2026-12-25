@@ -636,4 +636,11 @@ onMounted(async () => {
   overflow: auto;
   padding: 4px 28px 40px;
 }
+
+/* NFR-P7-13, D3: narrow windows. */
+@media (max-width: 1279px) {
+  .list {
+    width: 220px;
+  }
+}
 </style>
