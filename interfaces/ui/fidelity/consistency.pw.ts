@@ -206,6 +206,7 @@ async function open(
 
 test.describe('C1 page headers', () => {
   for (const theme of ['dark', 'light'] as const) {
+    // clause: CONSOLE-57
     test(`C1 the K2 titles ride PageHeader in the ${theme} theme`, async ({ page }) => {
       sweepTimeout()
       const { attempt, problems } = collector()

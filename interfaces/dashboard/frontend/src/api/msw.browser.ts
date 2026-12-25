@@ -10,6 +10,10 @@ declare global {
 }
 
 export async function startMswBrowser(): Promise<void> {
-  const worker = setupWorker(...scenarioHandlers(window.__krokerScenario, handlers))
+  // `?demo` walks v14 §0.1's path over state held in memory (msw.demo.ts).
+  const demo = new URLSearchParams(window.location.search).has('demo')
+    ? (await import('./msw.demo')).demoHandlers()
+    : []
+  const worker = setupWorker(...demo, ...scenarioHandlers(window.__krokerScenario, handlers))
   await worker.start({ onUnhandledRequest: 'bypass' })
 }

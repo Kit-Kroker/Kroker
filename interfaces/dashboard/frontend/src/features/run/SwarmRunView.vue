@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { controlPlane, dataPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
 import type { components as DataPlaneComponents } from '../../api/generated/data-plane/schema'
@@ -28,7 +28,12 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   refresh: []
+  /** A timed re-read of the run: no loading line, a failure changes nothing. */
+  poll: []
 }>()
+
+/** How often an active swarm is read again; the contract serves no stream. */
+const POLL_MS = 3000
 
 const auth = useAuthStore()
 const shell = useShellStore()
@@ -68,9 +73,9 @@ function newKey(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 }
 
-async function loadActivity(): Promise<void> {
+async function loadActivity(quiet = false): Promise<void> {
   const runId = props.run.id
-  activityError.value = null
+  if (!quiet) activityError.value = null
   await auth.ensureGatewayToken()
   const res = await dataPlane.GET('/runs/{run_id}/activity', {
     params: { path: { run_id: runId } },
@@ -78,16 +83,19 @@ async function loadActivity(): Promise<void> {
   if (runId !== props.run.id) return
   if (res.response.ok && res.data) {
     activity.value = res.data.items
-  } else {
+    activityError.value = null
+  } else if (!quiet) {
     activityError.value = res.error?.detail ?? 'Could not load activity'
     activity.value = []
   }
 }
 
-async function loadBoard(): Promise<void> {
+async function loadBoard(quiet = false): Promise<void> {
   const runId = props.run.id
-  boardLoading.value = true
-  boardError.value = null
+  if (!quiet) {
+    boardLoading.value = true
+    boardError.value = null
+  }
   try {
     await auth.ensureGatewayToken()
     const res = await dataPlane.GET('/runs/{run_id}/board/tasks', {
@@ -96,7 +104,8 @@ async function loadBoard(): Promise<void> {
     if (runId !== props.run.id) return
     if (res.response.ok && res.data) {
       boardTasks.value = res.data.items
-    } else {
+      boardError.value = null
+    } else if (!quiet) {
       boardError.value = res.error?.detail ?? 'Could not load board tasks'
       boardTasks.value = []
     }
@@ -214,10 +223,29 @@ watch(
   },
 )
 
+let timer: ReturnType<typeof setInterval> | undefined
+let polling = false
+
+async function poll(): Promise<void> {
+  if (polling || !isActive.value || document.visibilityState === 'hidden') return
+  polling = true
+  try {
+    await Promise.all([loadBoard(true), loadActivity(true)])
+    emit('poll')
+  } catch {
+    // the next tick reads again
+  } finally {
+    polling = false
+  }
+}
+
 onMounted(() => {
   void loadActivity()
   void loadBoard()
+  timer = setInterval(() => void poll(), POLL_MS)
 })
+
+onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>

@@ -247,7 +247,12 @@ async function loadBoardTasks(): Promise<void> {
   }
 }
 
+// Each read of the run is numbered: a re-read that an answer's reload has
+// overtaken is dropped.
+let runReads = 0
+
 async function loadRun(): Promise<void> {
+  runReads += 1
   loading.value = true
   error.value = null
   try {
@@ -276,6 +281,19 @@ async function loadRun(): Promise<void> {
   } finally {
     loading.value = false
   }
+}
+
+/** The swarm's timed re-read: what answers replaces what is shown. */
+async function pollRun(): Promise<void> {
+  const runId = props.id
+  const read = ++runReads
+  const [runRes, decRes] = await Promise.all([
+    controlPlane.GET('/runs/{run_id}', { params: { path: { run_id: runId } } }),
+    controlPlane.GET('/runs/{run_id}/decisions', { params: { path: { run_id: runId } } }),
+  ])
+  if (read !== runReads || runId !== props.id) return
+  if (runRes.response.ok && runRes.data) run.value = runRes.data
+  if (decRes.response.ok && decRes.data) decisions.value = decRes.data.items
 }
 
 async function sendSteer(rawText: string): Promise<void> {
@@ -482,6 +500,7 @@ watch(
       :run="run"
       :decisions="decisions"
       @refresh="loadRun"
+      @poll="pollRun"
     />
 
     <template v-else-if="run">

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { http, HttpResponse } from 'msw'
@@ -255,5 +255,25 @@ describe('SwarmRunView', () => {
     expect(wrapper.findAll('[data-testid^="task-pull-"]')).toHaveLength(0)
     expect(wrapper.findAll('[data-testid^="task-push-"]')).toHaveLength(0)
     expect(wrapper.findAll('[data-testid^="task-release-"]')).toHaveLength(0)
+  })
+
+  it('an active swarm is read again on a timer, an ended one is not (T2205)', async () => {
+    vi.useFakeTimers()
+    try {
+      seedAuth('person', 'tech_lead', 'usr_tess')
+      const live = mountView()
+      await vi.advanceTimersByTimeAsync(3100)
+      expect(live.emitted('poll')?.length ?? 0).toBeGreaterThan(0)
+      // the board stays on screen while it is read again
+      expect(live.find('[data-testid="swarm-board"]').exists()).toBe(true)
+      live.unmount()
+
+      const ended = mountView(makeSwarmRun({ outcome: 'completed', state: 'merged' }))
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(ended.emitted('poll')).toBeUndefined()
+      ended.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

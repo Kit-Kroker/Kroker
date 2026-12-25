@@ -281,6 +281,7 @@ async function widthProblems(page: Page, width: number): Promise<WidthCheck> {
 
 test.describe('W1+W2 widths', () => {
   for (const route of ROUTES) {
+    // clause: CONSOLE-58
     test(`W1+W2 ${route.label} holds at 1920, 1440, 1280 and 1024`, async ({ page }) => {
       test.setTimeout(90_000)
       const problems: string[] = []

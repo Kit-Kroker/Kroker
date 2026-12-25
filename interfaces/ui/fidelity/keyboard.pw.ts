@@ -230,6 +230,7 @@ const CONTROLS =
 
 test.describe('K1+K2 route walks', () => {
   for (const route of ROUTES) {
+    // clause: CONSOLE-59
     test(`K1+K2 ${route.label} (${route.path})`, async ({ page }) => {
       await freshVisit(page, route)
       await page.waitForLoadState('networkidle')

@@ -298,6 +298,7 @@ async function judgingControls(
   )
 }
 
+// clause: CONSOLE-56
 test('R1 an agent principal finds no judging control on any route', async ({ page }) => {
   sweepTimeout()
   const { attempt, problems } = collector()
