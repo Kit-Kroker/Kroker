@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, onMounted, ref } from 'vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
@@ -82,10 +83,10 @@ onMounted(() => {
       Owners connect · project leads bind what is connected to their project · every change is a
       policy diff in the audit log.
     </p>
-    <p v-if="failed" class="s-error" data-testid="integrations-error">
+    <StateNote kind="error" v-if="failed" data-testid="integrations-error">
       The integrations could not be loaded.
-    </p>
-    <p v-else-if="!connections" class="s-note">Loading integrations…</p>
+    </StateNote>
+    <StateNote kind="loading" v-else-if="!connections">Loading integrations…</StateNote>
     <template v-else>
       <div v-for="g in groups" :key="g.id" :data-testid="`integrations-group-${g.id}`">
         <div class="group-head">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed } from 'vue'
 import type { operations } from '../../api/generated/control-plane/schema'
 import { OUTCOMES, outcomeSegments, selectedWeeks, type Period } from './metrics.adapter'
@@ -43,13 +44,13 @@ const countOf = (segments: { outcome: string; count: number }[], outcome: string
       <h2 class="card-title">Closed runs per week</h2>
       <span class="hint">by outcome · selected period at full strength</span>
     </header>
-    <p v-if="failed" class="error" data-testid="closed-runs-error">
+    <StateNote kind="error" v-if="failed" data-testid="closed-runs-error">
       The closed runs could not be loaded.
-    </p>
-    <p v-else-if="!data" class="hint">Loading…</p>
-    <p v-else-if="empty" class="hint" data-testid="closed-runs-empty">
+    </StateNote>
+    <StateNote kind="loading" v-else-if="!data">Loading…</StateNote>
+    <StateNote kind="empty" v-else-if="empty" data-testid="closed-runs-empty">
       No closed runs in these weeks.
-    </p>
+    </StateNote>
     <template v-else>
       <ul class="legend">
         <li v-for="o in columns" :key="o">
@@ -158,6 +159,7 @@ const countOf = (segments: { outcome: string; count: number }[], outcome: string
 .is-escalated {
   background: var(--status-waiting);
 }
+
 .is-failed {
   background: var(--status-failed);
 }

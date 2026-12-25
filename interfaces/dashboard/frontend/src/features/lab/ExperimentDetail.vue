@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, ref, watch } from 'vue'
 import { controlPlane, dataPlane } from '../../api/clients'
 import { useAuthStore } from '../../app/auth.store'
@@ -133,10 +134,10 @@ async function publish(): Promise<void> {
 
 <template>
   <aside class="detail" aria-label="Experiment" data-testid="lab-exp-detail">
-    <p v-if="failed" class="failed" role="alert" data-testid="lab-detail-error">
+    <StateNote kind="error" v-if="failed" data-testid="lab-detail-error">
       Could not load the experiment
-    </p>
-    <p v-else-if="!detail || !name" class="faint">Loading the experiment…</p>
+    </StateNote>
+    <StateNote kind="loading" v-else-if="!detail || !name">Loading the experiment…</StateNote>
     <template v-else>
       <header class="block tight">
         <span class="meta" data-testid="lab-detail-meta">

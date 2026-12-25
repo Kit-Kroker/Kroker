@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
+import { PageHeader } from '@kroker/ui'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ModeChip } from '@kroker/ui'
@@ -212,11 +214,12 @@ watch([selectedKind, scopeProjectIds], () => {
 <template>
   <main class="artifacts" data-testid="p7-artifacts-view">
     <div class="column">
-      <h1>Artifacts</h1>
-      <p class="lede" data-testid="artifacts-lede">
-        What the runs in {{ scope }} produced: specs, plans, briefs, pull requests and reports. Each
-        one links back to its chat.
-      </p>
+      <PageHeader class="page-head" title="Artifacts" subtitle-testid="artifacts-lede">
+        <template #subtitle>
+          What the runs in {{ scope }} produced: specs, plans, briefs, pull requests and reports.
+          Each one links back to its chat.
+        </template>
+      </PageHeader>
       <div class="chips" role="group" aria-label="Filter artifacts by kind">
         <button
           v-for="chip in KIND_CHIPS"
@@ -232,17 +235,17 @@ watch([selectedKind, scopeProjectIds], () => {
       </div>
 
       <div class="scroll">
-        <p v-if="loading" class="muted">Loading artifacts…</p>
-        <p v-else-if="failed" class="error" data-testid="artifacts-error">
+        <StateNote kind="loading" v-if="loading">Loading artifacts…</StateNote>
+        <StateNote kind="error" v-else-if="failed" data-testid="artifacts-error">
           The artifacts could not be loaded.
-        </p>
+        </StateNote>
         <template v-else>
-          <p v-if="partial" class="error" data-testid="artifacts-partial">
+          <StateNote kind="error" v-if="partial" data-testid="artifacts-partial">
             Some projects could not be loaded.
-          </p>
-          <p v-if="artifacts.length === 0" class="muted" data-testid="artifacts-empty">
+          </StateNote>
+          <StateNote kind="empty" v-if="artifacts.length === 0" data-testid="artifacts-empty">
             No artifacts found for this filter.
-          </p>
+          </StateNote>
           <div v-else class="list" data-testid="artifacts-list">
             <button
               v-for="item in artifacts"
@@ -276,7 +279,7 @@ watch([selectedKind, scopeProjectIds], () => {
     </div>
 
     <aside class="detail" data-testid="artifacts-detail">
-      <p v-if="detailLoading" class="muted">Loading artifact…</p>
+      <StateNote kind="loading" v-if="detailLoading">Loading artifact…</StateNote>
       <div v-else-if="selectedArtifact" class="detail-column">
         <div>
           <div class="detail-kind" data-testid="artifact-detail-kind">
@@ -319,9 +322,9 @@ watch([selectedKind, scopeProjectIds], () => {
           Stored by claim-check (FR-702); the chat and the run hold a reference, not a copy.
         </p>
       </div>
-      <p v-else class="muted" data-testid="artifact-detail-empty">
+      <StateNote kind="empty" v-else data-testid="artifact-detail-empty">
         Select an artifact to inspect its body and provenance.
-      </p>
+      </StateNote>
     </aside>
   </main>
 </template>
@@ -341,15 +344,8 @@ watch([selectedKind, scopeProjectIds], () => {
   min-height: 0;
   padding: 24px 20px 0 36px;
 }
-h1 {
-  margin: 0;
-  font-size: var(--text-24);
-  font-weight: 600;
-}
-.lede {
-  margin: 6px 0 16px;
-  font-size: var(--text-13-5);
-  color: var(--ink-secondary);
+.page-head {
+  margin-bottom: 16px;
 }
 .chips {
   display: flex;
@@ -446,7 +442,6 @@ h1 {
   color: var(--ink-muted);
   text-align: right;
 }
-.muted,
 .error {
   margin: 0 0 var(--space-2);
   font-size: var(--text-md);

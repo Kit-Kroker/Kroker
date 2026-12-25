@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
+import { PageHeader } from '@kroker/ui'
 import { computed, onMounted, ref } from 'vue'
 import CheckMatrix from '@kroker/ui/components/check_matrix/CheckMatrix.vue'
 import { controlPlane } from '../../api/clients'
@@ -43,11 +45,12 @@ onMounted(() => {
 
 <template>
   <main class="view" data-testid="if-view">
-    <h1>Interfaces</h1>
-    <p class="lede">
-      Who can fill the developer slot (PipelineConfig.roles.dev), and what Kroker controls on each
-      harness in the catalog.
-    </p>
+    <PageHeader class="page-head" title="Interfaces">
+      <template #subtitle>
+        Who can fill the developer slot (PipelineConfig.roles.dev), and what Kroker controls on each
+        harness in the catalog.
+      </template>
+    </PageHeader>
     <p class="notice" data-testid="if-superseded-notice">
       Superseded by harnesses:
       <RouterLink to="/factory?tab=harnesses" data-testid="if-harnesses-link"
@@ -57,13 +60,13 @@ onMounted(() => {
     </p>
 
     <div class="content">
-      <div v-if="harnessesFailed" class="muted" data-testid="if-harness-error">
+      <StateNote kind="error" v-if="harnessesFailed" data-testid="if-harness-error">
         The harness catalog could not be loaded.
-      </div>
-      <div v-else-if="!matrix" class="muted">loading…</div>
-      <div v-else-if="matrix.rows.length === 0" class="muted" data-testid="if-harness-empty">
+      </StateNote>
+      <StateNote kind="loading" v-else-if="!matrix">loading…</StateNote>
+      <StateNote kind="empty" v-else-if="matrix.rows.length === 0" data-testid="if-harness-empty">
         No harnesses in the catalog.
-      </div>
+      </StateNote>
       <CheckMatrix
         v-else
         lead="Harness"
@@ -73,11 +76,13 @@ onMounted(() => {
       />
 
       <h2>Graph interfaces</h2>
-      <div v-if="listFailed" class="muted" data-testid="if-error">
+      <StateNote kind="error" v-if="listFailed" data-testid="if-error">
         interfaces read failed — retry in a moment
-      </div>
-      <div v-else-if="!listed" class="muted" data-testid="if-loading">loading…</div>
-      <div v-else-if="listed.interfaces.length === 0" class="muted">No interfaces listed.</div>
+      </StateNote>
+      <StateNote kind="loading" v-else-if="!listed" data-testid="if-loading">loading…</StateNote>
+      <StateNote kind="empty" v-else-if="listed.interfaces.length === 0"
+        >No interfaces listed.</StateNote
+      >
       <ul v-else class="list">
         <li v-for="iface in listed.interfaces" :key="iface.name" data-testid="if-row">
           <span>{{ iface.name }}</span>
@@ -95,18 +100,13 @@ onMounted(() => {
   overflow: auto;
   padding: 28px 36px 40px;
 }
-h1 {
-  margin: 0;
-  font-size: var(--text-24);
-  font-weight: 600;
-  color: var(--ink-primary);
+.page-head {
+  margin-bottom: 4px;
 }
-.lede {
+
+.page-head :deep(.subtitle) {
   max-width: 980px;
-  margin: 6px 0 4px;
-  font-size: 13.5px;
   line-height: 1.5;
-  color: var(--ink-secondary);
 }
 .notice {
   margin: 0 0 22px;
@@ -118,10 +118,6 @@ h1 {
 }
 .content {
   max-width: 1560px;
-}
-.muted {
-  font-size: var(--text-md);
-  color: var(--ink-muted);
 }
 h2 {
   margin: 34px 0 var(--space-2);

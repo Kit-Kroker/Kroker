@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed } from 'vue'
 import type { components } from '../../api/generated/data-plane/schema'
 import { islandColumns } from './lab-tabs.adapter'
@@ -16,9 +17,9 @@ const columns = computed(() => islandColumns(props.islands ?? [], props.experime
 
 <template>
   <div data-testid="lab-islands-tab">
-    <p v-if="!islands" class="failed" role="alert" data-testid="lab-islands-error">
+    <StateNote kind="error" v-if="!islands" data-testid="lab-islands-error">
       Could not load the islands
-    </p>
+    </StateNote>
     <template v-else>
       <p class="note">
         Islands are parallel lines of approach. A parent is picked by quality and novelty; flagged
@@ -142,7 +143,6 @@ h2 {
   color: var(--ink-muted);
 }
 
-.failed,
 .tone-failed {
   color: var(--status-failed);
 }

@@ -35,3 +35,9 @@ radius-6 with 13px/500 type; the selected segment fills `--ink-primary` with
 ## Failure modes
 
 A `modelValue` matching no option renders every option unselected.
+
+### SEGMENTED_CONTROL-5
+
+With `testidPrefix`, every option's `data-testid` is `<prefix>-<value>`
+(Factory's `scope-*` switch and the pipeline segments); without it the
+default prefix `segment` stands. [FR-1400]

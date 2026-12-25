@@ -672,6 +672,10 @@ defineExpose({ relayout })
   background: var(--ground-canvas);
   outline: none;
 }
+.cmp-graph-canvas:focus-visible {
+  outline: 2px solid var(--ink-secondary);
+  outline-offset: -2px;
+}
 .cmp-graph-legend {
   position: absolute;
   left: 16px;

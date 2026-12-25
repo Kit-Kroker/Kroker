@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 // v14 §5.1 (T1802): the run's canvas (FR-RUN-001). The design system canvas,
 // read-only, drawn from the run graph through toRunCanvas; the legend of the
 // node states; zoom and fit. It reads the pinned document itself for the
@@ -114,9 +115,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="run-canvas" data-testid="run-canvas">
-    <div v-if="empty" class="run-canvas-empty" data-testid="run-canvas-empty">
+    <StateNote kind="empty" v-if="empty" class="run-canvas-empty" data-testid="run-canvas-empty">
       This run has no graph to show.
-    </div>
+    </StateNote>
     <GraphCanvas
       v-else
       class="run-canvas-graph"
@@ -203,8 +204,6 @@ onBeforeUnmount(() => {
   padding: var(--space-5);
   border-radius: var(--radius-md);
   background: var(--ground-canvas);
-  color: var(--ink-muted);
-  font-size: var(--text-sm);
 }
 
 /* On a narrow canvas the entries wrap rather than run under the controls. */

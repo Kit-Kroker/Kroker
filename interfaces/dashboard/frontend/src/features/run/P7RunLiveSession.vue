@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, ref } from 'vue'
 import type { components as ControlPlane } from '../../api/generated/control-plane/schema'
 import type { components as DataPlane } from '../../api/generated/data-plane/schema'
@@ -128,10 +129,12 @@ function submitSteer(): void {
     </div>
 
     <p v-if="!sessionId && !pulled" class="session-note">No live session</p>
-    <p v-else-if="sessionError" class="session-error">{{ sessionError }}</p>
-    <p v-else-if="sessionId && lines.length === 0" class="session-note">
+    <StateNote kind="error" v-else-if="sessionError" class="session-line">{{
+      sessionError
+    }}</StateNote>
+    <StateNote kind="empty" v-else-if="sessionId && lines.length === 0" class="session-line">
       No session events recorded yet.
-    </p>
+    </StateNote>
     <ul v-if="lines.length > 0" class="session-events" data-testid="session-events-list">
       <li v-for="(line, idx) in lines" :key="idx" class="session-event" data-testid="session-event">
         <span class="event-who" :class="`is-${line.who}`" data-testid="session-event-who">{{
@@ -217,6 +220,10 @@ function submitSteer(): void {
 .session-btn:disabled {
   cursor: default;
   color: var(--ink-muted);
+}
+
+.session-line {
+  padding: 9px 10px;
 }
 
 .session-note,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed } from 'vue'
 import type { components } from '../../api/generated/data-plane/schema'
 import { caseSetCards } from './lab-tabs.adapter'
@@ -13,9 +14,9 @@ const cards = computed(() => caseSetCards(props.caseSets ?? [], props.viewingAsA
 
 <template>
   <div data-testid="lab-case-sets-tab">
-    <p v-if="!caseSets" class="failed" role="alert" data-testid="lab-case-sets-error">
+    <StateNote kind="error" v-if="!caseSets" data-testid="lab-case-sets-error">
       Could not load the case sets
-    </p>
+    </StateNote>
     <template v-else>
       <div class="grid">
         <article
@@ -104,9 +105,5 @@ h2 {
   font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--ink-muted);
-}
-
-.failed {
-  color: var(--status-failed);
 }
 </style>

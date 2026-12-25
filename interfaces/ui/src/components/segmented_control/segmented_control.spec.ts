@@ -31,3 +31,23 @@ describe('SegmentedControl', () => {
     expect(w.find('[data-testid="segment-b"] .count').exists()).toBe(false)
   })
 })
+
+// T2202 K3: the factory scope switch and the pipeline segments ride the
+// primitive — testidPrefix names every option <prefix>-<value> so scope-*
+// and segment-* survive; the default stays.
+describe('SegmentedControl testidPrefix (T2202)', () => {
+  it('testidPrefix names each option <prefix>-<value>', () => {
+    // clause: SEGMENTED_CONTROL-5
+    const w = mount(SegmentedControl, {
+      props: { options, modelValue: 'a', testidPrefix: 'scope' },
+    })
+    expect(w.find('[data-testid="scope-a"]').exists()).toBe(true)
+    expect(w.find('[data-testid="segment-a"]').exists()).toBe(false)
+  })
+
+  it('the default prefix stays segment', () => {
+    // clause: SEGMENTED_CONTROL-5
+    const w = mount(SegmentedControl, { props: { options, modelValue: 'a' } })
+    expect(w.find('[data-testid="segment-a"]').exists()).toBe(true)
+  })
+})

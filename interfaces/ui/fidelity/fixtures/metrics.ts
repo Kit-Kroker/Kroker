@@ -134,3 +134,9 @@ export const metricsOk: Record<'ok', Scenario> = {
     },
   },
 }
+
+// T2202: the consistency sweep's metricsOk state variants.
+export const metricsOkError: Scenario = {
+  ...metricsOk.ok,
+  'GET /metrics/kpis': { status: 500, body: { detail: 'down for the sweep', title: 'internal' } },
+}

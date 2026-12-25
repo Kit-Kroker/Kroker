@@ -169,13 +169,13 @@ describe('FactoryPipelineTab (T2101)', () => {
       }),
     )
     const { w } = await mountAt()
-    expect(w.get('[data-testid="pipeline-option-def_standard"]').attributes('aria-pressed')).toBe(
+    expect(w.get('[data-testid="pipeline-option-def_standard"]').attributes('aria-checked')).toBe(
       'true',
     )
     await w.get('[data-testid="scope-instance"]').trigger('click')
     await flushPromises()
     expect(w.find('[data-testid="pipeline-option-def_standard"]').exists()).toBe(false)
-    expect(w.get('[data-testid="pipeline-option-def_code_only"]').attributes('aria-pressed')).toBe(
+    expect(w.get('[data-testid="pipeline-option-def_code_only"]').attributes('aria-checked')).toBe(
       'true',
     )
   })
@@ -196,10 +196,10 @@ describe('FactoryPipelineTab (T2101)', () => {
 
     await w.get('[data-testid="pipeline-option-def_research"]').trigger('click')
     await flushPromises()
-    expect(w.get('[data-testid="pipeline-option-def_research"]').attributes('aria-pressed')).toBe(
+    expect(w.get('[data-testid="pipeline-option-def_research"]').attributes('aria-checked')).toBe(
       'true',
     )
-    expect(w.get('[data-testid="pipeline-option-def_standard"]').attributes('aria-pressed')).toBe(
+    expect(w.get('[data-testid="pipeline-option-def_standard"]').attributes('aria-checked')).toBe(
       'false',
     )
     expect(w.find('[data-testid="pipeline-usage"]').exists()).toBe(false)
@@ -238,7 +238,7 @@ describe('FactoryPipelineTab (T2101)', () => {
     expect(posts).toHaveLength(1)
     expect(posts[0].key).toBeTruthy()
     expect(posts[0].body).toEqual({ name: 'my-pipe' })
-    expect(w.get('[data-testid="pipeline-option-def_my_pipe"]').attributes('aria-pressed')).toBe(
+    expect(w.get('[data-testid="pipeline-option-def_my_pipe"]').attributes('aria-checked')).toBe(
       'true',
     )
     expect(ui.toasts.at(-1)?.msg).toBe('Pipeline "my-pipe" opened as a draft')

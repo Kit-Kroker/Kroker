@@ -25,3 +25,15 @@ The `actions` slot renders right-aligned in the title row. [FR-1400]
 
 A page header that wraps its actions under the title breaks the v14 row
 rhythm; the row keeps one line.
+
+### PAGE_HEADER-4
+
+With `titleTestid`, the `h1` carries it as `data-testid`, so a screen keeps
+its standing hook (`inbox-title`, `work-title`, `settings-title`) when its
+title moves into this primitive; without it the `h1` carries no testid. [FR-1400]
+
+### PAGE_HEADER-5
+
+A `subtitle` slot replaces the `subtitle` string where the words carry markup
+(a link), and `subtitleTestid` puts the screen's standing hook on the subtitle
+line in either form. [FR-1400]

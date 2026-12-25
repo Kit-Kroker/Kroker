@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { onMounted, ref } from 'vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
@@ -74,11 +75,11 @@ onMounted(() => {
 <template>
   <section data-testid="settings-budgets">
     <h2 class="s-title">Budgets · this month</h2>
-    <p v-if="failed" class="s-error" data-testid="budgets-error">
+    <StateNote kind="error" v-if="failed" data-testid="budgets-error">
       The budgets could not be loaded.
-    </p>
-    <p v-else-if="!budgets" class="s-note">Loading budgets…</p>
-    <p v-else-if="budgets.items.length === 0" class="s-note">No budgets set.</p>
+    </StateNote>
+    <StateNote kind="loading" v-else-if="!budgets">Loading budgets…</StateNote>
+    <StateNote kind="empty" v-else-if="budgets.items.length === 0">No budgets set.</StateNote>
     <div v-else class="grid">
       <article
         v-for="b in budgets.items"

@@ -120,3 +120,12 @@ export const settingsOk: Record<'ok', Scenario> = {
     'GET /people': { status: 200, body: people },
   },
 }
+
+// T2202: the consistency sweep's settingsOk state variants.
+export const settingsOkError: Scenario = {
+  ...settingsOk.ok,
+  'GET /projects/{project_id}/members': {
+    status: 500,
+    body: { detail: 'down for the sweep', title: 'internal' },
+  },
+}

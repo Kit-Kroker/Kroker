@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, ref, watch } from 'vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
@@ -126,10 +127,10 @@ watch(
 <template>
   <div class="deciders" data-testid="settings-deciders">
     <p v-if="!projectId" class="s-note">Select a project to view decision routing.</p>
-    <p v-else-if="failed" class="s-error" data-testid="deciders-error">
+    <StateNote kind="error" v-else-if="failed" data-testid="deciders-error">
       The decision routing could not be loaded.
-    </p>
-    <p v-else-if="!mappings" class="s-note">Loading decision routing…</p>
+    </StateNote>
+    <StateNote kind="loading" v-else-if="!mappings">Loading decision routing…</StateNote>
     <template v-else>
       <div class="head" data-testid="deciders-head">
         <span>Decision</span><span>Role</span><span>People</span><span>Reaches them in</span>

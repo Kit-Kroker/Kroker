@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { PrincipalAvatar } from '@kroker/ui'
 import type { components } from '../../api/generated/data-plane/schema'
 import { decodeClassB } from '../../shared/classB'
@@ -32,7 +33,7 @@ const avatarKind = (v: Version) => {
         every edit, its author and its diff; reverting one edit keeps the others
       </span>
     </header>
-    <p v-if="versions.length === 0" class="empty">No edits by this author type.</p>
+    <StateNote kind="empty" v-if="versions.length === 0">No edits by this author type.</StateNote>
 
     <article
       v-for="ver in versions"

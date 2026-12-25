@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import GraphCanvas from '@kroker/ui/components/graph_canvas/GraphCanvas.vue'
@@ -238,8 +239,10 @@ onMounted(async () => {
 
 <template>
   <main class="design-view" data-testid="design-view">
-    <div v-if="failed" class="empty" data-testid="design-error">Graph could not be loaded.</div>
-    <div v-else-if="!doc" class="empty" data-testid="design-loading">loading…</div>
+    <StateNote kind="error" v-if="failed" data-testid="design-error"
+      >Graph could not be loaded.</StateNote
+    >
+    <StateNote kind="loading" v-else-if="!doc" data-testid="design-loading">loading…</StateNote>
 
     <template v-else>
       <div class="palette" data-testid="design-palette">
@@ -362,12 +365,5 @@ onMounted(async () => {
   min-height: 0;
   overflow: auto;
   padding: 16px 20px 24px;
-}
-.empty {
-  font-size: var(--text-12-5);
-  color: var(--ink-muted);
-}
-.empty {
-  padding: 20px;
 }
 </style>

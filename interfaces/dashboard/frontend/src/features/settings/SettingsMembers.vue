@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, ref, watch } from 'vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
@@ -133,11 +134,13 @@ watch(() => props.projectId, load, { immediate: true })
 <template>
   <div class="members" data-testid="settings-members">
     <p v-if="!projectId" class="s-note">Select a project to view members.</p>
-    <p v-else-if="failed" class="s-error" data-testid="members-error">
+    <StateNote kind="error" v-else-if="failed" data-testid="members-error">
       The members could not be loaded.
-    </p>
-    <p v-else-if="!members" class="s-note">Loading members…</p>
-    <p v-else-if="rows.length === 0" class="s-note" data-testid="members-empty">No members yet.</p>
+    </StateNote>
+    <StateNote kind="loading" v-else-if="!members">Loading members…</StateNote>
+    <StateNote kind="empty" v-else-if="rows.length === 0" data-testid="members-empty"
+      >No members yet.</StateNote
+    >
     <div v-else class="list">
       <div v-for="row in rows" :key="row.id" class="s-card s-row member" data-testid="member-row">
         <span class="avatar" aria-hidden="true" data-testid="member-avatar">{{

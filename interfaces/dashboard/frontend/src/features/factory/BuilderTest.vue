@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 // Replays the draft on recent runs, read-only (v14 §10.5).
 import type { components } from '../../api/generated/control-plane/schema'
 
@@ -27,7 +28,9 @@ const VERDICTS: Record<string, string> = { same: 'Same', better: 'Better', worse
     >
       {{ saved ? 'Try on the last 5 runs' : `Save agents/${name}/ and try on the last 5 runs` }}
     </button>
-    <p v-if="runs && !runs.length" class="note">There are no recent runs to replay.</p>
+    <StateNote kind="empty" v-if="runs && !runs.length"
+      >There are no recent runs to replay.</StateNote
+    >
     <ul v-else-if="runs" class="rows">
       <li v-for="row in runs" :key="row.run" class="row" data-testid="builder-test-row">
         <div class="head">

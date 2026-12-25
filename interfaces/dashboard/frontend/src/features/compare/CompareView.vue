@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
+import { PageHeader } from '@kroker/ui'
 import { computed, onMounted, ref } from 'vue'
 import Heatmap from '@kroker/ui/components/heatmap/Heatmap.vue'
 import { controlPlane } from '../../api/clients'
@@ -29,20 +31,20 @@ onMounted(async () => {
 
 <template>
   <main class="view" data-testid="compare-view">
-    <h1>Compare</h1>
-    <div v-if="failed" class="muted" data-testid="cmp-error">
+    <PageHeader title="Compare" />
+    <StateNote kind="error" v-if="failed" data-testid="cmp-error">
       compare read failed — retry in a moment
-    </div>
-    <div v-else-if="!compare" class="muted" data-testid="cmp-loading">loading…</div>
+    </StateNote>
+    <StateNote kind="loading" v-else-if="!compare" data-testid="cmp-loading">loading…</StateNote>
     <template v-else>
       <p class="lede" data-testid="cmp-desc">
         The benchmark varies the arm and the graph on the same cases. SC composite =
         {{ compare.weights.quality }} quality + {{ compare.weights.cost }} cost +
         {{ compare.weights.speed }} speed (benchmarks/config.yaml).
       </p>
-      <div v-if="arms.length === 0" class="muted" data-testid="cmp-empty">
+      <StateNote kind="empty" v-if="arms.length === 0" data-testid="cmp-empty">
         No arms measured yet.
-      </div>
+      </StateNote>
       <div class="content">
         <div v-if="arms.length > 0" data-testid="cmp-arms-table">
           <div class="arm-grid arm-head">
@@ -100,7 +102,9 @@ onMounted(async () => {
             <span class="count">{{ edge.reworks }} rework{{ edge.reworks === 1 ? '' : 's' }}</span>
           </li>
         </ul>
-        <div v-else class="muted" data-testid="cmp-heat-empty">No rework edges recorded.</div>
+        <StateNote kind="empty" v-else data-testid="cmp-heat-empty"
+          >No rework edges recorded.</StateNote
+        >
       </div>
     </template>
   </main>
@@ -112,12 +116,6 @@ onMounted(async () => {
   box-sizing: border-box;
   overflow: auto;
   padding: 28px 36px 40px;
-}
-h1 {
-  margin: 0;
-  font-size: var(--text-24);
-  font-weight: 600;
-  color: var(--ink-primary);
 }
 .lede {
   max-width: 980px;

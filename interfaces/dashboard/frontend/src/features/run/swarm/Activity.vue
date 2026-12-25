@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../../shared/StateNote.vue'
 import { PrincipalAvatar } from '@kroker/ui'
 import type { components } from '../../../api/generated/data-plane/schema'
 import { decodeClassB } from '../../../shared/classB'
@@ -15,8 +16,8 @@ defineProps<{ rows: ActivityRow[]; error: string | null }>()
       <h2 class="title">Activity</h2>
       <span class="hint">claims · evidence · Brain edits · decisions</span>
     </header>
-    <p v-if="error" class="error">{{ error }}</p>
-    <p v-else-if="rows.length === 0" class="fine">No activity recorded yet.</p>
+    <StateNote kind="error" v-if="error">{{ error }}</StateNote>
+    <StateNote kind="empty" v-else-if="rows.length === 0">No activity recorded yet.</StateNote>
     <ul v-else class="list">
       <li v-for="(row, i) in rows" :key="i" class="row" data-testid="swarm-activity-row">
         <PrincipalAvatar
@@ -128,7 +129,6 @@ defineProps<{ rows: ActivityRow[]; error: string | null }>()
   color: var(--ink-muted);
 }
 
-.fine,
 .error {
   margin: 0;
   padding: 0 16px;

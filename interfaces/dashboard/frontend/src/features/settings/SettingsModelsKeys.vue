@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { onMounted, ref } from 'vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
@@ -68,11 +69,11 @@ onMounted(() => {
 
     <div>
       <h2 class="s-title">Sources</h2>
-      <p v-if="failed" class="s-error" data-testid="sources-error">
+      <StateNote kind="error" v-if="failed" data-testid="sources-error">
         The model sources could not be loaded.
-      </p>
-      <p v-else-if="!sources" class="s-note">Loading model sources…</p>
-      <p v-else-if="sources.length === 0" class="s-note">No model sources yet.</p>
+      </StateNote>
+      <StateNote kind="loading" v-else-if="!sources">Loading model sources…</StateNote>
+      <StateNote kind="empty" v-else-if="sources.length === 0">No model sources yet.</StateNote>
       <div v-else class="grid">
         <article
           v-for="s in sources"

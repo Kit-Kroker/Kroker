@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
+import { PageHeader } from '@kroker/ui'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Kanban, SegmentedControl } from '@kroker/ui'
@@ -200,11 +202,12 @@ onMounted(() => {
   <section class="p7-work" data-testid="p7-work-view">
     <header class="work-header">
       <div class="work-heading">
-        <h1 class="work-title" data-testid="work-title">Work</h1>
-        <p class="work-subtitle" data-testid="work-subtitle">
-          Every work item the factory holds, in the stage it has reached. Items that wait on a
-          person are outlined.
-        </p>
+        <PageHeader title="Work" title-testid="work-title" subtitle-testid="work-subtitle">
+          <template #subtitle>
+            Every work item the factory holds, in the stage it has reached. Items that wait on a
+            person are outlined.
+          </template>
+        </PageHeader>
       </div>
       <!-- the controls travel together: a row that cannot hold them drops
            them, right-aligned, under the heading instead of crushing them -->
@@ -264,7 +267,9 @@ onMounted(() => {
       </div>
     </header>
 
-    <div v-if="loadError" class="error-banner" data-testid="work-load-error">{{ loadError }}</div>
+    <StateNote kind="error" v-if="loadError" data-testid="work-load-error">{{
+      loadError
+    }}</StateNote>
 
     <div v-else-if="viewMode === 'board'" class="work-board" data-testid="work-board">
       <!-- six usable columns: a main area too narrow for them scrolls the
@@ -317,16 +322,7 @@ onMounted(() => {
   overflow-x: auto;
 }
 
-.work-title {
-  margin: 0;
-  font-size: var(--text-24);
-  font-weight: 600;
-}
-
-.work-subtitle {
-  margin: 6px 0 0;
-  font-size: var(--text-13-5);
-  color: var(--ink-secondary);
+.work-heading :deep(.subtitle) {
   /* when it must wrap, into two even lines rather than an orphan word */
   text-wrap: balance;
 }
@@ -387,11 +383,6 @@ onMounted(() => {
   color: var(--ink-primary);
   cursor: pointer;
   font-family: inherit;
-  font-size: var(--text-sm);
-}
-
-.error-banner {
-  color: var(--status-failed);
   font-size: var(--text-sm);
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, ref } from 'vue'
 import type { components } from '../../api/generated/control-plane/schema'
 import type { components as DataPlane } from '../../api/generated/data-plane/schema'
@@ -152,8 +153,8 @@ function jumpToDecision(): void {
               Board →
             </button>
           </div>
-          <p v-if="tasksError" class="error">{{ tasksError }}</p>
-          <p v-else-if="tasks.length === 0" class="muted">No tasks yet</p>
+          <StateNote kind="error" v-if="tasksError">{{ tasksError }}</StateNote>
+          <StateNote kind="empty" v-else-if="tasks.length === 0">No tasks yet</StateNote>
           <ul v-else class="rows tasks">
             <li v-for="task in tasks" :key="task.id" class="task" data-testid="inspector-task">
               <div class="task-line">

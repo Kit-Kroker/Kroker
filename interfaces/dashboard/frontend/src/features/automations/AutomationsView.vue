@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { ToggleSwitch } from '@kroker/ui'
+import StateNote from '../../shared/StateNote.vue'
+import { PageHeader } from '@kroker/ui'
 import { ModeChip } from '@kroker/ui'
 import { onMounted, ref, useSlots } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -203,13 +206,12 @@ onMounted(() => {
   <div class="automations-view" data-testid="automations-view">
     <div class="block">
       <header class="page-header">
-        <div>
-          <h1 class="page-title">Automations</h1>
-          <p class="lede" data-testid="automations-lede">
+        <PageHeader title="Automations" subtitle-testid="automations-lede">
+          <template #subtitle>
             Agents that start on their own: on an event or a schedule. Each one runs as someone and
             on someone’s budget.
-          </p>
-        </div>
+          </template>
+        </PageHeader>
         <button
           type="button"
           class="new-btn"
@@ -223,9 +225,9 @@ onMounted(() => {
 
       <section class="section templates" data-testid="automation-templates">
         <span class="label">Start from a template</span>
-        <p v-if="templatesFailed" class="error" data-testid="templates-error">
+        <StateNote kind="error" v-if="templatesFailed" data-testid="templates-error">
           The templates could not be loaded.
-        </p>
+        </StateNote>
         <div v-else class="templates-grid">
           <component
             :is="auth.canJudge ? 'button' : 'div'"
@@ -248,13 +250,13 @@ onMounted(() => {
 
       <section class="section" data-testid="automations-yours">
         <h2 class="section-title">Yours</h2>
-        <p v-if="listFailed" class="error" data-testid="automations-error">
+        <StateNote kind="error" v-if="listFailed" data-testid="automations-error">
           The automations could not be loaded.
-        </p>
-        <p v-else-if="loading" class="note">Loading automations…</p>
-        <p v-else-if="!automations.length" class="note" data-testid="automations-empty">
+        </StateNote>
+        <StateNote kind="loading" v-else-if="loading">Loading automations…</StateNote>
+        <StateNote kind="empty" v-else-if="!automations.length" data-testid="automations-empty">
           No automations yet. Start from a template.
-        </p>
+        </StateNote>
         <div v-else class="table">
           <div class="grid head" data-testid="automations-yours-head">
             <span v-for="(cell, i) in HEAD" :key="i">{{ cell }}</span>
@@ -267,18 +269,15 @@ onMounted(() => {
             :data-testid="`automation-row-${aut.id}`"
           >
             <span>
-              <button
+              <ToggleSwitch
                 v-if="auth.canJudge"
-                type="button"
-                role="switch"
-                class="switch"
-                :aria-checked="aut.enabled"
-                :aria-label="decodeClassB(aut.name)"
+                :model-value="aut.enabled"
+                :label="decodeClassB(aut.name)"
                 :data-testid="`toggle-${aut.id}`"
-                @click="orToast(() => toggleEnabled(aut), 'Could not switch the automation')"
-              >
-                <span class="track"><span class="knob" /></span>
-              </button>
+                @update:model-value="
+                  orToast(() => toggleEnabled(aut), 'Could not switch the automation')
+                "
+              />
               <span v-else class="note">{{ aut.enabled ? 'On' : 'Off' }}</span>
             </span>
 
@@ -342,8 +341,12 @@ onMounted(() => {
               {{ goLiveError[aut.id] }}
             </p>
             <div v-if="expandedId === aut.id" class="wide" :data-testid="`runs-${aut.id}`">
-              <p v-if="!runsByAutomation[aut.id]" class="note">The runs could not be read.</p>
-              <p v-else-if="!runsByAutomation[aut.id].length" class="note">No runs recorded yet.</p>
+              <StateNote kind="error" v-if="!runsByAutomation[aut.id]"
+                >The runs could not be read.</StateNote
+              >
+              <StateNote kind="empty" v-else-if="!runsByAutomation[aut.id].length"
+                >No runs recorded yet.</StateNote
+              >
               <ul v-else class="runs">
                 <li v-for="r in runsByAutomation[aut.id]" :key="r.id">
                   <ModeChip :mode="r.mode" :data-testid="`history-mode-chip-${r.id}`" />
@@ -395,16 +398,6 @@ onMounted(() => {
   align-items: flex-end;
   justify-content: space-between;
   gap: 14px;
-}
-.page-title {
-  margin: 0;
-  font-size: var(--text-24);
-  font-weight: 600;
-}
-.lede {
-  margin: 6px 0 0;
-  font-size: var(--text-13-5);
-  color: var(--ink-secondary);
 }
 .new-btn {
   flex: none;
@@ -548,37 +541,6 @@ onMounted(() => {
   margin: 0;
   font-size: var(--text-xs);
   color: var(--ink-muted);
-}
-.switch {
-  display: flex;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-10);
-  background: none;
-  cursor: pointer;
-}
-.track {
-  position: relative;
-  width: 34px;
-  height: 20px;
-  border-radius: var(--radius-10);
-  background: var(--line-strong);
-}
-.knob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--ink-secondary);
-}
-.switch[aria-checked='true'] .track {
-  background: var(--ink-primary);
-}
-.switch[aria-checked='true'] .knob {
-  left: 17px;
-  background: var(--ground-canvas);
 }
 .link-btn,
 .last-btn {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { controlPlane } from '../../api/clients'
@@ -560,10 +561,12 @@ watch(
       </form>
     </div>
 
-    <div v-else-if="loading && !thread" class="chat-state">Loading chat…</div>
-    <div v-else-if="error" class="chat-state chat-error" data-testid="chat-error">
+    <StateNote kind="loading" v-else-if="loading && !thread" class="chat-state"
+      >Loading chat…</StateNote
+    >
+    <StateNote kind="error" v-else-if="error" class="chat-state" data-testid="chat-error">
       {{ error }}
-    </div>
+    </StateNote>
 
     <div v-else-if="thread" class="chat-layout">
       <div class="chat-main">
@@ -716,8 +719,7 @@ watch(
   padding: var(--space-4);
 }
 
-.chat-muted,
-.chat-state {
+.chat-muted {
   font-size: var(--text-xs);
   color: var(--ink-secondary);
   margin: 0;

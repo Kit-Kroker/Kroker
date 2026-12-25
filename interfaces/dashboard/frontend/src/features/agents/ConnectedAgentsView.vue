@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { controlPlane, dataPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
@@ -194,13 +195,13 @@ onMounted(() => {
       @created="added"
     />
 
-    <p v-if="loading && rows.length === 0" class="muted" data-testid="agents-loading">
+    <StateNote kind="loading" v-if="loading && rows.length === 0" data-testid="agents-loading">
       Loading agent sessions…
-    </p>
-    <p v-else-if="error" class="err" data-testid="agents-error">{{ error }}</p>
-    <p v-else-if="rows.length === 0" class="muted" data-testid="agents-empty">
+    </StateNote>
+    <StateNote kind="error" v-else-if="error" data-testid="agents-error">{{ error }}</StateNote>
+    <StateNote kind="empty" v-else-if="rows.length === 0" data-testid="agents-empty">
       No agent sessions connected yet.
-    </p>
+    </StateNote>
     <ul v-else class="list">
       <SessionRow
         v-for="row in rows"
@@ -260,16 +261,5 @@ onMounted(() => {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.muted,
-.err {
-  margin: 0;
-  font-size: var(--text-md);
-  color: var(--ink-muted);
-}
-
-.err {
-  color: var(--status-failed);
 }
 </style>

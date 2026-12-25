@@ -274,6 +274,10 @@ const decidedText = computed(() => {
   outline: none;
 }
 
+.answer:focus {
+  border-color: var(--ink-secondary);
+}
+
 .toggle-row {
   display: flex;
   align-items: center;

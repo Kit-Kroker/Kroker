@@ -402,6 +402,10 @@ function onToggleRow(e: MouseEvent): void {
   outline: none;
 }
 
+.text:focus {
+  border-color: var(--ink-secondary);
+}
+
 .toggle-row {
   display: flex;
   align-items: center;

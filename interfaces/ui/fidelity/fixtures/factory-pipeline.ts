@@ -149,3 +149,9 @@ export const factoryPipeline: Record<'ok', Scenario> = {
     'GET /projects/{project_id}/members': { status: 200, body: members },
   },
 }
+
+// T2202: the consistency sweep's factoryPipeline state variants.
+export const factoryPipelineError: Scenario = {
+  ...factoryPipeline.ok,
+  'GET /pipelines': { status: 500, body: { detail: 'down for the sweep', title: 'internal' } },
+}

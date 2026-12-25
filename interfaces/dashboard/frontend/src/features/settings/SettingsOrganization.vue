@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '../../app/auth.store'
 import { useCapabilitiesStore } from '../../app/capabilities.store'
@@ -58,9 +59,9 @@ onMounted(() => {
 <template>
   <section class="org" data-testid="settings-organization">
     <template v-if="!caps.loaded">
-      <p v-if="caps.error" class="s-error" data-testid="organization-error">
+      <StateNote kind="error" v-if="caps.error" data-testid="organization-error">
         The edition could not be read.
-      </p>
+      </StateNote>
       <p v-else class="s-note">Reading the edition…</p>
     </template>
     <template v-else>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed } from 'vue'
 import type { operations } from '../../api/generated/control-plane/schema'
 import { sourceRow } from './metrics.adapter'
@@ -25,13 +26,13 @@ const unpriced = computed(() =>
       <h2 class="card-title">By source</h2>
       <span class="hint">what the factory finishes, per trigger</span>
     </header>
-    <p v-if="failed" class="error" data-testid="by-source-error">
+    <StateNote kind="error" v-if="failed" data-testid="by-source-error">
       The sources could not be loaded.
-    </p>
-    <p v-else-if="!data" class="hint">Loading…</p>
-    <p v-else-if="!rows.length" class="hint" data-testid="by-source-empty">
+    </StateNote>
+    <StateNote kind="loading" v-else-if="!data">Loading…</StateNote>
+    <StateNote kind="empty" v-else-if="!rows.length" data-testid="by-source-empty">
       No runs in this period.
-    </p>
+    </StateNote>
     <template v-else>
       <div class="grid head">
         <span>Source</span><span class="right">Items</span><span>Merged</span><span>Unattended</span

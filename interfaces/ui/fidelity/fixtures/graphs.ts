@@ -114,3 +114,9 @@ export const graphs: Record<'ok', Scenario> = {
     'GET /pipelines/{pipeline_id}/versions': { status: 200, body: versions(listing.items[0]) },
   },
 }
+
+// T2202: the consistency sweep's graphs state variants.
+export const graphsError: Scenario = {
+  ...graphs.ok,
+  'GET /graphs/shipped': { status: 500, body: { detail: 'down for the sweep', title: 'internal' } },
+}

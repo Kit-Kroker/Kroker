@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import type { components } from '../../api/generated/control-plane/schema'
 import { initials, roleLabel } from './settings.adapter'
 
@@ -13,9 +14,9 @@ defineProps<{
 
 <template>
   <section class="people" data-testid="settings-people">
-    <p v-if="loading" class="s-note">Loading directory…</p>
-    <p v-else-if="error" class="s-error">{{ error }}</p>
-    <p v-else-if="people.length === 0" class="s-note">No people found.</p>
+    <StateNote kind="loading" v-if="loading">Loading directory…</StateNote>
+    <StateNote kind="error" v-else-if="error">{{ error }}</StateNote>
+    <StateNote kind="empty" v-else-if="people.length === 0">No people found.</StateNote>
     <ul v-else class="list">
       <li v-for="person in people" :key="person.id" class="s-card person" data-testid="person-row">
         <span class="avatar" aria-hidden="true" data-testid="person-initials">

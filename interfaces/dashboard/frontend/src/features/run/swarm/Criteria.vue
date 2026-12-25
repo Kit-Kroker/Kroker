@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../../shared/StateNote.vue'
 import type { components } from '../../../api/generated/control-plane/schema'
 import { decodeClassB } from '../../../shared/classB'
 import { agentCell, verifiedCell } from './swarm.adapter'
@@ -11,7 +12,7 @@ defineProps<{ criteria: Criterion[] }>()
 <template>
   <section class="criteria" data-testid="swarm-criteria">
     <h2 class="title">Acceptance criteria</h2>
-    <p v-if="criteria.length === 0" class="fine">No criteria recorded.</p>
+    <StateNote kind="empty" v-if="criteria.length === 0">No criteria recorded.</StateNote>
     <div v-for="(c, i) in criteria" :key="i" class="card" :data-testid="`swarm-criterion-${i}`">
       <span class="text"
         ><span class="n">{{ i + 1 }}.</span> {{ decodeClassB(c.text) }}</span

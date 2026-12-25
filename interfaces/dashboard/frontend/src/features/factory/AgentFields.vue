@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ToggleSwitch } from '@kroker/ui'
 import { computed } from 'vue'
 import type { components } from '../../api/generated/control-plane/schema'
 import {
@@ -270,20 +271,17 @@ function type(row: View, event: Event): void {
               {{ r.field === 'source' ? 'No source connected' : 'Pick a source first' }}
             </span>
           </div>
-          <button
+          <ToggleSwitch
             v-else-if="r.control === 'toggle'"
-            type="button"
-            role="switch"
             class="switch"
-            :class="{ 'is-on': r.checked }"
-            :aria-checked="r.checked"
-            :aria-label="r.label"
+            :model-value="Boolean(r.checked)"
+            :label="r.label"
             :disabled="locked(r)"
             :data-testid="`agent-switch-${r.field}`"
-            @click="$emit('patch', r.field, [{ field: r.field, value: !r.checked }])"
-          >
-            <span class="knob" />
-          </button>
+            @update:model-value="
+              (value: boolean) => $emit('patch', r.field, [{ field: r.field, value }])
+            "
+          />
           <textarea
             v-else-if="r.control === 'text' || r.control === 'textarea'"
             class="input"
@@ -411,35 +409,7 @@ function type(row: View, event: Event): void {
   cursor: default;
 }
 .switch {
-  position: relative;
   align-self: flex-start;
-  width: 34px;
-  height: 20px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-10);
-  background: var(--line-strong);
-  cursor: pointer;
-}
-.knob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 14px;
-  height: 14px;
-  border-radius: var(--radius-round);
-  background: var(--ink-secondary);
-}
-.switch.is-on {
-  background: var(--ink-primary);
-}
-.switch.is-on .knob {
-  left: 17px;
-  background: var(--ground-canvas);
-}
-.switch:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 .input {
   width: 100%;

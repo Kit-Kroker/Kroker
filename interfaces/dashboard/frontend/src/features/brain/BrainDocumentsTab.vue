@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, ref, watch } from 'vue'
 import { dataPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
@@ -299,10 +300,10 @@ watch([selectedDocId, () => props.authorFilter], () => {
           </span>
         </div>
       </template>
-      <p v-if="loadingDocs" class="fine">Loading documents…</p>
-      <p v-else-if="docs.length === 0" class="fine" data-testid="brain-docs-empty">
+      <StateNote kind="loading" v-if="loadingDocs">Loading documents…</StateNote>
+      <StateNote kind="empty" v-else-if="docs.length === 0" data-testid="brain-docs-empty">
         No documents in this space.
-      </p>
+      </StateNote>
       <div v-else class="doc-list">
         <button
           v-for="doc in docs"
@@ -330,9 +331,11 @@ watch([selectedDocId, () => props.authorFilter], () => {
     </aside>
 
     <section class="document" data-testid="brain-document">
-      <p v-if="error" class="err" data-testid="brain-docs-error">{{ error }}</p>
-      <p v-if="loadingDetail" class="fine">Loading document…</p>
-      <p v-else-if="!docDetail && !selectedSummary" class="fine">Select a document to read.</p>
+      <StateNote kind="error" v-if="error" data-testid="brain-docs-error">{{ error }}</StateNote>
+      <StateNote kind="loading" v-if="loadingDetail">Loading document…</StateNote>
+      <StateNote kind="empty" v-else-if="!docDetail && !selectedSummary"
+        >Select a document to read.</StateNote
+      >
       <template v-else-if="docDetail">
         <header class="doc-head">
           <h2 class="doc-title" data-testid="brain-doc-title">{{ fileName(docDetail.path) }}</h2>
@@ -383,7 +386,7 @@ watch([selectedDocId, () => props.authorFilter], () => {
           >
         </div>
 
-        <p v-if="versionsError" class="err">{{ versionsError }}</p>
+        <StateNote kind="error" v-if="versionsError">{{ versionsError }}</StateNote>
         <VersionHistory
           v-else
           :versions="versions"
@@ -606,11 +609,5 @@ watch([selectedDocId, () => props.authorFilter], () => {
   border: 1px solid var(--line-strong);
   background: transparent;
   color: var(--ink-primary);
-}
-
-.err {
-  margin: 0;
-  font-size: var(--text-xs);
-  color: var(--status-failed);
 }
 </style>

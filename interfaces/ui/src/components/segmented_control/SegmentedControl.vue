@@ -5,7 +5,15 @@ export interface SegmentOption {
   count?: number
 }
 
-const props = defineProps<{ options: SegmentOption[]; modelValue: string; label?: string }>()
+const props = withDefaults(
+  defineProps<{
+    options: SegmentOption[]
+    modelValue: string
+    label?: string
+    testidPrefix?: string
+  }>(),
+  { label: undefined, testidPrefix: 'segment' },
+)
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
 
 function pick(value: string) {
@@ -23,7 +31,7 @@ function pick(value: string) {
       class="segment"
       :class="{ 'is-selected': o.value === modelValue }"
       :aria-checked="o.value === modelValue"
-      :data-testid="`segment-${o.value}`"
+      :data-testid="`${testidPrefix}-${o.value}`"
       @click="pick(o.value)"
     >
       {{ o.label }}<span v-if="o.count !== undefined" class="count">{{ o.count }}</span>

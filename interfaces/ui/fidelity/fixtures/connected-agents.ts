@@ -102,3 +102,16 @@ export const connectedAgents: Record<'ok', Scenario> = {
     'GET /people': { status: 200, body: people },
   },
 }
+
+// T2202: the consistency sweep's connectedAgents state variants.
+export const connectedAgentsEmpty: Scenario = {
+  ...connectedAgents.ok,
+  'GET /agent-connections': { status: 200, body: { items: [], page: { next_cursor: null } } },
+}
+export const connectedAgentsError: Scenario = {
+  ...connectedAgents.ok,
+  'GET /agent-connections': {
+    status: 500,
+    body: { detail: 'down for the sweep', title: 'internal' },
+  },
+}

@@ -1,14 +1,22 @@
 <script setup lang="ts">
-defineProps<{ title: string; subtitle?: string }>()
+defineProps<{
+  title: string
+  subtitle?: string
+  /** data-testid for the h1 and the subtitle line (a screen's standing hooks). */
+  titleTestid?: string
+  subtitleTestid?: string
+}>()
 </script>
 
 <template>
   <header class="cmp-page-header">
     <div class="row">
-      <h1 class="title">{{ title }}</h1>
+      <h1 class="title" :data-testid="titleTestid">{{ title }}</h1>
       <div v-if="$slots.actions" class="actions"><slot name="actions" /></div>
     </div>
-    <p v-if="subtitle" class="subtitle">{{ subtitle }}</p>
+    <p v-if="subtitle || $slots.subtitle" class="subtitle" :data-testid="subtitleTestid">
+      <slot name="subtitle">{{ subtitle }}</slot>
+    </p>
   </header>
 </template>
 

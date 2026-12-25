@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
+import { PageHeader } from '@kroker/ui'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { controlPlane } from '../../api/clients'
@@ -306,22 +308,34 @@ onMounted(() => {
 
 <template>
   <section class="p7-inbox" data-testid="p7-inbox-view">
-    <div
+    <StateNote
+      kind="loading"
       v-if="loading && decisions.length === 0 && proposals.length === 0"
-      class="state inbox-state"
+      class="inbox-state"
     >
       Loading Inbox…
-    </div>
-    <div v-else-if="loadError" class="state error inbox-state" data-testid="inbox-load-error">
+    </StateNote>
+    <StateNote
+      kind="error"
+      v-else-if="loadError"
+      class="inbox-state"
+      data-testid="inbox-load-error"
+    >
       {{ loadError }}
-    </div>
+    </StateNote>
 
     <div v-else class="inbox-panes">
       <aside class="list-pane" data-testid="inbox-list-pane">
-        <h1 class="inbox-title" data-testid="inbox-title">Inbox</h1>
-        <p class="inbox-subtitle" data-testid="inbox-subtitle">
-          Decisions that wait on you. The same card is in the task's chat.
-        </p>
+        <PageHeader
+          class="inbox-head"
+          title="Inbox"
+          title-testid="inbox-title"
+          subtitle-testid="inbox-subtitle"
+        >
+          <template #subtitle>
+            Decisions that wait on you. The same card is in the task's chat.
+          </template>
+        </PageHeader>
         <SegmentedControl
           class="inbox-tabs"
           :options="tabs"
@@ -430,7 +444,7 @@ onMounted(() => {
           @apply="applyProposal"
           @dismiss="dismissProposal"
         />
-        <div v-else class="empty-state">Select a decision or proposal to inspect it.</div>
+        <StateNote kind="empty" v-else>Select a decision or proposal to inspect it.</StateNote>
       </div>
     </div>
   </section>
@@ -464,16 +478,8 @@ onMounted(() => {
   border-right: 1px solid var(--line);
 }
 
-.inbox-title {
-  margin: 0;
-  font-size: var(--text-24);
-  font-weight: 600;
-}
-
-.inbox-subtitle {
-  margin: 6px 0 20px;
-  font-size: var(--text-13-5);
-  color: var(--ink-secondary);
+.inbox-head :deep(.subtitle) {
+  margin-bottom: 20px;
 }
 
 .inbox-tabs {
@@ -588,11 +594,6 @@ onMounted(() => {
   color: var(--ink-muted);
 }
 
-.empty-state {
-  font-size: var(--text-sm);
-  color: var(--ink-secondary);
-}
-
 .detail-run {
   display: flex;
   align-items: center;
@@ -611,13 +612,7 @@ onMounted(() => {
   background: var(--ground-shell);
 }
 
-.state {
-  font-size: var(--text-sm);
-  color: var(--ink-secondary);
-}
-
-.error-banner,
-.state.error {
+.error-banner {
   color: var(--status-failed);
 }
 </style>

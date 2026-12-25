@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { controlPlane, dataPlane, getGatewayToken } from '../../api/clients'
@@ -471,8 +472,10 @@ watch(
 
 <template>
   <section class="run-view" data-testid="p7-run-view">
-    <p v-if="loading && !run" class="run-state">Loading run…</p>
-    <p v-else-if="error" class="run-state run-error" data-testid="run-error">{{ error }}</p>
+    <StateNote kind="loading" v-if="loading && !run" class="run-state">Loading run…</StateNote>
+    <StateNote kind="error" v-else-if="error" class="run-state" data-testid="run-error">{{
+      error
+    }}</StateNote>
 
     <SwarmRunView
       v-else-if="run && run.mode === 'swarm'"
@@ -593,10 +596,7 @@ watch(
 }
 
 .run-state {
-  margin: 0;
   padding: var(--space-4);
-  color: var(--ink-secondary);
-  font-size: var(--text-sm);
 }
 
 .run-error {

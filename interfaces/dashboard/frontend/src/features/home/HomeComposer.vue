@@ -266,6 +266,12 @@ defineExpose({ clear })
   box-shadow: var(--shadow-overlay);
 }
 
+/* The box carries the ring: its amber border is the resting look (v14 §2). */
+.box:has(.input:focus-visible) {
+  outline: 2px solid var(--ink-secondary);
+  outline-offset: 2px;
+}
+
 .input {
   display: block;
   width: 100%;

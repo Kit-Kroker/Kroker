@@ -3,14 +3,15 @@
  * (027 T1110). Only the MSW worker imports this module, so it is in no
  * production build.
  */
-import { getResponse, http, HttpResponse, type HttpHandler } from 'msw'
+import { delay, getResponse, http, HttpResponse, type HttpHandler } from 'msw'
 import { CONTROL_PLANE_BASE_URL } from './generated/control-plane/client'
 import { DATA_PLANE_BASE_URL } from './generated/data-plane/client'
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 /** Replay a named `x-kroker-example` case, or answer with a body. */
-export type Override = { case: string } | { status?: number; body: unknown }
+/** Replay a named `x-kroker-example` case, or answer with a body (delayMs holds the response, for a busy line). */
+export type Override = { case: string } | { status?: number; body: unknown; delayMs?: number }
 
 /** Keyed by method and contract path, e.g. `GET /runs/{run_id}`. */
 export type Scenario = Partial<Record<`${Method} /${string}`, Override>>
@@ -33,6 +34,7 @@ export function scenarioHandlers(
           // The generated handler answers 501 to a case it does not have.
           return getResponse(generated, new Request(request, { headers }))
         }
+        if (override.delayMs) await delay(override.delayMs)
         const status = override.status ?? 200
         return HttpResponse.json(override.body as never, {
           status,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, ref, watch } from 'vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
@@ -110,12 +111,14 @@ watch(
 <template>
   <div class="access" data-testid="settings-tool-access">
     <p v-if="!projectId" class="s-note">Select a project to manage agent access.</p>
-    <p v-else-if="failed" class="s-error" data-testid="access-error">
+    <StateNote kind="error" v-else-if="failed" data-testid="access-error">
       The agent access matrix could not be loaded.
-    </p>
-    <p v-else-if="!grants" class="s-note">Loading agent access…</p>
+    </StateNote>
+    <StateNote kind="loading" v-else-if="!grants">Loading agent access…</StateNote>
     <template v-else>
-      <p v-if="rows.length === 0" class="s-note" data-testid="access-empty">No grants yet.</p>
+      <StateNote kind="empty" v-if="rows.length === 0" data-testid="access-empty"
+        >No grants yet.</StateNote
+      >
       <template v-else>
         <div class="m-row m-head" :style="{ '--cols': tools.length }" data-testid="access-head">
           <span>Agent role</span>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { controlPlane } from '../../api/clients'
 import ExperimentDetail from './ExperimentDetail.vue'
@@ -82,12 +83,16 @@ onMounted(async () => {
 <template>
   <div class="experiments" data-testid="lab-experiments-tab">
     <div class="list">
-      <p v-if="loadFailed" class="state is-failed" role="alert" data-testid="lab-experiments-error">
+      <StateNote kind="error" v-if="loadFailed" data-testid="lab-experiments-error">
         Could not load experiments
-      </p>
-      <p v-else-if="experiments.length === 0" class="state" data-testid="lab-experiments-empty">
+      </StateNote>
+      <StateNote
+        kind="empty"
+        v-else-if="experiments.length === 0"
+        data-testid="lab-experiments-empty"
+      >
         No experiments yet.
-      </p>
+      </StateNote>
       <template v-else>
         <div class="filters">
           <button
@@ -310,8 +315,7 @@ onMounted(async () => {
 
 .flags,
 .is-high-gap,
-.tone-failed,
-.is-failed {
+.tone-failed {
   color: var(--status-failed);
 }
 
@@ -339,8 +343,7 @@ onMounted(async () => {
   font-family: var(--font-mono);
 }
 
-.note,
-.state {
+.note {
   margin: 0;
   font-size: var(--text-xs);
   line-height: 1.5;

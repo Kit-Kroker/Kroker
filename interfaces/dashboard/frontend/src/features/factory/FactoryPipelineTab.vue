@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { controlPlane } from '../../api/clients'
@@ -364,10 +365,16 @@ onMounted(() => {
         @create="showNewModal = true"
       />
 
-      <p v-if="loadError" class="err-box" data-testid="pipelines-error">{{ loadError }}</p>
-      <p v-else-if="selected && draftState === 'failed'" class="err-box" data-testid="draft-error">
+      <StateNote kind="error" v-if="loadError" data-testid="pipelines-error">{{
+        loadError
+      }}</StateNote>
+      <StateNote
+        kind="error"
+        v-else-if="selected && draftState === 'failed'"
+        data-testid="draft-error"
+      >
         Could not load the draft
-      </p>
+      </StateNote>
       <ChangeStrip
         v-else-if="selected && draftState === 'ready'"
         :draft-text="draft?.change_count ? draftLine(draft) : null"
@@ -385,7 +392,7 @@ onMounted(() => {
         @history="router.push('/graphs')"
       />
 
-      <div v-if="loading" class="muted">Loading pipelines…</div>
+      <StateNote kind="loading" v-if="loading">Loading pipelines…</StateNote>
 
       <PhaseColumns
         v-else-if="activePipeline"
@@ -451,17 +458,5 @@ onMounted(() => {
   flex-direction: column;
   gap: 14px;
   padding: 18px 28px 40px 36px;
-}
-.err-box {
-  margin: 0;
-  padding: var(--space-2);
-  border-radius: var(--radius-sm, 6px);
-  border: 1px solid var(--status-failed);
-  color: var(--status-failed);
-  font-size: var(--text-xs);
-}
-.muted {
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
 }
 </style>

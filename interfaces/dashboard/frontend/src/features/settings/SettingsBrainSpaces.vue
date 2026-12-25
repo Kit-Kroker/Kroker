@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, ref, watch } from 'vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
@@ -114,11 +115,11 @@ watch(
     </header>
 
     <p v-if="!projectId" class="s-note">Select a project to view Brain spaces.</p>
-    <p v-else-if="failed" class="s-error" data-testid="brain-spaces-error">
+    <StateNote kind="error" v-else-if="failed" data-testid="brain-spaces-error">
       The Brain spaces could not be loaded.
-    </p>
-    <p v-else-if="!spaces" class="s-note">Loading Brain spaces…</p>
-    <p v-else-if="spaces.length === 0" class="s-note">No Brain spaces yet.</p>
+    </StateNote>
+    <StateNote kind="loading" v-else-if="!spaces">Loading Brain spaces…</StateNote>
+    <StateNote kind="empty" v-else-if="spaces.length === 0">No Brain spaces yet.</StateNote>
     <template v-else>
       <div class="m-row m-head" :style="{ '--cols': spaces.length }" data-testid="brain-head">
         <span>Agent role</span>

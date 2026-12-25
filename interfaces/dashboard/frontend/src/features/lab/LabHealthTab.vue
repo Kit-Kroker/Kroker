@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed } from 'vue'
 import type { components } from '../../api/generated/data-plane/schema'
 import { healthTiles } from './lab-tabs.adapter'
@@ -13,9 +14,9 @@ const tiles = computed(() => healthTiles(props.health?.tiles ?? [], props.viewin
 
 <template>
   <div data-testid="lab-health-tab">
-    <p v-if="!health" class="failed" role="alert" data-testid="lab-health-error">
+    <StateNote kind="error" v-if="!health" data-testid="lab-health-error">
       Could not load Lab health
-    </p>
+    </StateNote>
     <template v-else>
       <div class="grid">
         <article
@@ -119,9 +120,5 @@ h2 {
   margin-top: 14px;
   font-size: var(--text-xs);
   color: var(--ink-muted);
-}
-
-.failed {
-  color: var(--status-failed);
 }
 </style>

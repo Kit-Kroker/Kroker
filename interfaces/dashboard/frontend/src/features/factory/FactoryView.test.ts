@@ -128,7 +128,7 @@ describe('FactoryView', () => {
     await flushPromises()
 
     const picked = wrapper.get('[data-testid="pipeline-option-def_code_only"]')
-    expect(picked.attributes('aria-pressed')).toBe('true')
+    expect(picked.attributes('aria-checked')).toBe('true')
     expect(picked.text()).toBe('code-only')
     // code-only has no design stage
     expect(wrapper.find('[data-testid="phase-design"]').exists()).toBe(false)
@@ -236,10 +236,10 @@ describe('FactoryView frame (T2101)', () => {
     expect(w.text()).toContain('Configuring')
     const project = w.get('[data-testid="scope-project"]')
     expect(project.text()).toBe('Billing · project')
-    expect(project.attributes('aria-pressed')).toBe('true')
+    expect(project.attributes('aria-checked')).toBe('true')
     const instance = w.get('[data-testid="scope-instance"]')
     expect(instance.text()).toBe('Acme · instance')
-    expect(instance.attributes('aria-pressed')).toBe('false')
+    expect(instance.attributes('aria-checked')).toBe('false')
 
     const links = w.findAll('a').map((a) => a.attributes('href'))
     expect(links).toContain('/graphs')
@@ -256,8 +256,8 @@ describe('FactoryView frame (T2101)', () => {
     expect(w.get('[data-testid="factory-lede"]').text()).toBe(
       'How work gets done in Acme: the pipeline work follows and the agents that do each step.',
     )
-    expect(w.get('[data-testid="scope-instance"]').attributes('aria-pressed')).toBe('true')
-    expect(w.get('[data-testid="scope-project"]').attributes('aria-pressed')).toBe('false')
+    expect(w.get('[data-testid="scope-instance"]').attributes('aria-checked')).toBe('true')
+    expect(w.get('[data-testid="scope-project"]').attributes('aria-checked')).toBe('false')
 
     seedStores('Acme', 'enterprise')
     const { w: enterprise } = await mountAt()
@@ -272,7 +272,7 @@ describe('FactoryView frame (T2101)', () => {
     expect(w.find('[data-testid="scope-project"]').exists()).toBe(false)
     const instance = w.get('[data-testid="scope-instance"]')
     expect(instance.text()).toBe('Instance')
-    expect(instance.attributes('aria-pressed')).toBe('true')
+    expect(instance.attributes('aria-checked')).toBe('true')
     expect(w.get('[data-testid="factory-lede"]').text()).toBe(
       'How work gets done in this instance: the pipeline work follows and the agents that do each step.',
     )

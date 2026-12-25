@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../../shared/StateNote.vue'
 import { PrincipalAvatar } from '@kroker/ui'
 import type { components } from '../../../api/generated/control-plane/schema'
 
@@ -19,7 +20,7 @@ function spend(amount: number | null): string {
 <template>
   <section class="roster" data-testid="swarm-roster">
     <h2 class="title">Agents</h2>
-    <p v-if="roster.length === 0" class="fine">No agents have joined.</p>
+    <StateNote kind="empty" v-if="roster.length === 0">No agents have joined.</StateNote>
     <div
       v-for="slot in roster"
       :key="slot.session_id"

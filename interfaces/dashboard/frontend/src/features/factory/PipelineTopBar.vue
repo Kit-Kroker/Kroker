@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SegmentedControl } from '@kroker/ui'
 import type { components } from '../../api/generated/control-plane/schema'
 import { pipelineLabel, usageLine } from './factory.adapter'
 
@@ -12,19 +13,15 @@ defineEmits<{ select: [id: string]; detailed: []; create: [] }>()
 
 <template>
   <div class="top-bar">
-    <div class="segments" role="group" aria-label="Pipeline" data-testid="pipeline-picker">
-      <button
-        v-for="p in pipelines"
-        :key="p.id"
-        type="button"
-        class="segment"
-        :aria-pressed="selected?.id === p.id"
-        :data-testid="`pipeline-option-${p.id}`"
-        @click="$emit('select', p.id)"
-      >
-        {{ pipelineLabel(p.name) }}
-      </button>
-    </div>
+    <SegmentedControl
+      class="picker"
+      label="Pipeline"
+      data-testid="pipeline-picker"
+      testid-prefix="pipeline-option"
+      :options="pipelines.map((p) => ({ value: p.id, label: pipelineLabel(p.name) }))"
+      :model-value="selected?.id ?? ''"
+      @update:model-value="(id: string) => $emit('select', id)"
+    />
     <span v-if="usageLine(selected?.usage)" class="usage" data-testid="pipeline-usage">
       {{ usageLine(selected?.usage) }}
     </span>
@@ -59,6 +56,10 @@ defineEmits<{ select: [id: string]; detailed: []; create: [] }>()
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+}
+
+.picker {
+  flex-wrap: wrap;
 }
 
 .segments {

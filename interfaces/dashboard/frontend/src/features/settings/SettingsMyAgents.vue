@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, onMounted, ref } from 'vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
@@ -165,9 +166,13 @@ onMounted(() => {
 
     <div>
       <h2 class="s-title">Your connections</h2>
-      <p v-if="failed" class="s-error" data-testid="pats-error">Your tokens could not be loaded.</p>
-      <p v-else-if="!pats" class="s-note">Loading tokens…</p>
-      <p v-else-if="live.length === 0" class="s-note" data-testid="pats-empty">No tokens yet.</p>
+      <StateNote kind="error" v-if="failed" data-testid="pats-error"
+        >Your tokens could not be loaded.</StateNote
+      >
+      <StateNote kind="loading" v-else-if="!pats">Loading tokens…</StateNote>
+      <StateNote kind="empty" v-else-if="live.length === 0" data-testid="pats-empty"
+        >No tokens yet.</StateNote
+      >
       <ul v-else class="list">
         <li v-for="pat in live" :key="pat.id" class="s-card pat" data-testid="pat-row">
           <span class="name">

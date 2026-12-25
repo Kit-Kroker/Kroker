@@ -22,6 +22,8 @@ export interface OpenOptions {
   theme?: 'dark' | 'light'
   /** navigator.platform override (the rules sweep's mod labels). */
   platform?: string
+  /** 'load' for a state that holds a read open (a loading line). */
+  waitUntil?: 'load' | 'networkidle'
   /** Response overrides for the console (fixtures/). */
   scenario?: Scenario
 }
@@ -42,7 +44,9 @@ export async function openScreen(page: Page, path: string, options: OpenOptions 
       Object.defineProperty(navigator, 'userAgentData', { get: () => ({ platform: value }) })
     }, options.platform)
   }
-  await page.goto(new URL(path, APP_URL[app]).href, { waitUntil: 'networkidle' })
+  await page.goto(new URL(path, APP_URL[app]).href, {
+    waitUntil: options.waitUntil ?? 'networkidle',
+  })
   // Set last: the console applies the stored preference once it has loaded.
   await page.evaluate(async (name) => {
     await document.fonts.ready

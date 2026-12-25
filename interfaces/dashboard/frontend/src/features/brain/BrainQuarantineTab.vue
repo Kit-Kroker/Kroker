@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { ref, watch } from 'vue'
 import { dataPlane } from '../../api/clients'
 import type { components as DataPlaneComponents } from '../../api/generated/data-plane/schema'
@@ -104,16 +105,20 @@ watch(
         Documents that read like instructions to agents. While quarantined, no agent can read them.
         A person decides; Kroker never releases one on its own.
       </p>
-      <p v-if="error" class="err" data-testid="brain-quarantine-error">{{ error }}</p>
-      <p v-if="!projectId" class="muted">Select a project to inspect quarantined versions.</p>
-      <p v-else-if="loading" class="muted">Loading quarantine…</p>
-      <p
+      <StateNote kind="error" v-if="error" data-testid="brain-quarantine-error">{{
+        error
+      }}</StateNote>
+      <StateNote kind="empty" v-if="!projectId"
+        >Select a project to inspect quarantined versions.</StateNote
+      >
+      <StateNote kind="loading" v-else-if="loading">Loading quarantine…</StateNote>
+      <StateNote
+        kind="empty"
         v-else-if="items.length === 0 && !error"
-        class="muted"
         data-testid="brain-quarantine-empty"
       >
         Nothing in quarantine.
-      </p>
+      </StateNote>
 
       <ul v-if="items.length" class="q-list">
         <li
@@ -180,21 +185,11 @@ watch(
   gap: 10px;
 }
 
-.intro,
-.muted,
-.err {
+.intro {
   margin: 0;
   font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--ink-muted);
-}
-
-.muted {
-  font-size: var(--text-md);
-}
-
-.err {
-  color: var(--status-failed);
 }
 
 .q-list {

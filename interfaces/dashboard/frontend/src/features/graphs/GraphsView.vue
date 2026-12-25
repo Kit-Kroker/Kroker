@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
+import { PageHeader } from '@kroker/ui'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import CatalogCard from '@kroker/ui/components/catalog_card/CatalogCard.vue'
@@ -117,15 +119,18 @@ function formatRowValue(val: unknown): string {
 <template>
   <main data-screen-label="Graphs" class="view">
     <div class="column" data-testid="graphs-view">
-      <h1 class="title">Graphs</h1>
-      <p class="lede">
-        Shipped graphs. Each saved version is stored by content_sha; layout is excluded.
-      </p>
+      <PageHeader class="page-head" title="Graphs">
+        <template #subtitle>
+          Shipped graphs. Each saved version is stored by content_sha; layout is excluded.
+        </template>
+      </PageHeader>
 
-      <div v-if="failed" class="state" data-testid="graphs-load-error">
+      <StateNote kind="error" v-if="failed" data-testid="graphs-load-error">
         The graphs could not be loaded.
-      </div>
-      <div v-else-if="!shipped" class="state" data-testid="graphs-loading">loading…</div>
+      </StateNote>
+      <StateNote kind="loading" v-else-if="!shipped" data-testid="graphs-loading"
+        >loading…</StateNote
+      >
 
       <template v-else>
         <div class="cards">
@@ -162,13 +167,13 @@ function formatRowValue(val: unknown): string {
           New runs pin the live version. Making an older version live changes what new runs pin;
           runs in flight keep theirs.
         </p>
-        <p v-if="history === 'failed'" class="state" data-testid="history-error">
+        <StateNote kind="error" v-if="history === 'failed'" data-testid="history-error">
           The history could not be loaded.
-        </p>
-        <p v-else-if="history === 'loading'" class="state">loading…</p>
-        <p v-else-if="!rows.length" class="state" data-testid="history-empty">
+        </StateNote>
+        <StateNote kind="loading" v-else-if="history === 'loading'">loading…</StateNote>
+        <StateNote kind="empty" v-else-if="!rows.length" data-testid="history-empty">
           No published versions yet.
-        </p>
+        </StateNote>
         <div v-else class="history-scroll">
           <div class="history" data-testid="definition-history">
             <div class="history-cols">
@@ -269,20 +274,8 @@ function formatRowValue(val: unknown): string {
   overflow: auto;
   padding: 28px 36px 40px;
 }
-.title {
-  margin: 0;
-  font-size: var(--text-24);
-  font-weight: 600;
-  color: var(--ink-primary);
-}
-.lede {
-  margin: 6px 0 22px;
-  font-size: var(--text-13-5);
-  color: var(--ink-secondary);
-}
-.state {
-  color: var(--ink-muted);
-  font-size: var(--text-sm);
+.page-head {
+  margin-bottom: 22px;
 }
 .cards {
   display: grid;

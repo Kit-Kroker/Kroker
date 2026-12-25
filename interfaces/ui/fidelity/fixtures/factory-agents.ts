@@ -164,3 +164,13 @@ export const factoryAgents: Record<'ok', Scenario> = {
     'GET /models': { status: 200, body: models },
   },
 }
+
+// T2202: the consistency sweep's factoryAgents state variants.
+export const factoryAgentsEmpty: Scenario = {
+  ...factoryAgents.ok,
+  'GET /agents': { status: 200, body: { items: [], next_cursor: null } },
+}
+export const factoryAgentsError: Scenario = {
+  ...factoryAgents.ok,
+  'GET /agents': { status: 500, body: { detail: 'down for the sweep', title: 'internal' } },
+}

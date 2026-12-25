@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
+import { PageHeader } from '@kroker/ui'
 import { computed, ref, shallowRef, watch, type ShallowRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import { controlPlane, dataPlane } from '../../api/clients'
@@ -141,12 +143,11 @@ const labRows = computed(() => {
 <template>
   <div class="metrics-view" data-testid="metrics-view">
     <header class="page-header">
-      <div>
-        <h1 class="page-title">Metrics</h1>
-        <p class="lede" data-testid="metrics-lede">
+      <PageHeader class="page-head" title="Metrics" subtitle-testid="metrics-lede">
+        <template #subtitle>
           {{ lede }} Benchmark arms are in <RouterLink to="/compare">Compare</RouterLink>.
-        </p>
-      </div>
+        </template>
+      </PageHeader>
       <div class="periods" role="group" aria-label="Period">
         <button
           v-for="p in PERIODS"
@@ -161,7 +162,9 @@ const labRows = computed(() => {
       </div>
     </header>
 
-    <p v-if="!project" class="hint" data-testid="metrics-empty">No project to measure.</p>
+    <StateNote kind="empty" v-if="!project" data-testid="metrics-empty"
+      >No project to measure.</StateNote
+    >
     <template v-else>
       <p v-if="showsDefaultProject" class="hint project-note" data-testid="metrics-note-project">
         Metrics are per project. Showing {{ project.name }}; pick another in the project switcher.
@@ -210,9 +213,9 @@ const labRows = computed(() => {
             <span class="num">{{ m.time }}</span>
             <span class="num">{{ m.rework }}</span>
           </div>
-          <p v-if="chain.failed" class="error" data-testid="chain-vs-swarm-error">
+          <StateNote kind="error" v-if="chain.failed" data-testid="chain-vs-swarm-error">
             Chain vs swarm could not be loaded.
-          </p>
+          </StateNote>
           <p class="hint foot">
             Quality is the share of cases whose criteria Kroker or a person verified. Rework counts
             tasks reopened or rejected per case.
@@ -246,11 +249,11 @@ const labRows = computed(() => {
         <span class="banner-go">Review in Inbox →</span>
       </RouterLink>
 
-      <p v-if="kpis.failed" class="error" data-testid="kpi-error">
+      <StateNote kind="error" v-if="kpis.failed" data-testid="kpi-error">
         The headline figures could not be loaded.
-      </p>
+      </StateNote>
       <KpiTiles v-else-if="kpis.data" :kpis="kpis.data" :period="period" />
-      <p v-else class="hint">Loading…</p>
+      <StateNote kind="loading" v-else>Loading…</StateNote>
 
       <div class="two-up">
         <ClosedRunsCard :data="closedRuns.data" :failed="closedRuns.failed" :period="period" />

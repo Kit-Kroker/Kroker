@@ -24,6 +24,8 @@ export function useAgents(scope: () => 'instance' | 'project', projectId: () => 
   const versions = ref<Version[]>([])
   const busy = ref(false)
   const errors = ref<Record<string, string>>({})
+  /** The catalog read did not answer: say so instead of an empty list. */
+  const failed = ref(false)
   const confirming = ref(false)
   // A measurement publishes only the draft it measured.
   const measurement = ref<{ id: string; agent: string; etag: string } | null>(null)
@@ -72,6 +74,7 @@ export function useAgents(scope: () => 'instance' | 'project', projectId: () => 
 
   async function loadAgents(): Promise<void> {
     const data = await quiet(controlPlane.GET('/agents'))
+    failed.value = !data
     if (!data) return
     agents.value = data.items
     for (const agent of data.items) void loadConfig(agent.id)
@@ -218,6 +221,7 @@ export function useAgents(scope: () => 'instance' | 'project', projectId: () => 
 
   return {
     agents,
+    failed,
     configs,
     sources,
     selectedId,

@@ -182,3 +182,16 @@ export const labExperiments: Record<'ok', Scenario> = {
     'GET /people': { status: 200, body: people },
   },
 }
+
+// T2202: the consistency sweep's labExperiments state variants.
+export const labExperimentsEmpty: Scenario = {
+  ...labExperiments.ok,
+  'GET /lab/experiments': { status: 200, body: { items: [], page: { next_cursor: null } } },
+}
+export const labExperimentsError: Scenario = {
+  ...labExperiments.ok,
+  'GET /lab/experiments': {
+    status: 500,
+    body: { detail: 'down for the sweep', title: 'internal' },
+  },
+}

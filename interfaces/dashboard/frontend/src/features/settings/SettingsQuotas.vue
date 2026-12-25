@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, ref, watch } from 'vue'
 import { controlPlane, dataPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
@@ -129,11 +130,11 @@ watch(
 <template>
   <section class="quotas" data-testid="settings-quotas">
     <p v-if="!projectId" class="s-note">Select a project to view quotas.</p>
-    <p v-else-if="failed" class="s-error" data-testid="quotas-error">
+    <StateNote kind="error" v-else-if="failed" data-testid="quotas-error">
       The quotas could not be loaded.
-    </p>
-    <p v-else-if="!items" class="s-note">Loading quotas…</p>
-    <p v-else-if="rows.length === 0" class="s-note">No quotas set.</p>
+    </StateNote>
+    <StateNote kind="loading" v-else-if="!items">Loading quotas…</StateNote>
+    <StateNote kind="empty" v-else-if="rows.length === 0">No quotas set.</StateNote>
     <template v-else>
       <div class="head" data-testid="quotas-head">
         <span>Scope</span><span>Limit</span><span>Value</span><span>Used today</span>

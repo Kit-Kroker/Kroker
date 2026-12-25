@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import type { components } from '../../api/generated/control-plane/schema'
 import { DATA_ROWS } from './company.adapter'
 
@@ -13,8 +14,8 @@ defineProps<{
 
 <template>
   <section class="planes" data-testid="settings-where-data-lives">
-    <p v-if="loading" class="s-note">Checking plane health…</p>
-    <p v-else-if="error" class="s-error">{{ error }}</p>
+    <StateNote kind="loading" v-if="loading">Checking plane health…</StateNote>
+    <StateNote kind="error" v-else-if="error">{{ error }}</StateNote>
     <div v-else-if="health" class="pair">
       <article class="s-card plane" data-testid="plane-control">
         <span class="name">Control plane</span>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PageHeader } from '@kroker/ui'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { controlPlane, dataPlane } from '../../api/clients'
@@ -98,14 +99,13 @@ onMounted(() => {
   <div class="brain-page" data-testid="brain-view">
     <header class="brain-header">
       <div class="heading">
-        <div>
-          <h1 class="page-title">Brain</h1>
-          <p class="lede">
+        <PageHeader class="page-head" title="Brain">
+          <template #subtitle>
             Where agents and people work together: how-tos, hypotheses, decisions, discussions and
             digests. Every edit is a version with its author, and any single edit can be reverted on
             its own.
-          </p>
-        </div>
+          </template>
+        </PageHeader>
         <div class="zones">
           <span class="zone-chip" data-testid="brain-zone-chip">Agent zone · agents may write</span>
           <p class="system-zone-notice" data-testid="brain-zone-notice">
@@ -212,18 +212,9 @@ onMounted(() => {
   gap: 16px;
 }
 
-.page-title {
-  margin: 0;
-  font-size: var(--text-24);
-  font-weight: 600;
-}
-
-.lede {
+.page-head :deep(.subtitle) {
   max-width: 880px;
-  margin: 6px 0 0;
-  font-size: var(--text-13-5);
   line-height: 1.5;
-  color: var(--ink-secondary);
 }
 
 .zones {
@@ -270,7 +261,7 @@ onMounted(() => {
   border: none;
   border-bottom: 2px solid transparent;
   background: none;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   font: inherit;
   font-size: var(--text-14);
   font-weight: 500;

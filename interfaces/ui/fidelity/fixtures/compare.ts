@@ -116,3 +116,9 @@ export const compareScreens: Record<'ok', Scenario> = {
     'GET /interfaces': { status: 200, body: interfaces },
   },
 }
+
+// T2202: the consistency sweep's compareScreens state variants.
+export const compareScreensError: Scenario = {
+  ...compareScreens.ok,
+  'GET /compare': { status: 500, body: { detail: 'down for the sweep', title: 'internal' } },
+}

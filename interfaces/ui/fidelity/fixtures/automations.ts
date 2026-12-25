@@ -98,3 +98,13 @@ export const automationsOk: Record<'ok', Scenario> = {
     'GET /automations/{automation_id}/runs': { status: 200, body: runs },
   },
 }
+
+// T2202: the consistency sweep's automationsOk state variants.
+export const automationsOkEmpty: Scenario = {
+  ...automationsOk.ok,
+  'GET /automations': { status: 200, body: { items: [], page: { next_cursor: null } } },
+}
+export const automationsOkError: Scenario = {
+  ...automationsOk.ok,
+  'GET /automations': { status: 500, body: { detail: 'down for the sweep', title: 'internal' } },
+}

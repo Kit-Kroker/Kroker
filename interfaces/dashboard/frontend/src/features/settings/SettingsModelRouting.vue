@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, ref, watch } from 'vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
@@ -95,8 +96,8 @@ watch(() => props.projectId, load, { immediate: true })
         which model answers for each role · reviewer and qa must not share weights with dev (ADR-6)
       </span>
     </div>
-    <p v-if="failed" class="s-error">Model routing could not be loaded.</p>
-    <p v-else-if="!routing" class="s-note">Loading model routing…</p>
+    <StateNote kind="error" v-if="failed">Model routing could not be loaded.</StateNote>
+    <StateNote kind="loading" v-else-if="!routing">Loading model routing…</StateNote>
     <template v-else>
       <p v-for="f in unlisted" :key="f.role" class="s-error">✕ {{ f.role }}: {{ f.detail }}</p>
       <div class="table" role="table" data-testid="routing-table">

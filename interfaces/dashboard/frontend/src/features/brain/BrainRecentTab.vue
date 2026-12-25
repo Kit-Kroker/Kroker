@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, ref, watch } from 'vue'
 import { PrincipalAvatar } from '@kroker/ui'
 import { dataPlane } from '../../api/clients'
@@ -103,12 +104,18 @@ watch(() => [props.projectId, props.authorFilter], load, { immediate: true })
 <template>
   <section class="edits-tab" data-testid="brain-edits-tab">
     <div class="column">
-      <p v-if="error" class="err" data-testid="brain-edits-error">{{ error }}</p>
-      <p v-if="!projectId" class="muted">Select a project to see its recent edits.</p>
-      <p v-else-if="loading" class="muted">Loading recent edits…</p>
-      <p v-else-if="rows.length === 0 && !error" class="muted" data-testid="brain-edits-empty">
+      <StateNote kind="error" v-if="error" data-testid="brain-edits-error">{{ error }}</StateNote>
+      <StateNote kind="empty" v-if="!projectId"
+        >Select a project to see its recent edits.</StateNote
+      >
+      <StateNote kind="loading" v-else-if="loading">Loading recent edits…</StateNote>
+      <StateNote
+        kind="empty"
+        v-else-if="rows.length === 0 && !error"
+        data-testid="brain-edits-empty"
+      >
         No recent edits for this filter.
-      </p>
+      </StateNote>
 
       <div
         v-for="{ row, view } in rows"
@@ -227,16 +234,5 @@ watch(() => [props.projectId, props.authorFilter], load, { immediate: true })
   font: inherit;
   font-size: var(--text-xs);
   cursor: pointer;
-}
-
-.muted,
-.err {
-  margin: 0;
-  font-size: var(--text-md);
-  color: var(--ink-muted);
-}
-
-.err {
-  color: var(--status-failed);
 }
 </style>

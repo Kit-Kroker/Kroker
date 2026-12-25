@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 // Factory → Agents (v14 §8.1-8.4): the list, the agent's page and what will run.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -38,6 +39,7 @@ const router = useRouter()
 
 const {
   agents,
+  failed,
   configs,
   sources,
   selectedId,
@@ -249,6 +251,10 @@ onMounted(async () => {
           + New
         </button>
       </div>
+
+      <StateNote kind="error" v-if="failed" data-testid="factory-agents-error">
+        The agents could not be loaded.
+      </StateNote>
 
       <div v-for="group in listed" :key="group.label" class="group">
         <span class="group-label">{{ group.label }}</span>

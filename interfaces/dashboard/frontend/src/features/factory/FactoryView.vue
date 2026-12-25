@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { SegmentedControl } from '@kroker/ui'
+import { PageHeader } from '@kroker/ui'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { controlPlane } from '../../api/clients'
@@ -40,6 +42,15 @@ const instanceLabel = computed(() => {
   if (shell.companyName) return `${shell.companyName} · ${kind}`
   return caps.isCommunity ? 'Instance' : 'Company'
 })
+
+const scopeOptions = computed(() => [
+  { value: 'instance', label: instanceLabel.value },
+  ...(project.value ? [{ value: 'project', label: `${project.value.name} · project` }] : []),
+])
+
+function chooseScope(value: string): void {
+  chosenScope.value = value === 'project' ? 'project' : 'instance'
+}
 const where = computed(() =>
   scope.value === 'project' && project.value
     ? project.value.name
@@ -107,36 +118,21 @@ watch([activeTab, scope, () => auth.selectedProjectId], () => void loadCounts(),
   <div class="factory-view" data-testid="factory-view">
     <header class="factory-header">
       <div class="title-row">
-        <div>
-          <h1 class="page-title">Factory</h1>
-          <p class="lede" data-testid="factory-lede">
+        <PageHeader title="Factory" subtitle-testid="factory-lede">
+          <template #subtitle>
             How work gets done in {{ where }}: the pipeline work follows and the agents that do each
             step.
-          </p>
-        </div>
+          </template>
+        </PageHeader>
         <span class="grow" />
         <span class="configuring">Configuring</span>
-        <div class="scope-switch" role="group" aria-label="Scope">
-          <button
-            type="button"
-            class="scope-btn"
-            :aria-pressed="scope === 'instance'"
-            data-testid="scope-instance"
-            @click="chosenScope = 'instance'"
-          >
-            {{ instanceLabel }}
-          </button>
-          <button
-            v-if="project"
-            type="button"
-            class="scope-btn"
-            :aria-pressed="scope === 'project'"
-            data-testid="scope-project"
-            @click="chosenScope = 'project'"
-          >
-            {{ project.name }} · project
-          </button>
-        </div>
+        <SegmentedControl
+          label="Scope"
+          testid-prefix="scope"
+          :options="scopeOptions"
+          :model-value="scope"
+          @update:model-value="chooseScope"
+        />
       </div>
 
       <div class="tab-row">
@@ -206,18 +202,6 @@ watch([activeTab, scope, () => auth.selectedProjectId], () => void loadCounts(),
   gap: 16px;
 }
 
-.page-title {
-  margin: 0;
-  font-size: var(--text-24);
-  font-weight: 600;
-}
-
-.lede {
-  margin: 6px 0 0;
-  font-size: var(--text-13-5);
-  color: var(--ink-secondary);
-}
-
 .grow {
   flex: 1;
 }
@@ -225,32 +209,6 @@ watch([activeTab, scope, () => auth.selectedProjectId], () => void loadCounts(),
 .configuring {
   font-size: var(--text-sm);
   color: var(--ink-muted);
-}
-
-.scope-switch {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-9);
-  background: var(--ground-raised);
-}
-
-.scope-btn {
-  padding: 6px 12px;
-  border: none;
-  border-radius: var(--radius-6);
-  background: none;
-  color: var(--ink-secondary);
-  font: inherit;
-  font-size: var(--text-md);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.scope-btn[aria-pressed='true'] {
-  background: var(--ink-primary);
-  color: var(--ink-inverse);
 }
 
 .tab-row {

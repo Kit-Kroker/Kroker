@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../../shared/StateNote.vue'
 import { computed } from 'vue'
 import type { components } from '../../../api/generated/data-plane/schema'
 import { BOARD_COLUMNS } from '../runBoard.adapter'
@@ -35,8 +36,8 @@ const columns = computed(() =>
       Snapshot of a recorded swarm: the task board and activity are kept with the run.
     </p>
 
-    <p v-if="loading" class="fine">Loading board tasks…</p>
-    <p v-else-if="error" class="error">{{ error }}</p>
+    <StateNote kind="loading" v-if="loading">Loading board tasks…</StateNote>
+    <StateNote kind="error" v-else-if="error">{{ error }}</StateNote>
     <div v-else class="columns">
       <div
         v-for="column in columns"

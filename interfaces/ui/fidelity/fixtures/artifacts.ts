@@ -63,3 +63,13 @@ export const artifacts: Record<'ok', Scenario> = {
     'GET /artifacts/{artifact_id}': { status: 200, body: DETAIL },
   },
 }
+
+// T2202: the consistency sweep's artifacts state variants.
+export const artifactsEmpty: Scenario = {
+  ...artifacts.ok,
+  'GET /artifacts': { status: 200, body: { items: [], page: { next_cursor: null } } },
+}
+export const artifactsError: Scenario = {
+  ...artifacts.ok,
+  'GET /artifacts': { status: 500, body: { detail: 'down for the sweep', title: 'internal' } },
+}

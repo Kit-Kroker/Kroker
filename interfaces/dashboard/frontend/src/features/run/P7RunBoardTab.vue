@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
+import { PageHeader } from '@kroker/ui'
 import { computed } from 'vue'
 import type { components } from '../../api/generated/control-plane/schema'
 import type { components as DataPlaneComponents } from '../../api/generated/data-plane/schema'
@@ -49,7 +51,7 @@ function lockText(lock: TaskLock): string {
   <div class="board-tab" :class="{ 'board-page': runId }" data-testid="run-board-tab">
     <header v-if="runId" data-testid="run-board-head">
       <div class="board-title">
-        <h1>Board</h1>
+        <PageHeader title="Board" />
         <span class="board-context" data-testid="run-board-context">
           {{ runId }} · code · ADR-21
         </span>
@@ -61,8 +63,8 @@ function lockText(lock: TaskLock): string {
       </p>
     </header>
 
-    <p v-if="loading" class="run-muted">Loading board tasks…</p>
-    <p v-else-if="error" class="run-error">{{ error }}</p>
+    <StateNote kind="loading" v-if="loading">Loading board tasks…</StateNote>
+    <StateNote kind="error" v-else-if="error">{{ error }}</StateNote>
     <div v-else class="board-columns" data-testid="run-board-columns">
       <section
         v-for="column in columns"
@@ -179,12 +181,6 @@ function lockText(lock: TaskLock): string {
   margin-bottom: 6px;
 }
 
-.board-title h1 {
-  margin: 0;
-  font-size: var(--text-24);
-  font-weight: 600;
-}
-
 .board-context {
   font-family: var(--font-mono);
   font-size: var(--text-md);
@@ -197,18 +193,6 @@ function lockText(lock: TaskLock): string {
   font-size: var(--text-13-5);
   line-height: 1.5;
   color: var(--ink-secondary);
-}
-
-.run-muted {
-  margin: 0;
-  color: var(--ink-secondary);
-  font-size: var(--text-sm);
-}
-
-.run-error {
-  margin: 0;
-  color: var(--status-failed);
-  font-size: var(--text-sm);
 }
 
 .board-columns {

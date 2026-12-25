@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 // Factory → Harnesses (v14 §9): who runs an agent's loop, what Kroker controls
 // in each, and the registry to install from.
 import { computed, onMounted, ref } from 'vue'
@@ -110,13 +111,15 @@ onMounted(() => void load())
       </button>
     </div>
 
-    <p v-if="loading" class="note" data-testid="harnesses-loading">Loading harnesses…</p>
-    <p v-else-if="failed" class="note is-error" data-testid="harnesses-error">
+    <StateNote kind="loading" v-if="loading" data-testid="harnesses-loading"
+      >Loading harnesses…</StateNote
+    >
+    <StateNote kind="error" v-else-if="failed" data-testid="harnesses-error">
       Could not load harnesses
-    </p>
-    <p v-else-if="!rows.length" class="note" data-testid="harnesses-empty">
+    </StateNote>
+    <StateNote kind="empty" v-else-if="!rows.length" data-testid="harnesses-empty">
       No harnesses are installed.
-    </p>
+    </StateNote>
     <table v-else class="table" role="table" data-testid="harnesses-table">
       <thead>
         <tr class="grid head" role="row">
@@ -184,9 +187,9 @@ onMounted(() => void load())
       <p v-if="installError" class="note is-error" role="alert" data-testid="add-harness-error">
         {{ installError }}
       </p>
-      <p v-if="!available.length" class="note" data-testid="registry-empty">
+      <StateNote kind="empty" v-if="!available.length" data-testid="registry-empty">
         Nothing left to install from the registry.
-      </p>
+      </StateNote>
       <ul v-else class="registry">
         <li v-for="h in available" :key="h.id" :data-testid="`registry-row-${h.id}`">
           <span class="name">{{ h.name }}</span>

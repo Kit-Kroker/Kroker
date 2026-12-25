@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PageHeader } from '@kroker/ui'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { controlPlane } from '../../api/clients'
@@ -211,8 +212,13 @@ onMounted(() => {
     </nav>
 
     <section class="settings-body">
-      <h1 class="page-title" data-testid="settings-title">{{ title }}</h1>
-      <p class="page-sub" data-testid="settings-sub">{{ SUBTITLES[activeSection] }}</p>
+      <PageHeader
+        class="page-head"
+        :title="title"
+        :subtitle="SUBTITLES[activeSection]"
+        title-testid="settings-title"
+        subtitle-testid="settings-sub"
+      />
 
       <SettingsMembers
         v-if="activeSection === 'members'"
@@ -345,18 +351,13 @@ onMounted(() => {
   padding: 28px 40px 56px;
 }
 
-.page-title {
-  margin: 0;
-  font-size: var(--text-24);
-  font-weight: 600;
+.page-head {
+  margin-bottom: 22px;
 }
 
-.page-sub {
-  margin: 6px 0 22px;
+.page-head :deep(.subtitle) {
   max-width: 900px;
-  font-size: var(--text-13-5);
   line-height: 1.5;
-  color: var(--ink-secondary);
 }
 
 .theme-row {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, ref, watch } from 'vue'
 import { controlPlane } from '../../api/clients'
 import type { components } from '../../api/generated/control-plane/schema'
@@ -166,10 +167,10 @@ watch(
 <template>
   <div class="resources" data-testid="settings-connected-resources">
     <p v-if="!projectId" class="s-note">Select a project to manage connected resources.</p>
-    <p v-else-if="failed" class="s-error" data-testid="resources-error">
+    <StateNote kind="error" v-else-if="failed" data-testid="resources-error">
       The connected resources could not be loaded.
-    </p>
-    <p v-else-if="!bindings" class="s-note">Loading connected resources…</p>
+    </StateNote>
+    <StateNote kind="loading" v-else-if="!bindings">Loading connected resources…</StateNote>
     <div v-else class="grid">
       <section
         v-for="g in groups"

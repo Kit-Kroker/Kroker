@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from './StateNote.vue'
 import { ref, watch } from 'vue'
 import { controlPlane, dataPlane } from '../api/clients'
 import { recallRow } from './recall.adapter'
@@ -72,18 +73,18 @@ watch(() => props.projectId, load, { immediate: true })
       Advisory only — validators, contracts and deterministic checks outrank recalled memory.
     </p>
 
-    <p v-if="loading" class="state">Loading recall…</p>
-    <p v-else-if="error" class="state is-error" data-testid="recall-error">{{ error }}</p>
+    <StateNote kind="loading" v-if="loading">Loading recall…</StateNote>
+    <StateNote kind="error" v-else-if="error" data-testid="recall-error">{{ error }}</StateNote>
     <template v-else>
       <p v-if="capped" class="state" data-testid="recall-capped">
         Showing recall for the first 20 runs listed.
       </p>
-      <p v-if="unread" class="state is-error" data-testid="recall-partial">
+      <StateNote kind="error" v-if="unread" data-testid="recall-partial">
         {{ unread === 1 ? '1 run' : `${unread} runs` }} could not be read.
-      </p>
-      <p v-if="rows.length === 0" class="state" data-testid="recall-empty">
+      </StateNote>
+      <StateNote kind="empty" v-if="rows.length === 0" data-testid="recall-empty">
         No documents or gotchas recalled.
-      </p>
+      </StateNote>
       <ul v-else class="list">
         <li v-for="(row, index) in rows" :key="index" class="row" data-testid="recall-entry">
           <span class="run" data-testid="recall-run">{{ row.run }}</span>
@@ -111,10 +112,6 @@ watch(() => props.projectId, load, { immediate: true })
   font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--ink-muted);
-}
-
-.is-error {
-  color: var(--status-failed);
 }
 
 .list {

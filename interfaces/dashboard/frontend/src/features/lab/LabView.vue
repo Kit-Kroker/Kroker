@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
+import { PageHeader } from '@kroker/ui'
 import { computed, onMounted, ref } from 'vue'
 import { dataPlane } from '../../api/clients'
 import type { components } from '../../api/generated/data-plane/schema'
@@ -88,14 +90,13 @@ onMounted(() => {
   <div class="lab-view" data-testid="lab-view">
     <header class="lab-header">
       <div class="title-row">
-        <div>
-          <h1 class="page-title">Lab</h1>
-          <p class="lede" data-testid="lab-lede">
+        <PageHeader class="page-head" title="Lab" subtitle-testid="lab-lede">
+          <template #subtitle>
             How the factory improves itself. Agents propose and build experiments; Kroker gates,
             evaluates and records them; a person approves which finalists run on the hidden set.
             Only the hidden score publishes a new version.
-          </p>
-        </div>
+          </template>
+        </PageHeader>
         <span class="grow"></span>
         <div class="header-side">
           <div v-if="!auth.isAgentPrincipal" class="view-as">
@@ -148,7 +149,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <p v-if="loading" class="faint tab-body">Loading Lab…</p>
+    <StateNote kind="loading" v-if="loading" class="tab-body">Loading Lab…</StateNote>
     <LabExperimentsTab
       v-else-if="activeTab === 'experiments'"
       :experiments="experiments"
@@ -199,18 +200,9 @@ onMounted(() => {
   gap: 16px;
 }
 
-.page-title {
-  margin: 0;
-  font-size: var(--text-24);
-  font-weight: 600;
-}
-
-.lede {
+.page-head :deep(.subtitle) {
   max-width: 900px;
-  margin: 6px 0 0;
-  font-size: var(--text-13-5);
   line-height: 1.5;
-  color: var(--ink-secondary);
 }
 
 .grow {

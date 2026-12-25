@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ModeChip } from '@kroker/ui'
@@ -258,7 +259,9 @@ onMounted(() => {
       </p>
       <div class="spacer-lists" aria-hidden="true"></div>
 
-      <div v-if="loadError" class="error-banner" data-testid="home-load-error">{{ loadError }}</div>
+      <StateNote kind="error" v-if="loadError" data-testid="home-load-error">{{
+        loadError
+      }}</StateNote>
 
       <div class="home-grid">
         <section class="panel" data-testid="home-waiting-section">
@@ -538,11 +541,5 @@ onMounted(() => {
   border-top: 1px solid var(--line);
   font-size: var(--text-md);
   color: var(--ink-muted);
-}
-
-.error-banner {
-  margin-bottom: var(--space-4);
-  color: var(--status-failed);
-  font-size: var(--text-md);
 }
 </style>

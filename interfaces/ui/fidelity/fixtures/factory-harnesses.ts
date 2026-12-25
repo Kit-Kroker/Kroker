@@ -78,3 +78,13 @@ export const factoryHarnesses: Record<'ok', Scenario> = {
     'GET /harnesses': { status: 200, body: harnesses },
   },
 }
+
+// T2202: the consistency sweep's factoryHarnesses state variants.
+export const factoryHarnessesEmpty: Scenario = {
+  ...factoryHarnesses.ok,
+  'GET /harnesses': { status: 200, body: { items: [], next_cursor: null } },
+}
+export const factoryHarnessesError: Scenario = {
+  ...factoryHarnesses.ok,
+  'GET /harnesses': { status: 500, body: { detail: 'down for the sweep', title: 'internal' } },
+}

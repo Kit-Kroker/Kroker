@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StateNote from '../../shared/StateNote.vue'
 import { computed } from 'vue'
 import type { operations } from '../../api/generated/control-plane/schema'
 import { elapsedLabel } from '../../shared/elapsed'
@@ -41,13 +42,13 @@ const callout = computed(() => {
         share of elapsed time · median run {{ elapsedLabel(data.median_run_s) }}
       </span>
     </header>
-    <p v-if="failed" class="error" data-testid="run-time-error">
+    <StateNote kind="error" v-if="failed" data-testid="run-time-error">
       The run time could not be loaded.
-    </p>
-    <p v-else-if="!data" class="hint">Loading…</p>
-    <p v-else-if="data.runs === 0" class="hint" data-testid="run-time-empty">
+    </StateNote>
+    <StateNote kind="loading" v-else-if="!data">Loading…</StateNote>
+    <StateNote kind="empty" v-else-if="data.runs === 0" data-testid="run-time-empty">
       No completed runs in this period.
-    </p>
+    </StateNote>
     <template v-else>
       <div class="rows">
         <div v-for="r in rows" :key="r.stage" class="row" :data-testid="`time-${r.stage}`">

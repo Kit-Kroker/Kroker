@@ -86,6 +86,10 @@ defineExpose({
   background: var(--ground-raised);
 }
 
+.box:focus-within {
+  border-color: var(--ink-secondary);
+}
+
 .input {
   flex: 1;
   min-height: 44px;
