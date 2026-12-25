@@ -81,21 +81,6 @@ class GateHost:
         # E-75 §4.3: pending key -> the graph activation that opened it (None
         # outside one). Joined onto _pending, never iterated on its own.
         self._pending_activation: dict[str, str | None] = {}
-        # 027 T112: light queue for GateHost-only hosts (triage, tidyup,
-        # assessment, crew) that have neither _cfg nor _state.config.
-        self._light_queue: str | None = None
-
-    def _set_light_queue(self, queue: str | None) -> None:
-        self._light_queue = queue
-
-    def _resolve_light_queue(self) -> str | None:
-        cfg = getattr(self, "_cfg", None)
-        if cfg is not None:
-            return getattr(cfg, "light_queue", None)
-        state = getattr(self, "_state", None)
-        if state is not None:
-            return getattr(getattr(state, "config", None), "light_queue", None)
-        return self._light_queue
 
     # ------------------------- hooks (no-op) ---------------------------
 
@@ -190,7 +175,7 @@ class GateHost:
                     deadline=deadline,
                     project=project,
                 ),
-                **pools.on_light(NOTIFY_ACT, self._resolve_light_queue()),
+                **pools.on_class(NOTIFY_ACT, notify),
             )
         except Exception as e:  # noqa: BLE001
             await self._on_notified(gate, reason, "unresolved", False, str(e)[:200])

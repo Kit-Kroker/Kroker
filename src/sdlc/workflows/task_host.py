@@ -185,9 +185,7 @@ class TaskHost:
         super().__init__()
         self._session_refs: list[ArtifactRef] = []
 
-    async def _merge_task(
-        self, tr: TaskResult, repo_path: str, harness_queue: str | None = None
-    ) -> str | None:
+    async def _merge_task(self, tr: TaskResult, repo_path: str) -> str | None:
         """Merge a completed task branch into the integration branch and
         advance self._integration_head.
 
@@ -205,7 +203,7 @@ class TaskHost:
                 task_branch=tr.branch,
                 integration_path=getattr(self, "_integration_wt", ""),
             ),
-            **pools.on_harness(ACT, harness_queue),
+            **pools.on_class(ACT, merge_into_integration),
         )
         if merge_res.conflict:
             # Falsified `overlaps` declaration → terminal status, not a raise.
@@ -283,7 +281,7 @@ class TaskHost:
                 task_id=task.id,
                 from_ref=from_ref,
             ),
-            **pools.on_harness(ACT, cfg.harness_queue),
+            **pools.on_class(ACT, create_worktree),
         )
         handoff_notes = _handoff_notes(prior_handoffs)
         result = await code_step(

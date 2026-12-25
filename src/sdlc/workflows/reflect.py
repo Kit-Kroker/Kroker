@@ -56,7 +56,7 @@ class ReflectWorkflow:
                 await workflow.execute_activity(
                     reflect,
                     ReflectInput(bank=bank, backend=inp.backend, base_url=inp.base_url),
-                    **REFLECT_ACT,
+                    **pools.on_class(REFLECT_ACT, reflect),
                 )
             except Exception:
                 # One unreachable bank must not skip the others, but the run
@@ -78,7 +78,7 @@ class ReflectWorkflow:
                         backend=inp.backend,
                         base_url=inp.base_url,
                     ),
-                    **REFLECT_ACT,
+                    **pools.on_class(REFLECT_ACT, promote_org_learnings),
                 )
             except Exception:
                 failed.append(f"promote:{org}")
@@ -86,7 +86,7 @@ class ReflectWorkflow:
                 await workflow.execute_activity(
                     reflect,
                     ReflectInput(bank=org, backend=inp.backend, base_url=inp.base_url),
-                    **REFLECT_ACT,
+                    **pools.on_class(REFLECT_ACT, reflect),
                 )
             except Exception:
                 failed.append(org)

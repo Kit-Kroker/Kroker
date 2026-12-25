@@ -2,9 +2,10 @@
 
 Registers the GraphWorkflow (020 deleted the legacy pipeline workflow), plain activities, and the
 durable activities the TemporalDurability capability generates for each Pydantic AI agent (model
-requests, tool calls), on the pool topology of 024 or — since 027 T203, by ``KROKER_WORKER_PROCESS``
-— on one of the five worker processes, which keep the old queues served until their last run
-closes. Uses the Pydantic data converter so pipeline models serialize cleanly through Temporal.
+requests, tool calls), on a worker process — one of the five by ``KROKER_WORKER_PROCESS``, or,
+since 027 T220, every class in one when nothing is named — which keeps the old queues served until
+their last run closes. Uses the Pydantic data converter so pipeline models serialize cleanly
+through Temporal.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -111,16 +112,12 @@ from .observability.tracing import (
 )
 from .pools import (
     HARNESS_ACTIVITIES,
-    LIGHT_ACTIVITIES,
-    LIGHT_QUEUE_DEFAULT,
     OLD_CORE_QUEUE,
-    PoolBootPlan,
     ProcessBootPlan,
     ProcessKind,
     QueueClass,
     boot_from_env,
     pool_identity,
-    resolve_light_queue,
 )
 from .pricing import price_usage
 from .stages import STAGE_MODULES
@@ -285,21 +282,10 @@ def get_worker_activities() -> Sequence[Callable[..., Any]]:
     ]
 
 
-def core_activities() -> list[Callable[..., Any]]:
-    """The registered activities in the core class (024 T007).
-
-    Everything ``get_worker_activities()`` registers whose defn name is not
-    in ``pools.HARNESS_ACTIVITIES`` — order preserved.
-    """
-    return [
-        act
-        for act in get_worker_activities()
-        if getattr(act, "__temporal_activity_definition").name not in HARNESS_ACTIVITIES
-    ]
-
-
 def harness_activities() -> list[Callable[..., Any]]:
-    """The registered activities in the harness class (024 T007).
+    """The registered activities in the harness class (024 T007): the sandbox class's set, which
+    the drain on an old harness queue serves (027 T203). Since 027 T220 a class Worker takes its
+    activities from :func:`activities_of_class` instead.
 
     The ``HARNESS_ACTIVITIES`` subset of ``get_worker_activities()``,
     order preserved — the classification test pins that every harness
@@ -309,20 +295,6 @@ def harness_activities() -> list[Callable[..., Any]]:
         act
         for act in get_worker_activities()
         if getattr(act, "__temporal_activity_definition").name in HARNESS_ACTIVITIES
-    ]
-
-
-def light_activities() -> list[Callable[..., Any]]:
-    """The registered activities in the ``kroker-light`` class (027 T112).
-
-    The ``LIGHT_ACTIVITIES`` subset of ``get_worker_activities()``,
-    order preserved (61 activities; subset of ``core_activities()`` so
-    ``ai-sdlc`` keeps draining pre-split workflows).
-    """
-    return [
-        act
-        for act in get_worker_activities()
-        if getattr(act, "__temporal_activity_definition").name in LIGHT_ACTIVITIES
     ]
 
 
@@ -388,8 +360,8 @@ def activities_of_class(
 ) -> list[Callable[..., Any]]:
     """The registered activities of one queue class (027 T203): the names ``pools`` tables to it,
     and the roles' own ``agent__<agent>__<kind>`` activities of the agents whose role runs on it —
-    order preserved, so the class workers of the five processes partition the registration. The
-    orchestrator class holds none: workflows only. An activity with no class raises here as it
+    order preserved, so the classes partition the registration. The orchestrator class holds no
+    definition of its own. An activity with no class raises here as it
     refuses the boot (``pool_boot_problems``). ``activities`` is the registration to partition
     (default: ``get_worker_activities()``), so a boot that asks for several classes computes it
     once."""
@@ -404,41 +376,42 @@ def activities_of_class(
     ]
 
 
-def _early_core_process_problem(plan: PoolBootPlan | ProcessBootPlan) -> str | None:
-    """What a ``core`` process must hear while new runs still start on the old core queue, i.e.
-    until routing is on by default (T220) moves them to ``kroker-orchestrator``.
+def _is_roles_own(act: Callable[..., Any]) -> bool:
+    return getattr(act, "__temporal_activity_definition").name.startswith("agent__")
 
-    Such a run is served by the core process's drain worker, which registers every activity: its
-    sandbox-class ones — a coding CLI, repo code — run in this process. Under ``prod`` that is
-    refused: there the harness pool is kept apart precisely because it holds no database login
-    (027 T113), and the core process holds the system one. Elsewhere it is a warning: the dev
-    stack's single pool always ran everything. Delete this with the equality it tests.
+
+def roles_own_activities(
+    classes: Collection[QueueClass],
+    *,
+    agent_classes: Mapping[str, QueueClass] | None = None,
+    activities: Sequence[Callable[..., Any]] | None = None,
+) -> list[Callable[..., Any]]:
+    """The roles' own activities (``agent__<agent>__<kind>``, built at boot for the registry's
+    agents) whose class is among ``classes`` (027 T220, the owner's ruling of 2026-12-24).
+
+    pydantic-ai's ``TemporalDurability`` schedules them from an activity config fixed on the host,
+    so no call site can route them: in a routed run they ride the run's own queue, which is where
+    every new run starts. The orchestrator's Worker registers them — for the classes its process
+    polls (today all 19 roles are ``kroker-llm``, polled by ``core`` and ``all``) — and the class
+    Workers register the definitions alone. Order preserved.
     """
-    from .profile import PROD, profile
+    from .pools import class_of
 
-    if not isinstance(plan, ProcessBootPlan) or plan.kind is not ProcessKind.CORE:
-        return None
-    if TASK_QUEUE != OLD_CORE_QUEUE:
-        return None
-    told = (
-        f"new runs still start on {OLD_CORE_QUEUE!r}, and the core process's drain worker serves "
-        "them with every activity registered, its sandbox-class ones included"
-    )
-    if profile() == PROD:
-        return (
-            f"KROKER_WORKER_PROCESS=core under the {PROD} profile: {told} — with this process's "
-            "system login. Keep the pool topology until routing is on by default (T220)."
-        )
-    logging.getLogger(__name__).warning("KROKER_WORKER_PROCESS=core: %s", told)
-    return None
+    known = agent_class_map() if agent_classes is None else agent_classes
+    registered = get_worker_activities() if activities is None else activities
+    return [
+        act
+        for act in registered
+        if _is_roles_own(act)
+        and class_of(getattr(act, "__temporal_activity_definition").name, known) in classes
+    ]
 
 
-def _opens_stores(plan: PoolBootPlan | ProcessBootPlan) -> bool:
-    """Whether this worker registers activities that open the board or a ledger (027 T106, T113):
-    the core pool, or the core process. The store checks follow the plan."""
-    if isinstance(plan, ProcessBootPlan):
-        return plan.kind is ProcessKind.CORE
-    return plan.core_worker
+def _opens_stores(plan: ProcessBootPlan) -> bool:
+    """Whether this process registers activities that open the board or a ledger (027 T106, T113):
+    the core process, and ``all`` (027 T220), which registers every class. The store checks
+    follow the plan."""
+    return plan.kind in (ProcessKind.CORE, ProcessKind.ALL)
 
 
 _ALL_WORKFLOWS = [
@@ -455,81 +428,9 @@ _ALL_WORKFLOWS = [
 ]
 
 
-def _build_workers(
-    client: Client,
-    plan: PoolBootPlan,
-    light_queue: str | None = LIGHT_QUEUE_DEFAULT,
-) -> list[Worker]:
-    """Construct the plan's Worker(s); main runs them, the boot tests
-    construct through here.
-
-    025 Part B repair (T020 STOP): a sync ``@activity.defn`` —
-    paths_exist, 023 FR-205 — cannot construct without an
-    activity_executor. Executor over making the activity async:
-    paths_exist does blocking filesystem stats, which belong on a thread
-    pool, not the worker's event loop (Temporal's guidance for blocking
-    sync activities)."""
-    executor = ThreadPoolExecutor()
-    workers: list[Worker] = []
-    if plan.harness_worker:
-        # G-4: the harness worker is built (and starts) first.
-        cap_kwargs: dict[str, Any] = (
-            {} if plan.cap is None else {"max_concurrent_activities": plan.cap}
-        )
-        assert plan.queue is not None  # the plan's refusals guarantee it
-        workers.append(
-            Worker(
-                client,
-                task_queue=plan.queue,
-                workflows=[],
-                activities=harness_activities(),
-                identity=pool_identity("harness"),
-                activity_executor=executor,
-                **cap_kwargs,
-            )
-        )
-        cap_part = f", cap={plan.cap}" if plan.cap is not None else ""
-        print(f"worker running on task queue {plan.queue!r} (pool=harness{cap_part})")
-    if plan.core_worker and light_queue:
-        # 027 T112: worker-core polls kroker-light alongside ai-sdlc (activity-only, uncapped).
-        workers.append(
-            Worker(
-                client,
-                task_queue=light_queue,
-                workflows=[],
-                activities=light_activities(),
-                identity=pool_identity("light"),
-                activity_executor=executor,
-            )
-        )
-        print(f"worker running on task queue {light_queue!r} (pool=light)")
-    if plan.core_worker:
-        single = plan.queue is None
-        # Single pool is today, exactly (G-1): same activities, same line,
-        # no identity key. `all`+queue keeps everything on core (pre-024
-        # clients may send harness work unrouted); `core` is core-only
-        # (including light activities for drain of pre-split workflows).
-        acts = get_worker_activities() if single or plan.harness_worker else core_activities()
-        id_kwargs: dict[str, Any] = {} if single else {"identity": pool_identity("core")}
-        workers.append(
-            Worker(
-                client,
-                task_queue=TASK_QUEUE,
-                workflows=_ALL_WORKFLOWS,
-                activities=acts,
-                activity_executor=executor,
-                **id_kwargs,
-            )
-        )
-        pool_part = "" if single else " (pool=core)"
-        print(f"worker running on task queue {TASK_QUEUE!r}{pool_part}")
-    return workers
-
-
 async def main() -> None:
-    # 024 T009 / 027 T112 / 027 T115 / 027 T106 / 027 T203: pool or process, light-queue,
-    # observability and board env validation run first, before anything connects or opens a
-    # socket (worker-boot G-2).
+    # 024 T009 / 027 T115 / 027 T106 / 027 T203: the process, observability and board env
+    # validation run first, before anything connects or opens a socket (worker-boot G-2).
     try:
         # 027 T113: under the prod profile every store is a service. First, before any switch
         # is read: a worker booted with a local store refuses here.
@@ -540,21 +441,16 @@ async def main() -> None:
         # 027 T208: the egress those sandboxes get, refused here for a value that is none.
         egress_rules()
         plan = boot_from_env()
-        light_queue = resolve_light_queue()
-        early_core = _early_core_process_problem(plan)
-        if early_core is not None:
-            raise ValueError(early_core)
         log_format = resolve_log_format()
         log_level = resolve_log_level()
         metrics_bind = resolve_metrics_bind()
-        # 027 T106: the board's backend, and for postgres the DSN of its role. The pools are
+        # 027 T106: the board's backend, and for postgres the DSN of its role. The stores are
         # built closed here, so the first board activity is the first connection (G-2 holds).
         # 027 T107: the three ledgers' backend, and for postgres the DSN of the same role.
-        # Both are asked for by the worker that registers their activities, the core pool's. A
-        # harness-only worker registers the 28 harness activities and the janitor, and none of
-        # them opens the board or a ledger: it holds no database login and is asked for none
-        # (027 T113, the prod stack's worker-harness). In the process topology the same follows
-        # the plan: the core process is asked; the sandbox process and the system zone's are not.
+        # Both are asked for by the process that registers their activities: the core process,
+        # and ``all``. The sandbox process registers the 28 harness activities and the janitor,
+        # and none of them opens the board or a ledger: it holds no database login and is asked
+        # for none (027 T113, the prod stack's worker-harness); the system zone's are not either.
         if _opens_stores(plan):
             check_board_config()
             check_ledger_config()
@@ -577,13 +473,13 @@ async def main() -> None:
     if graph_problems:
         raise SystemExit("graph registry unhealthy: " + "; ".join(graph_problems))
     # 027 T202 (FR-PLT-030): an activity with no queue class is one no worker can route; refuse
-    # it here, in every pool mode, before any poller starts.
+    # it here, in every process, before any poller starts.
     class_problems = pool_boot_problems()
     if class_problems:
         raise SystemExit("pool classification unhealthy: " + "; ".join(class_problems))
     # E-24 (via E-35): warn — not fail — on harness CLI version drift.
-    # These boot checks run in every pool mode (worker-boot G-1). The two store checks, above,
-    # run only in a worker that registers the core pool.
+    # These boot checks run in every process (worker-boot G-1). The two store checks, above,
+    # run only in a process that registers the activities that open them.
     check_harness_versions()
 
     from .observability.logfire_setup import configure as configure_logfire
@@ -614,30 +510,19 @@ async def main() -> None:
         tls=tls_from_env(),
     )
 
-    if isinstance(plan, ProcessBootPlan):
-        # 027 T203: a worker process runs its own classes and keeps the old queues served.
-        await _serve_process(client, plan)
-        return
-
-    workers = _build_workers(client, plan, light_queue=light_queue)
-
-    # A-terminal backstop: sweeps run dirs whose workflow is gone and has
-    # been untouched past the grace period (killed/crashed runs — the
-    # workflow-side teardown cannot fire for those). Harness-capable modes
-    # only (R5: all and harness; core never mutates worktrees).
-    janitor = asyncio.create_task(worktree_janitor(client)) if plan.janitor else None
-    try:
-        await asyncio.gather(*(w.run() for w in workers))
-    finally:
-        if janitor is not None:
-            janitor.cancel()
+    # 027 T203: a worker process runs its own classes and keeps the old queues served.
+    await _serve_process(client, plan)
 
 
-# ------------------------------------------------ the five worker processes (027 T203, FR-PLT-031)
+# ------------------------------------------ the worker processes (027 T203, T220; FR-PLT-031)
 #
-# ``KROKER_WORKER_PROCESS`` boots one process on its ProcessBootPlan: a Worker per queue class it
-# polls that has an activity, built activity workers first and the orchestrator (workflows only)
-# last (G-4's order), and a drain Worker on each old queue it keeps served. A class with no
+# ``KROKER_WORKER_PROCESS`` boots one process on its ProcessBootPlan, and ``KROKER_WORKER_POOL``'s
+# names map onto one (027 T220): a Worker per queue class it polls that has an activity, built
+# activity workers first and the orchestrator (the workflows, and the roles' own activities,
+# which ride the run's queue: 027 T220) last (G-4's order), and a drain
+# Worker on each old queue it keeps served. ``all`` is every class in one process — what a boot
+# with nothing named runs, and the dev stack's one ``worker`` — with both old queues drained. A
+# class with no
 # activity yet gets no Worker — the SDK refuses one with nothing registered — but a stand-in that
 # holds the process, so that the same boot polls the moment the class has one. The drain workers
 # are today's shapes: the whole registration on the old core queue (a run started before the
@@ -674,10 +559,16 @@ def _process_worker(
     activities: Sequence[Callable[..., Any]],
     executor: ThreadPoolExecutor,
     drain: bool = False,
+    cap: int | None = None,
 ) -> Worker:
-    """Build and announce one Worker of a process, for a class that has an activity."""
+    """Build and announce one Worker of a process, for a class that has an activity.
+
+    ``cap`` (``KROKER_HARNESS_CAP``, the plan's) limits a Worker that runs sandbox-class work
+    alone — the sandbox class's Worker, and the drain on an old harness queue — and is passed to
+    no other: elsewhere it would cap a different class's work under the harness's name.
+    """
     assert workflows or activities, "the SDK refuses a Worker with nothing registered"
-    cap_kwargs: dict[str, Any] = {} if plan.cap is None else {"max_concurrent_activities": plan.cap}
+    cap_kwargs: dict[str, Any] = {} if cap is None else {"max_concurrent_activities": cap}
     worker = Worker(
         client,
         task_queue=queue,
@@ -690,8 +581,8 @@ def _process_worker(
     told = f"process={plan.kind.value}"
     if drain:
         told += ", drain"
-    if plan.cap is not None:
-        told += f", cap={plan.cap}"
+    if cap is not None:
+        told += f", cap={cap}"
     print(f"worker running on task queue {queue!r} ({told})")
     return worker
 
@@ -703,19 +594,29 @@ def _build_process_workers(
     *,
     activities: Sequence[Callable[..., Any]] | None = None,
 ) -> list[Worker | _Idle]:
-    """The plan's activity-class Workers (``kroker-orchestrator`` is not among them: workflows
-    come last of all, built by :func:`_orchestrator_worker`; drains by :func:`_drain_builder`). A
-    class with no activity yet gets :class:`_Idle` and the line that says so."""
+    """The plan's activity-class Workers (``kroker-orchestrator`` is not among them: it comes
+    last of all, built by :func:`_orchestrator_worker`; drains by :func:`_drain_builder`). A
+    class Worker registers definitions alone: the roles' own activities ride the run's queue and
+    are the orchestrator's (:func:`roles_own_activities`). A class with no activity yet gets
+    :class:`_Idle` and the line that says so."""
     registered = get_worker_activities() if activities is None else activities
     workers: list[Worker | _Idle] = []
     for cls in plan.queues:
         if cls is QueueClass.ORCHESTRATOR:
             continue
-        mine = activities_of_class(cls, activities=registered)
+        mine = [
+            act for act in activities_of_class(cls, activities=registered) if not _is_roles_own(act)
+        ]
         if mine:
             workers.append(
                 _process_worker(
-                    client, plan, cls.value, workflows=[], activities=mine, executor=executor
+                    client,
+                    plan,
+                    cls.value,
+                    workflows=[],
+                    activities=mine,
+                    executor=executor,
+                    cap=plan.cap if cls is QueueClass.SANDBOX else None,
                 )
             )
             continue
@@ -733,19 +634,26 @@ def _build_process_workers(
 
 
 def _orchestrator_worker(
-    client: Client, plan: ProcessBootPlan, executor: ThreadPoolExecutor
+    client: Client,
+    plan: ProcessBootPlan,
+    executor: ThreadPoolExecutor,
+    *,
+    activities: Sequence[Callable[..., Any]] | None = None,
 ) -> Worker | None:
-    """The orchestrator's Worker, workflows only, for the process that polls the class — built
-    after every activity poller of the process, so that a workflow never starts before the
-    activities it schedules have a poller (worker-boot G-4)."""
-    if plan.kind is not ProcessKind.CORE:
+    """The orchestrator's Worker, for the process that polls the class (``core``, and ``all``,
+    027 T220): the workflows, and the roles' own activities of the classes the process polls
+    (:func:`roles_own_activities`; the owner's ruling of 2026-12-24) — built after every activity
+    poller of the process, so that a workflow never starts before the activities it schedules
+    have a poller (worker-boot G-4). It holds no definition of its own: a definition belongs to
+    its class's queue."""
+    if QueueClass.ORCHESTRATOR not in plan.queues:
         return None
     return _process_worker(
         client,
         plan,
         QueueClass.ORCHESTRATOR.value,
         workflows=list(_ALL_WORKFLOWS),
-        activities=[],
+        activities=roles_own_activities(plan.queues, activities=activities),
         executor=executor,
     )
 
@@ -770,6 +678,7 @@ def _drain_builder(
             executor=executor,
             drain=True,
         )
+    # The old harness queue is sandbox-class work: the cap limits it as it limits the class.
     return lambda: _process_worker(
         client,
         plan,
@@ -778,6 +687,7 @@ def _drain_builder(
         activities=harness_activities(),
         executor=executor,
         drain=True,
+        cap=plan.cap,
     )
 
 
@@ -857,25 +767,45 @@ def _assert_running(queue: str, task: asyncio.Task[None]) -> None:
     raise RuntimeError(f"the drain worker on {queue!r} returned on its own")
 
 
+def _construct_process(
+    client: Client,
+    plan: ProcessBootPlan,
+    executor: ThreadPoolExecutor,
+    *,
+    activities: Sequence[Callable[..., Any]] | None = None,
+) -> tuple[list[Worker | _Idle], dict[str, tuple[Worker, Callable[[], Worker]]], Worker | None]:
+    """What a process is made of, constructed in the order :func:`_serve_process` serves it:
+    the class Workers (built first), each old queue's drain Worker with the builder that
+    restarts it, and the orchestrator's Worker, for a process that polls the class — built
+    last of all, so that a workflow never starts before the activities it
+    schedules have a poller (worker-boot G-4). The registration is computed once per boot.
+
+    The real Workers are constructed here, so a boot test that reaches this constructor reaches
+    temporalio's own validation of them (``tests/test_worker_boot_fr205.py``).
+    """
+    registered = list(get_worker_activities() if activities is None else activities)
+    workers = _build_process_workers(client, plan, executor, activities=registered)
+    drains: dict[str, tuple[Worker, Callable[[], Worker]]] = {}
+    for queue in plan.drains:
+        build = _drain_builder(client, plan, queue, executor, activities=registered)
+        drains[queue] = (build(), build)  # served from boot; the builder serves it again
+    orchestrator = _orchestrator_worker(client, plan, executor, activities=registered)
+    return workers, drains, orchestrator
+
+
 async def _serve_process(
     client: Client, plan: ProcessBootPlan, *, interval_s: float | None = None
 ) -> None:
     """Run one worker process to its end: the class Workers, the drains from boot, the janitor in
-    ``sandbox``. Returns when the class Workers have returned; any of their errors, or the
-    supervisor's, propagates — the process then ends, as in the pool topology."""
+    ``sandbox`` and ``all``. Returns when the class Workers have returned; any of their errors, or
+    the supervisor's, propagates — the process then ends, as any worker's death does."""
     executor = ThreadPoolExecutor()
-    registered = list(get_worker_activities())  # computed once per boot
-    workers = _build_process_workers(client, plan, executor, activities=registered)
-    drains = {
-        queue: _drain_builder(client, plan, queue, executor, activities=registered)
-        for queue in plan.drains
-    }
+    workers, drains, orchestrator = _construct_process(client, plan, executor)
     # Served from boot, before the first count; then the orchestrator, last of all (G-4).
-    serving: dict[str, tuple[Worker, asyncio.Task[None]]] = {}
-    for queue, build in drains.items():
-        worker = build()
-        serving[queue] = (worker, asyncio.create_task(worker.run()))
-    orchestrator = _orchestrator_worker(client, plan, executor)
+    serving: dict[str, tuple[Worker, asyncio.Task[None]]] = {
+        queue: (worker, asyncio.create_task(worker.run())) for queue, (worker, _) in drains.items()
+    }
+    builders = {queue: build for queue, (_, build) in drains.items()}
     if orchestrator is not None:
         workers.append(orchestrator)
     class_runs = [asyncio.create_task(worker.run()) for worker in workers]
@@ -885,7 +815,7 @@ async def _serve_process(
         runs: list[asyncio.Task[None]] = list(class_runs)
         if drains:
             supervisor = asyncio.create_task(
-                _drain_supervisor(client, drains, serving, class_runs, interval_s=interval_s)
+                _drain_supervisor(client, builders, serving, class_runs, interval_s=interval_s)
             )
             runs.append(supervisor)
         if plan.janitor:

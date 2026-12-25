@@ -341,7 +341,7 @@ async def step(
         BaseWorktreeInput(
             integration_wt=integration_wt, run_id=_workflow_id() or "local", base_sha=base_sha
         ),
-        **pools.on_harness(_ACT, cfg.harness_queue),
+        **pools.on_class(_ACT, prepare_base_worktree),
     )
     base_path = base.path if isinstance(getattr(base, "path", None), str) else None
     base_reason = _as_str(getattr(base, "reason", ""), "base worktree unavailable")
@@ -356,7 +356,7 @@ async def step(
             base_sha=base_sha,
             renames=renames,
         ),
-        **pools.on_harness(_INTEG_ACT, cfg.harness_queue),
+        **pools.on_class(_INTEG_ACT, run_integration_checks),
     )
     if getattr(ichecks, "toolchain", None) is not None:
         t_rep = getattr(ichecks, "tests", None)
@@ -395,7 +395,7 @@ async def step(
         l_clean, l_detail = await _exec_activity(
             run_lint,
             LintInput(worktree=integration_wt, lint_cmd=lint_cmd),
-            **pools.on_harness(_ACT, cfg.harness_queue),
+            **pools.on_class(_ACT, run_lint),
         )
         absolute = [
             build_check(
@@ -415,7 +415,7 @@ async def step(
     cov: CoverageReport = await _exec_activity(
         measure_coverage,
         CoverageInput(worktree=integration_wt, changed_files=changed_files),
-        **pools.on_harness(_ACT, cfg.harness_queue),
+        **pools.on_class(_ACT, measure_coverage),
     )
 
     sec = await _exec_activity(
@@ -426,7 +426,7 @@ async def step(
             renames=renames,
             base_reason=base_reason,
         ),
-        **pools.on_harness(_ACT, cfg.harness_queue),
+        **pools.on_class(_ACT, scoped_security_scan),
     )
     if not isinstance(sec, ScopedSecurityReport):
         sec = ScopedSecurityReport(
@@ -481,7 +481,7 @@ async def step(
     ]
 
     gate_report: GateReport = await _exec_activity(
-        evaluate_gate, QualityGateInput(checks=checks), **pools.on_light(_ACT, cfg.light_queue)
+        evaluate_gate, QualityGateInput(checks=checks), **pools.on_class(_ACT, evaluate_gate)
     )
 
     # 5b. Absolute failure = terminal. No override path exists.
@@ -577,7 +577,7 @@ async def step(
         gate_report = await _exec_activity(
             evaluate_gate,
             QualityGateInput(checks=checks, overrides=overrides),
-            **pools.on_light(_ACT, cfg.light_queue),
+            **pools.on_class(_ACT, evaluate_gate),
         )
     else:
         # 5d. Gate passed clean. MergeVerdict is advisory and ONLY consulted under SOFT policy.
@@ -615,7 +615,7 @@ async def step(
                     calibration = await _exec_activity(
                         calibration_verdict,
                         VerdictInput(gate="merge", bucket_key=bucket_key(merge_model, source)),
-                        **pools.on_light(pools.store_act(_ACT), cfg.light_queue),
+                        **pools.on_class(pools.store_act(_ACT), calibration_verdict),
                     )
                 except Exception:
                     calibration = INSUFFICIENT
@@ -689,6 +689,6 @@ async def step(
             body=pr_body,
             base_branch=idea.base_branch,
         ),
-        **pools.on_harness(_ACT, cfg.harness_queue),
+        **pools.on_class(_ACT, open_pull_request),
     )
     return pr_url

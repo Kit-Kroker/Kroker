@@ -86,7 +86,9 @@ class TidyUpInput(BaseModel):
     gates: GateSettings = Field(default_factory=GateSettings)
     fix_cfg: PipelineConfig = Field(default_factory=_default_fix_cfg)
     max_fix_runs: int = 10  # D10: a cap on spend, not on honesty
-    # 024 R1: routing value, omitted from payloads when None (exclude_if).
+    # The two queue fields, kept as a wire contract (027 T220): omitted from payloads when None
+    # (exclude_if), stamped by no start path and read by nothing — an activity goes to its own
+    # class (pools.on_class).
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(
         default=None, exclude_if=lambda v: v is None
     )
@@ -209,8 +211,6 @@ class TidyUpWorkflow(GateHost):
                 build_probe=inp.build_probe,
                 advisory_source=inp.advisory_source,
                 gates=triage_gates(inp.gates, gating),
-                harness_queue=inp.harness_queue,
-                light_queue=inp.light_queue,
             ),
             id=f"{workflow.info().workflow_id}-triage-{suffix}",
             task_queue=workflow.info().task_queue,
@@ -236,9 +236,9 @@ class TidyUpWorkflow(GateHost):
                     repo_url=inp.repo_dir,
                     base_branch=inp.base_branch,
                 ),
-                cfg=inp.fix_cfg.model_copy(
-                    update={"harness_queue": inp.harness_queue, "light_queue": inp.light_queue}
-                ),
+                # 027 T220: the child carries the fix config as it is — there is no queue to
+                # inherit (every activity routes to its own class).
+                cfg=inp.fix_cfg,
                 seeded=seeded_work_for(identity, finding, signal_version),
                 task_queue=workflow.info().task_queue,
             )
@@ -259,7 +259,6 @@ class TidyUpWorkflow(GateHost):
 
     @workflow.run
     async def run(self, inp: TidyUpInput) -> TidyUpReport:
-        self._set_light_queue(inp.light_queue)
         self._status = "triaging"
         before = await self._triage(inp, "before", inp.commit)
 
@@ -340,7 +339,7 @@ class TidyUpWorkflow(GateHost):
                 tidyup_id=workflow.info().workflow_id,
                 branches=branches,
             ),
-            **pools.on_harness(VERIFY_ACT, inp.harness_queue),
+            **pools.on_class(VERIFY_ACT, build_verification_branch),
         )
         merged = set(verify.merged)
         for r in runs:

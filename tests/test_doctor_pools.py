@@ -1,10 +1,14 @@
-"""Doctor row for the worker pools (024 T011; P-FR-008, contracts/worker-boot.md §Doctor).
+"""Doctor row for the worker pools (024 T011, 027 T203, 027 T220; P-FR-008, contracts/worker-boot.md
+§Doctor).
 
-RED until T012 adds ``sdlc.doctor.checks.check_worker_pools(connect=None)``. Imports are
-inside each test so each case fails on the missing attribute, not at collection.
+Since 027 T220 the row is the fleet's. No start path resolves a queue or refuses a fleet any
+more (a run starts on the orchestrator queue and every activity goes to its class), so this row
+owns the poller check: it requires a fresh activity poller on every queue class that holds an
+activity, and — the drain (027 T203) — counts the open runs started on each old queue and
+requires a fresh poller on every old queue that still has one, naming the process to start when
+one is missing.
 
-The check reads ``KROKER_HARNESS_QUEUE`` from the environment and never raises (SG-3):
-every stub misbehaviour in the contract table becomes a FAIL row.
+The check never raises (SG-3): every stub misbehaviour in the contract table becomes a FAIL row.
 """
 
 from __future__ import annotations
@@ -18,12 +22,34 @@ import pytest
 
 QUEUE = "pools-q"
 HOST = "doctor-test-host:7233"
+PROCESS_ENV = "KROKER_WORKER_PROCESS"
+POOL_ENV = "KROKER_WORKER_POOL"
+OLD_CORE = "ai-sdlc"
+OLD_HARNESS = "ai-sdlc-harness"
 
 
 @pytest.fixture(autouse=True)
 def _env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("KROKER_HARNESS_QUEUE", raising=False)
+    for var in (
+        "KROKER_HARNESS_QUEUE",
+        POOL_ENV,
+        PROCESS_ENV,
+        "KROKER_HARNESS_CAP",
+        "KROKER_LIGHT_QUEUE",
+    ):
+        monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("TEMPORAL_HOST", HOST)
+
+
+def _pools() -> Any:
+    import sdlc.pools
+
+    return sdlc.pools
+
+
+def _classed() -> list[str]:
+    """The class queues that hold an activity today, in the registry's order."""
+    return [cls.value for cls, names in _pools().CLASS_SETS if names]
 
 
 def _poller(age_s: float) -> SimpleNamespace:
@@ -34,6 +60,8 @@ def _poller(age_s: float) -> SimpleNamespace:
 
 
 class _Service:
+    """A Temporal workflow service: every DescribeTaskQueue answered alike, counts scripted."""
+
     def __init__(self, pollers: list[Any] | None = None, exc: BaseException | None = None) -> None:
         self._pollers = pollers or []
         self._exc = exc
@@ -45,14 +73,51 @@ class _Service:
             raise self._exc
         return SimpleNamespace(pollers=self._pollers)
 
+    def asked(self) -> list[str]:
+        return [r.task_queue.name for r in self.requests]
 
-def _connect_to(service: _Service) -> Any:
+
+class _ByQueue:
+    """DescribeTaskQueue answered per queue name; a name left out has no poller."""
+
+    def __init__(self, fresh: dict[str, list[Any]]) -> None:
+        self.fresh = fresh
+        self._asked: list[str] = []
+
+    async def describe_task_queue(self, request: Any) -> Any:
+        self._asked.append(request.task_queue.name)
+        return SimpleNamespace(pollers=self.fresh.get(request.task_queue.name, []))
+
+    def asked(self) -> list[str]:
+        return list(self._asked)
+
+
+def _client(service: Any, counts: dict[str, Any] | None = None) -> Any:
     client = SimpleNamespace(namespace="default", workflow_service=service)
+    if counts is not None:
+
+        async def count_workflows(query: str) -> Any:
+            if query not in counts:
+                raise _Unexpected(query)
+            value = counts[query]
+            if isinstance(value, BaseException):
+                raise value
+            return SimpleNamespace(count=value)
+
+        client.count_workflows = count_workflows
 
     async def connect(*_args: Any, **_kwargs: Any) -> Any:
         return client
 
     return connect
+
+
+def _connect_to(service: Any) -> Any:
+    return _client(service)
+
+
+def _connect_counting(service: Any, counts: dict[str, Any]) -> Any:
+    return _client(service, counts)
 
 
 def _connect_raising(exc: BaseException) -> Any:
@@ -72,66 +137,42 @@ def _status(result: Any) -> str:
     return str(result.status.value)
 
 
-# ------------------------------------------------------------------ 1. unset
+class _RpcError(Exception):
+    pass
 
 
-def test_unset_is_a_pass_naming_the_single_pool_and_never_connects() -> None:
-    calls: list[Any] = []
-
-    async def must_not_connect(*args: Any, **kwargs: Any) -> Any:
-        calls.append((args, kwargs))
-        raise AssertionError("connect must not be called when routing is off")
-
-    result = _run(must_not_connect)
-
-    assert _status(result) == "PASS"
-    assert "single pool" in result.detail
-    assert "ai-sdlc" in result.detail
-    assert calls == []
+class _Unexpected(BaseException):
+    """A test mistake: not to be swallowed as an unknown count or a reached server."""
 
 
-def test_blank_queue_counts_as_unset(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("KROKER_HARNESS_QUEUE", "  ")
-    result = _run(_connect_raising(AssertionError("must not connect")))
-    assert _status(result) == "PASS"
-    assert "single pool" in result.detail
+# ------------------------------------------------- 1. every class with an activity has a poller
 
 
-# ------------------------------------------------- 2. set, fresh poller(s): PASS
+def test_a_fresh_poller_on_every_class_passes_naming_each_class_and_its_count() -> None:
+    service = _Service([_poller(0), _poller(0)])
+    counts = {_pools().runs_left_query(q): 0 for q in (OLD_CORE, OLD_HARNESS)}
 
-
-@pytest.mark.parametrize("count", [1, 2])
-def test_fresh_pollers_pass_with_queue_and_count(
-    monkeypatch: pytest.MonkeyPatch, count: int
-) -> None:
-    monkeypatch.setenv("KROKER_HARNESS_QUEUE", QUEUE)
-    service = _Service([_poller(0) for _ in range(count)])
-
-    result = _run(_connect_to(service))
+    result = _run(_connect_counting(service, counts))
 
     assert _status(result) == "PASS"
-    assert QUEUE in result.detail
-    assert f"{count} worker" in result.detail
-    # It asked about the harness queue, not the core one.
-    assert [r.task_queue.name for r in service.requests] == [QUEUE]
+    for queue in _classed():
+        assert f"'{queue}' polled by 2 worker(s)" in result.detail, result.detail
+    assert sorted(set(service.asked())) == sorted(_classed())  # no class asked twice
+    assert "drain complete" in result.detail
 
 
-def test_default_sentinel_checks_the_default_harness_queue(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from sdlc.pools import HARNESS_QUEUE_DEFAULT
-
-    monkeypatch.setenv("KROKER_HARNESS_QUEUE", "default")
+def test_a_class_with_no_activity_yet_is_asked_about_by_nobody() -> None:
+    pools = _pools()
+    quiet = [cls.value for cls, names in pools.CLASS_SETS if not names]
+    assert quiet, "the registry's own precondition: some class holds no activity yet"
+    counts = {pools.runs_left_query(q): 0 for q in (OLD_CORE, OLD_HARNESS)}
     service = _Service([_poller(0)])
 
-    result = _run(_connect_to(service))
+    result = _run(_connect_counting(service, counts))
 
     assert _status(result) == "PASS"
-    assert HARNESS_QUEUE_DEFAULT in result.detail
-    assert [r.task_queue.name for r in service.requests] == [HARNESS_QUEUE_DEFAULT]
-
-
-# ----------------------------------------- 3. set, no fresh poller: FAIL + remedy
+    assert not set(quiet) & set(service.asked()), service.asked()
+    assert set(_classed()) <= set(service.asked())
 
 
 @pytest.mark.parametrize(
@@ -142,20 +183,57 @@ def test_default_sentinel_checks_the_default_harness_queue(
         pytest.param([_poller(3600), _poller(7200)], id="all-stale"),
     ],
 )
-def test_no_fresh_poller_fails_with_the_remedy(
-    monkeypatch: pytest.MonkeyPatch, pollers: list[Any]
+def test_a_class_without_a_fresh_poller_fails_naming_the_processes_that_poll_it(
+    pollers: list[Any],
 ) -> None:
-    monkeypatch.setenv("KROKER_HARNESS_QUEUE", QUEUE)
-
+    pools = _pools()
     result = _run(_connect_to(_Service(pollers)))
 
     assert _status(result) == "FAIL"
-    assert QUEUE in result.detail
-    assert "has no harness worker" in result.detail
-    assert "KROKER_WORKER_POOL=harness" in result.detail
+    for queue in _classed():
+        assert f"'{queue}' has no poller fresher than" in result.detail, result.detail
+        owners = [
+            kind.value
+            for kind, queues in pools.PROCESS_QUEUES.items()
+            if queue in {c.value for c in queues}
+        ]
+        assert f"KROKER_WORKER_PROCESS={'|'.join([*owners, 'all'])}" in result.detail
+    assert "no worker" not in result.detail  # the drain's words, for an old queue with a run left
 
 
-# ------------------------------------------- 4. set, Temporal unreachable: FAIL
+def test_one_unpolled_class_fails_the_row_and_the_others_are_still_reported() -> None:
+    pools = _pools()
+    quiet = "kroker-sandbox"
+    counts = {pools.runs_left_query(q): 0 for q in (OLD_CORE, OLD_HARNESS)}
+    service = _ByQueue({queue: [_poller(0)] for queue in _classed() if queue != quiet})
+
+    result = _run(_client(service, counts))
+
+    assert _status(result) == "FAIL"
+    assert f"'{quiet}' has no poller fresher than" in result.detail
+    assert "KROKER_WORKER_PROCESS=sandbox|all" in result.detail
+    assert "KROKER_WORKER_PROCESS=core|all" not in result.detail
+    for queue in _classed():
+        if queue != quiet:
+            assert f"'{queue}' polled by 1 worker(s)" in result.detail
+
+
+def test_the_processes_are_named_from_the_classes_a_process_polls() -> None:
+    pools = _pools()
+    # the row's remedy is read from the registry of processes, never written out per class
+    owners = {
+        queue: [
+            kind.value
+            for kind, queues in pools.PROCESS_QUEUES.items()
+            if queue in {c.value for c in queues}
+        ]
+        for queue in _classed()
+    }
+    assert owners["kroker-sandbox"] == ["sandbox"]
+    assert owners["kroker-light"] == ["core"]
+
+
+# ------------------------------------------------------------- 2. Temporal unreachable: FAIL
 
 
 @pytest.mark.parametrize(
@@ -163,42 +241,77 @@ def test_no_fresh_poller_fails_with_the_remedy(
     [TimeoutError(), ConnectionRefusedError("boom"), RuntimeError("no route")],
     ids=["timeout", "connection-refused", "generic"],
 )
-def test_unreachable_temporal_fails_naming_host_and_queue(
-    monkeypatch: pytest.MonkeyPatch, exc: BaseException
-) -> None:
-    monkeypatch.setenv("KROKER_HARNESS_QUEUE", QUEUE)
-
+def test_an_unreachable_temporal_fails_naming_the_host(exc: BaseException) -> None:
     result = _run(_connect_raising(exc))
 
     assert _status(result) == "FAIL"
-    assert "routing on: cannot reach" in result.detail
-    assert HOST in result.detail
-    assert QUEUE in result.detail
+    assert "cannot reach" in result.detail and HOST in result.detail
 
 
-# --------------------------------------------- SG-3: the check never raises
+def test_a_hanging_connect_is_a_fail_not_a_hang(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sdlc.doctor.checks as checks
+
+    monkeypatch.setattr(checks, "_TEMPORAL_TIMEOUT_S", 0.05)
+
+    async def connect(*_a: Any, **_k: Any) -> Any:
+        await asyncio.sleep(60)
+
+    result = _run(connect)
+
+    assert _status(result) == "FAIL" and "cannot reach" in result.detail
 
 
-def test_describe_task_queue_raising_is_a_fail_not_an_exception(
-    monkeypatch: pytest.MonkeyPatch,
+# --------------------------------------------------------------- 3. an environment a worker refuses
+
+
+@pytest.mark.parametrize(
+    ("env", "var"),
+    [
+        pytest.param({PROCESS_ENV: "sidecar"}, PROCESS_ENV, id="bogus-process"),
+        pytest.param({PROCESS_ENV: "core", POOL_ENV: "all"}, POOL_ENV, id="named-twice"),
+        pytest.param({"KROKER_LIGHT_QUEUE": "off"}, "KROKER_LIGHT_QUEUE", id="light-renamed"),
+        pytest.param({"KROKER_HARNESS_CAP": "0"}, "KROKER_HARNESS_CAP", id="cap-zero"),
+        pytest.param({"KROKER_HARNESS_QUEUE": "bad q"}, "KROKER_HARNESS_QUEUE", id="bad-queue"),
+    ],
+)
+def test_an_environment_a_worker_would_refuse_fails_naming_the_variable(
+    monkeypatch: pytest.MonkeyPatch, env: dict[str, str], var: str
 ) -> None:
-    monkeypatch.setenv("KROKER_HARNESS_QUEUE", QUEUE)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
 
+    result = _run(_connect_raising(_Unexpected("must not connect: the row has nothing to ask")))
+
+    assert _status(result) == "FAIL"
+    assert var in result.detail
+
+
+# --------------------------------------------------------------- SG-3: the check never raises
+
+
+def test_describe_task_queue_raising_is_a_fail_not_an_exception() -> None:
     result = _run(_connect_to(_Service(exc=RuntimeError("describe blew up"))))
 
     assert _status(result) == "FAIL"
-    assert QUEUE in result.detail
+    assert "cannot check the pollers" in result.detail and _classed()[0] in result.detail
 
 
 def test_describe_task_queue_timeout_is_a_fail_not_an_exception(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("KROKER_HARNESS_QUEUE", QUEUE)
+    import sdlc.doctor.checks as checks
 
-    result = _run(_connect_to(_Service(exc=TimeoutError())))
+    monkeypatch.setattr(checks, "_TEMPORAL_TIMEOUT_S", 0.05)
+
+    class _Hanging:
+        async def describe_task_queue(self, request: Any) -> Any:
+            await asyncio.sleep(60)
+
+    result = _run(_connect_to(_Hanging()))
 
     assert _status(result) == "FAIL"
-    assert QUEUE in result.detail
+    assert "cannot check the pollers" in result.detail, result.detail
+    assert "no poller fresher" not in result.detail  # "cannot check", not "no worker"
 
 
 # ------------------------------------------------- chaos pass (024 T011, edge cases)
@@ -212,165 +325,128 @@ def test_describe_task_queue_timeout_is_a_fail_not_an_exception(
         pytest.param([0, 3600, 5], 2, id="two-fresh-around-one-stale"),
     ],
 )
-def test_mixed_pollers_pass_and_count_only_the_fresh_ones(
-    monkeypatch: pytest.MonkeyPatch, ages: list[int], fresh: int
-) -> None:
-    monkeypatch.setenv("KROKER_HARNESS_QUEUE", QUEUE)
+def test_mixed_pollers_pass_and_count_only_the_fresh_ones(ages: list[int], fresh: int) -> None:
+    pools = _pools()
+    counts = {pools.runs_left_query(q): 0 for q in (OLD_CORE, OLD_HARNESS)}
 
-    result = _run(_connect_to(_Service([_poller(a) for a in ages])))
+    result = _run(_connect_counting(_Service([_poller(a) for a in ages]), counts))
 
     assert _status(result) == "PASS"
     assert f"polled by {fresh} worker" in result.detail, result.detail
-    assert f"polled by {len(ages)} worker" not in result.detail or fresh == len(ages)
+    assert f"polled by {len(ages)} worker" not in result.detail
 
 
-def test_poller_just_past_the_freshness_edge_is_stale(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_poller_just_past_the_freshness_edge_is_stale() -> None:
     # Default freshness is 90 s (R6): a poller last seen 91 s ago is stale.
-    monkeypatch.setenv("KROKER_HARNESS_QUEUE", QUEUE)
-
     result = _run(_connect_to(_Service([_poller(91)])))
 
     assert _status(result) == "FAIL"
-    assert "has no harness worker" in result.detail
-    assert "KROKER_WORKER_POOL=harness" in result.detail
+    assert "has no poller fresher than 90" in result.detail
 
 
-def test_poller_well_inside_the_freshness_window_is_fresh(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_poller_well_inside_the_freshness_window_is_fresh() -> None:
     # Guard against an over-strict check that only accepts "just now".
-    monkeypatch.setenv("KROKER_HARNESS_QUEUE", QUEUE)
-
-    result = _run(_connect_to(_Service([_poller(60)])))
-
-    assert _status(result) == "PASS"
-    assert "polled by 1 worker" in result.detail
-
-
-# ------------------------------------------------- the drain, in the process topology (027 T203)
-#
-# KROKER_WORKER_PROCESS set: the row counts the open runs started on each old queue (the visibility
-# count of FR-PLT-031) and requires a fresh poller on every old queue that still has one.
-
-PROCESS_ENV = "KROKER_WORKER_PROCESS"
-POOL_ENV = "KROKER_WORKER_POOL"
-OLD_CORE = "ai-sdlc"
-OLD_HARNESS = "ai-sdlc-harness"
-
-
-class _RpcError(Exception):
-    pass
-
-
-class _Unexpected(BaseException):
-    """A test mistake: not to be swallowed as an unknown count or a reached server."""
-
-
-def _pools() -> Any:
-    import sdlc.pools
-
-    return sdlc.pools
-
-
-def _connect_counting(service: Any, counts: dict[str, Any]) -> Any:
-    """As ``_connect_to``, on a client whose ``count_workflows`` answers ``counts`` per query."""
-    client = SimpleNamespace(namespace="default", workflow_service=service)
-
-    async def count_workflows(query: str) -> Any:
-        if query not in counts:
-            raise _Unexpected(query)
-        value = counts[query]
-        if isinstance(value, BaseException):
-            raise value
-        return SimpleNamespace(count=value)
-
-    client.count_workflows = count_workflows
-
-    async def connect(*_args: Any, **_kwargs: Any) -> Any:
-        return client
-
-    return connect
-
-
-@pytest.fixture
-def process_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(POOL_ENV, raising=False)
-    monkeypatch.setenv(PROCESS_ENV, "core")
-
-
-def test_drain_reports_runs_left_per_old_queue_with_its_pollers(process_env: None) -> None:
     pools = _pools()
-    service = _Service([_poller(0), _poller(0)])
-    connect = _connect_counting(
-        service, {pools.runs_left_query(OLD_CORE): 3, pools.runs_left_query(OLD_HARNESS): 0}
-    )
+    counts = {pools.runs_left_query(q): 0 for q in (OLD_CORE, OLD_HARNESS)}
 
-    result = _run(connect)
+    result = _run(_connect_counting(_Service([_poller(60)]), counts))
+
+    assert _status(result) == "PASS" and "polled by 1 worker" in result.detail
+
+
+def test_the_default_sentinel_names_the_documented_old_harness_queue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sdlc.pools import HARNESS_QUEUE_DEFAULT
+
+    monkeypatch.setenv("KROKER_HARNESS_QUEUE", "default")
+    pools = _pools()
+    counts = {pools.runs_left_query(q): 0 for q in (OLD_CORE, HARNESS_QUEUE_DEFAULT)}
+
+    result = _run(_connect_counting(_Service([_poller(0)]), counts))
 
     assert _status(result) == "PASS"
-    assert "process core" in result.detail
+    assert f"'{HARNESS_QUEUE_DEFAULT}'" in result.detail
+
+
+def test_a_custom_old_harness_queue_is_the_one_drained(monkeypatch: pytest.MonkeyPatch) -> None:
+    pools = _pools()
+    monkeypatch.setenv("KROKER_HARNESS_QUEUE", QUEUE)
+    counts = {pools.runs_left_query(q): 0 for q in (OLD_CORE, QUEUE)}
+
+    result = _run(_connect_counting(_Service([_poller(0)]), counts))
+
+    assert _status(result) == "PASS" and f"'{QUEUE}'" in result.detail
+
+
+# ------------------------------------------------------------------ the drain (027 T203)
+#
+# The row counts the open runs started on each old queue (the visibility count of FR-PLT-031)
+# and requires a fresh poller on every old queue that still has one.
+
+
+def test_the_drain_reports_runs_left_per_old_queue_with_its_pollers() -> None:
+    pools = _pools()
+    counts = {pools.runs_left_query(OLD_CORE): 3, pools.runs_left_query(OLD_HARNESS): 0}
+
+    result = _run(_connect_counting(_Service([_poller(0), _poller(0)]), counts))
+
+    assert _status(result) == "PASS"
+    assert "drain:" in result.detail
     assert f"'{OLD_CORE}' 3 run(s) left, polled by 2 worker(s)" in result.detail
     assert f"'{OLD_HARNESS}' 3 run(s) left, polled by 2 worker(s)" in result.detail, result.detail
 
 
-def test_drain_complete_passes_and_asks_for_no_poller(process_env: None) -> None:
+def test_a_drain_complete_asks_for_no_poller_on_an_old_queue() -> None:
     pools = _pools()
-    service = _Service([])
-    connect = _connect_counting(
-        service, {pools.runs_left_query(q): 0 for q in (OLD_CORE, OLD_HARNESS)}
-    )
+    service = _Service([_poller(0)])
+    counts = {pools.runs_left_query(q): 0 for q in (OLD_CORE, OLD_HARNESS)}
 
-    result = _run(connect)
+    result = _run(_connect_counting(service, counts))
 
     assert _status(result) == "PASS" and "drain complete" in result.detail
-    assert service.requests == []
+    assert not {OLD_CORE, OLD_HARNESS} & set(service.asked())
 
 
-def test_drain_with_a_run_left_and_no_poller_fails_naming_each_process_to_start(
-    process_env: None,
-) -> None:
+def test_a_drain_with_a_run_left_and_no_poller_fails_naming_each_process_to_start() -> None:
     pools = _pools()
-    service = _Service([_poller(3600)])
-    connect = _connect_counting(
-        service, {pools.runs_left_query(q): 2 for q in (OLD_CORE, OLD_HARNESS)}
-    )
+    fresh = {queue: [_poller(0)] for queue in _classed()}
+    counts = {pools.runs_left_query(q): 2 for q in (OLD_CORE, OLD_HARNESS)}
 
-    result = _run(connect)
+    result = _run(_client(_ByQueue(fresh), counts))
 
     assert _status(result) == "FAIL"
     assert f"'{OLD_CORE}' has 2 run(s) left and no worker" in result.detail
     assert "KROKER_WORKER_PROCESS=core" in result.detail
     assert f"'{OLD_HARNESS}' has 2 run(s) left and no worker" in result.detail
     assert "KROKER_WORKER_PROCESS=sandbox" in result.detail
+    assert "core|all" not in result.detail  # a class remedy, not a drain's
 
 
-def test_drain_names_the_sandbox_process_for_the_harness_queue_alone(process_env: None) -> None:
+def test_the_drain_names_the_sandbox_process_for_the_harness_queue_alone() -> None:
     pools = _pools()
-    asked: list[str] = []
-
-    class _ByQueue:
-        async def describe_task_queue(self, request: Any) -> Any:
-            asked.append(request.task_queue.name)
-            fresh = [] if request.task_queue.name == OLD_HARNESS else [_poller(0)]
-            return SimpleNamespace(pollers=fresh)
-
+    fresh = {queue: [_poller(0)] for queue in [*_classed(), OLD_CORE]}
     counts = {pools.runs_left_query(OLD_CORE): 1, pools.runs_left_query(OLD_HARNESS): 1}
+    service = _ByQueue(fresh)
 
-    result = _run(_connect_counting(_ByQueue(), counts))
+    result = _run(_client(service, counts))
 
     assert _status(result) == "FAIL"
     assert "KROKER_WORKER_PROCESS=sandbox" in result.detail
     assert "KROKER_WORKER_PROCESS=core" not in result.detail
-    assert sorted(asked) == sorted([OLD_CORE, OLD_HARNESS])
+    assert OLD_HARNESS in service.asked()
 
 
-@pytest.mark.parametrize(
-    "exc", [TimeoutError(), ConnectionRefusedError("boom")], ids=["timeout", "refused"]
-)
-def test_drain_with_an_unreachable_temporal_fails_naming_host_and_queue(
-    process_env: None, exc: BaseException
-) -> None:
-    result = _run(_connect_raising(exc))
-    assert _status(result) == "FAIL" and "cannot reach" in result.detail
-    assert HOST in result.detail and f"'{OLD_CORE}'" in result.detail
+def test_a_class_without_a_poller_and_a_drain_with_a_run_left_are_both_reported() -> None:
+    pools = _pools()
+    counts = {pools.runs_left_query(q): 1 for q in (OLD_CORE, OLD_HARNESS)}
+
+    result = _run(_client(_ByQueue({}), counts))
+
+    assert _status(result) == "FAIL"
+    assert "has no poller fresher than" in result.detail
+    assert f"'{OLD_CORE}' has 1 run(s) left and no worker" in result.detail
+    assert result.detail.index("has no poller") < result.detail.index("drain:")
 
 
 class _HangingService:
@@ -378,8 +454,8 @@ class _HangingService:
         await asyncio.sleep(60)
 
 
-def test_drain_with_a_queue_it_cannot_describe_says_so_and_not_no_worker(
-    monkeypatch: pytest.MonkeyPatch, process_env: None
+def test_a_queue_it_cannot_describe_says_so_and_not_no_worker(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import sdlc.doctor.checks as checks
 
@@ -387,42 +463,35 @@ def test_drain_with_a_queue_it_cannot_describe_says_so_and_not_no_worker(
     monkeypatch.setattr(checks, "_TEMPORAL_TIMEOUT_S", 0.05)
     counts = {pools.runs_left_query(q): 1 for q in (OLD_CORE, OLD_HARNESS)}
 
-    result = _run(_connect_counting(_HangingService(), counts))
+    result = _run(_client(_HangingService(), counts))
 
     assert _status(result) == "FAIL"
     assert "cannot check the pollers" in result.detail, result.detail
     assert "no worker" not in result.detail and "KROKER_WORKER_PROCESS=" not in result.detail
 
 
-def test_drain_with_a_count_that_does_not_answer_fails_naming_queue_and_error(
-    process_env: None,
-) -> None:
+def test_a_count_that_does_not_answer_fails_naming_queue_and_error() -> None:
     pools = _pools()
-    service = _Service([_poller(0)])
     counts = {
         pools.runs_left_query(OLD_CORE): _RpcError("visibility is off"),
         pools.runs_left_query(OLD_HARNESS): 0,
     }
-    connect = _connect_counting(service, counts)
 
-    result = _run(connect)
+    result = _run(_connect_counting(_Service([_poller(0)]), counts))
 
     assert _status(result) == "FAIL" and "cannot count" in result.detail
     assert f"'{OLD_CORE}'" in result.detail and "visibility is off" in result.detail
 
 
-def test_drain_with_a_process_environment_it_cannot_read_fails_naming_both_variables(
-    process_env: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv(POOL_ENV, "core")
-    result = _run(_connect_raising(_Unexpected("must not connect")))
+def test_a_drain_with_a_count_that_does_not_answer_still_reports_the_classes() -> None:
+    # The classes are asked first, so an old queue's unknown count never hides an unpolled class.
+    pools = _pools()
+    counts = {
+        pools.runs_left_query(OLD_CORE): _RpcError("visibility is off"),
+        pools.runs_left_query(OLD_HARNESS): 0,
+    }
+
+    result = _run(_client(_ByQueue({}), counts))
+
     assert _status(result) == "FAIL"
-    assert PROCESS_ENV in result.detail and POOL_ENV in result.detail
-
-
-def test_without_a_process_the_row_stays_the_single_pool_one_and_never_connects(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv(PROCESS_ENV, raising=False)
-    result = _run(_connect_raising(_Unexpected("must not connect")))
-    assert _status(result) == "PASS" and "single pool" in result.detail
+    assert "has no poller fresher than" in result.detail and "cannot count" in result.detail

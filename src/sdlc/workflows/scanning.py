@@ -223,8 +223,6 @@ async def scan_tree(
     repo_dir: str,
     commit_sha: str,
     triage: RepoTriage | None = None,
-    *,
-    light_queue: str | None = None,
 ) -> ScanOutcome:
     """Thirteen signals over one pinned tree.
 
@@ -243,7 +241,7 @@ async def scan_tree(
         tree: AssessmentTree = await workflow.execute_activity(
             assessment_resolve_tree,
             AssessmentTreeInput(repo_dir=repo_dir, commit_sha=commit_sha),
-            **pools.on_light(TREE_ACT, light_queue),
+            **pools.on_class(TREE_ACT, assessment_resolve_tree),
         )
     except Exception as e:  # noqa: BLE001
         # Without a tree hash nothing can be memoized or reproduced, so a
@@ -282,7 +280,7 @@ async def scan_tree(
                 run_or_degrade(
                     SCAN_ACTIVITIES[SCAN_SIGNALS[sid].activity],
                     arg,
-                    pools.on_light(SCAN_ACT, light_queue),
+                    pools.on_class(SCAN_ACT, SCAN_ACTIVITIES[SCAN_SIGNALS[sid].activity]),
                     fallback=_fallback,
                 )
             )

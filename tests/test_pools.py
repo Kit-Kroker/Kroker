@@ -1,8 +1,9 @@
-"""Contract tests for the pure surface of ``sdlc.pools`` (024 T002; data-model §pools).
+"""Contract tests for the pure surface of ``sdlc.pools`` (024 T002, 027 T203; data-model §pools).
 
-RED until T003 creates ``src/sdlc/pools.py``. ``sdlc.pools`` is imported inside
-each test (not at module top) so every case fails on its own rather than the
-whole file erroring at collection.
+The module's own constants, the old harness queue's name, the input families' two queue
+fields, the worker processes and their plan from the environment. The routing helper's rows
+are ``tests/test_pools_class_routing.py``. ``sdlc.pools`` is imported inside each test (not at
+module top) so every case fails on its own rather than the whole file erroring at collection.
 """
 
 from __future__ import annotations
@@ -34,51 +35,10 @@ def test_harness_queue_default_value() -> None:
     assert _pools().HARNESS_QUEUE_DEFAULT == "ai-sdlc-harness"
 
 
-def test_pool_mode_values() -> None:
-    mode = _pools().PoolMode
-    assert issubclass(mode, enum.StrEnum)
-    assert {m.name: m.value for m in mode} == {
-        "ALL": "all",
-        "CORE": "core",
-        "HARNESS": "harness",
-    }
-    assert mode("harness") is mode.HARNESS
-
-
-# -------------------------------------------------------------------- on_harness
-
-
-@pytest.mark.parametrize("queue", [None, ""])
-def test_on_harness_without_queue_is_an_equal_copy(queue: str | None) -> None:
-    opts = {"start_to_close_timeout": 30, "retry_policy": "rp"}
-    snapshot = dict(opts)
-
-    out = _pools().on_harness(opts, queue)
-
-    assert out == snapshot
-    assert "task_queue" not in out
-    assert opts == snapshot  # input not mutated
-
-
-def test_on_harness_with_queue_adds_task_queue() -> None:
-    opts = {"start_to_close_timeout": 30}
-
-    out = _pools().on_harness(opts, "q")
-
-    assert out == {"start_to_close_timeout": 30, "task_queue": "q"}
-    assert "task_queue" not in opts  # input not mutated
-    assert out is not opts
-
-
-def test_on_harness_result_splats_into_keywords() -> None:
-    def call(**kw: object) -> dict[str, object]:
-        return kw
-
-    assert call(**_pools().on_harness({"a": 1}, "q")) == {"a": 1, "task_queue": "q"}
-    assert call(**_pools().on_harness({"a": 1}, None)) == {"a": 1}
-
-
-# ----------------------------------------------------- resolve_harness_queue
+# --------------------------------- the old harness queue's name (resolve_harness_queue)
+#
+# Since 027 T220 the variable names one thing: the old harness queue this install routed to
+# before routing by class, which the sandbox process keeps served until its last run closes.
 
 
 def test_resolve_unset_is_none() -> None:
@@ -130,26 +90,6 @@ def test_importing_pools_does_not_import_worker() -> None:
 # ------------------------------------------------- chaos pass (024 T002, edge cases)
 
 
-def test_on_harness_with_queue_on_empty_opts_returns_a_new_dict() -> None:
-    opts: dict[str, object] = {}
-
-    out = _pools().on_harness(opts, "q")
-
-    assert out == {"task_queue": "q"}
-    assert out is not opts
-    assert opts == {}  # the caller's empty dict is not mutated
-
-
-def test_pool_mode_all_by_value_is_all() -> None:
-    mode = _pools().PoolMode
-    assert mode("all") is mode.ALL
-
-
-def test_pool_mode_rejects_unknown_value() -> None:
-    with pytest.raises(ValueError):
-        _pools().PoolMode("bogus")
-
-
 @pytest.mark.parametrize("sentinel", [" default", "default "])
 def test_resolve_default_sentinel_is_exact_no_trimming(sentinel: str) -> None:
     """Only the exact string ``default`` is the sentinel; padded forms are invalid names."""
@@ -171,9 +111,12 @@ def test_resolve_rejects_control_unicode_and_punctuation_names(bad: str) -> None
         _pools().resolve_harness_queue({QUEUE_ENV: bad})
 
 
-# ------------------------------------------------- root inputs carry harness_queue
-# 024 T022 (P-FR-005/011; R1; W-1). RED until T023 adds the field to the 8 models.
-# Invalid-name rejection and pre-024 payload validation are owned by qa-chaos.
+# ------------------------------------------- the eight input families carry two queue fields
+#
+# 024 T022 (P-FR-005/011; R1; W-1) added harness_queue, 027 T112 light_queue. Since 027 T220
+# they are a wire contract and nothing more: validated, defaulted to None and omitted when
+# None (so a pre-024 payload still loads), stamped by no start path and read by nothing — the
+# walk (tests/test_pools_call_sites.py) refuses a reader.
 
 _INPUT_NAMES = [
     "PipelineConfig",
@@ -300,11 +243,13 @@ def test_maintenance_config_forbid_accepts_harness_queue_key() -> None:
     assert MaintenanceConfig.model_validate_json(payload).harness_queue == "q"
 
 
-# ------------------------------------- the five worker processes (027 T203, FR-PLT-031)
+# ---------------------------------------- the worker processes (027 T203, T220; FR-PLT-031)
 #
-# The process topology beside the two pools of 024: KROKER_WORKER_PROCESS names one process, and its
-# plan says which queue classes it polls and which old queues it keeps served (the drain). The drain
-# itself is tests/test_pools_drain.py; the doctor's row, tests/test_doctor_pools.py.
+# KROKER_WORKER_PROCESS names one process, and its plan says which queue classes it polls and
+# which old queues it keeps served (the drain); since 027 T220 a boot with nothing named is the
+# sixth, `all`: every class in one process. The drain itself is tests/test_pools_drain.py; the
+# doctor's row, tests/test_doctor_pools.py; the mapping of the old pool names, the class-routing
+# rows.
 
 PROCESS_ENV = "KROKER_WORKER_PROCESS"
 POOL_ENV = "KROKER_WORKER_POOL"
@@ -313,6 +258,7 @@ LIGHT_ENV = "KROKER_LIGHT_QUEUE"
 OLD_CORE = "ai-sdlc"
 OLD_HARNESS = "ai-sdlc-harness"
 KINDS = {
+    "ALL": "all",
     "CORE": "core",
     "REPO_READ": "repo-read",
     "SANDBOX": "sandbox",
@@ -331,11 +277,11 @@ CLASSES = (
 )
 
 
-def test_process_kind_is_exactly_the_five_processes() -> None:
+def test_process_kind_is_the_five_processes_and_all() -> None:
     kind = _pools().ProcessKind
     assert issubclass(kind, enum.StrEnum)
     assert {k.name: k.value for k in kind} == KINDS
-    assert kind("sandbox") is kind.SANDBOX
+    assert kind("sandbox") is kind.SANDBOX and kind("all") is kind.ALL
 
 
 def test_every_class_is_polled_by_exactly_one_process() -> None:
@@ -348,6 +294,13 @@ def test_every_class_is_polled_by_exactly_one_process() -> None:
         pools.ProcessKind.EVAL: (q.EVAL,),
         pools.ProcessKind.HIDDEN: (q.HIDDEN,),
     }
+    # the five processes partition the eight classes; `all` (027 T220) polls every one of them
+    assert set(pools.PROCESS_QUEUES) == {
+        kind for kind in pools.ProcessKind if kind is not pools.ProcessKind.ALL
+    }
+    assert pools.ALL_QUEUES == tuple(q) and sorted(c.value for c in pools.ALL_QUEUES) == sorted(
+        CLASSES
+    )
     polled = [cls.value for queues in pools.PROCESS_QUEUES.values() for cls in queues]
     assert sorted(polled) == sorted(CLASSES) and len(set(polled)) == 8
 
@@ -439,19 +392,18 @@ def test_plan_takes_the_kind_by_member_and_by_its_string() -> None:
 # ------------------------------------------- the plan from the environment (027 T203)
 
 
-def test_without_the_variable_no_process_is_named_and_the_boot_is_the_pool_topology() -> None:
+def test_without_a_variable_a_boot_is_every_class_in_one_process() -> None:
     pools = _pools()
-    assert pools.process_plan_from_env({}) is None
-    assert isinstance(pools.boot_from_env({}), pools.PoolBootPlan)
+    plan = pools.boot_from_env({})
+    assert isinstance(plan, pools.ProcessBootPlan) and plan.kind is pools.ProcessKind.ALL
+    assert plan.queues == pools.ALL_QUEUES
 
 
 @pytest.mark.parametrize("blank", ["", "  "])
 def test_a_blank_variable_means_unset(blank: str) -> None:
     pools = _pools()
-    assert pools.process_plan_from_env({PROCESS_ENV: blank}) is None
-    assert isinstance(
-        pools.boot_from_env({PROCESS_ENV: blank, QUEUE_ENV: "pools-q"}), pools.PoolBootPlan
-    )
+    plan = pools.boot_from_env({PROCESS_ENV: blank, QUEUE_ENV: "pools-q"})
+    assert plan.kind is pools.ProcessKind.ALL and plan.drains == (OLD_CORE, "pools-q")
 
 
 @pytest.mark.parametrize("kind", sorted(KINDS.values()))
@@ -467,48 +419,47 @@ def test_the_harness_queue_defaults_to_the_old_harness_queue(harness_queue: str 
         if harness_queue is None
         else {PROCESS_ENV: "sandbox", QUEUE_ENV: harness_queue}
     )
-    assert _pools().process_plan_from_env(env).drains == (OLD_HARNESS,)
+    assert _pools().boot_from_env(env).drains == (OLD_HARNESS,)
 
 
 def test_a_custom_old_harness_queue_is_drained_and_its_own_class_is_not() -> None:
     pools = _pools()
-    assert pools.process_plan_from_env(
-        {PROCESS_ENV: "sandbox", QUEUE_ENV: "my-harness"}
-    ).drains == ("my-harness",)
-    assert (
-        pools.process_plan_from_env({PROCESS_ENV: "sandbox", QUEUE_ENV: "kroker-sandbox"}).drains
-        == ()
+    assert pools.boot_from_env({PROCESS_ENV: "sandbox", QUEUE_ENV: "my-harness"}).drains == (
+        "my-harness",
     )
+    assert pools.boot_from_env({PROCESS_ENV: "sandbox", QUEUE_ENV: "kroker-sandbox"}).drains == ()
 
 
 def test_an_invalid_harness_queue_name_is_refused_by_every_process() -> None:
     with pytest.raises(ValueError, match=QUEUE_ENV):
-        _pools().process_plan_from_env({PROCESS_ENV: "core", QUEUE_ENV: "bad q"})
+        _pools().boot_from_env({PROCESS_ENV: "core", QUEUE_ENV: "bad q"})
 
 
 @pytest.mark.parametrize("pool", ["all", "core", "harness"])
 def test_a_pool_variable_beside_a_process_refuses_naming_both(pool: str) -> None:
     with pytest.raises(ValueError) as excinfo:
-        _pools().process_plan_from_env({PROCESS_ENV: "core", POOL_ENV: pool})
+        _pools().boot_from_env({PROCESS_ENV: "core", POOL_ENV: pool})
     assert PROCESS_ENV in str(excinfo.value) and POOL_ENV in str(excinfo.value)
 
 
 @pytest.mark.parametrize("value", ["off", "custom-light", "OFF"])
 def test_a_light_queue_other_than_the_class_is_refused(value: str) -> None:
     with pytest.raises(ValueError, match=LIGHT_ENV):
-        _pools().process_plan_from_env({PROCESS_ENV: "core", LIGHT_ENV: value})
+        _pools().boot_from_env({PROCESS_ENV: "core", LIGHT_ENV: value})
 
 
 @pytest.mark.parametrize("value", [None, "", "default"])
 def test_an_unset_or_default_light_queue_is_accepted(value: str | None) -> None:
     env = {PROCESS_ENV: "core"} if value is None else {PROCESS_ENV: "core", LIGHT_ENV: value}
-    assert _pools().process_plan_from_env(env).kind.value == "core"
+    assert _pools().boot_from_env(env).kind.value == "core"
 
 
-@pytest.mark.parametrize("value", ["bogus", "Core", " core", "core ", "all", "harness", "SANDBOX"])
-def test_a_process_variable_that_is_not_one_of_the_five_refuses(value: str) -> None:
+# `all` is a process since 027 T220; `harness` is the sandbox process's second name under the pool
+# variable only.
+@pytest.mark.parametrize("value", ["bogus", "Core", " core", "core ", "harness", "SANDBOX"])
+def test_a_process_variable_that_is_not_one_of_the_kinds_refuses(value: str) -> None:
     with pytest.raises(ValueError) as excinfo:
-        _pools().process_plan_from_env({PROCESS_ENV: value})
+        _pools().boot_from_env({PROCESS_ENV: value})
     text = str(excinfo.value)
     assert PROCESS_ENV in text and all(kind in text for kind in KINDS.values())
 
@@ -516,13 +467,13 @@ def test_a_process_variable_that_is_not_one_of_the_five_refuses(value: str) -> N
 @pytest.mark.parametrize("cap", ["0", "-1", "abc", "2.5"])
 def test_an_unusable_cap_refuses_naming_the_variable(cap: str) -> None:
     with pytest.raises(ValueError, match=CAP_ENV):
-        _pools().process_plan_from_env({PROCESS_ENV: "sandbox", CAP_ENV: cap})
+        _pools().boot_from_env({PROCESS_ENV: "sandbox", CAP_ENV: cap})
 
 
 def test_a_cap_reaches_the_sandbox_process_alone() -> None:
     pools = _pools()
-    assert pools.process_plan_from_env({PROCESS_ENV: "sandbox", CAP_ENV: "2"}).cap == 2
-    assert pools.process_plan_from_env({PROCESS_ENV: "core", CAP_ENV: "2"}).cap is None
+    assert pools.boot_from_env({PROCESS_ENV: "sandbox", CAP_ENV: "2"}).cap == 2
+    assert pools.boot_from_env({PROCESS_ENV: "core", CAP_ENV: "2"}).cap is None
 
 
 def test_an_explicit_empty_mapping_never_falls_back_to_the_process_environment(
@@ -530,8 +481,9 @@ def test_an_explicit_empty_mapping_never_falls_back_to_the_process_environment(
 ) -> None:
     monkeypatch.setenv(PROCESS_ENV, "sandbox")
     monkeypatch.setenv(QUEUE_ENV, "from-os-environ")
-    assert _pools().process_plan_from_env({}) is None
-    assert _pools().process_plan_from_env().drains == ("from-os-environ",)
+    pools = _pools()
+    assert pools.boot_from_env({}).kind is pools.ProcessKind.ALL  # not the sandbox of os.environ
+    assert pools.boot_from_env().drains == ("from-os-environ",)
 
 
 # ------------------------------------------- the compose overlay names one topology (027 T203)

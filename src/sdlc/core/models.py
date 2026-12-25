@@ -400,9 +400,9 @@ class PipelineConfig(BaseModel):
     # escalation gate `task:<id>` fired when a dev task exhausts its fix
     # budget. Kept separate from `gates` since task ids aren't known upfront.
     default_gate_policy: GatePolicy = GatePolicy.HARD
-    # 024 R1: the routing value. Set only by client start paths; omitted
-    # from payloads when None (exclude_if), so routing-off bytes are
-    # pre-024-identical. Never mutated inside a workflow; children copy it.
+    # 024 R1 / 027 T112: the two queue fields, kept as a wire contract (027 T220). Omitted
+    # from payloads when None (exclude_if), so a pre-024 payload still loads; stamped by no
+    # start path and read by nothing — an activity goes to its own class (pools.on_class).
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(
         default=None, exclude_if=lambda v: v is None
     )

@@ -66,13 +66,14 @@ def test_the_old_queues_are_the_two_the_amendment_names() -> None:
     import sdlc.task_queue
 
     pools = _pools()
-    # T220, when this goes red because new runs leave `ai-sdlc`: the drain ends an old queue at
-    # "no run started on the old core queue is open", which holds only while no OTHER run can
-    # still schedule there. Make the call sites stop honouring a run's `harness_queue` /
-    # `light_queue` and the start paths stop stamping them with old names — or widen
-    # `count_runs_left` — in the same change, or a new run strands on a drained queue (card
-    # `.workspace/tasks/2026-12-22-t220-leftover-harness-queue-env-...md`, filed 2026-12-22).
-    assert pools.OLD_CORE_QUEUE == OLD_CORE == sdlc.task_queue.TASK_QUEUE
+    # 027 T203 left this as a tripwire for T220: the drain ends an old queue at "no run started
+    # on the old core queue is open", which holds only while no OTHER run can still schedule
+    # there. T220 moved new runs off `ai-sdlc` and closed the gap in the same change — a call
+    # site reads no queue name a run carries, a start path stamps none, and a run routes by
+    # class from `kroker-orchestrator` and `ai-sdlc` alone (pools.ROUTED_QUEUES) — so the
+    # obligation holds by construction (pools.py, the section above PROCESS_ENV).
+    assert pools.OLD_CORE_QUEUE == OLD_CORE == "ai-sdlc"
+    assert sdlc.task_queue.TASK_QUEUE == "kroker-orchestrator" != pools.OLD_CORE_QUEUE
     assert pools.HARNESS_QUEUE_DEFAULT == OLD_HARNESS
     assert pools.old_queues() == (OLD_CORE, OLD_HARNESS)
     assert pools.old_queues("my-harness") == (OLD_CORE, "my-harness")
@@ -341,19 +342,17 @@ def test_core_builds_three_activity_workers_the_old_core_drain_and_the_orchestra
     assert (
         _names(light["activities"]) == sorted(pools.LIGHT_ACTIVITIES) and light["workflows"] == []
     )
-    assert (
-        _names(llm["activities"]) == sorted(pools.LLM_ACTIVITIES | agents)
-        and llm["workflows"] == []
-    )
+    # kroker-llm: the 6 tool-less calls alone; the roles' own ride the run's queue (below)
+    assert _names(llm["activities"]) == sorted(pools.LLM_ACTIVITIES) and llm["workflows"] == []
     assert len(agents) == 123
     assert (
         _names(memory["activities"]) == sorted(pools.MEMORY_ACTIVITIES)
         and memory["workflows"] == []
     )
     assert _wf_names(drain["workflows"]) == WORKFLOW_NAMES and _names(drain["activities"]) == every
-    assert (
-        _wf_names(orchestrator["workflows"]) == WORKFLOW_NAMES and orchestrator["activities"] == []
-    )
+    assert _wf_names(orchestrator["workflows"]) == WORKFLOW_NAMES and _names(
+        orchestrator["activities"]
+    ) == sorted(agents)
     for kw in built:
         assert kw["identity"].startswith("core@") and "max_concurrent_activities" not in kw
     assert rec.janitors == []
@@ -756,63 +755,89 @@ def test_a_drain_worker_that_will_not_stop_is_cancelled_and_logged(
     ]
 
 
-def test_core_warns_while_new_runs_still_start_on_the_old_queue(
-    rec: Recorder, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+# ------------------------------------------ T220: the sixth process, and a guard that is gone
+#
+# Until T220 new runs still started on ai-sdlc, and a core process served them from its drain
+# worker with every activity registered — sandbox-class work in the core process, refused under
+# prod (T203) and warned of elsewhere. New runs start on kroker-orchestrator now, and a run left
+# on ai-sdlc routes by class like any other: the guard went with the equality it tested.
+
+
+def test_all_builds_every_class_both_drains_the_orchestrator_and_is_asked_for_the_stores(
+    rec: Recorder, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv(ENV, "core")
-    with caplog.at_level(logging.WARNING):
-        _steady_main(rec, 5)
-    assert any(
-        "new runs still start" in r.getMessage() and OLD_CORE in r.getMessage()
-        for r in caplog.records
-    ), [r.getMessage() for r in caplog.records]
+    worker, pools = _worker(), _pools()
+    every = _names(worker.get_worker_activities())
+    agents = {n for n in every if n.startswith("agent__")}
+    monkeypatch.delenv(ENV, raising=False)
 
+    built = _steady_main(rec, 7)
+    out = capsys.readouterr().out
 
-@pytest.mark.parametrize("kind", ["sandbox", "repo-read", "eval", "hidden"])
-def test_no_other_process_is_asked_about_new_runs(
-    rec: Recorder, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, kind: str
-) -> None:
-    monkeypatch.setenv(ENV, kind)
-    with caplog.at_level(logging.WARNING):
-        _steady_main(rec, 2 if kind == "sandbox" else 0)
-    assert not [r for r in caplog.records if "new runs still start" in r.getMessage()]
-
-
-def test_under_prod_a_core_process_refuses_while_new_runs_still_start_on_the_old_queue(
-    rec: Recorder, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    worker = _worker()
-    monkeypatch.setenv(ENV, "core")
-    monkeypatch.setenv("KROKER_PROFILE", "prod")
-    monkeypatch.setattr(worker, "check_prod_stores", lambda *_a, **_k: None)  # T113's own refusals
-
-    async def attempt() -> None:
-        try:
-            await asyncio.wait_for(worker.main(), 1)
-        except TimeoutError:
-            pytest.fail("main() ran instead of refusing")
-
-    with pytest.raises(SystemExit) as excinfo:
-        asyncio.run(attempt())
-    said = str(excinfo.value)
-    assert ENV in said and "prod" in said and f"'{OLD_CORE}'" in said
-    assert (rec.connects, rec.built, rec.running) == (0, [], [])
+    # the class Workers in the classes' order (the orchestrator's apart), the two drains, then
+    # the orchestrator's, last of all (G-4)
+    assert [kw["task_queue"] for kw in built] == [
+        "kroker-light",
+        "kroker-llm",
+        "kroker-sandbox",
+        "kroker-memory",
+        OLD_CORE,
+        OLD_HARNESS,
+        "kroker-orchestrator",
+    ]
+    light, llm, sandbox, memory, old_core, old_harness, orchestrator = built
+    assert _names(light["activities"]) == sorted(pools.LIGHT_ACTIVITIES)
+    assert _names(sandbox["activities"]) == sorted(pools.HARNESS_ACTIVITIES)
+    assert _names(memory["activities"]) == sorted(pools.MEMORY_ACTIVITIES)
+    for kw in (light, llm, sandbox, memory):
+        assert kw["workflows"] == [] and kw["activities"]
+    # the whole registration with the workflows on the old core queue; the harness set alone on
+    # the old harness queue
+    assert _wf_names(old_core["workflows"]) == WORKFLOW_NAMES and _names(
+        old_core["activities"]
+    ) == (every)
+    assert _names(old_harness["activities"]) == _names(worker.harness_activities())
+    assert old_harness["workflows"] == []
+    assert _wf_names(orchestrator["workflows"]) == WORKFLOW_NAMES and _names(
+        orchestrator["activities"]
+    ) == sorted(agents)
+    for kw in built:
+        assert kw["identity"].startswith("all@") and "max_concurrent_activities" not in kw
+    assert len(rec.janitors) == 1  # the sandbox class runs here
+    # every class is registered here, so the board and the ledgers are asked for too (T113)
+    assert rec.stores == [
+        "check_board_config",
+        "check_ledger_config",
+        "check_payload_offload_config",
+    ]
+    assert f"worker running on task queue '{OLD_CORE}' (process=all, drain)" in out
+    assert f"worker running on task queue '{OLD_HARNESS}' (process=all, drain)" in out
+    assert "worker running on task queue 'kroker-orchestrator' (process=all)" in out
 
 
 @pytest.mark.parametrize(
-    ("kind", "queue"), [("sandbox", "kroker-sandbox"), ("eval", "kroker-eval")]
+    ("kind", "want"),
+    [("core", 5), ("sandbox", 2), ("all", 7), ("eval", 0)],
+    ids=["core", "sandbox", "all", "empty-class"],
 )
-def test_under_prod_the_other_processes_boot(
-    rec: Recorder, monkeypatch: pytest.MonkeyPatch, kind: str, queue: str
+def test_under_prod_every_process_boots_and_nothing_speaks_of_new_runs(
+    rec: Recorder,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    kind: str,
+    want: int,
 ) -> None:
     worker = _worker()
     monkeypatch.setenv(ENV, kind)
     monkeypatch.setenv("KROKER_PROFILE", "prod")
-    monkeypatch.setattr(worker, "check_prod_stores", lambda *_a, **_k: None)
-    _steady_main(rec, 2 if kind == "sandbox" else 0)
-    assert [kw["task_queue"] for kw in rec.built] == (
-        ["kroker-sandbox", OLD_HARNESS] if kind == "sandbox" else []
-    )
+    monkeypatch.setattr(worker, "check_prod_stores", lambda *_a, **_k: None)  # T113's own refusals
+
+    with caplog.at_level(logging.WARNING):
+        _steady_main(rec, want)
+
+    assert not [r for r in caplog.records if "new runs still start" in r.getMessage()]
+    if kind == "core":
+        assert OLD_CORE in [kw["task_queue"] for kw in rec.built], "the drain is still served"
 
 
 def test_a_class_may_be_partitioned_from_a_given_registration() -> None:

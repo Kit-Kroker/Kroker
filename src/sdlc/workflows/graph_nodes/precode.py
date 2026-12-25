@@ -62,7 +62,7 @@ async def intake_node(nc: NodeContext, act: Activation, cfg: PipelineConfig) -> 
         IntegrationInput(
             repo_path=nc.facts.repo_path, run_id=nc.facts.run_id, base_branch=idea.base_branch
         ),
-        **pools.on_harness(ACT, cfg.harness_queue),
+        **pools.on_class(ACT, setup_integration_branch),
     )
     nc.facts.set_integration(integration)
     nc.host._integration_head = integration.head_sha

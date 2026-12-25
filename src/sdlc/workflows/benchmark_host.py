@@ -124,7 +124,7 @@ class BenchmarkHost:
         if not self._benchmarking(cfg):
             return
         await workflow.execute_activity(
-            record_benchmark, record, **pools.on_light(RECORD_ACT, cfg.light_queue)
+            record_benchmark, record, **pools.on_class(RECORD_ACT, record_benchmark)
         )
 
     async def _judge(
@@ -159,4 +159,6 @@ class BenchmarkHost:
         )
         if judge_input is None:
             return fallback
-        return await workflow.execute_activity(judge_artifact, judge_input, **JUDGE_ACT)
+        return await workflow.execute_activity(
+            judge_artifact, judge_input, **pools.on_class(JUDGE_ACT, judge_artifact)
+        )

@@ -418,8 +418,9 @@ class CaseSpec(BaseModel):
     visibility: CaseVisibility | None = None
     strong_arm: str | None = None
     weak_arm: str | None = None
-    # 024 R1: routing value, omitted from payloads when None (exclude_if).
-    # Set by the benchmark start path from the resolved KROKER_HARNESS_QUEUE.
+    # The two queue fields, kept as a wire contract (027 T220): omitted from payloads when
+    # None (exclude_if). A case file may still carry them; the start path stamps none and
+    # nothing reads them — an activity goes to its own class (pools.on_class).
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(
         default=None, exclude_if=lambda v: v is None
     )

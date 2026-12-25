@@ -132,22 +132,11 @@ async def apply_changes(
     client: Client, desired: list[ScheduleAsset], changes: list[Change], prune: bool = False
 ) -> list[str]:
     """Execute a plan. Drift is only deleted when prune is True."""
-    # 024 R6/W-4: apply-time fail-fast. A routing-on schedule fires into an
-    # unroutable fleet when no harness worker polls KROKER_HARNESS_QUEUE, so
-    # the check gates create AND update here, before any mutation. The
-    # refusal PROPAGATES: the CLI's single HarnessQueueUnpolled chokepoint
-    # (cli.py __main__) prints it and exits 2, and T031 invokes this
-    # coroutine directly expecting the raise. What a fired schedule does
-    # NOT carry is the queue itself: the kicker only signals the loop
-    # (023a R1), and the loop's routing rides its own state.config, set at
-    # ENABLE time — the R1 remedy (re-apply schedules with the queue unset
-    # after re-enabling) covers the drift case.
-    from ..pools import require_harness_poller, resolve_harness_queue, resolve_light_queue
-
-    resolve_light_queue()
-    q = resolve_harness_queue()
-    if q:
-        await require_harness_poller(client, q)
+    # 027 T220: applying resolves no queue and refuses no fleet (024's apply-time fail-fast
+    # went with the queue it resolved: a fired schedule's run starts on the orchestrator queue
+    # and routes by class). A missing poller is the doctor's `worker pools` row to report. A
+    # schedule baked before T220 with `ai-sdlc` keeps working through the drain; re-apply the
+    # schedules after the upgrade to bake the orchestrator queue (docs/operations/worker-pools.md).
     by_id = {a.id: a for a in desired}
     results: list[str] = []
     for c in changes:

@@ -379,7 +379,7 @@ async def _start(client: _StartClient, run_input: Any, task_queue: str) -> None:
     )
 
 
-def test_h11_a_demo_run_is_not_stamped_with_the_harness_queue(
+def test_h11_no_start_asks_for_a_poller_or_stamps_a_queue(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     pools = importlib.import_module("sdlc.pools")
@@ -393,13 +393,12 @@ def test_h11_a_demo_run_is_not_stamped_with_the_harness_queue(
     demo_cfg = SimpleNamespace(light_queue=None, harness_queue=None)
     demo_client = _StartClient()
     asyncio.run(_start(demo_client, _run_input(demo_cfg), "kroker-demo-x"))
-    assert asked == [], "a demo run asked for the harness poller"
     assert demo_cfg.harness_queue is None
     assert demo_client.calls[0]["task_queue"] == "kroker-demo-x"
     real_cfg = SimpleNamespace(light_queue=None, harness_queue=None)
     asyncio.run(_start(_StartClient(), _run_input(real_cfg), "ai-sdlc"))
-    assert [queue for _, queue in asked] == ["ai-sdlc-harness"]
-    assert real_cfg.harness_queue == "ai-sdlc-harness"
+    assert real_cfg.harness_queue is None
+    assert asked == [], "a start asked for a poller"
 
 
 def test_h12_both_scripts_wait_on_up_and_upgrade_restarts_by_docker_start():

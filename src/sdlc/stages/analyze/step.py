@@ -140,14 +140,14 @@ async def step(
         diff = await _exec_activity(
             get_task_diff,
             DiffInput(worktree=integration_wt, branch_point=base_branch, label="integration"),
-            **pools.on_harness(pools.store_act(_ACT), cfg.harness_queue),
+            **pools.on_class(pools.store_act(_ACT), get_task_diff),
         )
         if diff.patch_ref is not None:
             patch = (
                 await _exec_activity(
                     load_diff,
                     LoadDiffInput(ref=diff.patch_ref),
-                    **pools.on_light(pools.store_act(_ACT), cfg.light_queue),
+                    **pools.on_class(pools.store_act(_ACT), load_diff),
                 )
             ).text
 
@@ -228,7 +228,7 @@ async def step(
                 base_sha=base_sha or base_branch,
                 tasks=task_refs,
             ),
-            **pools.on_light(_ACT, cfg.light_queue),
+            **pools.on_class(_ACT, build_trace_inventory),
         )
         prompt_text = analyst_prompt_v2(
             crit_objects,

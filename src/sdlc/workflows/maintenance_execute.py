@@ -203,7 +203,7 @@ async def execute_step(
                 opened_at=now,
                 now=now,
             ),
-            **pools.on_light(NOTIFY_ACT, loop_cfg.light_queue),
+            **pools.on_class(NOTIFY_ACT, notify),
         )
     records: list[ExecutionRecord] = []
     refusals: list[Incident] = []
@@ -256,12 +256,9 @@ async def execute_step(
                 repo_url=state.config.repo_dir,
                 base_branch=record.base_sha,
             ),
-            cfg=cfg.model_copy(
-                update={
-                    "harness_queue": state.config.harness_queue,
-                    "light_queue": state.config.light_queue,
-                }
-            ),
+            # 027 T220: the child carries the parent's config as it is — there is no queue
+            # to inherit (every activity routes to its own class).
+            cfg=cfg,
             seeded=work,
             task_queue=workflow.info().task_queue,
         )
@@ -321,7 +318,7 @@ async def _decide(state: MaintenanceState, inc: Incident, verdict: str) -> None:
             opened_at=workflow.now(),
             now=workflow.now(),
         ),
-        **pools.on_light(NOTIFY_ACT, state.config.light_queue),
+        **pools.on_class(NOTIFY_ACT, notify),
     )
 
 
@@ -351,7 +348,7 @@ async def closure_step(state: MaintenanceState, triage: RepoTriage) -> None:
         ancestor = await workflow.execute_activity(
             is_ancestor,
             args=[state.config.repo_dir, record.integration_head, triage.commit_sha],
-            **pools.on_harness(ANCESTRY_ACT, state.config.harness_queue),
+            **pools.on_class(ANCESTRY_ACT, is_ancestor),
         )
         outcome = closure_outcome(inc, collected, present, ancestor)
         if outcome == "dirty":
@@ -411,7 +408,7 @@ async def retain_step(state: MaintenanceState) -> None:
                     backend=memory.backend,
                     base_url=memory.base_url,
                 ),
-                **MEM_ACT,
+                **pools.on_class(MEM_ACT, retain),
             )
         except Exception:  # noqa: BLE001 — the swallow (R13): an outage
             continue  # never fails the cycle; the flag stays False
@@ -450,7 +447,7 @@ async def report_step(state: MaintenanceState, now: datetime) -> None:
         if record is None:
             continue  # impossible by construction; the walk stays total
         probe = await workflow.execute_activity(
-            probe_repair_child, record.child_id, **pools.on_light(PROBE_ACT, cfg.light_queue)
+            probe_repair_child, record.child_id, **pools.on_class(PROBE_ACT, probe_repair_child)
         )
         if probe.phase == "running":
             continue  # still working; the timeout bound is timeout_step's
@@ -487,7 +484,7 @@ async def report_step(state: MaintenanceState, now: datetime) -> None:
                     tidyup_id=record.child_id,
                     branches=[record.integration_branch or ""],
                 ),
-                **pools.on_harness(VCS_ACT, cfg.harness_queue),
+                **pools.on_class(VCS_ACT, build_verification_branch),
             )
             conflicted = bool(result.conflicted)
             verify_head = result.head_sha
@@ -504,8 +501,6 @@ async def report_step(state: MaintenanceState, now: datetime) -> None:
                 build_probe=cfg.build_probe,
                 advisory_source=cfg.advisory_source,
                 gates=triage_gates(GateSettings(), gating=False),
-                harness_queue=cfg.harness_queue,
-                light_queue=cfg.light_queue,
             ),
             id=f"{record.child_id}-verify",
             id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE,
@@ -520,8 +515,6 @@ async def report_step(state: MaintenanceState, now: datetime) -> None:
                     build_probe=cfg.build_probe,
                     advisory_source=cfg.advisory_source,
                     gates=triage_gates(GateSettings(), gating=False),
-                    harness_queue=cfg.harness_queue,
-                    light_queue=cfg.light_queue,
                 ),
                 id=f"{record.child_id}-base",
                 id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE,
@@ -547,5 +540,5 @@ async def report_step(state: MaintenanceState, now: datetime) -> None:
             await workflow.execute_activity(
                 remove_verification_tree,
                 args=[cfg.repo_dir, record.child_id],
-                **pools.on_harness(CLEANUP_ACT, cfg.harness_queue),
+                **pools.on_class(CLEANUP_ACT, remove_verification_tree),
             )

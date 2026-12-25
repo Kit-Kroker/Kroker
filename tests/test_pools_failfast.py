@@ -16,6 +16,10 @@ activity, no workflows running; three consecutive runs identical):
   not vanish early or linger indefinitely (leg c).
 
 Refresh this record if the environment changes materially.
+
+Since 027 T220 the signal has one reader, the ``worker pools`` row of ``doctor``: no start
+path resolves a queue or checks a poller any more, so the start paths' fail-fast rows of round
+024 went, and one row says what replaced them — starts proceed, the row refuses.
 """
 
 from __future__ import annotations
@@ -67,7 +71,8 @@ async def test_poller_freshness() -> None:
         client = env.client
 
         # (a) No worker on the queue: it raises within 10 s, naming the
-        # queue and the KROKER_WORKER_POOL=harness remedy.
+        # queue. The remedy — which process to start — is the doctor's row's
+        # to name (027 T203); the 024 pool remedy left the message with T220.
         start = time.monotonic()
         with pytest.raises(HarnessQueueUnpolled) as excinfo:
             await asyncio.wait_for(
@@ -76,7 +81,7 @@ async def test_poller_freshness() -> None:
             )
         assert time.monotonic() - start < 10
         assert QUEUE in str(excinfo.value)
-        assert "KROKER_WORKER_POOL=harness" in str(excinfo.value)
+        assert "KROKER_WORKER_POOL" not in str(excinfo.value)
 
         # (b) A harness-only worker on the queue: passes within 5 s.
         worker = Worker(client, task_queue=QUEUE, activities=[_noop])
@@ -157,10 +162,6 @@ async def _workflow_ids(client: Any) -> set[str]:
     return {w.id async for w in client.list_workflows()}
 
 
-async def _schedule_ids(client: Any) -> set[str]:
-    return {e.id async for e in await client.list_schedules()}
-
-
 async def _new_ids(client: Any, before: set[str], *, prefix: str = "") -> set[str]:
     """Wait (visibility is eventual) for ids not in ``before`` to appear."""
     deadline = time.monotonic() + 10
@@ -184,12 +185,16 @@ def _namespace(*argv: str) -> argparse.Namespace:
     return build_parser().parse_args(list(argv))
 
 
-async def test_start_paths_refuse(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+async def test_starts_proceed_with_no_poller_and_the_doctor_s_row_refuses(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    """Since 027 T220 no start path resolves a queue or checks a poller: with a queue named and
+    nothing polling it, every path starts its run, and the ``worker pools`` row of ``doctor`` is
+    what reports the missing poller, naming the process to start."""
     from sdlc import cli
     from sdlc.benchmarks.cli import _run_matrix
     from sdlc.converter import sdlc_data_converter
+    from sdlc.doctor.checks import check_worker_pools
     from sdlc.graph.start import start_graph_run
     from sdlc.maintenance.cli import _enable
     from sdlc.schedules.apply import apply_changes
@@ -209,6 +214,12 @@ async def test_start_paths_refuse(
     async def bench() -> str:
         return await _run_matrix(str(BENCH_CASE), arm=BENCH_ARM, skip_smoke=True, allow_parked=True)
 
+    async def row(client: Any) -> Any:
+        async def connect(host: str) -> Any:
+            return client
+
+        return await asyncio.wait_for(check_worker_pools(connect), timeout=10)
+
     # start_local, not time-skipping: DescribeTaskQueue is unimplemented there.
     async with await WorkflowEnvironment.start_local(data_converter=sdlc_data_converter) as env:
         client = env.client
@@ -217,30 +228,13 @@ async def test_start_paths_refuse(
             "maintain", "enable", "proj", "--repo", str(repo), "--no-build-probe"
         )
 
-        # ---- routing ON, no worker polls failfast-q: every path refuses ----
+        # ---- a queue is named, and nothing polls anything: the row refuses, starts do not ----
         monkeypatch.setenv("KROKER_HARNESS_QUEUE", FAILFAST_Q)
 
-        with pytest.raises(HarnessQueueUnpolled):
-            await asyncio.wait_for(graph_start(client, "g-refused"), timeout=10)
-        for cmd in ("triage", "tidyup", "assess"):
-            with pytest.raises(HarnessQueueUnpolled):
-                await run_cli(cmd)
-        with pytest.raises(HarnessQueueUnpolled):
-            await asyncio.wait_for(bench(), timeout=10)
-        capsys.readouterr()
-        rc = await asyncio.wait_for(_enable(enable_args, client), timeout=10)
-        err = capsys.readouterr().err
-        # Reviewer-approved T030 deviation: _enable prints and returns 2, it does not raise.
-        assert rc == 2
-        assert FAILFAST_Q in err and "KROKER_WORKER_POOL=harness" in err
-        with pytest.raises(HarnessQueueUnpolled):
-            await asyncio.wait_for(apply_changes(client, [], []), timeout=10)
-
-        assert [w.id async for w in client.list_workflows()] == []
-        assert await _schedule_ids(client) == set()
-
-        # ---- routing OFF: the same calls proceed ----
-        monkeypatch.delenv("KROKER_HARNESS_QUEUE", raising=False)
+        refused = await row(client)
+        assert str(refused.status.value) == "FAIL"
+        assert "has no poller fresher than" in refused.detail, refused.detail
+        assert "KROKER_WORKER_PROCESS=" in refused.detail, refused.detail
 
         async with Worker(
             client,
@@ -255,13 +249,13 @@ async def test_start_paths_refuse(
             before = await _workflow_ids(client)
             await run_cli(cmd)
             created = await _new_ids(client, before)
-            assert created, f"{cmd} created no workflow with routing off"
+            assert created, f"{cmd} created no workflow"
             await _terminate(client, created)
 
         before = await _workflow_ids(client)
         bench_task = asyncio.create_task(bench())
         created = await _new_ids(client, before, prefix="bench-")
-        assert created, "benchmark start created no workflow with routing off"
+        assert created, "benchmark start created no workflow"
         await _terminate(client, created)
         with contextlib.suppress(BaseException):
             await asyncio.wait_for(bench_task, timeout=10)
@@ -269,103 +263,12 @@ async def test_start_paths_refuse(
         before = await _workflow_ids(client)
         assert await asyncio.wait_for(_enable(enable_args, client), timeout=10) == 0
         created = await _new_ids(client, before, prefix="maint-")
-        assert created, "maintenance enable created no workflow with routing off"
+        assert created, "maintenance enable created no workflow"
         await _terminate(client, created)
 
         assert await asyncio.wait_for(apply_changes(client, [], []), timeout=10) == []
 
-
-# ------------------------------------------------------------- chaos edge cases
-# Representative paths (one per case, to bound runtime): case 1 uses start_graph_run
-# (the only path that writes to a store before starting); cases 2 and 3 use
-# apply_changes with an empty plan (the cheapest path, no workflow needed).
-
-
-class _RecordingStore(_NoopStore):
-    """A _NoopStore that records every write, to prove none happened before refusal."""
-
-    def __init__(self) -> None:
-        self.calls: list[str] = []
-
-    def put(self, *a: Any, **k: Any) -> None:
-        self.calls.append("put")
-
-    def put_registry(self, *a: Any, **k: Any) -> str:
-        self.calls.append("put_registry")
-        return "r" * 8
-
-    def put_pointer(self, *a: Any, **k: Any) -> None:
-        self.calls.append("put_pointer")
-
-
-def _tree(root: Path) -> set[str]:
-    return {p.relative_to(root).as_posix() for p in root.rglob("*")}
-
-
-async def test_refusal_precedes_every_side_effect(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    from sdlc.converter import sdlc_data_converter
-    from sdlc.graph.start import start_graph_run
-
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("KROKER_HARNESS_QUEUE", FAILFAST_Q)
-    store = _RecordingStore()
-    before = _tree(tmp_path)
-
-    async with await WorkflowEnvironment.start_local(data_converter=sdlc_data_converter) as env:
-        with pytest.raises(HarnessQueueUnpolled):
-            await asyncio.wait_for(
-                start_graph_run(
-                    env.client,
-                    _StubGraphRun.run,
-                    _RunInput(),
-                    id="g-refused-clean",
-                    task_queue="t",
-                    store=store,
-                ),
-                timeout=10,
-            )
-
-        assert store.calls == [], f"store written before the poller check: {store.calls}"
-        assert _tree(tmp_path) == before, "refusal left files or directories behind"
-        assert [w.id async for w in env.client.list_workflows()] == []
-
-
-@pytest.mark.parametrize("blank", ["", "   "], ids=["empty", "whitespace"])
-async def test_blank_harness_queue_is_routing_off(
-    monkeypatch: pytest.MonkeyPatch, blank: str
-) -> None:
-    from sdlc.converter import sdlc_data_converter
-    from sdlc.schedules.apply import apply_changes
-
-    monkeypatch.setenv("KROKER_HARNESS_QUEUE", blank)
-
-    async with await WorkflowEnvironment.start_local(data_converter=sdlc_data_converter) as env:
-        # No worker polls anything; blank means routing off, so this must not refuse.
-        assert await asyncio.wait_for(apply_changes(env.client, [], []), timeout=10) == []
-
-
-async def test_a_routing_off_success_does_not_satisfy_a_later_routing_on_check(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from sdlc.converter import sdlc_data_converter
-    from sdlc.schedules.apply import apply_changes
-
-    async with await WorkflowEnvironment.start_local(data_converter=sdlc_data_converter) as env:
-        client = env.client
-
-        async def refuses() -> None:
-            monkeypatch.setenv("KROKER_HARNESS_QUEUE", FAILFAST_Q)
-            with pytest.raises(HarnessQueueUnpolled):
-                await asyncio.wait_for(apply_changes(client, [], []), timeout=10)
-
-        async def proceeds() -> None:
-            monkeypatch.delenv("KROKER_HARNESS_QUEUE", raising=False)
-            assert await asyncio.wait_for(apply_changes(client, [], []), timeout=10) == []
-
-        await refuses()
-        await proceeds()
-        await refuses()  # the success above must not be memoized as "queue is fine"
-        await proceeds()
-        await refuses()
+        # a start's success is not a poller: the row refuses exactly as it did before
+        again = await row(client)
+        assert str(again.status.value) == "FAIL"
+        assert again.detail == refused.detail

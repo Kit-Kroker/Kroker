@@ -647,14 +647,14 @@ flowchart LR
     GH[(Git remote / CI)]; WH --> GH
 ```
 
-> **Status: two queues are built (E-91, round 024; operations in
+> **Status: routing by class is on by default (E-91, round 024; 027 T202,
+> T203, T220; operations in
 > [`docs/operations/worker-pools.md`](docs/operations/worker-pools.md)).**
-> The core pool runs every workflow plus the cheap, pure activities on
-> `ai-sdlc`; the harness pool runs the harness activities on the queue named
-> by `KROKER_HARNESS_QUEUE` — routing is **off by default** (the variable
-> unset means one pool). Since 027 T202/T203 `pools.py` maps all eight
-> classes and five worker processes exist (`KROKER_WORKER_PROCESS`) with the
-> drain of the old queues; routing by class is T220 (AP-2.5b, AP-2.6: ADR-9).
+> `pools.py` maps every activity to one of eight queue classes and every call
+> site schedules on that class; new runs start on `kroker-orchestrator`. Five
+> worker processes poll the classes (`KROKER_WORKER_PROCESS`), or one runs
+> every class when nothing is named; the old queues are drained, not cut
+> over (AP-2.5b, AP-2.6: ADR-9).
 
 Two task queues split the fleet: lightweight proposer/support workers scale
 on LLM throughput; heavy harness workers (harness CLIs, language toolchains,

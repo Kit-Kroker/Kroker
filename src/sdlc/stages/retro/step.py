@@ -104,7 +104,7 @@ async def step(
                         backend=cfg.memory.backend,
                         base_url=cfg.memory.base_url,
                     ),
-                    **_MEM_ACT,
+                    **pools.on_class(_MEM_ACT, reflect),
                 )
             except Exception:
                 pass
@@ -122,7 +122,7 @@ async def step(
                 summary=summary,
                 trace=trace,
             ),
-            **pools.on_light(_EXPORT_ACT, cfg.light_queue),
+            **pools.on_class(_EXPORT_ACT, export_run_artifacts),
         )
     except Exception as exc:
         raise RunExportLost(
@@ -146,7 +146,7 @@ async def step(
                     is_benchmark=cfg.benchmark.case_id is not None,
                 ),
             ),
-            **pools.on_light(_EXPORT_ACT, cfg.light_queue),
+            **pools.on_class(_EXPORT_ACT, apply_session_retention),
         )
     except Exception:
         pass
@@ -164,7 +164,7 @@ async def step(
             await workflow.execute_activity(
                 record_calibration_samples,
                 RecordSamplesInput(samples=samples),
-                **pools.on_light(_LEDGER_ACT, cfg.light_queue),
+                **pools.on_class(_LEDGER_ACT, record_calibration_samples),
             )
     except Exception:
         pass

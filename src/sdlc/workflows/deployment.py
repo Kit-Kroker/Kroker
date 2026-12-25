@@ -74,7 +74,9 @@ class DeploymentInput(BaseModel):
     cfg: DeployConfig
     repo_path: str
     attempt: int = 1
-    # 024 R1: routing value, omitted from payloads when None (exclude_if).
+    # The two queue fields, kept as a wire contract (027 T220): omitted from payloads when None
+    # (exclude_if), stamped by no start path and read by nothing — an activity goes to its own
+    # class (pools.on_class).
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(
         default=None, exclude_if=lambda v: v is None
     )
@@ -99,7 +101,9 @@ class DeploymentWorkflow:
         # blows up. None means first-ever deploy: nothing to restore.
         previous = (
             await workflow.execute_activity(
-                deploy_current_version, act_in, **pools.on_light(VERSION_ACT, inp.light_queue)
+                deploy_current_version,
+                act_in,
+                **pools.on_class(VERSION_ACT, deploy_current_version),
             )
         ).version
 
@@ -135,7 +139,7 @@ class DeploymentWorkflow:
                     RollbackInput(
                         plan=inp.plan, cfg=inp.cfg, repo_path=inp.repo_path, to_version=previous
                     ),
-                    **pools.on_harness(ROLLBACK_ACT, inp.harness_queue),
+                    **pools.on_class(ROLLBACK_ACT, deploy_rollback),
                 )
             except Exception as e:
                 # The worst outcome in the system: the environment is now in
@@ -154,7 +158,7 @@ class DeploymentWorkflow:
 
         try:
             applied = await workflow.execute_activity(
-                deploy_apply, act_in, **pools.on_harness(APPLY_ACT, inp.harness_queue)
+                deploy_apply, act_in, **pools.on_class(APPLY_ACT, deploy_apply)
             )
         except Exception as e:
             # A partially-applied stack is exactly why rollback runs on apply
@@ -169,7 +173,7 @@ class DeploymentWorkflow:
                 SmokeCheckInput(
                     plan=inp.plan, cfg=inp.cfg, repo_path=inp.repo_path, endpoint=applied.endpoint
                 ),
-                **pools.on_harness(SMOKE_ACT, inp.harness_queue),
+                **pools.on_class(SMOKE_ACT, smoke_check),
             )
         ).results
 

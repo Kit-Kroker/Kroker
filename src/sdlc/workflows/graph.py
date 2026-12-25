@@ -186,7 +186,7 @@ class GraphWorkflow(
                         backend=cfg.memory.backend,
                         base_url=cfg.memory.base_url,
                     ),
-                    **MEM_ACT,
+                    **pools.on_class(MEM_ACT, capture_watermark),
                 )
             )
         facts = RunFacts(
@@ -286,12 +286,12 @@ class GraphWorkflow(
             await workflow.execute_activity(
                 cleanup_run_worktrees,
                 CleanupWorktreesInput(run_id=self._run_id),
-                **pools.on_harness(
+                **pools.on_class(
                     {
                         "start_to_close_timeout": timedelta(minutes=5),
                         "retry_policy": RetryPolicy(maximum_attempts=1),
                     },
-                    self._cfg.harness_queue if self._cfg else None,
+                    cleanup_run_worktrees,
                 ),
             )
         except Exception as e:  # noqa: BLE001

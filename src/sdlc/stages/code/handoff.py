@@ -69,7 +69,7 @@ async def run_handoff(
         loaded = await workflow.execute_activity(
             load_session,
             LoadSessionInput(ref=run.session_ref),
-            **pools.on_light(pools.store_act(ACT), cfg.light_queue),
+            **pools.on_class(pools.store_act(ACT), load_session),
         )
         model = resolve_role_model(cfg, "handoff")
         spend = RoleUsage(role="handoff", model=model)
