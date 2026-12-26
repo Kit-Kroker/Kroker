@@ -15,6 +15,7 @@ is refused rather than trusted."""
 
 from __future__ import annotations
 
+import asyncio
 import os
 import shutil
 import signal
@@ -23,7 +24,7 @@ import tempfile
 import time
 from collections.abc import Sequence
 from pathlib import Path
-from typing import ClassVar
+from typing import IO, ClassVar
 
 from sdlc.sandbox.runtime import (
     MAX_OUTPUT_BYTES,
@@ -39,6 +40,7 @@ from sdlc.sandbox.runtime import (
     check_timeout,
     milliseconds_since,
     pipe,
+    process_user_not_wired,
     validate_id,
 )
 
@@ -56,6 +58,7 @@ class ProcessRuntime:
             Path(root) if root is not None else Path(tempfile.gettempdir()) / "kroker-sandboxes"
         )
         self._specs: dict[str, SandboxSpec] = {}
+        self._made: dict[str, str] = {}  # what the last ensure of a sandbox did (027 T209)
 
     def workspace(self, sandbox_id: str) -> Path:
         return self._root / sandbox_id
@@ -63,11 +66,7 @@ class ProcessRuntime:
     def available(self, euid: int | None = None) -> None:
         met = os.geteuid() if euid is None else euid
         if met == 0:
-            raise SandboxUnavailable(
-                "the process tier runs as the worker's own user, and root is not a restricted "
-                "user: run the worker as another user, or take the container tier "
-                "(KROKER_SANDBOX_TIER=container)"
-            )
+            raise process_user_not_wired()
 
     def _own_root(self) -> Path:
         """The root of the tier's workspaces, private to the worker's user, or a refusal."""
@@ -86,6 +85,7 @@ class ProcessRuntime:
         spec.validate()
         self.available()
         workspace = self._own_root() / spec.sandbox_id
+        self._made[spec.sandbox_id] = "attached" if workspace.is_dir() else "created"
         workspace.mkdir(mode=0o700, exist_ok=True)
         workspace.chmod(0o700)  # a workspace left by a worker that died keeps its privacy
         self._specs[spec.sandbox_id] = spec
@@ -164,4 +164,37 @@ class ProcessRuntime:
     def stop(self, sandbox: Sandbox) -> None:
         validate_id(sandbox.sandbox_id)
         self._specs.pop(sandbox.sandbox_id, None)
+        self._made.pop(sandbox.sandbox_id, None)
         shutil.rmtree(self.workspace(sandbox.sandbox_id), ignore_errors=True)
+
+    # ---- A code task's sandbox (027 T209): the task runs in its worktree itself in this tier
+
+    def how_made(self, sandbox_id: str) -> str:
+        """``attached`` where the workspace was there, ``created`` where this tier made it;
+        empty where neither."""
+        return self._made.get(sandbox_id, "")
+
+    def _copies_nothing(self, sandbox: Sandbox) -> SandboxError:
+        return SandboxError(
+            f"the process tier runs a code task in its worktree itself and copies no tree: "
+            f"sandbox {sandbox.sandbox_id!r} is of that tier"
+        )
+
+    def put_tree(self, sandbox: Sandbox, tree: IO[bytes] | bytes, path: str) -> None:
+        del tree, path
+        raise self._copies_nothing(sandbox)
+
+    def get_tree(self, sandbox: Sandbox, path: str) -> bytes:
+        del path
+        raise self._copies_nothing(sandbox)
+
+    async def spawn(
+        self,
+        sandbox: Sandbox,
+        command: Sequence[str],
+        *,
+        timeout_s: float | None = None,
+        workdir: str | None = None,
+    ) -> asyncio.subprocess.Process:
+        del command, timeout_s, workdir
+        raise self._copies_nothing(sandbox)

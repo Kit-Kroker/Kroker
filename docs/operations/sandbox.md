@@ -4,7 +4,7 @@ A code task's work runs in a sandbox of one of the five tiers of FR-PLT-022 (ADR
 This page is about the tiers that exist in the tree: which one a worker uses, how the `container` tier
 is delivered on a host, what every sandbox of it is made to be and what it may reach, what the
 `script` tier hands a script and what it holds, the two strong tiers that are the `container` tier
-under another runtime, and what is not built yet.
+under another runtime, a code task's sandbox and what it asks for, and what is not built yet.
 
 ## What is built
 
@@ -19,6 +19,8 @@ under another runtime, and what is not built yet.
 | Which tier a worker may use, and the refusals at boot                                   | `src/sdlc/sandbox/policy.py`    | 027 T205 |
 | The syscall filter of the fallback                                                      | `deploy/sandbox/seccomp.json`   | 027 T205 |
 | The image a sandbox is made from                                                        | `Dockerfile`, target `sandbox`  | 027 T205 |
+| The engine's errors, the layout inside a sandbox, and the calls that answer or stream | `src/sdlc/sandbox/engine.py` | 027 T209 |
+| A code task's sandbox: its id, create, attach, stop, and a tree in and out | `src/sdlc/sandbox/{activities,task,tree}.py` | 027 T209 |
 
 An activity asks for a tier and a runtime decides how: `ensure` makes a sandbox if it is absent,
 `exec` runs a command in it, `stop` ends it. Before `ensure` attaches to a running container of the
@@ -75,6 +77,67 @@ fails where no engine answers a tier that needs one, and fails on a configuratio
 refuse (`script`, or `process` under `prod`), since it reads the tier as a worker does. Only the
 `process` tier skips it, on a host without an engine.
 
+## A sandbox per code task (027 T209)
+
+Every coding task of a run runs in a sandbox of its own, addressed by a deterministic id
+(`sandbox_id_for` in `src/sdlc/sandbox/runtime.py`): the run's workflow id and the task's id, each
+folded to what an engine takes in a name and kept to 48 characters, then eight hex digits of their
+hash. A retry and a restart of the run under the same id address one sandbox, and two tasks never
+share one. The container is `kroker-sandbox-<id>`.
+
+The harness activity (`run_coding_task`) owns the sandbox's life for one attempt at a time, under a
+per-sandbox lock (a file lock; `SDLC_SANDBOX_LOCKS` says where, under the temp directory by
+default). The lock arbitrates among the workers that share that directory: worker containers of one
+host each hold their own `/tmp`, so they do not arbitrate each other — a prod install that runs more
+than one worker container against an engine must mount the lock directory shared (the wiring card
+says so):
+
+1. It ensures the sandbox: `sandbox_create` on a first attempt, `sandbox_attach` on a later one.
+   Both are one ensure, which makes the sandbox if it is absent, attaches to it if it is the one
+   the spec asks for, and makes it again if it is not. The three activities are registered on the
+   sandbox class and called in-process; no workflow schedules them.
+2. In a tier through an engine the task's tree goes in: the worker's worktree as a tar, unpacked
+   by the sandbox's own user (a tree copied in root-owned would be one that user could not write),
+   then made a git repository with one commit inside, so the CLIs' git context and the hook's rules
+   behave. The workspace is cleared first: an attached sandbox carries nothing of the attempt
+   before.
+3. The harness CLI runs inside, and the containment hook with it: on the image's own interpreter,
+   over the settings, grants and policy files staged into the sandbox's HOME. The command is
+   bounded by the attempt's timeout inside.
+4. What the CLI left inside comes back out over the worker's worktree: every file the sandbox has,
+   and none it has not. The worktree's own `.git` stays, and the checkpoint commit is made there
+   as before.
+5. When the attempt succeeded, the sandbox ends. A failed attempt leaves it for the next one, which
+   attaches to it; the run's cleanup and the janitor end the rest.
+
+The worker's worktree stays what everything else reads: git, lint, the diff, merge and the crew.
+The `process` tier runs the CLI in the worktree itself and copies nothing. A run that times out or
+is cancelled ends its sandbox at once; nothing of that attempt comes back, and the next attempt
+makes the sandbox again from the worktree.
+
+**What a code task may ask for.** Today: the worker's tier and the default limits. The `script`
+tier is refused by name. A tier through an engine is refused by name while `KROKER_SANDBOX_IMAGE`
+is unset: it names the image a sandbox is made from, the Dockerfile's `sandbox` target. The
+`process` tier needs no image.
+
+**Session resume (FR-802).** A harness CLI keeps its session in its HOME. In the `process` tier
+that is the worker's, and an attempt resumes the session of the one before it as it always did. In
+a tier through an engine the HOME is the sandbox's own and lives as long as the container: an
+attempt resumes the session before it only while the same sandbox lives. A failed attempt leaves
+the sandbox for that; a timeout, a cancellation or a success ends it. Under T209, then, FR-802 is
+the `process` tier's alone; making a session outlive its sandbox is 027 T210's, and whether it
+must is the owner's decision (carded).
+
+**One network, still.** A sandbox per task changes nothing here yet: every sandbox sits on the one
+network (see Egress below). A network per sandbox needs an address pool in the engine's
+`daemon.json` and the proxy attached to each; the card from 027 T208 keeps both options, and until
+it is ruled the side stays open and this page says so.
+
+**Not wired in `prod`.** No worker of the prod stack reaches an engine yet, nothing builds the
+`sandbox` image there, and `KROKER_SANDBOX_IMAGE` is unset. A coding task under `prod` is refused
+by name at its sandbox until the owner's card lands (the engine's reach, the image's build, the
+install scripts), sequenced with 027 T217. The dev stack names the `process` tier.
+
 ## How the `container` tier is delivered
 
 The engine is whatever CLI answers to the engine's name, Docker's by default; Podman takes the same
@@ -111,7 +174,7 @@ Every sandbox is one named container, `kroker-sandbox-<id>`, labelled `kroker.sa
 | bounded on CPU                                              | `--cpus <n>`                                                                                     |
 | bounded on memory, with no swap beyond it                   | `--memory <n>m --memory-swap <n>m`                                                               |
 | bounded on processes                                        | `--pids-limit <n>`                                                                               |
-| bounded on disk                                             | one sized tmpfs at `/tmp`: `--tmpfs /tmp:rw,nosuid,nodev,size=<n>m,mode=1777`                    |
+| bounded on disk                                             | one sized tmpfs at `/tmp`: `--tmpfs /tmp:rw,nosuid,nodev,exec,size=<n>m,mode=1777`                 |
 
 `/tmp` is the one writable place: home (`/tmp/home`), the workspace (`/tmp/workspace`) and
 everything a tool writes under `TMPDIR` live inside it, under the one limit. A sandbox that is not
@@ -149,6 +212,16 @@ The four are not independent. `/tmp` is memory: the files a task writes there an
 without the sandbox being killed for memory first. In `container-nested` the second writable mount
 (`/run`, 16 MiB) is counted with `/tmp`. Exceeding memory ends the whole sandbox (the
 engine kills it; 027 T205 measured it three times of three), and the next command is told so by
+**`exec` on the workspace.** The tmpfs says `exec` on purpose (027 T209, ruled 2026-12-26): gVisor
+mounts a tmpfs `noexec` unless the words say otherwise, and a coding task runs what it builds — its
+scripts, a venv, a test binary. Measured: `./x.sh`, its mode 755 intact, was "Permission denied"
+without the word and runs with it; `sh x.sh` ran either way, so the word stood only in the way of a
+direct `./`. What it gives up is a second line against dropping a binary and running it. The first
+lines stay: gVisor, or rootless with the syscall filter; a read-only root; no capabilities; the
+egress allowlist. Not measured: the rootless+seccomp fallback (no host of this project ran a rootless
+engine when T209 landed); the engine's own default for a tmpfs allows exec there, so the word is
+expected to change nothing on that path.
+
 name. Exceeding pids is the task's own fork failing. What no row shows is that the CPU, memory and
 pids bounds refuse: the rows check that the engine recorded them, and only the disk bound is
 observed from the inside.
@@ -166,8 +239,8 @@ only by subtraction, by `scripts/contracts/make_seccomp_profile.py`, from a pinn
 The Dockerfile's `sandbox` target is what a sandbox is made from: the base stage's Python, git, node
 and the pinned harness CLIs, and one unprivileged user (uid 65532). It carries no working directory of
 its own: the engine would make one as root inside the writable mount, and the sandbox user could not
-write to it. The keeper the runtime starts makes home and the workspace as that user. 027 T209 adds
-the containment hook to the image.
+write to it. The keeper the runtime starts makes home and the workspace as that user. The hook module is in it already, from the base stage's `sdlc` wheel: inside a sandbox it runs on
+the image's own interpreter, `/app/.venv/bin/python` (027 T209).
 
 The `container-nested` tier needs an image with a container engine in it; the `sandbox` target has
 none, since it is the `container` tier's. The tier does not check: in an image without one, the
@@ -271,7 +344,7 @@ so the rows of `tests/sandbox` that are not about egress need no proxy.
 network, what it asked for, and `sni=[…] bump=[…]`: the server name it sent and what the proxy did.
 `policy.decisions()` and `policy.refusals()` read them, with or without the prefix `docker compose
 logs` puts on them. A line names a sandbox by an address the engine hands out again: reading a
-refusal per task is T209's or T216's.
+refusal per task is 027 T216's: a line names an address, and a sandbox's id is not on it.
 
 **One sandbox can reach another.** Every sandbox shares the one network, and on a bridge network
 a container reaches the others (measured: a second sandbox connected to a first one's port). The
@@ -279,7 +352,9 @@ bridge's own switch for that, `enable_icc=false`, cuts the proxy off with them (
 proxy timed out). So the egress is closed and the side is open: one task's sandbox is a host
 another task's sandbox can reach, and AS-PLT-07 would have that fail and be logged. The rules are
 one runtime's (`Egress(network=…, proxy=…)`), so a sandbox can be given a network of its own with
-the proxy on it; making that is T209's, with the sandbox per code task. Card filed.
+the proxy on it; ruled for 027 T209: the one network stays (a network per sandbox needs an address
+pool in the engine's `daemon.json` and multiplies the proxy's attachments), the card keeps both
+options, and "A sandbox per code task" above states the posture.
 
 **Not measured:** the Sysbox tier's inner containers (no host of this project had Sysbox). They
 leave through the outer sandbox's network, but an inner container is given no proxy variables of
@@ -489,12 +564,12 @@ The rows of `tests/sandbox/test_script_tier.py` name the modules and hold each o
 
 | Piece                                                                    | Task     |
 | ------------------------------------------------------------------------ | -------- |
-| a sandbox per code task: the deterministic id, create, attach, re-create | 027 T209 |
+| the wiring of `prod`: an engine the sandbox process reaches, the `sandbox` image's build, `KROKER_SANDBOX_IMAGE` in the install | the owner's card, with 027 T217 |
 | checkpoints and session snapshots                                        | 027 T210 |
 | a sandbox gets exactly its task's secrets                                | 027 T215 |
 
-Until T209 nothing makes a sandbox for a task: the tiers exist and are tested, and the harness still
-runs as it did.
+A sandbox per code task is built (027 T209) and runs wherever a worker has its tier: the `process`
+tier on a developer's machine and in tests. In `prod` it waits on the wiring above.
 
 ## Verifying
 
@@ -504,6 +579,7 @@ pytest tests/sandbox/test_script_tier*.py             # the script tier: no engi
 pytest -m docker tests/sandbox/test_container_tier.py # the rows that ask a real sandbox
 pytest -m docker tests/sandbox/test_strong_tiers_engine.py # Kata where it starts; Sysbox skips by name
 pytest -m docker tests/sandbox/test_egress.py # the proxy through the compose file, on a project of its own
+pytest -m docker tests/sandbox/test_task_sandbox.py # a code task's sandbox: its tree in and out, a command inside
 ```
 
 The engine rows build the `sandbox` target and skip, by name, where there is no daemon or no `runsc`

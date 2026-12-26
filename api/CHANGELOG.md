@@ -52,6 +52,12 @@ document changes and no generated client moves.
   names; the eight classes and their counts are unchanged too); each planned row
   cites the line of the request that names it. A row leaves for the live table
   on the day its activity is built.
+- **Queue map (`docs/data-model/queues.md`)**: `sandbox_create`, `sandbox_attach` and
+  `sandbox_stop` leave the planned table for the live table, in `kroker-sandbox` (027 T209: the
+  sandbox activities of a coding task, registered on the worker). The live table holds 103
+  registered names, and the class's count is 31; `sandbox_checkpoint`, `sandbox_restore` and
+  `cleanup_stale_branches` stay planned (T210, T211). Line anchors and counts were moved by the
+  crew's script.
 
 ## 1.0.0 — 2026-12-13 (Gate 2 Freeze)
 

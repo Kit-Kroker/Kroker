@@ -40,6 +40,19 @@ class SessionEvent(BaseModel):
     text: str | None = None  # payload (scrubbed)
 
 
+class SandboxRecord(BaseModel):
+    """A sandbox that exists, as an activity hands it back: its id, its tier, how the tier was
+    delivered on its host, and what ensuring it did (027 T209). It lives here, beside the result
+    that carries it: a workflow imports this module as it runs, and the sandbox package reads the
+    file system and the environment as it loads, which a workflow may not (the replayer refuses
+    it). Nothing here may import from the sandbox package."""
+
+    sandbox_id: str
+    tier: str
+    isolation: str
+    made: str
+
+
 class HarnessSession(BaseModel):
     """Canonical transcript of one harness run (ADR-16). NEVER enters
     workflow state — serialized to JSONL and claim-checked (E-38)."""
@@ -198,6 +211,9 @@ class HarnessRunResult(BaseModel):
     # changes, no adapter, or the fix command failed) — never a claim of
     # zero fixes.
     lint_autofix: LintAutofix | None = None
+    # 027 T209: the sandbox the CLI ran in, when the task had one; None where it ran on the
+    # worker.
+    sandbox: SandboxRecord | None = None
     _raw_stdout: str = PrivateAttr(default="")
 
     def near_context_ceiling(self, fraction: float = 0.75) -> bool:

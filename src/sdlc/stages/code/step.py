@@ -279,6 +279,7 @@ async def _execute_coding_task(
                 containment_strict=cfg.containment.strict,
                 grants=grants,
                 repair=repair,
+                in_sandbox=True,
             ),
             **pools.on_class(_long_act(role_cfg), run_coding_task),
         )

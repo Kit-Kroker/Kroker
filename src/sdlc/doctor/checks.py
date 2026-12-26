@@ -590,7 +590,34 @@ def _sandbox_runtimes(name: str) -> CheckResult:
         tier = check_sandbox_tier()
     except SandboxPolicyError as error:
         return CheckResult.fail(name, said(str(error)))
+
+    def not_wired() -> CheckResult | None:
+        """027 T209: the wiring a code task's sandbox of this tier wants and this install lacks
+        (no image named for a tier through an engine; the process tier refusing the user the
+        worker runs as). A warning, never a pass, and the reason on the row."""
+        from ..profile import PROD, profile
+        from ..sandbox.task import wiring_wanted
+
+        wanted = wiring_wanted(tier)
+        if wanted is None:
+            return None
+        then = (
+            "under prod a coding task is refused by name until the wiring is there"
+            if profile() == PROD
+            else "outside prod, a coding task runs on the worker"
+        )
+        return CheckResult.warn(
+            name,
+            said(
+                f"this worker has no sandbox tier it can use "
+                f"({SANDBOX_TIER_ENV}={tier.value}): {wanted}; {then}"
+            ),
+        )
+
     if tier is SandboxTier.PROCESS:
+        unwired = not_wired()
+        if unwired is not None:
+            return unwired
         if info is None:
             return CheckResult.skip(
                 name,
@@ -604,6 +631,9 @@ def _sandbox_runtimes(name: str) -> CheckResult:
             f"{SANDBOX_TIER_ENV}={tier.value} needs an engine, and no engine answered: "
             f"{unanswered}. Outside prod, {SANDBOX_TIER_ENV}=process takes the development tier",
         )
+    unwired = not_wired()
+    if unwired is not None:
+        return unwired
     try:
         runtime = runtime_for(tier)
         if not isinstance(runtime, ContainerRuntime):
@@ -636,8 +666,10 @@ def check_sandbox_runtimes() -> CheckResult:
     (``ContainerRuntime.delivery``); so it is a reading of the host, not a proof. The tier is read
     as a worker reads it at boot, so a configuration the boot refuses fails here too. A host
     without an engine fails a tier that needs one, and skips only a tier that does not. A host
-    without Sysbox or Kata is no failure unless the configured tier needs one. It never raises
-    (SG-3).
+    without Sysbox or Kata is no failure unless the configured tier needs one. Where the install
+    has not wired the configured tier for a code task's sandbox (027 T209: no image named, or
+    the ``process`` tier for root) the row warns that this worker has no sandbox tier it can use,
+    and says what a coding task does then. It never raises (SG-3).
     """
     name = "sandbox runtimes"
     try:

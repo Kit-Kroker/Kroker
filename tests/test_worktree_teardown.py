@@ -10,6 +10,8 @@ import time
 
 import pytest
 
+from sdlc.sandbox.policy import set_worker_runtime
+from sdlc.sandbox.runtime import sandbox_id_for
 from sdlc.vcs.janitor import sweep_once
 from sdlc.vcs.worktree import (
     CleanupWorktreesInput,
@@ -17,6 +19,7 @@ from sdlc.vcs.worktree import (
     _worktrees_root,
     cleanup_run_worktrees,
 )
+from tests.sandbox.task_fakes import FakeRuntime
 
 
 def _repo(tmp_path, name="repo"):
@@ -144,3 +147,48 @@ async def test_janitor_sweep_sweeps_everything_when_nothing_is_running(tmp_path,
     swept = await sweep_once(_FakeClient(set()), str(wt), grace_s=24 * 3600, now=time.time())
 
     assert swept == ["old-dead-run"]
+
+
+@pytest.mark.asyncio
+async def test_teardown_ends_the_sandbox_of_every_task_of_the_run(tmp_path, monkeypatch):
+    # 027 T209: a failed attempt leaves its sandbox for the next one; the run's cleanup is the
+    # last one to end it, and the janitor sweeps through the same function.
+    monkeypatch.setenv("SDLC_WORKTREES_ROOT", str(tmp_path / "wt"))
+    repo = _repo(tmp_path)
+    for task in ("T01", "T02"):
+        _run_worktree(_worktrees_root(), repo, "run-1", task)
+    runtime = FakeRuntime()
+    set_worker_runtime(runtime)
+
+    try:
+        report = await cleanup_run_worktrees(CleanupWorktreesInput(run_id="run-1"))
+    finally:
+        set_worker_runtime(None)
+
+    assert report.errors == [] and report.worktrees_removed == 2
+    assert sorted(call for call in runtime.calls if call[0] == "stop") == sorted(
+        [("stop", sandbox_id_for("run-1", task)) for task in ("T01", "T02")]
+    )
+
+
+@pytest.mark.asyncio
+async def test_teardown_still_removes_the_worktrees_when_a_sandbox_cannot_be_ended(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("SDLC_WORKTREES_ROOT", str(tmp_path / "wt"))
+    repo = _repo(tmp_path)
+    handle = _run_worktree(_worktrees_root(), repo, "run-1")
+
+    class _Refusing(FakeRuntime):
+        def stop(self, sandbox):
+            raise RuntimeError("the engine did not answer")
+
+    set_worker_runtime(_Refusing())
+    try:
+        report = await cleanup_run_worktrees(CleanupWorktreesInput(run_id="run-1"))
+    finally:
+        set_worker_runtime(None)
+
+    assert report.worktrees_removed == 1 and not os.path.exists(handle)
+    [trouble] = report.errors
+    assert "T01" in trouble and "the engine did not answer" in trouble

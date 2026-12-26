@@ -3,15 +3,62 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import os
+import shutil
 import subprocess
+import tarfile
 import tempfile
 from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
 
 from temporalio import activity
 
 from ..harness.base import heartbeat_while
 from .git import _git, _rmtree_with_retry
+
+
+def _parts(info: tarfile.TarInfo) -> tuple[str, ...]:
+    """The directories and the name a tar member is at, without the leading dot of a
+    relative member."""
+    return tuple(part for part in PurePosixPath(info.name).parts if part not in (".", "/"))
+
+
+def pack_worktree(worktree: str | Path) -> bytes:
+    """A task's tree as a tar, for the inside of its sandbox (027 T209): everything in the
+    worktree but its ``.git``. A linked worktree's ``.git`` is a file that points into the
+    worker's repository, and is the worker's to keep."""
+    root = Path(worktree)
+
+    def keep(info: tarfile.TarInfo) -> tarfile.TarInfo | None:
+        return None if ".git" in _parts(info) else info
+
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as tar:
+        tar.add(root, arcname=".", filter=keep)
+    return buffer.getvalue()
+
+
+def unpack_worktree(worktree: str | Path, tree: bytes) -> None:
+    """What came out of a task's sandbox, over the worktree (027 T209): every file the tar has,
+    and nothing the worktree had beyond its ``.git`` — a file deleted inside the sandbox is gone
+    here too. The tar is the sandbox's own output, so it is read as data: no owner, no device
+    file, nothing from outside, and no ``.git`` of the sandbox's making."""
+    root = Path(worktree)
+    own_git = root / ".git"
+    for child in root.iterdir():
+        if child == own_git:
+            continue
+        if child.is_dir() and not child.is_symlink():
+            shutil.rmtree(child)
+        else:
+            child.unlink()
+
+    def data(info: tarfile.TarInfo, where: str) -> tarfile.TarInfo | None:
+        return None if ".git" in _parts(info) else tarfile.data_filter(info, where)
+
+    with tarfile.open(fileobj=io.BytesIO(tree), mode="r:") as tar:
+        tar.extractall(root, filter=data)
 
 
 def _worktrees_root() -> str:
@@ -259,6 +306,17 @@ def _repo_root_of(task_dir: str) -> str | None:
     return gitdir[:cut]
 
 
+def _stop_task_sandbox(run_id: str, entry: str) -> str | None:
+    """End the sandbox of the task whose worktree directory is ``entry`` (``<task>``, or
+    ``<task>.N`` where a lock made the worktree take another name); a process that built no
+    runtime reaches nothing. Returns what went wrong, if something did."""
+    from ..sandbox.task import stop_task_sandbox  # the sandbox packs trees with this module
+
+    head, dot, last = entry.rpartition(".")
+    task_id = head if dot and last.isdigit() else entry
+    return stop_task_sandbox(run_id, task_id)
+
+
 def cleanup_run_dir(run_id: str) -> CleanupWorktreesReport:
     """Remove every worktree of one terminal run, keep the branches.
 
@@ -283,6 +341,11 @@ def cleanup_run_dir(run_id: str) -> CleanupWorktreesReport:
             repos.setdefault(repo, []).append(entry.path)
     for repo, paths in repos.items():
         for path in paths:
+            # the task's sandbox ends with its worktree (027 T209): a failed attempt left it for
+            # the next one, and this is the last one
+            trouble = _stop_task_sandbox(run_id, os.path.basename(path))
+            if trouble is not None:
+                report.errors.append(trouble)
             try:
                 _clear_worktree_dir(repo, path)
                 report.worktrees_removed += 1

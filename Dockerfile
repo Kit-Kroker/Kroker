@@ -143,7 +143,8 @@ CMD ["python", "-m", "sdlc.worker"]
 # nothing else can be written to. Home, tmp and the workspace live under it; the keeper the
 # runtime starts makes them inside the mount, as the sandbox user: the engine is asked for no
 # working directory, since it would make one as root. /tmp stays a plain directory here on purpose: as a
-# link it breaks the mount under gVisor (027 T205, measured). T209 adds the containment hook.
+# link it breaks the mount under gVisor (027 T205, measured). The containment hook is in the
+# base stage's sdlc wheel already; inside a sandbox it runs on this image's interpreter (027 T209).
 FROM base AS sandbox
 # /var/tmp/kroker-sandbox belongs to the sandbox user and is not under the writable mount: a
 # sandbox that could write there does not have a read-only root. The tier's tests write to it.

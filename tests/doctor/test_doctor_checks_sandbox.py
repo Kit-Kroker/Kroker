@@ -3,6 +3,7 @@ and Kata, and whether the tier a worker is configured for can be delivered on th
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 
@@ -22,11 +23,19 @@ from sdlc.sandbox.container import (
 from sdlc.sandbox.policy import (
     EGRESS_NETWORK,
     SANDBOX_EGRESS_ENV,
+    SANDBOX_IMAGE_ENV,
     SANDBOX_NETWORK_ENV,
     SANDBOX_TIER_ENV,
 )
 
 SHIM = "containerd-shim-kata-v2"
+
+
+@pytest.fixture(autouse=True)
+def _an_install_with_its_image(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every row's install names its image, as a wired one does (027 T209); a row that needs no
+    image says so through ``_check``."""
+    monkeypatch.setenv(SANDBOX_IMAGE_ENV, "kroker-sandbox:row")
 
 
 def _engine(
@@ -55,10 +64,17 @@ def _engine(
 
 
 def _check(
-    monkeypatch: pytest.MonkeyPatch, tier: str | None = None, profile: str | None = None
+    monkeypatch: pytest.MonkeyPatch,
+    tier: str | None = None,
+    profile: str | None = None,
+    image: str | None = "kroker-sandbox:row",
 ) -> checks.CheckResult:
+    """The row as an install with its wiring names it (an image, unless a row says none is)."""
     for key in (SANDBOX_TIER_ENV, "KROKER_PROFILE"):
         monkeypatch.delenv(key, raising=False)
+    monkeypatch.delenv(SANDBOX_IMAGE_ENV, raising=False)
+    if image is not None:
+        monkeypatch.setenv(SANDBOX_IMAGE_ENV, image)
     if tier is not None:
         monkeypatch.setenv(SANDBOX_TIER_ENV, tier)
     if profile is not None:
@@ -337,3 +353,37 @@ def test_it_names_the_stack_s_network_where_the_worker_was_told_another(
         "acme_kroker-sandbox, which a compose stack made" in result.detail
     )
     assert SANDBOX_NETWORK_ENV in result.detail
+
+
+# ---- the wiring a code task's sandbox wants (027 T209; ruled 2026-12-26, option B)
+
+
+def test_it_warns_where_no_image_is_named_for_a_tier_through_an_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # This worker has no sandbox tier it can use: outside prod a coding task runs on the worker,
+    # under prod it is refused. A warning, never a pass, and the reason on the row.
+    _engine(monkeypatch)
+
+    result = _check(monkeypatch, image=None)
+    under_prod = _check(monkeypatch, profile=PROD, image=None)
+
+    assert result.status is Status.WARN
+    assert "no sandbox tier it can use" in result.detail and SANDBOX_IMAGE_ENV in result.detail
+    assert "a coding task runs on the worker" in result.detail
+    assert under_prod.status is Status.WARN and "refused" in under_prod.detail
+    with_image = _check(monkeypatch)
+    assert with_image.status is Status.PASS and "no sandbox tier" not in with_image.detail
+
+
+def test_it_warns_where_the_process_tier_refuses_the_user_the_worker_runs_as(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _engine(monkeypatch, silent=True)  # the dev stack's worker: no engine to ask
+    monkeypatch.setattr(os, "geteuid", lambda: 0)
+
+    result = _check(monkeypatch, "process")
+
+    assert result.status is Status.WARN
+    assert "no sandbox tier it can use" in result.detail and "root" in result.detail
+    assert "a coding task runs on the worker" in result.detail

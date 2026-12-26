@@ -193,8 +193,19 @@ def test_the_scan_sees_every_way_a_value_can_be_written() -> None:
         assert not _names_process_tier(line), line
 
 
-# The prod stack never configures the tier the profile refuses.
-def test_no_compose_file_configures_the_process_tier() -> None:
+# The prod stack never configures the tier the profile refuses. The dev stack does, on purpose
+# (027 T209): a code task runs in its sandbox, and that stack's worker has no engine.
+def test_the_dev_stack_names_the_process_tier() -> None:
+    # FR-PLT-017 gives `dev` the local-process sandbox. Unset, the tier would be `container`,
+    # the Community default, and every coding task of the dev stack would look for an engine.
+    compose = ROOT / "docker-compose.yml"
+    numbered = enumerate(compose.read_text(encoding="utf-8").splitlines(), 1)
+    assert [number for number, line in numbered if _names_process_tier(line)], compose.name
+
+
+def test_no_other_compose_file_configures_the_process_tier() -> None:
     for compose in sorted(ROOT.glob("docker-compose*.yml")):
+        if compose.name == "docker-compose.yml":
+            continue  # the dev stack's, the one a row above asks for
         for number, line in enumerate(compose.read_text(encoding="utf-8").splitlines(), 1):
             assert not _names_process_tier(line), f"{compose.name}:{number}: {line}"

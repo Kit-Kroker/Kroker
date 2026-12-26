@@ -12,6 +12,8 @@ where. Every error here names the sandbox, the field or the cause, and what to d
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import math
 import re
 import threading
@@ -48,9 +50,47 @@ class SandboxTimeout(SandboxError):
     """A command ran past its timeout and was ended, with the processes it started."""
 
 
+class SandboxNotWired(SandboxUnavailable):
+    """The install has not wired what a code task's sandbox of this tier needs: no image named
+    for a tier through an engine (``wiring == "image"``), or the ``process`` tier for the user
+    the worker runs as (``"process-user"``). A class of its own, apart from every other refusal
+    (027 T209): outside the ``prod`` profile a coding task falls back to the worker on exactly
+    these two, and on nothing else — an engine that does not answer is an ordinary failure."""
+
+    wiring: str
+
+    def __init__(self, wiring: str, message: str) -> None:
+        super().__init__(message)
+        self.wiring = wiring
+
+
+def process_user_not_wired() -> SandboxNotWired:
+    """The ``process`` tier's refusal to run as root, as a wiring the install lacks."""
+    return SandboxNotWired(
+        "process-user",
+        "the process tier runs as the worker's own user, and root is not a restricted user: "
+        "run the worker as another user, or take the container tier "
+        "(KROKER_SANDBOX_TIER=container)",
+    )
+
+
+class SandboxBusy(SandboxError):
+    """Another attempt of this sandbox is running. One at a time, among the workers that share
+    the lock directory (``SDLC_SANDBOX_LOCKS``): containers of one host, each with its own
+    ``/tmp``, do not."""
+
+
 ID_PATTERN = re.compile(r"[a-z0-9][a-z0-9._-]{0,127}")
-"""A sandbox id: one that is as good as a container's name as a directory's (027 T209 derives it).
+"""A sandbox id: one that is as good as a container's name as a directory's. A code task's is made
+by :func:`sandbox_id_for`.
 """
+
+ID_PART = 48
+"""How much of the run's and of the task's id a sandbox id keeps before the hash at its end; with
+two dashes and the hash it stays under the 128 an engine takes."""
+
+ID_DIGEST = 8
+"""Hex digits of the hash at the end of a sandbox id."""
 
 ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 """A name the engines' ``--env-file`` takes: letters, digits and underscores, never a digit first.
@@ -66,6 +106,23 @@ def validate_id(sandbox_id: str) -> None:
             "a lowercase letter or a digit, then lowercase letters, digits, dots, dashes or "
             "underscores, 128 characters at most"
         )
+
+
+def _id_part(text: str, fallback: str) -> str:
+    """``text`` as a sandbox id may spell it: lower-case, every run of characters outside
+    ``ID_PATTERN``'s alphabet one dash, a letter or a digit at either end, at most ``ID_PART``
+    characters, and ``fallback`` when nothing is left to spell."""
+    folded = re.sub(r"[^a-z0-9._-]+", "-", text.lower()).strip("-._")
+    return folded[:ID_PART].rstrip("-._") or fallback
+
+
+def sandbox_id_for(run_id: str, task_id: str) -> str:
+    """The deterministic id of a code task's sandbox (FR-PLT-020): from the run's id and the
+    task's alone, so a retry and a restart of the run under the same id address one sandbox and
+    two tasks never share one. The hash at the end tells two ids alike in what the id keeps
+    apart. The result is one :func:`validate_id` takes."""
+    digest = hashlib.sha256(f"{run_id}\x00{task_id}".encode()).hexdigest()[:ID_DIGEST]
+    return f"{_id_part(run_id, 'run')}-{_id_part(task_id, 'task')}-{digest}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +192,12 @@ class SandboxSpec:
 
 NO_ISOLATION = "none (process tier)"
 """How the ``process`` tier is delivered; the only value that names no boundary."""
+
+ENGINE_TIERS: frozenset[SandboxTier] = frozenset(
+    {SandboxTier.CONTAINER, SandboxTier.CONTAINER_NESTED, SandboxTier.MICROVM}
+)
+"""The tiers made through a container engine. In them a task's tree travels in and out of the
+sandbox; the ``process`` tier runs the task where the tree already is."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -232,6 +295,40 @@ class SandboxRuntime(Protocol):
     ) -> ExecResult: ...
 
     def stop(self, sandbox: Sandbox) -> None: ...
+
+
+class TaskSandboxRuntime(SandboxRuntime, Protocol):
+    """What a code task's sandbox needs of a tier on top of :class:`SandboxRuntime` (027 T209).
+    Deliberately not ``runtime_checkable``: a runtime is still a :class:`SandboxRuntime` to an
+    ``isinstance`` whether or not a task can live in it."""
+
+    def put_tree(self, sandbox: Sandbox, tree: IO[bytes] | bytes, path: str) -> None:
+        """Unpacks a tar of a task's tree at ``path`` in the sandbox, as the sandbox's own user.
+        What was there is the caller's to clear."""
+        ...
+
+    def get_tree(self, sandbox: Sandbox, path: str) -> bytes:
+        """A tar of what is at ``path`` in the sandbox."""
+        ...
+
+    def how_made(self, sandbox_id: str) -> str:
+        """``created``, ``attached`` or ``re-created``: what the last ``ensure`` of this sandbox
+        did, as far as the runtime knows; empty when it does not say."""
+        ...
+
+    async def spawn(
+        self,
+        sandbox: Sandbox,
+        command: Sequence[str],
+        *,
+        timeout_s: float | None = None,
+        workdir: str | None = None,
+    ) -> asyncio.subprocess.Process:
+        """Starts a command in the sandbox and hands back the engine's client as an asyncio
+        process, for a caller that reads a command's streams while it runs. The command is
+        bounded inside by ``timeout_s``; ending the client does not end the command, ``stop``
+        does."""
+        ...
 
 
 # ---- The egress of the sandboxes (027 T208, FR-PLT-023, FR-PLT-024) -----------------------------

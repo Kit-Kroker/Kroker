@@ -120,6 +120,7 @@ from .pools import (
     pool_identity,
 )
 from .pricing import price_usage
+from .sandbox.activities import ACTIVITIES as SANDBOX_ACTIVITIES
 from .stages import STAGE_MODULES
 from .storage.payload_offload import check_payload_offload_config
 from .task_queue import TASK_QUEUE  # noqa: F401 -- re-export
@@ -218,6 +219,10 @@ def get_worker_activities() -> Sequence[Callable[..., Any]]:
         # registered here — a containment-on repair attempt would schedule
         # an activity no worker serves. Registered, in the harness class.
         check_test_drift,
+        # 027 T209: a coding task's sandbox — made, attached to or made again, and ended. Called
+        # in-process by run_coding_task and by the run's cleanup; registered, so the map's rows
+        # are live and the class check holds.
+        *SANDBOX_ACTIVITIES,
         paths_exist,
         record_benchmark,
         judge_artifact,
@@ -448,7 +453,7 @@ async def main() -> None:
         # built closed here, so the first board activity is the first connection (G-2 holds).
         # 027 T107: the three ledgers' backend, and for postgres the DSN of the same role.
         # Both are asked for by the process that registers their activities: the core process,
-        # and ``all``. The sandbox process registers the 28 harness activities and the janitor,
+        # and ``all``. The sandbox process registers the 31 harness activities and the janitor,
         # and none of them opens the board or a ledger: it holds no database login and is asked
         # for none (027 T113, the prod stack's worker-harness); the system zone's are not either.
         if _opens_stores(plan):

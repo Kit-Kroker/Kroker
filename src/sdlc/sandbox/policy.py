@@ -10,8 +10,9 @@ profile: there every connected repository is hostile input, and its code runs on
 tier. Every tier the contract names is built since 027 T207. Whether the host can deliver the
 configured one is the tier's own to say, at the first sandbox it is asked for. Since 027 T208 the
 policy also carries the egress of the sandboxes (:class:`Egress`, :func:`egress_rules`): through
-the allowlist proxy on an internal network, or none at all. T209 gives a code task its sandbox from
-it."""
+the allowlist proxy on an internal network, or none at all. Since 027 T209 a code task has a
+sandbox of its own (:mod:`sdlc.sandbox.task`), made from the image :data:`SANDBOX_IMAGE_ENV`
+names, and a worker holds one runtime (:func:`worker_runtime`)."""
 
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 from sdlc.profile import PROD, profile
 from sdlc.sandbox.container import ContainerRuntime
@@ -34,6 +36,7 @@ from sdlc.sandbox.runtime import (
     Egress,
     SandboxRuntime,
     SandboxTier,
+    TaskSandboxRuntime,
     egress_refusal,
 )
 from sdlc.sandbox.script import ScriptRuntime
@@ -104,6 +107,20 @@ def check_sandbox_tier(environ: Mapping[str, str] | None = None) -> SandboxTier:
     return tier
 
 
+SANDBOX_IMAGE_ENV = "KROKER_SANDBOX_IMAGE"
+"""The image a code task's sandbox is made from (the Dockerfile's ``sandbox`` target). Every tier
+through an engine needs it, and a code task's sandbox is refused by name while it is unset; the
+``process`` tier is made from no image. An install that has not wired its sandbox process to an
+engine leaves it unset (027 T209)."""
+
+
+def sandbox_image(environ: Mapping[str, str] | None = None) -> str:
+    """The image a code task's sandbox is made from, as the environment names it: empty when it
+    names none."""
+    env = os.environ if environ is None else environ
+    return env.get(SANDBOX_IMAGE_ENV, "").strip()
+
+
 _RUNTIMES: Mapping[SandboxTier, Callable[..., SandboxRuntime]] = {
     SandboxTier.SCRIPT: ScriptRuntime,
     SandboxTier.CONTAINER: ContainerRuntime,
@@ -127,6 +144,36 @@ def runtime_for(tier: SandboxTier | str) -> SandboxRuntime:
     if tier in (SandboxTier.CONTAINER, SandboxTier.CONTAINER_NESTED, SandboxTier.MICROVM):
         return _RUNTIMES[tier](egress=egress_rules())  # type: ignore[call-arg]
     return _RUNTIMES[tier]()
+
+
+_WORKER_RUNTIME: SandboxRuntime | None = None
+"""The one runtime of this worker process (027 T209). A runtime keeps what it ensured, and a
+command runs only in a sandbox its own runtime ensured, so a worker that made a new one per call
+could not run a task in the sandbox it had just made."""
+
+
+def worker_runtime() -> TaskSandboxRuntime:
+    """The worker process's runtime, of the tier it is configured with (built once: the first
+    call asks for it, and every later one has it). What a worker builds at boot. Every tier a
+    worker may be given carries a code task (the ``script`` tier, which could not, is refused
+    before this)."""
+    global _WORKER_RUNTIME
+    if _WORKER_RUNTIME is None:
+        _WORKER_RUNTIME = runtime_for(check_sandbox_tier())
+    return cast(TaskSandboxRuntime, _WORKER_RUNTIME)
+
+
+def worker_runtime_if_any() -> SandboxRuntime | None:
+    """The runtime this process built, or None where it built none: for a caller that must not
+    reach an engine of its own accord (the run's cleanup, in a test)."""
+    return _WORKER_RUNTIME
+
+
+def set_worker_runtime(runtime: SandboxRuntime | None) -> None:
+    """The process's runtime, for a test or a worker that builds its own; None has the next call
+    build one again."""
+    global _WORKER_RUNTIME
+    _WORKER_RUNTIME = runtime
 
 
 # ---- The egress of the sandboxes (027 T208, FR-PLT-023, FR-PLT-024) -----------------------------

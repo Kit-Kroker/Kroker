@@ -160,7 +160,16 @@ def test_create_maps_the_four_limits(tmp_path: Path) -> None:
     split = [
         option.split("=", 1) if "=" in option else (option, "") for option in options.split(",")
     ]
-    assert dict(split) == {"rw": "", "nosuid": "", "nodev": "", "size": "128m", "mode": "1777"}
+    # `exec` is said on purpose (027 T209): gVisor mounts a tmpfs noexec unless the words say
+    # otherwise, and a coding task runs what it builds — its scripts, a venv, a test binary.
+    assert dict(split) == {
+        "rw": "",
+        "nosuid": "",
+        "nodev": "",
+        "exec": "",
+        "size": "128m",
+        "mode": "1777",
+    }
 
 
 def test_under_gvisor_the_runtime_is_named_and_the_profile_is_not_passed() -> None:

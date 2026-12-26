@@ -43,18 +43,32 @@ import os
 import subprocess
 import tempfile
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, ClassVar, TextIO
 
+from sdlc.sandbox.engine import (  # noqa: F401 -- the engine's side is imported here for the tiers
+    HOME,
+    SCRATCH,
+    TMPDIR,
+    WORKSPACE,
+    Answer,
+    EngineError,
+    NotStarted,
+    Run,
+    StreamCall,
+    _env_text,
+    _failed,
+    cli_run,
+    cli_stream,
+    exec_argv,
+)
 from sdlc.sandbox.runtime import (
-    MAX_OUTPUT_BYTES,
     Egress,
     ExecResult,
-    Head,
     Sandbox,
     SandboxError,
     SandboxSpec,
@@ -65,9 +79,9 @@ from sdlc.sandbox.runtime import (
     check_timeout,
     egress_refusal,
     milliseconds_since,
-    pipe,
     validate_id,
 )
+from sdlc.sandbox.tree import TaskTree
 
 ROOT = Path(__file__).resolve().parents[3]
 SECCOMP_PROFILE = ROOT / "deploy" / "sandbox" / "seccomp.json"
@@ -84,10 +98,6 @@ NAME_PREFIX = "kroker-sandbox-"
 SANDBOX_USER = "65532:65532"
 ROOT_USER = "0:0"
 """What a Sysbox sandbox is started as: the inner Docker needs root inside (027 T207)."""
-SCRATCH = "/tmp"
-WORKSPACE = "/tmp/workspace"
-HOME = "/tmp/home"
-TMPDIR = "/tmp"
 PIDS_FLOOR = 128
 RUN = "/run"
 RUN_TMPFS_MB = 16
@@ -125,11 +135,6 @@ _DEAD = ("waiting on pid",)
 _CONFLICT = "already in use"
 _READY_TIMEOUT_S = 30.0
 
-Run = Callable[[Sequence[str], float | None], subprocess.CompletedProcess[str]]
-"""One call of the engine's CLI: the argv and the seconds it may take; what the CLI answered. The
-engine CLI's own answer carries ``dropped`` (what was not kept of its output) when it was
-bounded."""
-
 
 class Containment(StrEnum):
     """How a host delivers the tier, as a sandbox reports it."""
@@ -138,25 +143,6 @@ class Containment(StrEnum):
     ROOTLESS_SECCOMP = "rootless + seccomp"
     SYSBOX = "Sysbox"
     KATA = "Kata"
-
-
-class EngineError(SandboxError):
-    """The engine's CLI failed. ``stderr`` is what it said."""
-
-    def __init__(self, message: str, *, returncode: int, stderr: str = "") -> None:
-        super().__init__(message)
-        self.returncode = returncode
-        self.stderr = stderr
-
-
-class NotStarted(EngineError):
-    """A container this call made did not start. ``left`` is True when it could not be removed."""
-
-    def __init__(
-        self, message: str, *, returncode: int, stderr: str = "", left: bool = False
-    ) -> None:
-        super().__init__(message, returncode=returncode, stderr=stderr)
-        self.left = left
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,57 +173,6 @@ def seccomp_profile(environ: Mapping[str, str] | None = None) -> Path:
     env = os.environ if environ is None else environ
     named = env.get(SECCOMP_PROFILE_ENV, "").strip()
     return Path(named) if named else SECCOMP_PROFILE
-
-
-class Answer(subprocess.CompletedProcess[str]):
-    """What the engine's CLI answered, and how much of its output was not kept."""
-
-    dropped: int = 0
-
-
-def cli_run(
-    argv: Sequence[str], timeout: float | None, max_output: int | None = None
-) -> subprocess.CompletedProcess[str]:
-    """The engine's CLI, run for its answer, of which at most ``max_output`` of each stream is kept
-    (``dropped`` says how much was not). A client that gives up is a timeout, not an answer."""
-    keep = MAX_OUTPUT_BYTES if max_output is None else max_output
-    try:
-        process = subprocess.Popen(
-            list(argv),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            errors="replace",
-        )
-    except OSError as error:
-        raise EngineError(f"{argv[0]}: {error}", returncode=127) from None
-    out, err = Head(pipe(process.stdout), keep), Head(pipe(process.stderr), keep)
-    out.thread.start()
-    err.thread.start()
-    try:
-        process.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait()
-        out.thread.join(5)
-        err.thread.join(5)
-        raise SandboxTimeout(
-            f"{' '.join(argv[:2])} was given {timeout:g} s and was still running"
-        ) from None
-    out.thread.join()
-    err.thread.join()
-    done = Answer(list(argv), process.returncode, out.text, err.text)
-    done.dropped = out.dropped + err.dropped
-    return done
-
-
-def _failed(verb: str, done: subprocess.CompletedProcess[str]) -> EngineError:
-    said = (done.stderr or done.stdout or "").strip()
-    return EngineError(
-        f"{verb} failed with exit {done.returncode}: {said}",
-        returncode=done.returncode,
-        stderr=said,
-    )
 
 
 def _said(words: str, marks: tuple[str, ...]) -> bool:
@@ -474,7 +409,9 @@ def create_argv(
         "--cpus",
         f"{limits.cpus:g}",
         "--tmpfs",
-        f"{SCRATCH}:rw,nosuid,nodev,size={limits.disk_mb}m,mode=1777",
+        # `exec` is said on purpose (027 T209): gVisor mounts a tmpfs noexec unless the words say
+        # otherwise, and a coding task runs what it builds — its scripts, a venv, a test binary.
+        f"{SCRATCH}:rw,nosuid,nodev,exec,size={limits.disk_mb}m,mode=1777",
     ]
     if left_to_sysbox:
         argv += ["--tmpfs", f"{RUN}:rw,nosuid,nodev,size={RUN_TMPFS_MB}m,mode=755"]
@@ -499,22 +436,6 @@ def create_argv(
     return argv
 
 
-def exec_argv(
-    engine: str,
-    name: str,
-    command: Sequence[str],
-    *,
-    env_file: Path,
-    workdir: str = WORKSPACE,
-    timeout_s: float | None = None,
-) -> list[str]:
-    """The words that run one command in a sandbox. With a timeout, ``timeout`` bounds it inside."""
-    bounded = list(command)
-    if timeout_s is not None:
-        bounded = ["timeout", "-k", "5", str(max(1, int(timeout_s))), *bounded]
-    return [engine, "exec", "--workdir", workdir, "--env-file", str(env_file), name, *bounded]
-
-
 @contextmanager
 def _env_file(env: Mapping[str, str]) -> Iterator[Path]:
     """The task's environment in a private file, for the length of one command."""
@@ -523,7 +444,7 @@ def _env_file(env: Mapping[str, str]) -> Iterator[Path]:
     )
     path = Path(handle.name)
     try:
-        handle.write("".join(f"{name}={value}\n" for name, value in sorted(env.items())))
+        handle.write(_env_text(env))
         handle.close()
         yield path
     finally:
@@ -564,7 +485,7 @@ def _same_record(container: Record, reference: Record) -> bool:
     return here == there
 
 
-class ContainerRuntime:
+class ContainerRuntime(TaskTree):
     """The ``container`` tier, through an engine's CLI. Each sandbox is one named container.
 
     The strong tiers are this class under another runtime (:mod:`sdlc.sandbox.nested`,
@@ -579,12 +500,16 @@ class ContainerRuntime:
         seccomp: Path | None = None,
         run: Run | None = None,
         egress: Egress | None = None,
+        stream: StreamCall | None = None,
     ) -> None:
         self._engine = engine
         self._seccomp = seccomp_profile() if seccomp is None else seccomp
         self._run: Run = run or cli_run
+        self._stream: StreamCall = stream or cli_stream  # a tree through the engine (027 T209)
         self._egress = egress  # None: a runtime built directly asks for no network (027 T208)
         self._specs: dict[str, SandboxSpec] = {}
+        self._made: dict[str, str] = {}  # what the last ensure of a sandbox did (027 T209)
+        self._env_files: dict[str, Path] = {}  # a spawned command's environment, per sandbox
 
     @property
     def egress(self) -> Egress | None:
@@ -849,6 +774,7 @@ class ContainerRuntime:
                 raise SandboxUnavailable(egress_refusal(self._egress.network, trouble))
         name = self._name(spec.sandbox_id)
         state, record = self._state(name)
+        made = "created"  # what this ensure did, for the record (027 T209)
         if state is not None and not (
             state == "running" and self._matches(record, spec, containment, info)
         ):
@@ -857,6 +783,9 @@ class ContainerRuntime:
             # keeping (the writable place was memory), so it is made again, never restarted.
             self._remove(name)
             state = None
+            made = "re-created"
+        elif state is not None:
+            made = "attached"
         if state is None:
             if self._create(name, spec, containment, info, again=False):
                 self._start(name, containment, info)
@@ -867,13 +796,18 @@ class ContainerRuntime:
                     self._remove(name)
                     self._create(name, spec, containment, info, again=True)
                     self._start(name, containment, info)
+                    made = "re-created"
+                else:
+                    made = "attached"
         self._wait_until_ready(name)
+        self._drop_env_file(spec.sandbox_id)  # a spec ensured again may carry another environment
         self._specs[spec.sandbox_id] = spec
+        self._made[spec.sandbox_id] = made
         return Sandbox(spec.sandbox_id, self.tier, self._isolation(containment, info))
 
     def _gone(self, spec: SandboxSpec, name: str, record: Record | None) -> SandboxError:
         """Why a sandbox is no longer running, from the engine's record of it."""
-        del self._specs[spec.sandbox_id]
+        self._forget(spec.sandbox_id)
         state = (record or {}).get("State")
         state = state if isinstance(state, dict) else {}
         if state.get("OOMKilled"):
@@ -936,5 +870,5 @@ class ContainerRuntime:
 
     def stop(self, sandbox: Sandbox) -> None:
         validate_id(sandbox.sandbox_id)
-        self._specs.pop(sandbox.sandbox_id, None)
+        self._forget(sandbox.sandbox_id)
         self._remove(self._name(sandbox.sandbox_id))

@@ -10,7 +10,7 @@ import json
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 from sdlc.sandbox import SandboxLimits, SandboxSpec
 from sdlc.sandbox.container import (
@@ -57,6 +57,7 @@ class Engine:
         )
         self.conflict = False  # create answers that the name is already in use
         self.on_conflict: Callable[[], None] | None = None  # what exists once it has
+        self.trees: dict[str, bytes] = {}  # what a sandbox's workspace holds, by path (027 T209)
 
     @property
     def record(self) -> dict[str, Any] | None:
@@ -87,6 +88,36 @@ class Engine:
         for path, value in alter.items():
             head, _, last = path.rpartition(".")
             (self.records[name] if not head else self.records[name][head])[last] = value
+
+    def stream(
+        self,
+        argv: Sequence[str],
+        source: IO[bytes] | None,
+        sink: IO[bytes] | None,
+        timeout: float,
+    ) -> subprocess.CompletedProcess[bytes]:
+        """A task's tree through the engine (027 T209): ``tar -x`` keeps what it reads at its
+        ``-C`` path, ``tar -c`` writes what is kept there."""
+        self.calls.append(tuple(argv))
+        if "exec" in self.fail:
+            return subprocess.CompletedProcess(
+                list(argv), 125, b"", f"exec failed: {self.fail['exec']}".encode()
+            )
+        rest = list(argv[2:])
+        name = next((word for word in rest if word in self.records), None)
+        if name is None or not self.records[name]["State"]["Running"]:
+            return subprocess.CompletedProcess(
+                list(argv), 1, b"", b"Error response from daemon: Container is not running"
+            )
+        if "tar" in rest:
+            where = rest[rest.index("-C") + 1]
+            if "-x" in rest:
+                assert source is not None
+                self.trees[where] = source.read()
+            elif "-c" in rest:
+                assert sink is not None
+                sink.write(self.trees.get(where, b""))
+        return subprocess.CompletedProcess(list(argv), 0, b"", b"")
 
     def __call__(
         self, argv: Sequence[str], timeout: float | None = None
@@ -225,4 +256,4 @@ def _once(argv: Sequence[str], flag: str) -> str:
 
 def _runtime(**engine: Any) -> tuple[ContainerRuntime, Engine]:
     cli = Engine(**engine)
-    return ContainerRuntime(run=cli), cli
+    return ContainerRuntime(run=cli, stream=cli.stream), cli

@@ -97,7 +97,7 @@ same `.env`.
 Renaming `ai-sdlc` drains, it does not cut over. Running workflows are bound to their queue, so a
 process with an old queue to serve builds **today's worker on it**: the whole registration —
 every workflow and every activity — on `ai-sdlc`, since a run started before the rename may
-schedule anything unrouted there; the 28 harness activities on the old harness queue.
+schedule anything unrouted there; the harness activities on the old harness queue.
 
 - **Served from boot.** The drain workers start before the first count; the count only ends them.
 - **The count.** Every minute (`pools.DRAIN_INTERVAL_S`) the process asks Temporal for the open
@@ -188,7 +188,7 @@ The order, for any stack:
    subset of what the process's `ai-sdlc` drain registers, and two pollers with different
    activities on one queue hand tasks to a worker that cannot run them.
 3. Replace `worker-harness` the same way, or start the `sandbox` process beside it: both poll the
-   old harness queue with the same 28 activities, so either may take a task. Retire
+   old harness queue with the same activities, so either may take a task. Retire
    `worker-harness` once `sandbox` polls.
 4. **Re-apply the schedules** (`python -m sdlc.cli schedules apply`): one baked before T220 still
    names `ai-sdlc`, and a run it starts is served by the drain rather than where new runs start.
@@ -247,6 +247,12 @@ host, mounted at the two CLI store subpaths (`/root/.claude`,
 working. **Session resume is safe only when every replica mounts that same volume on one host.**
 It is not safe across hosts: two hosts' replicas would hold divergent stores with no sync.
 Worker-specific task queues (per replica) remain future work (AP-2.6).
+
+Since 027 T209 a coding task's harness runs in the task's sandbox, whose HOME is the sandbox's
+own: in a tier through an engine, session resume across attempts works only while the same
+sandbox lives (a failed attempt leaves it for the next one; a success, a timeout or a cancellation
+ends it). This volume is what the CLI reads in the `process` tier (the dev stack's) and what the
+crew's turns read. [`sandbox.md`](sandbox.md), "Session resume".
 
 ## Notes for R025 (R12)
 
