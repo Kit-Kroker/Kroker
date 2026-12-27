@@ -31,7 +31,7 @@ _DIAGNOSTIC_RULE = (
     "A failed probe is not by itself an issue. "
     "Report an issue only when the diff fails a contract assertion; otherwise report none."
 )
-_OUTPUT_MAX = 16_000
+_COMMAND_OUTPUT_MAX = 1500  # a failed command's output; a passed one keeps 300 (the collector cuts)
 
 
 def _how_it_ended(result: CommandResult) -> str:
@@ -52,7 +52,7 @@ class CommandResult(BaseModel):
     kind: CommandKind
     runner_exits: list[int] = Field(default_factory=list, max_length=_RUNNER_EXIT_LEN)
     exit_code: int | None = None
-    output: str = Field(default="", max_length=_OUTPUT_MAX)
+    output: str = Field(default="", max_length=_COMMAND_OUTPUT_MAX)
     outcome: CommandOutcome
 
     @property

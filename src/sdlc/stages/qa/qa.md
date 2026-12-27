@@ -63,7 +63,7 @@ When given a `lint_base` (the task's `branch_point`), `run_test_suite` runs the 
 ## Failure modes
 
 - **Test failure**: a test runner exits non-zero (the recorder logs the code); the command's failure traceback and short test summary info are captured for the fix loop. A `;`, `||`, a pipe or a later command around the runner cannot hide it.
-- **Setup failure**: something before the runner in the same command fails (`ruff check … && pytest`), so the runner never starts; the verdict is a failure and the issue names the setup step.
+- **Setup failure**: something before the runner in the same command fails (`ruff check … && pytest`), so the runner never starts; the verdict is a failure and the issue names the setup step. A runner the recorder cannot find is named as such, not as a setup failure.
 - **Runner gives no result**: the runner started and logged no exit (a crash, or it was stopped); the verdict is a failure, `timed_out` when the limit stopped it.
 - **Faulty probe**: a probe fails or hangs beside passing tests; the verdict is a pass and the probe is kept as a failed diagnostic in `commands` for the judges and the retry text.
 - **No contract test**: the contract holds only probes; the outcome is `no_contract_test`, `tests_passed` is false and `tests_failed` is false, so it fails nothing by itself.

@@ -470,7 +470,7 @@ def test_failed_diagnostics_block_lists_the_failed_probe_and_its_output_end():
                 "probe",
                 "failed",
                 exit_code=1,
-                output="x" * 2000 + "END-OF-OUTPUT",
+                output="x" * 1400 + "END-OF-OUTPUT",
             )
         ],
     )
@@ -514,3 +514,22 @@ def test_no_contract_test_with_a_failed_probe_still_gets_the_block():
     assert NO_CONTRACT_TEST_SENTENCE in text
     assert DIAGNOSTIC_HEADING in text
     assert text.splitlines()[-1] == DIAGNOSTIC_RULE
+
+
+# --- 029 T018: the per-command output limit is 1500 characters ---------------
+
+
+def test_command_output_over_1500_characters_is_refused():
+    """data-model.md: `output` is at most 1500 characters. The whole report's
+    16,000 cap stays in the collector."""
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        CommandResult(command="x", kind="probe", outcome="failed", output="y" * 1501)
+
+
+def test_command_output_of_exactly_1500_characters_is_accepted():
+    """Guard, passes now: the limit is an upper bound, not a smaller size."""
+    result = CommandResult(command="x", kind="probe", outcome="failed", output="y" * 1500)
+
+    assert len(result.output) == 1500

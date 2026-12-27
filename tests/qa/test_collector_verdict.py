@@ -758,3 +758,33 @@ def test_a_loop_that_runs_one_runner_twice_needs_two_exits(
 
     assert report.commands[0].outcome == "failed"
     assert report.tests_outcome == "failed"
+
+
+# --- 029 T019 (FR-004): a runner that is not on PATH is named as such ----------
+
+
+def test_a_runner_missing_from_path_is_named_as_not_found(tmp_path, monkeypatch):
+    """A contract test whose runner is not installed fails the verdict, and
+    the issue says the runner was not found, not that the setup failed."""
+    empty_bin = tmp_path / "empty-bin"
+    empty_bin.mkdir()
+    monkeypatch.setenv("PATH", f"{empty_bin}{os.pathsep}/usr/bin:/bin")
+
+    report = _run(tmp_path, ["pytest -q"])
+
+    assert report.tests_outcome == "failed"
+    assert len(report.issues) == 1, report.issues
+    assert "not found" in report.issues[0]
+    assert "setup" not in report.issues[0].lower()
+
+
+def test_a_failed_setup_before_a_runner_is_still_named_as_setup(tmp_path, standins, monkeypatch):
+    """Guard, passes now: a setup step that fails before the runner is named as
+    the setup, and not as a missing runner."""
+    monkeypatch.setenv("SDLC_STANDIN_TEST_EXIT", "0")
+
+    report = _run(tmp_path, ["false && pytest -q"])
+
+    assert report.tests_outcome == "failed"
+    assert any("setup" in issue.lower() for issue in report.issues), report.issues
+    assert not any("not found" in issue for issue in report.issues), report.issues

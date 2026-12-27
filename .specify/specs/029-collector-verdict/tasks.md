@@ -160,3 +160,11 @@ T001 ─────────────────────────
 ## Strategy
 
 Release all phases together. Phase 3 is the smallest piece that shows the fix, but without Phase 4 every contract without a test fails, and without Phase 5 the judges may repeat a faulty probe as an issue.
+
+## Phase 7: Convergence
+
+Pass 1, 2026-12-27: 67 items checked (14 FRs, 5 SCs, 15 acceptance scenarios, 8 edge cases, G1 to G10, 8 constitution principles, 7 data-model tables); 63 satisfied, 4 findings. The fourth, the `tasks-be.md` hand-off of T016, is the orchestrator's after integration and is not a task here.
+
+- [x] T017 [BE] Make the judge probe compare like with like: the arm "without the rule" shows the same failed-probe block minus the rule line (Gate 1's labelled evidence), not a verdict JSON without the probe (plan G5).
+- [x] T018 [BE] Set `CommandResult.output`'s own limit to 1500 characters, the per-command limit of `data-model.md` (the whole-report cap of 16,000 stays in the collector).
+- [x] T019 [BE] Name a test runner that is not on PATH as such ("the test runner was not found"), not as a setup failure (FR-004).

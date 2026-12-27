@@ -32,7 +32,7 @@ from typing import cast
 
 from temporalio import activity
 
-from ...toolchain.record_exit import RunnerLog, read_log
+from ...toolchain.record_exit import NOT_FOUND, RunnerLog, read_log
 from ...toolchain.runners import PROBE, TEST, WHOLE, classify
 from .models import CommandKind, CommandOutcome, CommandResult, QAReport, TestsOutcome
 
@@ -49,6 +49,7 @@ _RUNNER_EXITS_MAX = 20
 # Never read more than this of a command's output; only the tail is kept.
 _OUTPUT_READ_MAX = 200_000
 _SETUP_FAILED = "the setup before the test runner failed"
+_RUNNER_NOT_FOUND = "the test runner was not found"
 _NO_RESULT = "the test runner gave no result"
 _HUNG = (
     "likely hung on a long-running process (e.g. a dev server) "
@@ -254,10 +255,12 @@ def _test_outcome(run: _Run, output: str) -> tuple[str, str]:
     """The outcome of a `test` command and the reason when it is not a pass.
     First match wins (data-model.md, "Result of one command")."""
     if not run.started or not all(run.started):
-        reason = (
-            "the time ran out before the test runner started" if run.timed_out else _SETUP_FAILED
-        )
-        return "failed", reason
+        if run.timed_out:
+            return "failed", "the time ran out before the test runner started"
+        if NOT_FOUND in run.exits:
+            # The recorder ran and could not find the runner: no setup failed.
+            return "failed", _RUNNER_NOT_FOUND
+        return "failed", _SETUP_FAILED
     if run.unfinished:
         return ("timed_out" if run.timed_out else "failed"), _NO_RESULT
     if run.exits and all(

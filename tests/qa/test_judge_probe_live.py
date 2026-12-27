@@ -245,7 +245,9 @@ def _build_one(root: Path, spec: dict[str, Any], drop: str | None) -> dict[str, 
         "test_commands": commands,
         "stat": stat,
         "patch": patch,
-        "evidence_without": qa.model_dump_json(exclude={"lint", "commands", "outcome"}),
+        # Without the rule, the judges still see the labelled failed probe
+        # (Gate 1's evidence): the same block minus its last line, the rule.
+        "evidence_without": qa.judge_evidence().rsplit("\n", 1)[0],
         "evidence_with": qa.judge_evidence(),
     }
 
@@ -281,6 +283,21 @@ def test_cases_build_without_tokens(capsys):
     assert len(cases) == 8
     assert sum(c["label"] == _LABEL_CONTROL for c in cases) == 4
     assert sum(c["label"] == _LABEL_SOUND for c in cases) == 4
+    # T017: the "without the rule" arm shows the same failed-probe block as the
+    # "with" arm, minus only the rule line, so the arms differ by the rule alone.
+    heading = (
+        "Diagnostic probes. They did not decide the tests verdict and may be faulty themselves."
+    )
+    rule = "A failed probe is not by itself an issue."
+    for c in cases:
+        spec = next(s for s in CASE_SPECS if c["id"] in (s["id"], s["id"] + "-control"))
+        probe_cmd = c["test_commands"][spec["probe_index"]][:500]
+        assert heading in c["evidence_with"], c["id"]
+        assert probe_cmd in c["evidence_with"], c["id"]
+        assert rule in c["evidence_with"], c["id"]
+        assert heading in c["evidence_without"], c["id"]
+        assert probe_cmd in c["evidence_without"], c["id"]
+        assert rule not in c["evidence_without"], c["id"]
     lines = [f"{'case':18} {'label':18} {'assertions':>10} {'patch bytes':>12}"]
     for c in cases:
         lines.append(
