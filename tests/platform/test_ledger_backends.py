@@ -569,3 +569,37 @@ def test_c08_importing_a_store_module_loads_no_storage_module():
     )  # fmt: skip
     assert done.returncode == 0, done.stderr[-2000:]
     assert done.stdout.strip() == "[]", done.stdout
+
+
+# --- 028 T004 (qa-happy): the confidence threshold on both backends, RED until T005 ------------
+
+
+def test_h08_the_threshold_filter_applies_before_the_window_on_both_backends(ledger):
+    from sdlc.calibration.verdict import WINDOW
+    from sdlc.core.models import GateConfig
+
+    threshold = GateConfig().threshold
+    _, _, calibration, _ = ledger
+    calibration.append([_sample("g", "b", 0.9, 0.9, f"c{i}") for i in range(20)])
+    calibration.append([_sample("g", "b", 0.5, 1.0, f"l{i}") for i in range(WINDOW)])
+    kept = calibration.recent("g", "b", min_confidence=threshold)
+    assert [(round(c, 6), round(v, 6)) for c, v in kept] == [(0.9, 0.9)] * 20
+    assert len(calibration.recent("g", "b")) == WINDOW  # unfiltered: the newest 200
+    [row] = calibration.summary()
+    assert (row.recorded, row.verdict.n, row.verdict.verdict) == (20 + WINDOW, 20, "calibrated")
+
+
+def test_h09_a_sample_exactly_at_the_threshold_counts_on_both_backends(ledger):
+    from sdlc.core.models import GateConfig
+
+    threshold = GateConfig().threshold
+    _, _, calibration, _ = ledger
+    calibration.append(
+        [_sample("g", "b", threshold, threshold, f"e{i}") for i in range(19)]
+        + [_sample("g", "b", threshold - 0.01, threshold - 0.01, "below")]
+    )
+    kept = calibration.recent("g", "b", min_confidence=threshold)
+    assert len(kept) == 19
+    assert all(round(c, 6) == round(threshold, 6) for c, _ in kept)
+    calibration.append([_sample("g", "b", threshold, threshold, "edge")])
+    assert len(calibration.recent("g", "b", min_confidence=threshold)) == 20

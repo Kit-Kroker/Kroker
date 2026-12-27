@@ -27,7 +27,7 @@ from sdlc.calibration.metrics import GateDecisionRecord, soft_gate_override_rate
 from sdlc.calibration.models import CalibrationSample, LabelSource
 from sdlc.calibration.store import CalibrationLedger, gate_decisions_from_exports
 from sdlc.calibration.verdict import MIN_SAMPLES, WINDOW, bucket_key
-from sdlc.core.models import GateOutcomeSummary, RunSummary
+from sdlc.core.models import GateConfig, GateOutcomeSummary, RunSummary
 
 BK = bucket_key("some/model", LabelSource.PRODUCTION_PROXY)
 OTHER = bucket_key("other/model", LabelSource.PRODUCTION_PROXY)
@@ -58,8 +58,19 @@ def _seed(tmp_path, batches) -> Path:
     return db
 
 
-def _ns(db, exports) -> argparse.Namespace:
-    return argparse.Namespace(db=str(db), exports=str(exports))
+def _ns(db, exports, threshold: float = GateConfig().threshold) -> argparse.Namespace:
+    return argparse.Namespace(db=str(db), exports=str(exports), threshold=threshold)
+
+
+def _table_rows(out: str) -> dict[tuple[str, str], list[str]]:
+    """The bucket table above the SC-6 line, keyed by (gate, bucket cell);
+    each value is the cells after those two, in header order."""
+    lines = out.split("\n\n")[0].splitlines()
+    rows: dict[tuple[str, str], list[str]] = {}
+    for line in lines[1:]:
+        cells = [cell.strip() for cell in line.split("|")]
+        rows[(cells[0], cells[1])] = cells[2:]
+    return rows
 
 
 def _gate(policy: str = "soft", decided_by: str = "policy", gate: str = "architecture"):
@@ -195,6 +206,36 @@ def test_the_calibration_subparser_is_registered_by_the_package_hook():
     assert sub.choices["calibration"] is not None
 
 
+def test_the_threshold_flag_defaults_to_the_gates_own_threshold():
+    """The table answers at the bar a SOFT gate actually clears
+    (GateConfig.threshold, 0.80), not at a number the verb invented."""
+    args = cli.build_parser().parse_args(["calibration"])
+    assert args.threshold == 0.80
+    assert args.threshold == GateConfig().threshold
+
+
+def test_the_threshold_flag_is_a_float():
+    args = cli.build_parser().parse_args(["calibration", "--threshold", "0.6"])
+    assert args.threshold == 0.6
+
+
+def test_the_verb_takes_its_default_threshold_from_gate_config_not_a_literal():
+    """A literal 0.8 in the verb would drift from GateConfig silently when the
+    gate's bar moves. The default must come from GateConfig; no 0.8 literal."""
+    src = Path("src/sdlc/calibration/cli.py").read_text(encoding="utf-8")
+    assert "GateConfig" in src
+    assert re.search(r"(?<![\w.])0\.80*(?!\d)", src) is None
+
+
+def test_the_usage_text_names_the_threshold_flag():
+    """The module's usage line is the operator's documentation of the verb."""
+    usage = [
+        ln for ln in (cli.__doc__ or "").splitlines() if "sdlc.cli" in ln and "calibration" in ln
+    ]
+    assert usage, "the usage text no longer lists the calibration verb"
+    assert all("--threshold" in ln for ln in usage)
+
+
 def test_calibration_needs_no_temporal_client():
     """A read over local SQLite; without this clause main() connects before
     dispatch and the verb dies without a Temporal server."""
@@ -256,7 +297,15 @@ def test_the_seeded_table_answers_the_operators_question(tmp_path):
     )
     lines = run_calibration(_ns(db, tmp_path / "exports")).split("\n\n")[0].splitlines()
     header = [cell.strip() for cell in lines[0].split("|")]
-    assert header == ["gate", "bucket", "verdict", "n", "agreement", "effectively-HARD?"]
+    assert header == [
+        "gate",
+        "bucket",
+        "verdict",
+        "n",
+        "recorded",
+        "agreement",
+        "effectively-HARD?",
+    ]
 
     rows = {}
     for line in lines[1:]:
@@ -266,17 +315,20 @@ def test_the_seeded_table_answers_the_operators_question(tmp_path):
     assert rows[("architecture", _bucket_cell(BK))] == [
         "calibrated",
         str(MIN_SAMPLES),
+        str(MIN_SAMPLES),
         "1.000",
         "no",
     ]
     assert rows[("architecture", _bucket_cell(JUDGE))] == [
         "insufficient_data",
         "3",
+        "3",
         "--",
         "yes",
     ]
     assert rows[("architecture", _bucket_cell(OTHER))] == [
         "uncalibrated",
+        str(MIN_SAMPLES),
         str(MIN_SAMPLES),
         "0.000",
         "yes",
@@ -309,6 +361,50 @@ def test_the_rendered_table_has_one_row_per_bucket(tmp_path):
     out = run_calibration(_ns(db, tmp_path / "exports"))
     lines = out.split("\n\n")[0].splitlines()
     assert len(lines) == 3  # header + two buckets; the SC-6 line follows below
+
+
+def test_a_bucket_below_the_default_threshold_reads_empty_with_its_recorded_count(tmp_path):
+    """R1: 20 approvals at 0.65 with a 0.70 outcome read calibrated when every
+    sample counts, but at the gate's 0.80 bar none of them count. The operator
+    sees a cold-start bucket that still shows all 20 recorded."""
+    db = _seed(tmp_path, [[_sample(0.65, 0.70) for _ in range(MIN_SAMPLES)]])
+    rows = _table_rows(run_calibration(_ns(db, tmp_path / "exports")))
+    assert rows[("architecture", _bucket_cell(BK))] == [
+        "insufficient_data",
+        "0",
+        str(MIN_SAMPLES),
+        "--",
+        "yes",
+    ]
+
+
+def test_lowering_the_threshold_counts_the_same_bucket(tmp_path):
+    db = _seed(tmp_path, [[_sample(0.65, 0.70) for _ in range(MIN_SAMPLES)]])
+    rows = _table_rows(run_calibration(_ns(db, tmp_path / "exports", threshold=0.6)))
+    assert rows[("architecture", _bucket_cell(BK))] == [
+        "calibrated",
+        str(MIN_SAMPLES),
+        str(MIN_SAMPLES),
+        "1.000",
+        "no",
+    ]
+
+
+def test_n_counts_the_samples_at_the_threshold_and_recorded_counts_all(tmp_path):
+    """The same bucket holds 20 samples below the bar and 20 at it. The verdict
+    and n read only the upper 20; recorded keeps the full 40."""
+    db = _seed(
+        tmp_path,
+        [
+            [_sample(0.65, 0.70) for _ in range(MIN_SAMPLES)],
+            [_sample(0.9, 0.9) for _ in range(MIN_SAMPLES)],
+        ],
+    )
+    rows = _table_rows(run_calibration(_ns(db, tmp_path / "exports")))
+    cells = rows[("architecture", _bucket_cell(BK))]
+    assert cells[0] == "calibrated"
+    assert cells[1] == str(MIN_SAMPLES)
+    assert cells[2] == str(2 * MIN_SAMPLES)
 
 
 # --- SC-6: the pure override-rate metric ------------------------------------
