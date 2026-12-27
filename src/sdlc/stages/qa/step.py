@@ -69,7 +69,7 @@ def _long_act(role_cfg: RoleConfig | None = None) -> workflow.ActivityConfig:
 def _fix_loop_issues(qa: Any, qa_raw: Any, review: Any = None, adversary: Any = None) -> str:
     """Assemble the retry prompt's issue list from BOTH judges.
 
-    The task gate anchors on `qa_raw.tests_passed` — the subprocess exit code
+    The task gate anchors on `qa_raw.tests_failed` — the collector's verdict
     — because an LLM opinion must never overwrite a deterministic signal. The
     retry prompt has to carry that same evidence, or the agent is asked to fix
     something it cannot see: a clean-context QA that judges the diff
@@ -85,7 +85,7 @@ def _fix_loop_issues(qa: Any, qa_raw: Any, review: Any = None, adversary: Any = 
     approved and contributed nothing -- without the union the retry prompt
     would carry no instruction at all."""
     deterministic: list[str] = []
-    if not qa_raw.tests_passed:
+    if qa_raw.tests_failed:
         if qa_raw.issues:
             deterministic.append(
                 "test command failed:\n" + "\n".join(qa_raw.issues)[-_TEST_OUTPUT_MAX:]

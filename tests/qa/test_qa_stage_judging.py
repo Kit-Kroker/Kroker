@@ -47,8 +47,8 @@ def test_qa_record_is_separate_from_the_code_record():
 @pytest.mark.clause("QA-1.3")
 def test_pass_gate_uses_qa_raw_not_the_llm_qa_report():
     """The label judge="contract" is a lie unless the boolean it's attached
-    to is actually ground truth: qa_raw.tests_passed comes straight from the
-    test-runner subprocess's exit code, while `qa.tests_passed` is the LLM
+    to is actually ground truth: qa_raw.tests_failed comes straight from the
+    collector's verdict on the test runner's exit codes, while `qa.tests_passed` is the LLM
     QA agent's OWN retyped guess at the same fact and can disagree with it
     (observed live: bench-cat-cafe-monitoring run 1785148730, task T08 was
     recorded PASS by the LLM's self-report while its own worktree collected
@@ -58,7 +58,8 @@ def test_pass_gate_uses_qa_raw_not_the_llm_qa_report():
     src = _src()
     def_idx = src.index("task_passed = ")
     definition = src[def_idx : src.index("\n", def_idx)]
-    assert "qa_raw.tests_passed" in definition
+    assert "qa_raw.tests_failed" in definition
+    assert "qa_raw.tests_passed" not in definition
     assert "qa.tests_passed" not in definition
     # every use of the gate elsewhere in the method must be the shared
     # variable, not a re-derived (and rebindable) qa.tests_passed check --

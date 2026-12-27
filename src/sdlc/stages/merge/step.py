@@ -84,13 +84,18 @@ def _contract_shell_cmd(commands: list[str] | None, default: str) -> str:
 
 
 def _merge_evidence_all_green(results: list) -> bool:
-    """True only when every task has positive, passing QA evidence.
+    """True only when every task has QA evidence and none failed, and at
+    least one task's contract test passed.
 
     SC-5: a done task with missing QA (e.g. an escalation-approved task
     whose fix loop exhausted) is treated as FAILURE — never a vacuous
     `all([])` pass. The merge absolute check must see real green evidence.
+    029 (plan G6): a task with "no contract test" is not a failure, but a
+    run where no task ever passed a test has no green evidence either.
     """
-    return bool(results) and all(r.qa is not None and r.qa.tests_passed for r in results)
+    if not results or any(r.qa is None or r.qa.tests_failed for r in results):
+        return False
+    return any(r.qa.tests_outcome == "passed" for r in results)
 
 
 def _plan_drift_flags(drift: PlanDrift) -> bool:

@@ -85,7 +85,8 @@ def attempt_failure(
     separator, cut to 500 chars — the reason rides `failure`, never
     `error`."""
     hit = {
-        "tests": not qa_raw.tests_passed,
+        # 029: "no contract test" is not a tests failure.
+        "tests": qa_raw.tests_failed,
         "qa": bool(qa.issues or qa.failing_tests),
         "drift": bool(drift.found),
         "review": not review_ok,

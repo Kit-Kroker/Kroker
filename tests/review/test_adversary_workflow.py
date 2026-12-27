@@ -14,6 +14,7 @@ class _QA:
 
 class _QARaw:
     tests_passed = True
+    tests_failed = False  # 029: the retry text keys on the verdict, not on tests_passed
     issues: list = []
     failing_tests: list = []
 

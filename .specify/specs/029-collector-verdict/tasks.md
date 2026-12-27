@@ -88,7 +88,7 @@ No behaviour changes here. Blocks every story.
   - `tests/analyze/test_analyze_patched.py`: the summary names the outcome, and its text for old reports is unchanged.
   - See red: `pytest tests/code/test_attempt_records.py tests/test_attempt_failure.py tests/qa/test_qa_stage_judging.py tests/merge/test_merge_gate_wiring.py tests/analyze/test_analyze_patched.py -q`
   - After: T008
-- [ ] T010 [US3] [BE] Make T009 pass in `src/sdlc/stages/code/{step,attempt_failure}.py`, `src/sdlc/stages/qa/step.py`, `src/sdlc/stages/merge/step.py` and `src/sdlc/stages/analyze/step.py`. Update CODE-1.9 in `src/sdlc/stages/code/code.md` and the fallback sentence of MERGE-1.10 in `src/sdlc/stages/merge/merge.md`.
+- [x] T010 [US3] [BE] Make T009 pass in `src/sdlc/stages/code/{step,attempt_failure}.py`, `src/sdlc/stages/qa/step.py`, `src/sdlc/stages/merge/step.py` and `src/sdlc/stages/analyze/step.py`. Update CODE-1.9 in `src/sdlc/stages/code/code.md` and the fallback sentence of MERGE-1.10 in `src/sdlc/stages/merge/merge.md`.
   - After: T009
   - Verify: T009's command, then `! grep -rnE "(qa_raw|r\.qa)\.tests_passed" src/sdlc --include=*.py`. Comments and docstrings that name the old field change too. The two mentions in `qa.md` and `qa/AGENTS.md` are rewritten in T008.
 

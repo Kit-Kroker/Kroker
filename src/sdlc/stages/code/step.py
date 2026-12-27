@@ -746,7 +746,8 @@ async def step(
         )
 
         lint_ok = _lint_ok(qa_raw, report_only)  # 026 T016: FR-010, unmeasured never fails
-        task_passed = bool(qa_raw.tests_passed and not qa.issues and not drift.found and lint_ok)
+        # 029: "no contract test" fails nothing (qa_raw.tests_failed is False).
+        task_passed = not qa_raw.tests_failed and not qa.issues and not drift.found and lint_ok
         # 026 T020: hoisted (pure) so the classified cause precedes the
         # records — every failed attempt says why, on the record, in
         # `failure` (never `error`).
@@ -802,7 +803,7 @@ async def step(
                 # 012 §5.5: qa's OWN verdict (tests + no issues; drift is the task's).
                 outcome=(
                     BenchmarkOutcome.PASS
-                    if qa_raw.tests_passed and not qa.issues
+                    if not qa_raw.tests_failed and not qa.issues
                     else BenchmarkOutcome.FAIL
                 ),
                 model=resolve_role_model(cfg, "qa"),
@@ -891,10 +892,10 @@ async def step(
         if attempt < budget and not issues:
             workflow.logger.warning(
                 "task %s attempt %s failed with no actionable feedback "
-                "(qa_raw.tests_passed=%s) - abandoning fix loop",
+                "(tests_outcome=%s) - abandoning fix loop",
                 task.id,
                 attempt,
-                qa_raw.tests_passed,
+                qa_raw.tests_outcome,
             )
             budget = attempt
 
