@@ -8,9 +8,12 @@ import type { Locator, Page } from '@playwright/test'
 
 /** A sidebar entry by its name; the console may render it as a link or a button. */
 export function sidebarEntry(page: Page, name: string): Locator {
-  return page
-    .getByRole('link', { name, exact: true })
-    .or(page.getByRole('button', { name, exact: true }))
+  // fe2 renders live badges into the accessible names ("Inbox 1", "Work 9"), so the
+  // match cannot be exact; scoped to the console navigation so main-content links
+  // like "Inbox →" stay out. Reconciled 2026-12-27, per the label rule: a label that
+  // moves is changed here, in one place.
+  const nav = page.getByRole('complementary', { name: 'Console navigation' })
+  return nav.getByRole('button', { name }).or(nav.getByRole('link', { name })).first()
 }
 
 /** Opens the command palette with Mod+K (Ctrl on Linux and Windows, Cmd on macOS). */
