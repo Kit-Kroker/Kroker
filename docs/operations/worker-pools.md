@@ -74,6 +74,17 @@ nothing in the agent zone may schedule on their queues. Their own credentials, e
 are what the `prod` stack's authorizer brings (T216): the dev overlay below hands all five the
 same `.env`.
 
+## Fairness and priority (FR-PLT-032)
+
+Every workflow start is stamped from one module, `src/sdlc/fairness.py`: the fairness key is the
+project id, and system work (triage, tidy-up, assessment, maintenance, reflect, benchmark) runs at
+priority 1, ahead of agent work at 3 — the server's own default, so an unstamped start behaves as
+before. Neither value is part of any contract; the stamp rides the start call. The pinned server is
+first in, first out until the three `matching.*` flags are on (`deploy/temporal/dynamicconfig.yaml`,
+prod); with them on, ordering is per partition and approximate at low volume (ADR-9 amendment). The
+docker rows of `tests/platform/test_fairness.py` measure it: two projects on one queue dispatch
+interleaved, and the recorded order ships in the log.
+
 - **Empty classes.** `kroker-repo-read`, `kroker-eval` and `kroker-hidden` hold no activity yet
   (BE-6's roles and BE-7's Lab bring them). The process boots and says so:
 

@@ -52,6 +52,7 @@ with workflow.unsafe.imports_passed_through():
         PipelineConfig,
         ProjectMode,
     )
+    from ..fairness import workflow_priority  # 027 T204
     from ..maintenance.activities import probe_repair_child
     from ..maintenance.execution import (
         OPS_REFUSAL_OUTCOME,
@@ -504,6 +505,7 @@ async def report_step(state: MaintenanceState, now: datetime) -> None:
             ),
             id=f"{record.child_id}-verify",
             id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE,
+            priority=workflow_priority(TriageWorkflow.run, project_key=cfg.project),
         )
         base_triage = state.prev
         if base_triage is None or base_triage.commit_sha != record.base_sha:
@@ -518,6 +520,7 @@ async def report_step(state: MaintenanceState, now: datetime) -> None:
                 ),
                 id=f"{record.child_id}-base",
                 id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE,
+                priority=workflow_priority(TriageWorkflow.run, project_key=cfg.project),
             )
         verdict = classify_verification(base_triage, verify_triage, inc.key, conflicted)
         inc.verification = VerificationResult(

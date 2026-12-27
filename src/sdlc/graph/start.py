@@ -65,10 +65,18 @@ async def start_graph_run(
     # O4 (027 T226): the absolute ceiling. Every limit of the run lives on the pipeline's
     # config; a caller whose input predates the field gets O4's default.
     hours = getattr(getattr(run_input, "cfg", None), "execution_timeout_hours", 168)
+    # 027 T204 (FR-PLT-032): the run's stamp — agent work, keyed by the config's
+    # project — set here, at the one client helper for GraphWorkflow runs. The
+    # import stays inside the function: this module imports no Temporal code.
+    from ..fairness import workflow_priority
+
     return await client.start_workflow(
         run,
         run_input,
         id=id,
         task_queue=task_queue,
         execution_timeout=timedelta(hours=hours),
+        priority=workflow_priority(
+            run, project_key=getattr(getattr(run_input, "cfg", None), "project_key", None)
+        ),
     )

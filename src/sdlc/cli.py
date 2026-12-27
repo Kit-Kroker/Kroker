@@ -47,6 +47,7 @@ from .core.models import (
     ProjectMode,
 )
 from .dashboard.fleet import FleetCapacityExceeded, guard_fleet_capacity
+from .fairness import project_key_of_repo, start_run
 from .naming import slug
 from .temporal_tls import tls_from_env
 
@@ -783,7 +784,8 @@ async def main() -> None:
         # (call-overload: mypy misses the start_workflow overload for a
         # run-method plus id/task_queue keywords -- the legacy-workflow form
         # above only passes because its run() takes an optional argument.)
-        handle = await client.start_workflow(
+        handle = await start_run(
+            client,
             TriageWorkflow.run,  # type: ignore[call-overload,arg-type]
             TriageInput(
                 repo_dir=repo,
@@ -793,6 +795,7 @@ async def main() -> None:
             ),
             id=wf_id,
             task_queue=TASK_QUEUE,
+            project_key=project_key_of_repo(repo),  # FR-PLT-032: system work, its own project
         )
         print(f"started {handle.id}")
         print(
@@ -827,7 +830,8 @@ async def main() -> None:
         repo = os.path.abspath(args.repo)
         wf_id = tidyup_workflow_id(repo)
         assert client is not None
-        handle = await client.start_workflow(
+        handle = await start_run(
+            client,
             TidyUpWorkflow.run,  # type: ignore[call-overload,arg-type]
             TidyUpInput(
                 repo_dir=repo,
@@ -839,6 +843,7 @@ async def main() -> None:
             ),
             id=wf_id,
             task_queue=TASK_QUEUE,
+            project_key=project_key_of_repo(repo),  # FR-PLT-032: system work, its own project
         )
         print(f"started {handle.id}")
         print(
@@ -878,7 +883,8 @@ async def main() -> None:
         project_key = args.project or os.path.basename(repo)
         wf_id = assess_workflow_id(repo)
         assert client is not None
-        handle = await client.start_workflow(
+        handle = await start_run(
+            client,
             AssessmentWorkflow.run,  # type: ignore[call-overload,arg-type]
             AssessmentInput(
                 repo_dir=repo,
@@ -889,6 +895,7 @@ async def main() -> None:
             ),
             id=wf_id,
             task_queue=TASK_QUEUE,
+            project_key=project_key,  # FR-PLT-032: system work, the named project
         )
         print(f"started {handle.id}")
         # The FR-903 gate opens on the CHILD, so the operator needs the

@@ -665,10 +665,10 @@ START_CALLS = {"start_workflow", "create_schedule", "update_schedule"}
 # The demo drives its own demo queue, not the product start paths.
 START_ALLOWLIST = {"src/sdlc/demo/run.py"}
 EXPECTED_START_SITES = {
-    "src/sdlc/graph/start.py": 1,  # start_graph_run
-    "src/sdlc/cli.py": 3,  # three direct client.start_workflow sites
-    "src/sdlc/benchmarks/cli.py": 1,
-    "src/sdlc/maintenance/cli.py": 1,
+    # 027 T204: the three CLI starts, the benchmark and maintenance CLIs go through
+    # fairness.start_run, so their direct client.start_workflow sites are gone.
+    "src/sdlc/graph/start.py": 1,  # start_graph_run (stamps through the fairness module)
+    "src/sdlc/fairness.py": 1,  # the one client start helper, start_run
     "src/sdlc/schedules/apply.py": 1,  # create_schedule inside apply_changes
 }
 START_FORBIDDEN = {"resolve_harness_queue", "resolve_light_queue", "require_harness_poller"}

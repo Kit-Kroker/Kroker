@@ -37,6 +37,7 @@ with workflow.unsafe.imports_passed_through():
         RoleUsage,
     )
     from ...crew.activities import LoadCrewInput, load_crew
+    from ...fairness import workflow_priority  # 027 T204
     from ...harness.models import (
         DeferredToolUse,
         EscalationOutcome,
@@ -260,6 +261,7 @@ async def _execute_coding_task(
             ),
             id=f"{_workflow_id()}-crew-{task_id}-{attempt}",
             execution_timeout=timedelta(seconds=crew_layout.limits.wall_clock_s + 600),
+            priority=workflow_priority(CrewTaskWorkflow.run, project_key=cfg.project_key),
         )
         return crew.run, crew.sessions, crew.session_refs
     else:

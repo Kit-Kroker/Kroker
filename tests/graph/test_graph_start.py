@@ -38,7 +38,7 @@ class _Client:
         self.tree_at_start: list[str] = []
         self.execution_timeouts: list = []  # O4 (027 T226): the absolute ceiling per start
 
-    async def start_workflow(self, run, arg, *, id, task_queue, execution_timeout=None):
+    async def start_workflow(self, run, arg, *, id, task_queue, execution_timeout=None, **kw):
         self.tree_at_start = sorted(
             str(p.relative_to(self.root)) for p in self.root.rglob("*") if p.is_file()
         )

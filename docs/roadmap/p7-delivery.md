@@ -62,7 +62,7 @@ project id).*
 |---|---|
 | P7-OQ-3 bundled IdP · P7-OQ-7 local `sdlc run` · P7-OQ-9 Lab benchmark and generators · P7-OQ-10 pipeline roles vs swarm roles · OQ-11 memory bank · P7-OQ-H1 class-B data in hybrid · P7-OQ-6 relicensing date · P7-OQ-4 role list and its implementation | answered (recommendations accepted) |
 | P7-OQ-5 Community sandbox default | **measured**: gVisor (`runsc`) is the default, 1.15× `runc` on install + test |
-| P7-OQ-12 Temporal priority and fairness keys | **measured and adopted**: fairness key = project id, priority internal, neither in the contract |
+| P7-OQ-12 Temporal priority and fairness keys | **built (T204)**: fairness key = project id, priority internal, neither in the contract |
 
 **Engine-quality questions** Q1–Q3 are not architecture. OQ-11 was answered
 without Q3, so all three sit in the backend track (BE-3).

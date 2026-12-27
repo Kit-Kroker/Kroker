@@ -133,6 +133,7 @@ async def _execute_deployment_workflow(
     attempt: int,
 ) -> DeployReport:
     """Run DeploymentWorkflow child workflow. Pure indirection so step tests can patch it."""
+    from ...fairness import workflow_priority  # 027 T204
     from ...workflows.deployment import DeploymentInput, DeploymentWorkflow
 
     return await workflow.execute_child_workflow(
@@ -145,6 +146,9 @@ async def _execute_deployment_workflow(
         ),
         id=f"{_workflow_id()}-deploy-{attempt}",
         task_queue=_task_queue(),
+        priority=workflow_priority(
+            DeploymentWorkflow.run
+        ),  # agent work; DeployConfig keys no project
     )
 
 

@@ -17,6 +17,7 @@ from temporalio.client import (
     ScheduleUpdate,
 )
 
+from ..fairness import workflow_priority  # 027 T204 (FR-PLT-032)
 from ..maintenance.models import MaintenanceKickInput
 from ..workflows.reflect import ReflectScheduleInput
 from .models import (
@@ -64,6 +65,9 @@ def to_temporal(a: ScheduleAsset) -> Schedule:
             args=args,
             id=_workflow_id(a.id),
             task_queue=TASK_QUEUE,
+            priority=workflow_priority(  # FR-PLT-032: schedule-driven work is system work
+                a.action.workflow, project_key=getattr(a.action, "project", None)
+            ),
         ),
         spec=ScheduleSpec(cron_expressions=[a.spec.cron], time_zone_name=a.spec.timezone),
     )

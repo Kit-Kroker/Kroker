@@ -98,6 +98,7 @@ with workflow.unsafe.imports_passed_through():
         GateDecision,
         GateSettings,
     )
+    from ..fairness import workflow_priority  # 027 T204
     from ..measurement import CollectionState, Measurement
     from ..memoization.cache import NO_PROPOSER
     from ..pending import GateContext
@@ -391,6 +392,7 @@ class AssessmentWorkflow(GateHost):
                 ),
                 id=f"{workflow.info().workflow_id}-triage",
                 task_queue=workflow.info().task_queue,
+                priority=workflow_priority(TriageWorkflow.run, project_key=inp.project_key),
             )
         except Exception as e:  # noqa: BLE001
             return InitOutcome(

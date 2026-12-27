@@ -38,7 +38,7 @@ class _FakeStart:
         self.already_started = already_started
         self.started: list[dict] = []
 
-    async def __call__(self, wf, state, *, id: str, task_queue: str):  # noqa: A002
+    async def __call__(self, wf, state, *, id: str, task_queue: str, **kw):  # noqa: A002
         if self.already_started:
             # The real client surfaces an already-started workflow as a
             # WorkflowFailureError carrying the already-started failure

@@ -360,13 +360,16 @@ async def _run_matrix(
     )
     # 027 T220: the start resolves no queue and stamps none on the spec; its case's queue fields
     # (benchmarks/models.py CaseSpec) stay as the case file wrote them, and nothing reads them.
+    from ..fairness import start_run
     from ..worker import TASK_QUEUE
 
-    handle = await client.start_workflow(
+    handle = await start_run(
+        client,
         BenchmarkWorkflow.run,
         spec.model_dump_json(),
         id=bench_workflow_id(spec.case_id),
         task_queue=TASK_QUEUE,
+        project_key=None,  # FR-PLT-032: a benchmark spans cases, no project keys it
     )
     return await handle.result()
 

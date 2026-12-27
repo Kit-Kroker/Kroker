@@ -31,6 +31,7 @@ with workflow.unsafe.imports_passed_through():
         PipelineConfig,
         ProjectMode,
     )
+    from ..fairness import project_key_of_repo, workflow_priority  # 027 T204
     from ..pending import GateContext
     from ..pools import validate_harness_queue_name, validate_light_queue_name
     from ..tidyup.backlog import (
@@ -214,6 +215,9 @@ class TidyUpWorkflow(GateHost):
             ),
             id=f"{workflow.info().workflow_id}-triage-{suffix}",
             task_queue=workflow.info().task_queue,
+            priority=workflow_priority(
+                TriageWorkflow.run, project_key=project_key_of_repo(inp.repo_dir)
+            ),
         )
 
     async def _fix_run(

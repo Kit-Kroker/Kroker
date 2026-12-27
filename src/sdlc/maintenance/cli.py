@@ -21,6 +21,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from ..fairness import start_run
 from ..maintenance.models import MaintenanceConfig, MaintenanceState, MaintenanceSummary
 from ..maintenance.render import incidents_table
 from ..task_queue import TASK_QUEUE
@@ -252,11 +253,13 @@ async def _enable(args: argparse.Namespace, client) -> int:  # noqa: ANN001
     from ..workflows.maintenance import MaintenanceWorkflow
 
     try:
-        await client.start_workflow(
+        await start_run(
+            client,
             MaintenanceWorkflow.run,
             MaintenanceState(config=cfg),
             id=f"maint-{cfg.project}",
             task_queue=TASK_QUEUE,
+            project_key=cfg.project,  # FR-PLT-032: system work, the registered project
         )
     except Exception as e:  # noqa: BLE001 -- refused, never a traceback
         if "already started" in str(e).lower() or type(e).__name__ == (
