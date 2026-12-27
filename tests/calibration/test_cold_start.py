@@ -16,12 +16,14 @@ count at 0.80; both buckets read insufficient_data.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from sdlc.calibration import activities
 from sdlc.calibration.decision import auto_decision_for
 from sdlc.calibration.labels import calibration_samples_for
-from sdlc.calibration.models import LabelSource
+from sdlc.calibration.models import INSUFFICIENT, CalibrationVerdict, LabelSource
 from sdlc.calibration.store import CalibrationLedger
 from sdlc.calibration.verdict import MIN_SAMPLES, bucket_key
 from sdlc.core.models import (
@@ -34,6 +36,7 @@ from sdlc.core.models import (
     StageOutcome,
 )
 from sdlc.validators.verdicts import Verdict
+from sdlc.workflows import role_host
 
 THRESHOLD = GateConfig().threshold
 PASSING = Verdict(checks_run=True, ok=True)
@@ -69,15 +72,17 @@ def _summary(run_id: str, gates, stages=()) -> RunSummary:
     )
 
 
-def _person(gate: str, conf: float, model: str = MODEL) -> GateOutcomeSummary:
-    """A SOFT gate a person approved: decided_by is the person's id, not 'policy'."""
+def _person(
+    gate: str, conf: float, model: str = MODEL, *, approved: bool = True
+) -> GateOutcomeSummary:
+    """A SOFT gate a person decided: decided_by is the person's id, not 'policy'."""
     return GateOutcomeSummary(
         gate=gate,
         round=1,
         policy="soft",
         decided_by="human",
-        approved=True,
-        outcome=GateOutcome.APPROVE,
+        approved=approved,
+        outcome=GateOutcome.APPROVE if approved else GateOutcome.REJECT,
         confidence=conf,
         author_model=model,
     )
@@ -87,10 +92,10 @@ def _code(**kw) -> StageOutcome:
     return StageOutcome(stage="code", role="dev", outcome="pass", duration_s=1.0, **kw)
 
 
-def _plan_run(i: int, conf: float = 0.9, drift: float = 0.1) -> RunSummary:
+def _plan_run(i: int, conf: float = 0.9, drift: float = 0.1, model: str = MODEL) -> RunSummary:
     """One run whose plan a person approved at `conf`. Its drift of 0.1 labels 0.9,
     so a 0.9 plan agrees with what happened."""
-    return _summary(f"run-{i}", [_person("plan", conf)], [_code(plan_drift=drift)])
+    return _summary(f"run-{i}", [_person("plan", conf, model)], [_code(plan_drift=drift)])
 
 
 def _cfg(gate: str) -> PipelineConfig:
@@ -258,3 +263,136 @@ async def test_r027_at_the_threshold_plan_holds_four_and_architecture_none(ledge
             is None
         )
         assert auto_decision_for("plan", _cfg("plan"), plan_conf, plan, PASSING) is None
+
+
+# --- SC-003 / US2: guards. Every bucket named here asks, before and after T011 to T014. ------
+#
+# Each guard passes today. Each one is non-vacuous because the positive control at the end
+# of this section shows the same ledger, lookup and decision path approve when the evidence
+# is there. The positive control is the only test here that must approve.
+
+MODEL_A = "m/a"
+MODEL_B = "m/b"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("agree", "disagree"),
+    [(14, 6), (10, 10), (0, 20)],
+    ids=["14-of-20-agree", "10-of-20-agree", "0-of-20-agree"],
+)
+async def test_sc003_a_disagreeing_bucket_asks(ledger_db, agree, disagree):
+    """Fewer than 75% of 20 samples agree, so the bucket reads uncalibrated."""
+    runs = [_plan_run(i, drift=0.1) for i in range(agree)] + [
+        _plan_run(agree + j, drift=0.5) for j in range(disagree)
+    ]
+    _record(ledger_db, runs)
+    v = await _lookup("plan", PROXY_BUCKET)
+    assert (v.verdict, v.n) == ("uncalibrated", MIN_SAMPLES)
+    assert auto_decision_for("plan", _cfg("plan"), 0.9, v, PASSING) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("count", [0, MIN_SAMPLES - 1], ids=["empty-ledger", "19-agreeing"])
+async def test_sc003_a_cold_bucket_asks(ledger_db, count):
+    _record(ledger_db, [_plan_run(i) for i in range(count)])
+    v = await _lookup("plan", PROXY_BUCKET)
+    assert (v.verdict, v.n) == ("insufficient_data", count)
+    assert auto_decision_for("plan", _cfg("plan"), 0.9, v, PASSING) is None
+
+
+@pytest.mark.asyncio
+async def test_sc003_a_foreign_model_borrows_no_trust(ledger_db):
+    """Model A has earned trust at the plan gate. Model B's plan reads B's own bucket."""
+    _record(ledger_db, [_plan_run(i, model=MODEL_A) for i in range(MIN_SAMPLES)])
+    own = await _lookup("plan", bucket_key(MODEL_A, LabelSource.PRODUCTION_PROXY))
+    assert (own.verdict, own.n) == ("calibrated", MIN_SAMPLES)
+    borrowed = await _lookup("plan", bucket_key(MODEL_B, LabelSource.PRODUCTION_PROXY))
+    assert (borrowed.verdict, borrowed.n) == ("insufficient_data", 0)
+    assert auto_decision_for("plan", _cfg("plan"), 0.9, borrowed, PASSING) is None
+
+
+@pytest.mark.parametrize("approved", [True, False], ids=["approved", "refused"])
+def test_sc003_merge_rows_write_no_sample(approved):
+    """Merge has no outcome label, so approved and refused merges both give none."""
+    run = _summary(
+        "merge-run",
+        [_person("merge", 0.9, approved=approved)],
+        [_code(plan_drift=0.1)],
+    )
+    assert calibration_samples_for(run, max_fix_attempts=2, benchmarking=False) == []
+
+
+@pytest.mark.asyncio
+async def test_sc003_merge_bucket_asks_after_twenty_approved_merges(ledger_db):
+    runs = [
+        _summary(f"merge-{i}", [_person("merge", 0.9)], [_code(plan_drift=0.1)])
+        for i in range(MIN_SAMPLES)
+    ]
+    _record(ledger_db, runs)
+    v = await _lookup("merge", PROXY_BUCKET)
+    assert (v.verdict, v.n) == ("insufficient_data", 0)
+    assert auto_decision_for("merge", _cfg("merge"), 0.9, v, PASSING) is None
+
+
+def test_sc003_a_confident_merge_asks_when_its_deterministic_check_fails():
+    """A calibrated merge bucket still asks when the merge check does not pass."""
+    calibrated = CalibrationVerdict(verdict="calibrated", n=MIN_SAMPLES, agreement_rate=1.0)
+    assert auto_decision_for("merge", _cfg("merge"), 0.9, calibrated, FAILING) is None
+
+
+@pytest.mark.asyncio
+async def test_sc003_an_unreadable_ledger_asks_and_raises_nothing(ledger_db, monkeypatch):
+    """The host lookup turns a failed read into INSUFFICIENT, so the gate asks."""
+    _record(ledger_db, [_plan_run(i) for i in range(MIN_SAMPLES)])
+
+    async def run_activity(fn, inp, **_opts):
+        return await fn(inp)  # the activity itself, in place of Temporal's transport
+
+    monkeypatch.setattr(role_host.workflow, "execute_activity", run_activity)
+    host = SimpleNamespace()
+    cfg = _cfg("plan")
+
+    readable = await role_host.RoleHost._calibration_verdict(host, cfg, "plan", MODEL)
+    assert (readable.verdict, readable.n) == ("calibrated", MIN_SAMPLES)  # the ledger has data
+
+    def unreadable():
+        raise OSError("the calibration ledger cannot be read")
+
+    monkeypatch.setattr(activities, "_db_path", unreadable)
+    verdict = await role_host.RoleHost._calibration_verdict(host, cfg, "plan", MODEL)
+    assert verdict == INSUFFICIENT
+    assert auto_decision_for("plan", cfg, 0.9, verdict, PASSING) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("conf", "approved"),
+    [(0.65, True), (0.10, False)],
+    ids=["twenty-approvals-at-0.65", "twenty-refusals-at-0.10"],
+)
+async def test_sc003_low_confidence_evidence_asks(ledger_db, conf, approved):
+    """Evidence below the 0.80 bar does not count, whether it agreed or was refused."""
+    runs = [
+        _summary(
+            f"run-{i}",
+            [_person("plan", conf, approved=approved)],
+            [_code(plan_drift=0.1)],
+        )
+        for i in range(MIN_SAMPLES)
+    ]
+    _record(ledger_db, runs)
+    v = await _lookup("plan", PROXY_BUCKET)
+    assert (v.verdict, v.n) == ("insufficient_data", 0)
+    assert auto_decision_for("plan", _cfg("plan"), 0.9, v, PASSING) is None
+
+
+@pytest.mark.asyncio
+async def test_positive_control_twenty_agreeing_person_approved_plans_approve(ledger_db):
+    """The control: the same path approves once the evidence is there."""
+    _record(ledger_db, [_plan_run(i) for i in range(MIN_SAMPLES)])
+    v = await _lookup("plan", PROXY_BUCKET)
+    assert (v.verdict, v.n) == ("calibrated", MIN_SAMPLES)
+    decision = auto_decision_for("plan", _cfg("plan"), 0.9, v, PASSING)
+    assert decision is not None
+    assert decision.outcome is GateOutcome.APPROVE
