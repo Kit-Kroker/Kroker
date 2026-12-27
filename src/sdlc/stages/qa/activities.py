@@ -48,6 +48,10 @@ _log = logging.getLogger(__name__)
 class QAInput:
     worktree: str
     test_cmd: str = "pytest -q --maxfail=25"
+    # 029: the contract's commands in order. Empty means: treat `test_cmd`
+    # as one command (an older workflow sends no `commands`; `test_cmd`
+    # then still holds the joined line, so it runs as before).
+    commands: list[str] = field(default_factory=list)
     timeout_s: int = 600
     # 026 FR-010 (research R4): per-task lint inputs. lint_base is the
     # task's branch_point; None = no per-task lint (legacy call sites, the
@@ -406,7 +410,10 @@ async def run_test_suite(inp: QAInput) -> QAReport:
     bench-cat-cafe-monitoring-1785186777: 45/45 code-stage attempts failed
     this way while the same worktrees passed cleanly once re-run against a
     real venv)."""
-    provisioning = await _ensure_py_launcher_versions(inp.test_cmd, inp.worktree)
+    # Until the collector lands (029 T008) the commands still run as one
+    # joined line, exactly as the caller used to join them.
+    cmd = " && ".join(inp.commands) if inp.commands else inp.test_cmd
+    provisioning = await _ensure_py_launcher_versions(cmd, inp.worktree)
     if provisioning:
         _log.info("run_test_suite: %s", provisioning)
     env = None
@@ -419,7 +426,7 @@ async def run_test_suite(inp: QAInput) -> QAReport:
                 issues.insert(0, provisioning)
             return QAReport(tests_passed=False, failing_tests=[], issues=issues)
     proc = await asyncio.create_subprocess_shell(
-        inp.test_cmd,
+        cmd,
         cwd=inp.worktree,
         env=env,
         stdin=asyncio.subprocess.DEVNULL,
@@ -436,7 +443,7 @@ async def run_test_suite(inp: QAInput) -> QAReport:
             failing_tests=[],
             issues=[
                 f"test command timed out after {inp.timeout_s}s "
-                f"(cmd: {inp.test_cmd!r}) — likely hung on a "
+                f"(cmd: {cmd!r}) — likely hung on a "
                 "long-running process (e.g. a dev server) rather "
                 "than exiting after a one-shot test run"
             ],
