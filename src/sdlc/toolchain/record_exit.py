@@ -54,12 +54,15 @@ def read_log(text: str) -> dict[int, RunnerLog]:
             number = int(row["n"])
         except (ValueError, KeyError, TypeError):
             continue
+        event = row.get("event")
+        code = row.get("code")
+        if event not in ("start", "exit") or (event == "exit" and not isinstance(code, int)):
+            continue
         entry = out.setdefault(number, RunnerLog(started=False, exits=[]))
-        if row.get("event") == "start":
+        if event == "start":
             out[number] = RunnerLog(started=True, exits=entry.exits)
-        elif row.get("event") == "exit":
-            code = row.get("code")
-            out[number] = RunnerLog(started=entry.started, exits=[*entry.exits, int(code)])
+        else:
+            out[number] = RunnerLog(started=entry.started, exits=[*entry.exits, code])
     return out
 
 

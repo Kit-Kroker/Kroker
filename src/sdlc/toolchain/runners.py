@@ -29,7 +29,6 @@ PROBE = "probe"
 _RUNNERS = frozenset({"pytest", "py.test", "tox", "nox"})
 _MODULES = frozenset({"pytest", "py.test", "unittest", "tox", "nox"})
 _PY = re.compile(r"(?:python|python3(?:\.\d+)*|py)")
-_GO = "go"
 # A visible runner of a stack Kroker cannot attach to.
 _OTHER_ALONE = frozenset({"vitest", "jest", "mocha", "rspec", "phpunit"})
 _OTHER_WITH = {
@@ -47,13 +46,28 @@ _OTHER_WITH = {
 }
 # The recorder goes before these (the outer program).
 _OUTER = frozenset({"uv", "poetry", "pdm", "hatch", "pipenv", "coverage"})
+_OUTER_OPT_ARG = frozenset(
+    {
+        "--extra",
+        "--with",
+        "--project",
+        "--python",
+        "--index",
+        "--refresh-package",
+        "--package",
+        "-p",
+        "-P",
+        "--group",
+    }
+)
 # The recorder goes after these, in front of the runner itself.
 _PASSTHROUGH = frozenset({"env", "timeout", "nohup", "nice"})
 _PASSTHROUGH_OPT_ARG = {"-u", "-C", "-S", "-k", "-s", "-n"}
 # Options that make a runner a query, not a test run.
 _NOT_RUN = frozenset({"--collect-only", "--co", "--version", "--help", "--fixtures", "--markers"})
 _GO_NOT_RUN = frozenset({"-list"})
-_PY_OPT_ARG = frozenset({"-X", "-W", "-Q", "-c", "--check-hash-based-pycs"})
+# Interpreter options that take the next word as their value.
+_PY_OPT_ARG = frozenset({"-X", "-W", "-Q", "--check-hash-based-pycs"})
 _PY_VERSION = re.compile(r"-\d+(?:\.\d+)*")
 # Programs whose arguments are plain text: a runner named behind one of
 # these is a word (``pip install pytest``), not a test run.
@@ -107,7 +121,6 @@ _CONSUMERS = frozenset(
         "pnpm",
         "yarn",
         "bun",
-        "npx",
         "ruff",
         "mypy",
         "flake8",
@@ -118,6 +131,11 @@ _CONSUMERS = frozenset(
         "echo",
         "printf",
         "go",
+        "poetry",
+        "pdm",
+        "hatch",
+        "pipenv",
+        "coverage",
         # Compound-command keywords: the words after them are a word list.
         "if",
         "for",
@@ -139,8 +157,8 @@ _KEYWORDS_START = frozenset({"!", "time", "then", "do", "else", "elif", "exec", 
 _OPTION_KEYWORDS = frozenset({"time", "command", "exec"})
 _KEYWORDS_LIST = frozenset({"if", "for", "while", "until", "case", "select", "function", "in"})
 _ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
-_WS = " \t\r"
 _OP_CHARS = ";&|()<>\n"
+_WS = " \t\r"
 _OPS = (
     ";;&",
     "&&",
@@ -164,7 +182,7 @@ _OPS = (
     "<",
     ">",
 )
-_REDIRECT = frozenset({"<", ">", ">>", "<>", "<<<", ">|", ">;", "<<", "<<-"})
+_TARGET_OPS = frozenset({"<", ">", ">>", "<>", "<<<", ">|", ">;"})
 _BASENAME = re.compile(r"[/\\]")
 
 
@@ -174,26 +192,32 @@ class Recognised(NamedTuple):
     reason: str
 
 
-class _Tok(NamedTuple):
-    op: bool
-    start: int
+class Op(NamedTuple):
     text: str
-    value: str
-    quoted: bool
-    partial: bool
 
 
-def _base(name: str, depth: int = 0) -> str:
+class Word(NamedTuple):
+    start: int  # offset of the word in the command
+    text: str  # raw
+    value: str  # without quotes
+    quoted: bool  # any quoted part
+    substs: tuple[list[Tok], ...]  # the token streams of each $(...) inside
+
+
+Tok = Op | Word
+
+
+def _base(name: str) -> str:
     return _BASENAME.split(name)[-1]
 
 
 def _is_py(name: str) -> bool:
-    return _PY.fullmatch(_base(name)) is not None
+    return _PY.fullmatch(name) is not None
 
 
 def _skip_arith(s: str, i: int, opener: int) -> int:
-    """i points at the opener (2 or 3 chars); return the index after its
-    matching ``))``. ``<<`` inside is arithmetic, never a heredoc."""
+    """i points at the opener; return the index after its matching ``))``.
+    ``<<`` inside is arithmetic, never a heredoc."""
     n = len(s)
     count = 0
     j = i + opener
@@ -221,87 +245,95 @@ def _heredoc_end(s: str, i: int, delim: str, strip: bool) -> int:
     return n
 
 
-def _lex(s: str) -> list[_Tok]:
-    toks: list[_Tok] = []
-    i = 0
+def _heredoc_delim(s: str, j: int) -> tuple[int, str]:
+    """Read the delimiter that follows ``<<``; return (index after, text)."""
     n = len(s)
+    while j < n and s[j] in " \t":
+        j += 1
+    k = j
+    if k < n and s[k] in "'\"":
+        end = s.find(s[k], k + 1)
+        end = n if end < 0 else end
+        return min(end + 1, n), s[k + 1 : end]
+    if k < n and s[k] == "\\":
+        k += 1
+    j = k
+    while j < n and s[j] not in _WS + _OP_CHARS:
+        j += 1
+    return j, s[k:j]
+
+
+def _scan(s: str, i: int, closer: str | None) -> tuple[list[Tok], int]:
+    """Tokenize from i until `closer` (")" inside a substitution) or the
+    end. Returns the tokens and the index just past the closer."""
+    toks: list[Tok] = []
     heredocs: list[tuple[str, bool]] = []
+    n = len(s)
     while i < n:
         ch = s[i]
         if ch in _WS:
             i += 1
             continue
-        if ch == "\\" and i + 1 < n and s[i + 1] == "\n":
+        if ch == "\\" and s[i + 1 : i + 2] == "\n":
             i += 2
             continue
+        if closer == ")" and ch == ")":
+            return toks, i + 1
         if ch == "\n":
-            toks.append(_Tok(True, i, "\n", "", False, False))
+            toks.append(Op("\n"))
             i += 1
             while heredocs and i < n:
                 delim, strip = heredocs.pop(0)
                 i = _heredoc_end(s, i, delim, strip)
             continue
-        if ch == "#":
+        if ch == "#":  # a comment starts only at a word boundary
             j = s.find("\n", i)
             i = n if j < 0 else j
             continue
-        if s.startswith("$((", i) or (s.startswith("((", i) and (not toks or toks[-1].op)):
-            i = _skip_arith(s, i, 2 if s[i] == "(" else 3)
+        if s.startswith("$((", i):
+            start = i
+            i = _skip_arith(s, i, 3)
+            toks.append(Word(start, s[start:i], "0", False, ()))
+            continue
+        if s.startswith("((", i) and (
+            not toks or (isinstance(toks[-1], Op) and toks[-1].text not in _TARGET_OPS)
+        ):
+            i = _skip_arith(s, i, 2)
             continue
         if ch == "(":
-            toks.append(_Tok(True, i, "(", "", False, False))
-            i += 1
+            inner, i = _scan(s, i + 1, ")")
+            toks.append(Op("("))
+            toks.extend(inner)
+            toks.append(Op(")"))
             continue
-        if ch.isdigit() and i + 1 < n and s[i + 1] in "<>":
+        if ch.isdigit() and s[i + 1 : i + 2] in "<>":
             i += 1  # an IO number (2>&1): part of the redirection
             continue
         op = next((o for o in _OPS if s.startswith(o, i)), None)
         if op is not None:
             j = i + len(op)
             if op in ("<<", "<<-"):
-                # The delimiter is not a word of the command.
-                while j < n and s[j] in " \t":
-                    j += 1
-                k = j
-                if k < n and s[k] in "'\"":
-                    end = s.find(s[k], k + 1)
-                    end = n if end < 0 else end
-                    delim = s[k + 1 : end]
-                    j = min(end + 1, n)
-                elif k < n and s[k] == "\\":
-                    k += 1
-                    j = k
-                    while j < n and s[j] not in _WS + _OP_CHARS:
-                        j += 1
-                    delim = s[k:j]
-                else:
-                    j = k
-                    while j < n and s[j] not in _WS + _OP_CHARS:
-                        j += 1
-                    delim = s[k:j]
+                j, delim = _heredoc_delim(s, j)
                 heredocs.append((delim, op == "<<-"))
-                toks.append(_Tok(True, i, op, "", False, False))
-                i = j
-                continue
-            if op in (">&", "<&"):
+            elif op in (">&", "<&"):
                 while j < n and s[j].isdigit():
                     j += 1
-            toks.append(_Tok(True, i, op, "", False, False))
+            toks.append(Op(op))
             i = j
             continue
-        if ch in "{}" and (i + 1 == n or s[i + 1] in _WS + _OP_CHARS):
-            toks.append(_Tok(True, i, ch, "", False, False))
+        if ch in "{}" and s[i + 1 : i + 2] in ("", " ", "\t", "\n", ";", ")", "|", "&"):
+            toks.append(Op(ch))
             i += 1
             continue
-        # A word, possibly broken by a command substitution.
+        # A word. Its $(...) parts become sub-streams of their own.
         start = i
         parts: list[str] = []
         quoted = False
-        partial = False
+        substs: list[list[Tok]] = []
         while i < n and s[i] not in _WS + _OP_CHARS:
             c = s[i]
             if c == "\\":
-                if i + 1 < n and s[i + 1] == "\n":
+                if s[i + 1 : i + 2] == "\n":
                     i += 2
                     continue
                 parts.append(s[i + 1 : i + 2])
@@ -315,32 +347,31 @@ def _lex(s: str) -> list[_Tok]:
                 i = j + 1
                 continue
             if c == '"':
-                i += 1
                 quoted = True
+                i += 1
                 while i < n and s[i] != '"':
-                    if s.startswith("$(", i):
-                        break
                     if s.startswith("$((", i):
                         i = _skip_arith(s, i, 3)
                         parts.append("0")
-                        continue
-                    if s[i] == "\\" and i + 1 < n:
-                        parts.append(s[i + 1])
+                    elif s.startswith("$(", i):
+                        inner, i = _scan(s, i + 2, ")")
+                        substs.append(inner)
+                    elif s[i] == "\\" and i + 1 < n:
+                        parts.append(s[i + 1 : i + 2])
                         i += 2
-                        continue
-                    if s[i] == "`":
+                    elif s[i] == "`":
                         j = s.find("`", i + 1)
                         i = n if j < 0 else j + 1
                         parts.append("x")
-                        continue
-                    parts.append(s[i])
-                    i += 1
-                if i < n and s[i] == '"':
-                    i += 1
+                    else:
+                        parts.append(s[i])
+                        i += 1
+                i += 1  # the closing quote
                 continue
             if s.startswith("$(", i):
-                partial = True
-                break
+                inner, i = _scan(s, i + 2, ")")
+                substs.append(inner)
+                continue
             if c == "`":
                 j = s.find("`", i + 1)
                 i = n if j < 0 else j + 1
@@ -349,24 +380,30 @@ def _lex(s: str) -> list[_Tok]:
                 continue
             parts.append(c)
             i += 1
-        toks.append(_Tok(False, start, s[start:i], "".join(parts), quoted, partial))
-        if partial:
-            toks.append(_Tok(True, i, "(", "", False, False))
-            i += 2
-    return toks
+        toks.append(Word(start, s[start:i], "".join(parts), quoted, tuple(substs)))
+    return toks, i
 
 
-def _words_after(toks: list[_Tok], k: int) -> list[_Tok]:
-    """The plain words after position k, up to the next operator."""
-    out: list[_Tok] = []
-    for t in toks[k:]:
-        if t.op:
-            break
+def _command_words(stream: list[Tok], idx: int) -> list[Word]:
+    """The words of the simple command whose program is ``stream[idx]``,
+    redirections and their targets left out, up to the next separator."""
+    out: list[Word] = []
+    skip_target = False
+    for t in stream[idx:]:
+        if isinstance(t, Op):
+            if t.text in _TARGET_OPS:
+                skip_target = True
+            elif t.text not in ("<<", "<<-", ">&", "<&"):
+                break
+            continue
+        if skip_target:
+            skip_target = False
+            continue
         out.append(t)
     return out
 
 
-def _queried(words: list[_Tok], not_run: frozenset[str]) -> bool:
+def _queried(words: list[Word], not_run: frozenset[str]) -> bool:
     """Whether the words hold a query option (``--collect-only``...) as an
     option: not inside quotes, and not after ``--``."""
     for w in words:
@@ -379,7 +416,7 @@ def _queried(words: list[_Tok], not_run: frozenset[str]) -> bool:
     return False
 
 
-def _match_py(words: list[_Tok]) -> str | None:
+def _match_py(words: list[Word]) -> str | None:
     """``python -m <test module>``: the module name, else None."""
     k = 0
     while k < len(words):
@@ -389,35 +426,39 @@ def _match_py(words: list[_Tok]) -> str | None:
             if mod not in _MODULES or _queried(words[k + 2 :], _NOT_RUN):
                 return None
             return mod
-        if w in _PY_OPT_ARG or _PY_VERSION.fullmatch(w):
-            k += 2
-            continue
-        if w.startswith("-") and not w.startswith("--"):
-            k += 1
+        if w == "-c" or w.startswith("--"):
+            # A script on the command line ends the interpreter's options;
+            # anything after it belongs to that script.
+            if w in _PY_OPT_ARG:
+                k += 2
+                continue
+            return None
+        if w.startswith("-"):
+            k += 2 if w in _PY_OPT_ARG else 1
             continue
         return None
     return None
 
 
-def _runner_in(words: list[_Tok], offset: int = 0) -> bool:
+def _runner_in(words: list[Word]) -> bool:
     """Whether ``words`` (a command's words) are a test run."""
     if not words:
         return False
     name = _base(words[0].value)
-    rest = words[1 + offset :]
+    rest = words[1:]
     if name in _RUNNERS:
         return not _queried(rest, _NOT_RUN)
     if _is_py(name):
         return _match_py(rest) is not None
     return (
-        name == _GO
+        name == "go"
         and bool(rest)
         and rest[0].value == "test"
         and not _queried(rest[1:], _GO_NOT_RUN)
     )
 
 
-def _other_stack(words: list[_Tok]) -> bool:
+def _other_stack(words: list[Word]) -> bool:
     if not words:
         return False
     name = _base(words[0].value)
@@ -430,22 +471,12 @@ def _other_stack(words: list[_Tok]) -> bool:
     return any(args[: len(f)] == list(f) for f in forms)
 
 
-def _windows(name: str) -> bool:
-    return "\\" in name
-
-
-def _command_words(toks: list[_Tok], k: int) -> list[_Tok]:
-    return [toks[k], *_words_after(toks, k + 1)]
-
-
-def _resolve(toks: list[_Tok], k: int) -> tuple[int, list[_Tok]]:
-    """Follow env/timeout/nohup/nice to the program they start."""
-    while k < len(toks):
-        words = _command_words(toks, k)
-        name = _base(words[0].value)
-        if name not in _PASSTHROUGH or len(words) < 2:
-            return k, words
-        j = 1
+def _resolve(words: list[Word]) -> int:
+    """Follow env/timeout/nohup/nice to the index of the program they
+    start (0 when the command does not start with one of them)."""
+    k = 0
+    while k < len(words) and _base(words[k].value) in _PASSTHROUGH:
+        j = k + 1
         while j < len(words):
             w = words[j].value
             if w in _PASSTHROUGH_OPT_ARG:
@@ -454,169 +485,129 @@ def _resolve(toks: list[_Tok], k: int) -> tuple[int, list[_Tok]]:
                 j += 1
             else:
                 break
-        if j >= len(words):
-            return k, words
-        if name == "timeout":
+        if _base(words[k].value) == "timeout":
             j += 1  # the duration
-        if j >= len(toks) or toks[j].op:
-            return k, words
-        k = k + j
-    return k, []
+        if j >= len(words):
+            return k
+        k = j
+    return k
 
 
-def _chain(toks: list[_Tok], k: int) -> tuple[str, int | None]:
-    """Classify the simple command whose program token is ``toks[k]``:
-    (TEST, recorder offset) or (PROBE, None)."""
-    words = _command_words(toks, k)
-    if not words:
-        return PROBE, None
-    raw = words[0].text
-    name = _base(words[0].value)
-    if _windows(raw):
-        bare = _base(raw.removesuffix(".exe"))
+def _chain(stream: list[Tok], idx: int) -> tuple[str, int]:
+    """Classify the simple command whose program is ``stream[idx]``:
+    (kind, recorder offset)."""
+    words = _command_words(stream, idx)
+    first = words[0]
+    if "\\" in first.text:
+        bare = _base(first.text.removesuffix(".exe"))
         if bare in _RUNNERS or _is_py(bare):
-            return WHOLE, None
-        return PROBE, None
-    k, words = _resolve(toks, k)
-    if not words:
-        return PROBE, None
-    name = _base(words[0].value)
-    at = toks[k].start
+            return WHOLE, 0
+        return PROBE, 0
+    k = _resolve(words)
+    name = _base(words[k].value)
+    at = words[k].start
+    if name in _PASSTHROUGH:
+        return PROBE, 0  # nothing behind the wrapper
     if name in _OUTER:
-        if len(words) < 2 or words[1].value != "run":
-            return PROBE, None
+        if k + 1 >= len(words) or words[k + 1].value != "run":
+            return PROBE, 0
+        j = k + 2
         if name == "coverage":
-            rest = words[2:]
-            for j, w in enumerate(rest):
-                if w.value == "-m" and j + 1 < len(rest):
-                    mod = rest[j + 1].value
-                    if mod in _MODULES and not _queried(rest[j + 2 :], _NOT_RUN):
-                        return TEST, at
-            return PROBE, None
-        # uv run --extra dev pytest: the first runner in the words is the
-        # program uv starts.
-        for j in range(2, len(words)):
-            if _runner_in(words[j:]):
-                return TEST, at
-        return PROBE, None
-    if _other_stack(words):
-        return WHOLE, None
-    if _runner_in(words):
+            # coverage run [--options] -m pytest: the module is the runner
+            return (TEST, words[k].start) if _mod_runner(words[j:]) else (PROBE, 0)
+        while j < len(words) and words[j].value.startswith("-"):
+            j += 2 if words[j].value in _OUTER_OPT_ARG else 1
+        at = words[k].start
+        if j >= len(words):
+            return PROBE, 0
+        return (TEST, at) if _runner_in(words[j:]) else (PROBE, 0)
+    if _other_stack(words[k:]):
+        return WHOLE, 0
+    if _runner_in(words[k:]):
         return TEST, at
-    return PROBE, None
+    return PROBE, 0
 
 
-class _Frame:
-    __slots__ = ("start", "target", "program")
-
-    def __init__(self, start: bool) -> None:
-        self.start = start
-        self.target = False
-        self.program: str | None = None
+def _mod_runner(words: list[Word]) -> bool:
+    """``coverage run -m pytest``: the module the wrapper runs."""
+    for j, w in enumerate(words):
+        if w.value == "-m" and j + 1 < len(words):
+            mod = words[j + 1].value
+            if mod in _MODULES and not _queried(words[j + 2 :], _NOT_RUN):
+                return True
+    return False
 
 
 def classify(command: str, *, stack_detected: bool = True) -> Recognised:
+    """Sort one contract command into test, whole or probe."""
     if not stack_detected:
         return Recognised(WHOLE, (), "no stack detected")
-    toks = _lex(command)
-    frames = [_Frame(True)]
-    offsets: list[int] = []
+    stream, _ = _scan(command, 0, None)
+    found: list[int] = []
     whole: str | None = None
-    seen: set[int] = set()  # id of tokens that were program words
-    for idx, t in enumerate(toks):
-        f = frames[-1]
-        if t.op:
-            if t.text == "(":
-                frames.append(_Frame(True))
+    args: list[tuple[Word, str | None]] = []
+
+    def walk(tokens: list[Tok]) -> None:
+        nonlocal whole
+        start = True
+        target = False
+        program: str | None = None
+        for t in tokens:
+            if isinstance(t, Op):
+                if t.text in _TARGET_OPS:
+                    target = start
+                    continue
+                if t.text in ("<<", "<<-", ">&", "<&"):
+                    continue
+                start, target, program = True, False, None
                 continue
-            if t.text == ")" and len(frames) > 1:
-                frames.pop()
+            for sub in t.substs:
+                walk(sub)
+            if target:
+                target = False
                 continue
-            f.start = True
-            f.target = t.text in _REDIRECT
-            if f.start:
-                f.program = None
-            continue
-        if f.target:
-            f.target = False
-            seen.add(id(t))
-            continue
-        if not f.start:
-            continue
-        v = t.value
-        if v in _KEYWORDS_LIST:
-            f.program = v
-            continue
-        if v in _KEYWORDS_START or (v.startswith("-") and f.program in _OPTION_KEYWORDS):
-            if v in _OPTION_KEYWORDS:
-                f.program = v
-            continue
-        if _ASSIGN.match(v) or t.partial or (t.quoted and not v):
-            if _ASSIGN.match(v):
-                f.program = None
-            continue
-        f.start = False
-        seen.add(id(t))
-        kind, at = _chain(toks, idx)
-        if kind == WHOLE:
-            whole = whole or _base(t.value) + ": another stack or a Windows path"
-            f.program = "unknown"
-            continue
-        if kind == TEST and at is not None:
-            offsets.append(at)
-        f.program = _base(t.value)
-    if offsets:
-        return Recognised(TEST, tuple(sorted(set(offsets))), "")
+            v = t.value
+            if not start:
+                args.append((t, program))
+                if v == "in":  # `for x in ...; do`: a word list follows
+                    program = "in"
+                continue
+            if v in _KEYWORDS_LIST or v in _KEYWORDS_START:
+                program = v
+                continue
+            if v.startswith("-") and program in _OPTION_KEYWORDS:
+                continue
+            if _ASSIGN.match(v) or (t.substs and not v):
+                program = None
+                continue
+            start = False
+            program = _base(v)
+            idx = next(i for i, x in enumerate(tokens) if x is t)
+            kind, at = _chain(tokens, idx)
+            if kind == TEST:
+                found.append(at)
+            elif kind == WHOLE:
+                whole = whole or f"{program}: another stack's runner or a Windows path"
+
+    walk(stream)
+    if found:
+        return Recognised(TEST, tuple(sorted(set(found))), "")
     if whole is not None:
         return Recognised(WHOLE, (), whole)
     # A runner that is only visible: inside another shell's string, or as
     # an argument of a program Kroker does not know to be plain text.
-    frames = [_Frame(True)]
-    for t in toks:
-        f = frames[-1]
-        if t.op:
-            if t.text == "(":
-                frames.append(_Frame(True))
-                continue
-            if t.text == ")" and len(frames) > 1:
-                frames.pop()
-                continue
-            f.start = True
-            f.target = t.text in _REDIRECT
-            if f.start:
-                f.program = None
+    for word, program in args:
+        if program in _CONSUMERS or program is None or _is_py(program):
             continue
-        if f.target:
-            f.target = False
-            continue
-        if f.start:
-            f.start = False
-            v = t.value
-            if v in _KEYWORDS_LIST:
-                f.program = v
-                continue
-            if v in _KEYWORDS_START or (v.startswith("-") and f.program in _OPTION_KEYWORDS):
-                if v in _OPTION_KEYWORDS:
-                    f.program = v
-                else:
-                    f.program = None
-                continue
-            if _ASSIGN.match(v) or t.partial or (t.quoted and not v):
-                if _ASSIGN.match(v):
-                    f.program = None
-                continue
-            f.program = _base(v)
-            continue
-        if f.program in _CONSUMERS or f.program is None or _is_py(f.program):
-            continue
-        for piece in re.split(r"[\n;&|]+", t.value):
-            ws = piece.split()
-            if not ws:
-                continue
-            words = [_Tok(False, 0, w, w, False, False) for w in ws]
-            if _runner_in(words) or _other_stack(words) or _base(ws[0]) in _RUNNERS:
+        for piece in re.split(r"[\n;&|]+", word.value):
+            ws = [_word(w) for w in piece.split()]
+            if ws and (_runner_in(ws) or _other_stack(ws) or _base(ws[0].value) in _RUNNERS):
                 return Recognised(WHOLE, (), "a runner inside another shell or program")
     return Recognised(PROBE, (), "no test runner in this command")
+
+
+def _word(text: str) -> Word:
+    return Word(0, text, text, False, ())
 
 
 def insert_recorder(command: str, recorder: str) -> str:

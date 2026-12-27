@@ -7,6 +7,7 @@ tests run the script by path with ``-I``; they fail the same way.
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import subprocess
@@ -60,6 +61,10 @@ TEST_FORMS = [
     pytest.param("python -m pytest", 1, "python", id="python-m-pytest"),
     pytest.param("python3 -m pytest tests", 1, "python3", id="python3-m-pytest"),
     pytest.param("python -m unittest discover", 1, "python", id="python-m-unittest"),
+    pytest.param("python -m tox -e py", 1, "python", id="python-m-tox"),
+    pytest.param("python -m nox -s tests", 1, "python", id="python-m-nox"),
+    pytest.param(".venv/bin/python -m pytest tests", 1, ".venv/bin/python", id="path-python"),
+    pytest.param("/usr/bin/python3 -m unittest", 1, "/usr/bin/python3", id="absolute-path-python"),
     pytest.param('".venv/bin/pytest" test_x.py', 1, '".venv/bin/pytest"', id="quoted-path-pytest"),
     pytest.param("'/opt/py/python' -m pytest", 1, "'/opt/py/python'", id="single-quoted-python"),
     pytest.param(
@@ -130,6 +135,22 @@ TEST_FORMS = [
         "pytest",
         id="heredoc-tab-strip-then-runner",
     ),
+    # Reviewer findings on the first recogniser: each one read wrong once.
+    pytest.param("cd tests && timeout 300 python -m unittest", 1, "python", id="timeout-after-cd"),
+    pytest.param('echo "$(echo hi)" && pytest tests', 1, "pytest", id="subst-then-runner"),
+    pytest.param('echo "$((1 + 2))" && pytest tests', 1, "pytest", id="arith-in-quotes"),
+    pytest.param(
+        'out="$(python -m pytest)" && pytest tests', 2, "python", id="subst-keeps-second-runner"
+    ),
+    pytest.param("x=$((1<<2))\npytest tests", 1, "pytest", id="arith-shift-not-heredoc"),
+    pytest.param("py -3.11 -m pytest tests", 1, "py", id="py-launcher-version"),
+    pytest.param("python 2>/dev/null -m pytest", 1, "python", id="redirect-before-dash-m"),
+    pytest.param("FOO=$(pwd)/bar pytest tests", 1, "pytest", id="subst-then-path-assignment"),
+    pytest.param("pytest -q 2>&1 | tail -20", 1, "pytest", id="pipe-after-runner"),
+    pytest.param(
+        "if [ -d tests ]; then pytest tests/; else pytest .; fi", 2, "pytest", id="if-else-runners"
+    ),
+    pytest.param("coverage run --source=x -m pytest", 1, "coverage", id="coverage-with-option"),
 ]
 
 
@@ -175,6 +196,22 @@ PROBE_FORMS = [
     pytest.param("false", id="false"),
     pytest.param("true", id="true"),
     pytest.param("test -f README.md", id="test-builtin"),
+    pytest.param("python -c 'print(1)' -m pytest", id="python-c-then-dash-m"),
+    pytest.param("pytest 2>&1 --collect-only", id="collect-only-after-redirection"),
+    pytest.param("uv run echo pytest", id="uv-run-echo"),
+    pytest.param("uv run pip install pytest", id="uv-run-pip"),
+    pytest.param("poetry run grep pytest README.md", id="poetry-run-grep"),
+    pytest.param("echo hi > /tmp/out pytest", id="redirect-target-named-pytest"),
+    pytest.param("grep 2>/dev/null pytest README.md", id="grep-after-redirect"),
+    pytest.param("pip install 2>/dev/null pytest", id="pip-install-after-redirect"),
+    pytest.param(
+        "test $(python -m pytest tests --collect-only -q | grep -c '::') -ge 25",
+        id="subst-keeps-collect-only",
+    ),
+    pytest.param(
+        "for p in beautifulsoup4 lxml markdown2 pytest pyquery; do grep -qx $p req; done",
+        id="for-list-mentions-runner",
+    ),
 ]
 
 
@@ -214,6 +251,10 @@ WHOLE_FORMS = [
     pytest.param("phpunit", id="phpunit"),
     pytest.param(".venv\\Scripts\\python -m pytest tests", id="windows-backslash-python"),
     pytest.param(".venv\\Scripts\\pytest.exe tests", id="windows-backslash-pytest"),
+    pytest.param('VAR=1 bash -c "pytest tests"', id="assignment-then-bash-c"),
+    pytest.param('if true; then bash -c "pytest tests"; fi', id="then-bash-c"),
+    pytest.param('! bash -c "pytest tests"', id="bang-bash-c"),
+    pytest.param("npx vitest run", id="npx-vitest"),
 ]
 
 
@@ -527,7 +568,10 @@ def test_runner_killed_by_signal_gives_nonzero_and_a_nonzero_log_code(
 def test_module_imports_only_the_standard_library() -> None:
     source = _script().read_text()
 
-    for line in source.splitlines():
-        stripped = line.lstrip()
-        assert not stripped.startswith("from sdlc"), line
-        assert not stripped.startswith("import sdlc"), line
+    imported: set[str] = set()
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Import):
+            imported.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported.add(node.module.split(".")[0])
+    assert imported <= set(sys.stdlib_module_names), imported - set(sys.stdlib_module_names)
