@@ -22,6 +22,11 @@ from ...toolchain.lint_scope import ScopedLintReport, scoped_lint
 from ...vcs.git import _git
 from ...vcs.integration import materialize_base
 from ...vcs.worktree import _clear_worktree_dir
+from .collector import CollectorInput, collect
+
+# Moved to collector.py in 029; re-exported because merge/scoping.py reads them here.
+from .collector import _diagnostic_slice as _diagnostic_slice
+from .collector import _stopped_early as _stopped_early
 from .models import (
     QAReport,
     ScopedSecurityReport,
@@ -410,10 +415,11 @@ async def run_test_suite(inp: QAInput) -> QAReport:
     bench-cat-cafe-monitoring-1785186777: 45/45 code-stage attempts failed
     this way while the same worktrees passed cleanly once re-run against a
     real venv)."""
-    # Until the collector lands (029 T008) the commands still run as one
-    # joined line, exactly as the caller used to join them.
-    cmd = " && ".join(inp.commands) if inp.commands else inp.test_cmd
-    provisioning = await _ensure_py_launcher_versions(cmd, inp.worktree)
+    # 029: each contract command runs on its own; only the test runner's
+    # own exit decides. An older workflow sends no `commands`, and its
+    # joined `test_cmd` is then one command, judged as a whole.
+    commands = list(inp.commands) if inp.commands else [inp.test_cmd]
+    provisioning = await _ensure_py_launcher_versions(" ".join(commands), inp.worktree)
     if provisioning:
         _log.info("run_test_suite: %s", provisioning)
     env = None
@@ -424,58 +430,20 @@ async def run_test_suite(inp: QAInput) -> QAReport:
             issues = [setup_error]
             if provisioning:
                 issues.insert(0, provisioning)
-            return QAReport(tests_passed=False, failing_tests=[], issues=issues)
-    proc = await asyncio.create_subprocess_shell(
-        cmd,
-        cwd=inp.worktree,
-        env=env,
-        stdin=asyncio.subprocess.DEVNULL,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.STDOUT,
-        start_new_session=True,  # C6: whole tree killable as a group
+            return QAReport(
+                tests_outcome="failed", tests_passed=False, failing_tests=[], issues=issues
+            )
+    report = await collect(
+        CollectorInput(
+            worktree=inp.worktree,
+            commands=commands,
+            env=env,
+            timeout_s=inp.timeout_s,
+            stack_detected=adapter is not None,
+        )
     )
-    try:
-        out_b, _ = await asyncio.wait_for(proc.communicate(), timeout=inp.timeout_s)
-    except TimeoutError:
-        await asyncio.shield(kill_process_tree(proc))
-        return QAReport(
-            tests_passed=False,
-            failing_tests=[],
-            issues=[
-                f"test command timed out after {inp.timeout_s}s "
-                f"(cmd: {cmd!r}) — likely hung on a "
-                "long-running process (e.g. a dev server) rather "
-                "than exiting after a one-shot test run"
-            ],
-        )
-    except asyncio.CancelledError:
-        await asyncio.shield(kill_process_tree(proc))
-        raise
-    out = out_b.decode(errors="replace")
-    failing = [ln.split(" ")[0] for ln in out.splitlines() if ln.startswith("FAILED")]
-    # pytest's dedicated exit code for "collected zero tests" (distinct from
-    # 1 = tests ran and some failed). A task whose own scope doesn't add
-    # tests yet (e.g. an early module task in a task-per-commit greenfield
-    # build, before the dedicated test-writing tasks land) legitimately has
-    # nothing to fail — scoring that identically to a real test failure
-    # makes the task's QA gate unpassable no matter what the agent writes.
-    # Gated on the exit code AND pytest's own "no tests ran" text so an
-    # unrelated non-pytest command that happens to also exit 5 is never
-    # mistaken for this case.
-    if proc.returncode == 5 and "no tests ran" in out:
-        report = QAReport(tests_passed=True, failing_tests=[], issues=[])
-    else:
-        issues = []
-        if proc.returncode != 0:
-            issues = [_diagnostic_slice(out)]
-            if provisioning:
-                issues.insert(0, provisioning)
-        report = QAReport(
-            tests_passed=proc.returncode == 0,
-            failing_tests=failing[:50],
-            issues=issues,
-            stopped_early=_stopped_early(out),
-        )
+    if provisioning and report.issues:
+        report.issues.insert(0, provisioning)
     # 026 FR-010: the tests ran first and their verdict is ground truth;
     # the scoped lint rides beside it and never touches tests_passed.
     report.lint = await _task_scoped_lint(inp, env)
@@ -546,58 +514,6 @@ def _lint_base_dest(inp: QAInput) -> str:
     if os.path.normpath(keyed) == os.path.normpath(inp.worktree):
         return sibling
     return keyed
-
-
-_FAILURES_BANNER = "= FAILURES ="
-_WARNINGS_BANNER = "= warnings summary ="
-_SUMMARY_BANNER = "= short test summary info ="
-_STOP_MARKER = "stopping after"
-_QA_OUTPUT_MAX = 2000
-
-
-def _stopped_early(out: str) -> bool:
-    """Whether the runner aborted before the end of the suite.
-
-    pytest announces it: ``!!!! stopping after 1 failures !!!!`` for both -x
-    and --maxfail. Anything after the stopping point never ran.
-    """
-    return _STOP_MARKER in out
-
-
-def _diagnostic_slice(out: str, limit: int = _QA_OUTPUT_MAX) -> str:
-    """The part of a test run that explains the failure, within `limit`.
-
-    pytest orders its output FAILURES (tracebacks) -> warnings summary ->
-    short test summary info, so keeping the TAIL keeps warnings and discards
-    tracebacks. On this repository the warnings block alone exceeds the whole
-    budget, which left every retry prompt carrying a failing test's name and
-    no diagnostic at all -- and four consecutive tasks responded by guessing
-    at the named file, each widening further than the last (P2 demonstration,
-    2026-08-19).
-
-    So: prefer the FAILURES section, and reserve room for the short summary
-    because it names *every* failing test while the traceback shows only what
-    fits. Within the failures section the tail is the useful end -- that is
-    where the assertion and the exception live.
-
-    Falls back to the plain tail when there is no FAILURES section, which is
-    any non-pytest runner (FR-803 lets a contract name any test command) and
-    also a collection error, where the traceback is already at the end.
-    """
-    start = out.find(_FAILURES_BANNER)
-    if start == -1:
-        return out[-limit:]
-    rest = out[start:]
-
-    summary_at = rest.find(_SUMMARY_BANNER)
-    warnings_at = rest.find(_WARNINGS_BANNER)
-    ends = [i for i in (warnings_at, summary_at) if i != -1]
-    failures = rest[: min(ends)] if ends else rest
-
-    # A third of the budget is plenty for the summary's one line per test, and
-    # never lets it crowd out the tracebacks the way the warnings block did.
-    summary = rest[summary_at:][: limit // 3] if summary_at != -1 else ""
-    return failures[-max(limit - len(summary), 0) :] + summary
 
 
 @activity.defn

@@ -29,6 +29,7 @@ STANDIN_NAMES = (
     "bash",
     "npm",
     "uv",
+    "ruff",
 )
 
 _STANDIN = """
@@ -72,7 +73,7 @@ if name == "python" or name.startswith("python3"):
             me = os.path.realpath(__file__)
             bindir = pathlib.Path(args[i + 2]) / "bin"
             bindir.mkdir(parents=True, exist_ok=True)
-            for n in ("python", "python3", "pip", "pytest"):
+            for n in ("python", "python3", "pip", "pytest", "ruff"):
                 link = bindir / n
                 if not link.exists():
                     link.symlink_to(me)
@@ -81,7 +82,7 @@ if name == "python" or name.startswith("python3"):
             test_run()
         sys.exit(code("SDLC_STANDIN_SETUP_EXIT", "0"))
     probe()
-if name in ("pip", "pip3"):
+if name in ("pip", "pip3", "ruff"):  # a linter before the runner is its setup (G3)
     sys.exit(0)
 if name in ("sh", "bash"):
     probe()

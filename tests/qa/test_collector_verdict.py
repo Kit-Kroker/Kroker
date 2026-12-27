@@ -63,6 +63,10 @@ def _worktree(tmp_path: Path, *, python: bool) -> str:
     wt.mkdir()
     if python:
         (wt / "requirements.txt").write_text("pytest\n", encoding="utf-8")
+    # Recorded contracts do `cd tests` and copy `readtime`; in a real task
+    # these exist, so their setup steps can succeed.
+    for name in ("tests", "readtime", "examples"):
+        (wt / name).mkdir()
     return str(wt)
 
 

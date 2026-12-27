@@ -93,17 +93,6 @@ def _contract_stack_directive(contract) -> str:
     return f"MANDATORY STACK (do not deviate, even when revising): {contract.stack}\n"
 
 
-def _contract_shell_cmd(commands: list[str] | None, default: str) -> str:
-    """Join a contract's stack-specific test/lint commands into one shell
-    command (`&&`-chained so an earlier failure short-circuits the rest).
-    Falls back to `default` (a Python toolchain command) only when the
-    contract carries none — e.g. a legacy/cached artifact predating this
-    field, never as a silent stack-mismatch."""
-    if not commands:
-        return default
-    return " && ".join(commands)
-
-
 _TEST_OUTPUT_MAX = 1500
 
 _HANDOFF_TAIL = 5

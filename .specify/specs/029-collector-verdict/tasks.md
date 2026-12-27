@@ -66,7 +66,7 @@ No behaviour changes here. Blocks every story.
   - In `tests/code/test_code_slice_contract.py`, `tests/qa/test_qa_slice_contract.py` and `tests/test_stack_contract.py`: both steps send `commands` and still send the joined `test_cmd`. Must fail now. In the last file, import the join and `DEFAULT_TEST_CMD` from `src/sdlc/stages/code/step.py` instead of `workflows/task_host.py`, before T008 deletes that copy.
   - See red: `pytest tests/qa/test_collector_verdict.py tests/code/test_code_slice_contract.py tests/qa/test_qa_slice_contract.py tests/test_stack_contract.py -q`
   - After: T004, T006
-- [ ] T008 [US1] [US2] [BE] Make T007 pass:
+- [x] T008 [US1] [US2] [BE] Make T007 pass:
   - `src/sdlc/stages/qa/collector.py` (new): separate execution, output to a temporary file, one process group per command that is always stopped afterwards, the two budgets, a heartbeat inside an activity, and the result tables. Move `_diagnostic_slice` and `_stopped_early` here and keep importing them in `activities.py`, because `src/sdlc/stages/merge/scoping.py` reads them there;
   - `src/sdlc/stages/qa/activities.py`: `run_test_suite` prepares the environment, calls the collector, then runs the lint as today;
   - `src/sdlc/stages/code/step.py` and `src/sdlc/stages/qa/step.py`: send `commands`; delete the unused join in `src/sdlc/workflows/task_host.py`;

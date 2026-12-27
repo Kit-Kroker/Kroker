@@ -149,7 +149,7 @@ async def step(
     Never calls a gate: QA is a clean-context validator without direct gates.
     """
     if qa_raw is None:
-        test_commands = getattr(contract, "test_commands", None) if contract else None
+        test_commands = list(getattr(contract, "test_commands", None) or []) if contract else []
         test_cmd = _contract_shell_cmd(test_commands, DEFAULT_TEST_CMD)
         role_cfg = cfg.roles.get(getattr(task, "role", "dev"), cfg.roles.get("dev"))
         # cast: the **on_harness splat hides the typed overload from mypy
@@ -158,7 +158,9 @@ async def step(
             QAReport,
             await workflow.execute_activity(
                 run_test_suite,
-                QAInput(worktree=worktree, test_cmd=test_cmd),
+                # 029: the commands go one by one; the joined line stays for
+                # an older worker.
+                QAInput(worktree=worktree, test_cmd=test_cmd, commands=test_commands),
                 **pools.on_harness(_long_act(cfg.roles.get("test", role_cfg)), cfg.harness_queue),
             ),
         )

@@ -102,11 +102,10 @@ def _contract_stack_directive(contract: Any) -> str:
 
 
 def _contract_shell_cmd(commands: list[str] | None, default: str) -> str:
-    """Join a contract's stack-specific test/lint commands into one shell
-    command (`&&`-chained so an earlier failure short-circuits the rest).
-    Falls back to `default` (a Python toolchain command) only when the
-    contract carries none — e.g. a legacy/cached artifact predating this
-    field, never as a silent stack-mismatch."""
+    """Join a contract's test commands into one shell line. Since 029 the
+    commands run one by one (`QAInput.commands`); the joined line still
+    rides `test_cmd` for an older worker. `default` (a Python toolchain
+    command) fills in only when the contract carries none."""
     if not commands:
         return default
     return " && ".join(commands)
@@ -687,14 +686,15 @@ async def step(
         code_spend = RoleUsage(role="dev", model=role_cfg.model or "")
         _record_attempt_usage(ctx, code_spend, run, role_cfg.model or "")
 
-        test_cmd = _contract_shell_cmd(
-            contract.test_commands if contract else None, DEFAULT_TEST_CMD
-        )
+        # 029: the commands go to the collector one by one; the joined line
+        # still rides `test_cmd` for an older worker.
+        test_commands = list(contract.test_commands or []) if contract else []
+        test_cmd = _contract_shell_cmd(test_commands, DEFAULT_TEST_CMD)
         _code_ended = _now()  # 012 §5.1: code ends before the test run
         lint_in = _lint_input(_workflow_id(), task.id, branch_point, report_only)
         qa_raw = await workflow.execute_activity(
             run_test_suite,
-            QAInput(worktree=worktree, test_cmd=test_cmd, **lint_in),
+            QAInput(worktree=worktree, test_cmd=test_cmd, commands=test_commands, **lint_in),
             **pools.on_harness(_long_act(cfg.roles.get("test", role_cfg)), cfg.harness_queue),
         )
         # FR-702: the diff is claim-checked — get_task_diff stores git's FULL output
