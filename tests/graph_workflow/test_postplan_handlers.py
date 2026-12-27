@@ -144,6 +144,46 @@ def test_plan_check_revise_returns_the_validator_text_as_planner_guidance():
     assert nc.host.synced is None
 
 
+def test_plan_check_ok_carries_the_author_of_the_plan_it_received():
+    """028 T007: the ok result names the model that authored the plan, so the
+    gate's calibration sample has a bucket to land in."""
+    nc = _nc(
+        "plan_check",
+        payloads={
+            "plan#1.approve": StoredPayload(
+                model=PLAN, producer="plan#1", author_model="anthropic:glm-5.2"
+            )
+        },
+    )
+    out = asyncio.run(
+        postplan.plan_check_node(
+            nc, _act("plan_check", {"plan": "plan#1.approve"}), PipelineConfig()
+        )
+    )
+    assert out.port == "ok"
+    assert out.author_model == "anthropic:glm-5.2"
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        pytest.param(StoredPayload(model=PLAN, producer="plan#1"), id="absent"),
+        pytest.param(StoredPayload(model=PLAN, producer="plan#1", author_model=None), id="none"),
+    ],
+)
+def test_plan_check_ok_carries_no_author_when_the_plan_had_none(stored):
+    """028 T007 guard: no author in, no author out. A default such as '_unknown'
+    here would let authorless plans pool into one model's bucket."""
+    nc = _nc("plan_check", payloads={"plan#1.approve": stored})
+    out = asyncio.run(
+        postplan.plan_check_node(
+            nc, _act("plan_check", {"plan": "plan#1.approve"}), PipelineConfig()
+        )
+    )
+    assert out.port == "ok"
+    assert out.author_model is None
+
+
 def test_plan_check_halt_when_the_revise_loop_is_exhausted():
     """Round 3 on a max_traversals: 2 loop: revise is unavailable at issue
     time, so the failure keeps today's terminal halt with today's string."""
