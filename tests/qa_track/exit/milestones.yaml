@@ -1,0 +1,191 @@
+# Q606 / Q608: the milestone exit table as node ids and commands.
+#
+# Source of truth: tasks-qa.md §Milestone exits (decision.md §19). Q608's exit runner reads this file
+# and runs each proof in its own session; test_milestone_own.py pins the task set of every milestone
+# to the table, so an edit here that drifts from the table fails that test.
+#
+# Each proof names a `node` (a pytest node id or file, run with -m qa_stack or -m contract), a
+# `command` (a standalone command), or both. `stage` says when it can run: `authored` proofs exist
+# in the tree now; `phase-4 rerun` proofs are the QA-3 suite rerun on the stack; `queued` proofs
+# name files that a later task creates.
+schema: 1
+milestones:
+  M0:
+    exit: >-
+      old Playwright suite green on the new services; every CI contract gate live; core green
+      without ee/; no FastAPI import
+    proofs:
+      - task: Q606
+        clauses: [PAR-01]
+        node: tests/qa_track/exit/test_milestone_own.py::test_as_par_01
+        stage: authored
+      - task: Q606
+        clauses: [ID-19]
+        command: python -m tests.qa_track.exit.core_without_ee
+        stage: authored
+      - task: Q206
+        clauses: [every CI contract gate live]
+        node: tests/schemathesis/test_contract_gate_mutations_unit.py
+        command: python -m tests.schemathesis.contract_gate_mutations
+        stage: authored
+      # The services half of PAR-01 ("the existing end-to-end suite passes against the new
+      # services"): the QA-3 suite rerun on the stack in phase 4. The only Playwright suite in the
+      # tree today is @kroker/ui's component showcase, which never reaches a service, so it proves
+      # nothing here. The QA-3 suite is that proof.
+      - task: QA-3 suite (Q301-Q315)
+        clauses: [PAR-01 services]
+        command: QA_TARGET=stack npm run test --workspace qa/e2e -- --project=chromium
+        stage: phase-4 rerun
+  M1:
+    exit: >-
+      401 on every operation; matrix test green; two users see only their projects; a decision
+      records who answered; decision endpoints refuse agents
+    proofs:
+      - task: Q203
+        clauses: [401 on every operation, matrix test green]
+        node: tests/schemathesis/test_permission_matrix.py
+        stage: authored
+      - task: Q207
+        clauses: [matrix test green on the stack]
+        node: tests/schemathesis/qa_live.py
+        stage: queued
+      - task: Q407
+        clauses: [two users see only their projects]
+        node: tests/qa_track/adversarial/test_cross_project.py
+        stage: queued
+      - task: Q601
+        clauses: [a decision records who answered]
+        node: tests/qa_track/exit/test_exit1_records.py
+        command: QA_TARGET=stack npm run test --workspace qa/e2e -- --project=chromium specs/exit/exit1.pw.ts
+        stage: queued
+      - task: Q406
+        clauses: [decision endpoints refuse agents]
+        node: tests/qa_track/adversarial/test_decision_principals.py
+        stage: queued
+  M2:
+    exit: >-
+      CI restore drill passes; killing any container loses no run; no SQLite or local disk in prod;
+      kroker_agent cannot write a system table
+    proofs:
+      - task: Q502
+        clauses: [CI restore drill passes]
+        node: tests/qa_track/operations/test_restore_upgrade.py
+        stage: queued
+      - task: Q503
+        clauses: [killing any container loses no run]
+        node: tests/qa_track/operations/test_kill_container.py
+        stage: queued
+      - task: Q404
+        clauses: [kroker_agent cannot write a system table]
+        node: tests/qa_track/adversarial/test_zone_credentials.py
+        stage: queued
+  M3:
+    exit: >-
+      run survives losing its harness host; adversarial agent contained (sandbox, allowlist,
+      system-zone queue and bucket); 5 runs on 2 hosts; no stale branch; P5 tidy-up delta recorded
+    proofs:
+      - task: Q504
+        clauses: [5 runs on 2 hosts]
+        node: tests/qa_track/operations/test_two_hosts.py
+        stage: queued
+      - task: Q403
+        clauses: [adversarial agent contained]
+        node: tests/qa_track/adversarial/test_sandbox_escape.py
+        stage: queued
+      - task: Q404
+        clauses: [no stale branch]
+        node: tests/qa_track/adversarial/test_zone_credentials.py
+        stage: queued
+      - task: Q606
+        clauses: [PLT-10: P5 tidy-up delta recorded]
+        node: tests/qa_track/exit/test_milestone_own.py::test_as_plt_10
+        stage: authored
+  M4:
+    exit: >-
+      each decision kind reaches only its role; first answer wins across Inbox and Slack; Work
+      filters by project, source and mode
+    proofs:
+      - task: Q307
+        clauses: [each decision kind reaches only its role, first answer wins]
+        command: npm run test --workspace qa/e2e -- --project=chromium specs/decisions.pw.ts
+        stage: authored
+      - task: Q406
+        clauses: [first answer wins across Inbox and Slack]
+        node: tests/qa_track/adversarial/test_decision_principals.py
+        stage: queued
+      - task: Q304
+        clauses: [Work filters by project, source and mode]
+        command: QA_TARGET=stack npm run test --workspace qa/e2e -- --project=chromium specs/work.pw.ts
+        stage: phase-4 rerun
+      - task: Q601
+        clauses: [each decision kind reaches only its role]
+        node: tests/qa_track/exit/test_exit1_records.py
+        stage: queued
+  M5:
+    exit: P7 exit part 1
+    proofs:
+      - task: Q601
+        clauses: [P7 exit part 1]
+        node: tests/qa_track/exit/test_exit1_records.py
+        command: QA_TARGET=stack npm run test --workspace qa/e2e -- --project=chromium specs/exit/exit1.pw.ts
+        stage: queued
+  M6:
+    exit: >-
+      external session locked to its role within grants and quotas; single-edit revert keeps later
+      edits; quarantined document invisible; role table proves no tool reaches the system zone
+    proofs:
+      - task: Q405
+        clauses: [external session locked to its role]
+        node: tests/qa_track/adversarial/test_gateway_refusals.py
+        stage: queued
+      - task: Q310
+        clauses: [single-edit revert keeps later edits]
+        command: QA_TARGET=stack npm run test --workspace qa/e2e -- --project=chromium specs/agents.pw.ts
+        stage: phase-4 rerun
+      - task: Q408
+        clauses: [quarantined document invisible]
+        node: tests/qa_track/adversarial/test_brain_injection.py
+        stage: queued
+      - task: Q205
+        clauses: [role table proves no tool reaches the system zone]
+        node: tests/schemathesis/test_contract_scenarios.py
+        stage: authored
+  M7:
+    exit: P7 exit part 4; replay and benchmark records byte-identical
+    proofs:
+      - task: Q604
+        clauses: [P7 exit part 4, replay and benchmark records byte-identical]
+        node: tests/qa_track/exit/test_exit4_records.py
+        command: QA_TARGET=stack npm run test --workspace qa/e2e -- --project=chromium specs/exit/exit4.pw.ts
+        stage: queued
+  M8:
+    exit: P7 exit part 2
+    proofs:
+      - task: Q602
+        clauses: [P7 exit part 2]
+        node: tests/qa_track/exit/test_exit2_records.py
+        command: QA_TARGET=stack npm run test --workspace qa/e2e -- --project=chromium specs/exit/exit2.pw.ts
+        stage: queued
+  M9:
+    exit: P7 exit part 3
+    proofs:
+      - task: Q603
+        clauses: [P7 exit part 3]
+        node: tests/qa_track/exit/test_exit3_records.py
+        command: QA_TARGET=stack npm run test --workspace qa/e2e -- --project=chromium specs/exit/exit3.pw.ts
+        stage: queued
+  M10:
+    exit: >-
+      planes in separate networks, outbound only; no class-A column in the control DB; chain and
+      swarm run across the split
+    proofs:
+      - task: Q509
+        clauses: [planes in separate networks]
+        node: tests/qa_track/operations/test_split_plane.py
+        command: QA_TARGET=stack npm run test --workspace qa/e2e -- --project=chromium specs/stack/hybrid.pw.ts
+        stage: queued
+      - task: Q605
+        clauses: [chain and swarm run across the split]
+        node: tests/qa_track/exit/test_hybrid.py
+        command: QA_TARGET=stack npm run test --workspace qa/e2e -- --project=chromium specs/exit/hybrid.pw.ts
+        stage: queued

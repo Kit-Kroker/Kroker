@@ -1,0 +1,43 @@
+# BAD for rule 4 only: milestone M3 is keyed twice. A plain YAML load keeps the second one silently.
+# Good scenario map (Q102): every rule holds against specset/. Scenario keys are the spec's AS lines
+# (AS-ID-03 is prose there, so it has no key). Test ids name tests that exist in this repository.
+scenarios:
+  AS-ID-01:
+    test: tests/qa_track/test_isolation.py::test_isolation_qa_stack_marker_is_registered_in_pyproject
+    level: contract
+    owner: qa-contract
+    task: Q203
+    target: stub
+    unblocked_by: none
+  AS-ID-02:
+    test: tests/qa_track/test_isolation.py::test_isolation_conftest_lets_the_fast_tier_collect_on_the_stub_target
+    level: contract
+    owner: qa-plan
+    task: Q102
+    target: [stub, ci]
+    unblocked_by: none
+  AS-RUN-01:
+    test: python -m tests.qa_track.test_isolation
+    level: cli
+    owner: qa-ops
+    task: Q606
+    target: ci
+    unblocked_by: T423, T901
+requirements:
+  FR-ID-004:
+    tasks: [Q203]
+  FR-ID-016:
+    tasks: [Q407]
+milestones:
+  M0: {tasks: [Q606]}
+  M1: {tasks: [Q423]}
+  M2: {tasks: [Q502]}
+  M3: {tasks: [Q504]}
+  M4: {tasks: [Q601]}
+  M3: {tasks: [Q504]}
+  M5: {tasks: [Q601]}
+  M6: {tasks: [Q405]}
+  M7: {tasks: [Q510]}
+  M8: {tasks: [Q602]}
+  M9: {tasks: [Q603]}
+  M10: {tasks: [Q509]}

@@ -154,8 +154,9 @@ pythonpath = [".", "src"]
 # against the bundled contract (tests/schemathesis).
 # --basetemp moves the temp tree off /tmp: a tmpfs of 1M inodes cannot hold pytest's keep-3
 # (a full tier is ~470k inodes a run). It is one fixed directory, deleted at the start of every
-# session: run one pytest session at a time per machine or container.
-addopts = "-q --basetemp=/var/tmp/p7-tier -m 'not slow and not temporal and not docker and not prompt_eval and not crew and not mcp and not contract'"
+# session: run one pytest session at a time per machine or container. `qa_stack` needs the
+# kroker-qa compose stack (KROKER_QA_TARGET=stack), so it is opt-in like the tiers above.
+addopts = "-q --basetemp=/var/tmp/p7-tier -m 'not slow and not temporal and not docker and not prompt_eval and not crew and not mcp and not contract and not qa_stack'"
 markers = [
     "slow: builds a venv or otherwise takes >10s",
     "temporal: spawns an ephemeral Temporal dev-server via WorkflowEnvironment",
@@ -166,4 +167,5 @@ markers = [
     "mcp: spawns the built kroker-mcp binary (scripts/check_mcp.py builds it)",
     "clause: cites a numbered clause from a slice's <stage>.md contract",
     "contract: runs schemathesis against the bundled contract (stub server, or KROKER_CONTRACT_BASE_URL)",
+    "qa_stack: needs the kroker-qa compose stack (KROKER_QA_TARGET=stack; refused on the stub target)",
 ]

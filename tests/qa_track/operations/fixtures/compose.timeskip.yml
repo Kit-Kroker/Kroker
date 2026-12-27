@@ -1,0 +1,26 @@
+# Q507 overlay (ruling 3): swaps the stack's engine for the Temporal test server with time skipping.
+#
+# Use with the base file, under the QA project name:
+#   docker compose -p kroker-qa -f docker-compose.yml \
+#     -f tests/qa_track/operations/fixtures/compose.timeskip.yml up --detach --wait
+#
+# Only the `temporal` service changes. The worker images stay the released images (no build, no
+# image, no environment change for worker or demo), so the workers run unchanged against the test
+# server. Time moves only through the test server's TestService (see test_time_skip.py); there is
+# no Python-test-environment fallback (ruling 3 refuses it).
+#
+# The base file's temporal service is the dev server: `command: server start-dev --db-filename
+# /tmp/state/temporal.db`, `user: root`, and the temporal-state volume that holds that SQLite file.
+# Merging an image swap alone would keep those flags and the file, so the test server would start
+# with dev-server arguments and the SQLite store would survive the swap. `!reset` clears the three
+# inherited keys: the test server runs its own image's command, as a user of its own, with no volume.
+# The overlay invents no entrypoint or flags; those are the test-server image's own.
+#
+# The image is not pinned here: KROKER_TEMPORAL_TEST_SERVER_IMAGE must name the pinned Temporal
+# test-server image (T713), and compose refuses to start without it.
+services:
+  temporal:
+    image: ${KROKER_TEMPORAL_TEST_SERVER_IMAGE:?pin the Temporal test server image (T713); ruling 3 refuses a fallback}
+    command: !reset null
+    user: !reset null
+    volumes: !reset null

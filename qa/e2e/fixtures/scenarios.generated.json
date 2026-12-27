@@ -1,0 +1,1174 @@
+{
+  "AS-AUT-01": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "automations_listTemplates",
+      "path": "/automation-templates",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-AUT-02": [
+    {
+      "case": "missing-binding-422",
+      "method": "POST",
+      "operationId": "automations_goLive",
+      "path": "/automations/{automation_id}/go-live",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-AUT-03": [
+    {
+      "case": "ok",
+      "method": "PUT",
+      "operationId": "automations_setEnabled",
+      "path": "/automations/{automation_id}/enabled",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-AUT-04": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "automations_runNow",
+      "path": "/automations/{automation_id}/runs",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-BRN-01": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "brain_revertVersion",
+      "path": "/brain/versions/{version_id}/revert",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-BRN-02": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "brain_revertSession",
+      "path": "/brain/sessions/{session_id}/revert",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-BRN-03": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "brain_requestRevert",
+      "path": "/brain/versions/{version_id}/revert-request",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-BRN-04": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "brain_listQuarantine",
+      "path": "/brain/quarantine",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-BRN-05": [
+    {
+      "case": "ok",
+      "method": "PUT",
+      "operationId": "agentAccess_updateBrainSpace",
+      "path": "/brain/spaces/{space_id}",
+      "plane": "control-plane"
+    },
+    {
+      "case": "not-a-person-403",
+      "method": "PATCH",
+      "operationId": "lab_updateRulesDraft",
+      "path": "/lab/rules/draft",
+      "plane": "control-plane"
+    },
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "brain_listVersions",
+      "path": "/brain/documents/{doc_id}/versions",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-BRN-06": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "brain_listDocuments",
+      "path": "/brain/spaces/{space_id}/documents",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-BRN-07": [
+    {
+      "case": "ok",
+      "method": "PUT",
+      "operationId": "brain_updateDocument",
+      "path": "/brain/documents/{doc_id}",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-CHT-01": [
+    {
+      "case": "already-confirmed-409",
+      "method": "POST",
+      "operationId": "chat_confirmCard",
+      "path": "/chat/threads/{thread_id}/cards/{card_id}/confirm",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-CHT-02": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "chat_cancelCard",
+      "path": "/chat/threads/{thread_id}/cards/{card_id}/cancel",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-CHT-03": [
+    {
+      "case": "scope-missing-403",
+      "method": "POST",
+      "operationId": "chat_confirmCard",
+      "path": "/chat/threads/{thread_id}/cards/{card_id}/confirm",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-CHT-04": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "chat_listThreads",
+      "path": "/chat/threads",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-CHT-05": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "chat_listMessages",
+      "path": "/chat/threads/{thread_id}/messages",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-CLI-01": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "factory_startBenchmark",
+      "path": "/benchmarks",
+      "plane": "control-plane"
+    },
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "work_cancelRun",
+      "path": "/runs/{run_id}/cancel",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-CON-01": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "connections_createConnection",
+      "path": "/connections",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-CON-02": [
+    {
+      "case": "ok",
+      "method": "PUT",
+      "operationId": "connections_updateBindings",
+      "path": "/projects/{project_id}/bindings",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-CON-03": [
+    {
+      "case": "ok",
+      "method": "PUT",
+      "operationId": "connections_updateAgentAccess",
+      "path": "/projects/{project_id}/agent-access",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-CON-04": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "connections_addModelProvider",
+      "path": "/models/providers",
+      "plane": "control-plane"
+    },
+    {
+      "case": "ok",
+      "method": "PUT",
+      "operationId": "secrets_setSecret",
+      "path": "/secrets/{name}",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-DEC-01": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "decisions_listDecisions",
+      "path": "/decisions",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-DEC-02": [
+    {
+      "case": "not-in-mapped-role-403",
+      "method": "POST",
+      "operationId": "decisions_answerDecision",
+      "path": "/decisions/{decision_id}/answer",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-DEC-03": [
+    {
+      "case": "remapped",
+      "method": "GET",
+      "operationId": "decisions_listDecisions",
+      "path": "/decisions",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-DEC-04": [
+    {
+      "case": "late",
+      "method": "POST",
+      "operationId": "decisions_answerDecision",
+      "path": "/decisions/{decision_id}/answer",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-DEC-05": [
+    {
+      "case": "not-a-person-403",
+      "method": "POST",
+      "operationId": "decisions_answerDecision",
+      "path": "/decisions/{decision_id}/answer",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-DEC-06": [
+    {
+      "case": "automation-context-403",
+      "method": "POST",
+      "operationId": "decisions_answerDecision",
+      "path": "/decisions/{decision_id}/answer",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-DEC-07": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "decisions_answerDecision",
+      "path": "/decisions/{decision_id}/answer",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-DEC-08": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "decisions_getDecision",
+      "path": "/decisions/{decision_id}",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-DEC-09": [
+    {
+      "case": "merge-decided",
+      "method": "GET",
+      "operationId": "decisions_getDecision",
+      "path": "/decisions/{decision_id}",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-DEC-10": [
+    {
+      "case": "needs-permission",
+      "method": "GET",
+      "operationId": "decisions_getDecision",
+      "path": "/decisions/{decision_id}",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-DEC-11": [
+    {
+      "case": "risky-action-denied",
+      "method": "GET",
+      "operationId": "decisions_getDecision",
+      "path": "/decisions/{decision_id}",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-DEC-12": [
+    {
+      "case": "tests-still-failing",
+      "method": "GET",
+      "operationId": "decisions_getDecision",
+      "path": "/decisions/{decision_id}",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-DEC-13": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "decisions_measureProposal",
+      "path": "/proposals/{proposal_id}/measure",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-DEC-14": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "decisions_applyProposal",
+      "path": "/proposals/{proposal_id}/apply",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-DEC-15": [
+    {
+      "case": "proposal-not-measured-409",
+      "method": "POST",
+      "operationId": "decisions_applyProposal",
+      "path": "/proposals/{proposal_id}/apply",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT1-01": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "chat_postMessage",
+      "path": "/chat/threads/{thread_id}/messages",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT1-02": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "chat_confirmCard",
+      "path": "/chat/threads/{thread_id}/cards/{card_id}/confirm",
+      "plane": "control-plane"
+    },
+    {
+      "case": "chat-ok",
+      "method": "POST",
+      "operationId": "work_startRun",
+      "path": "/runs",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT1-03": [
+    {
+      "case": "my-projects",
+      "method": "GET",
+      "operationId": "decisions_listDecisions",
+      "path": "/decisions",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT1-04": [
+    {
+      "case": "late-slack",
+      "method": "POST",
+      "operationId": "decisions_answerDecision",
+      "path": "/decisions/{decision_id}/answer",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT1-05": [
+    {
+      "case": "clarify",
+      "method": "GET",
+      "operationId": "decisions_getDecision",
+      "path": "/decisions/{decision_id}",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT1-06": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "work_listRunDecisions",
+      "path": "/runs/{run_id}/decisions",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT1-07": [
+    {
+      "case": "viewer-not-in-mapped-role-403",
+      "method": "POST",
+      "operationId": "decisions_answerDecision",
+      "path": "/decisions/{decision_id}/answer",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT2-01": [
+    {
+      "case": "ok",
+      "method": "PATCH",
+      "operationId": "factory_updatePipelineDraft",
+      "path": "/pipelines/{pipeline_id}/draft",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT2-02": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "factory_measurePipelineDraft",
+      "path": "/pipelines/{pipeline_id}/draft/measure",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT2-03": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "factory_publishPipeline",
+      "path": "/pipelines/{pipeline_id}/publish",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT2-04": [
+    {
+      "case": "not-in-mapped-role-403",
+      "method": "POST",
+      "operationId": "factory_publishPipeline",
+      "path": "/pipelines/{pipeline_id}/publish",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT2-05": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "lab_getExperiment",
+      "path": "/lab/experiments/{experiment_id}",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-EXIT2-06": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "lab_createDraftFromExperiment",
+      "path": "/lab/experiments/{experiment_id}/draft",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT3-01": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "automations_createAutomation",
+      "path": "/automations",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT3-02": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "automations_listAutomationRuns",
+      "path": "/automations/{automation_id}/runs",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT3-03": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "automations_goLive",
+      "path": "/automations/{automation_id}/go-live",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT4-01": [
+    {
+      "case": "swarm-ok",
+      "method": "POST",
+      "operationId": "work_startRun",
+      "path": "/runs",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT4-02": [
+    {
+      "case": "cursor-201",
+      "method": "POST",
+      "operationId": "agentAccess_createConnection",
+      "path": "/agent-connections",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT4-04": [
+    {
+      "case": "swarm-checks_undecided",
+      "method": "GET",
+      "operationId": "decisions_getDecision",
+      "path": "/decisions/{decision_id}",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-EXIT4-05": [
+    {
+      "case": "swarm-200",
+      "method": "GET",
+      "operationId": "work_getRun",
+      "path": "/runs/{run_id}",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-FAC-01": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "factory_getPipeline",
+      "path": "/pipelines/{pipeline_id}",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-FAC-02": [
+    {
+      "case": "three-changes",
+      "method": "GET",
+      "operationId": "factory_getPipelineDraft",
+      "path": "/pipelines/{pipeline_id}/draft",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-FAC-03": [
+    {
+      "case": "removed-step-needed-422",
+      "method": "PATCH",
+      "operationId": "factory_updatePipelineDraft",
+      "path": "/pipelines/{pipeline_id}/draft",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-FAC-04": [
+    {
+      "case": "ok",
+      "method": "PUT",
+      "operationId": "factory_setPipelineLive",
+      "path": "/pipelines/{pipeline_id}/live",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-FAC-05": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "factory_validateGraph",
+      "path": "/graphs/validate",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-FAC-06": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "agents_startBuilderSession",
+      "path": "/builder/sessions",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-FAC-09": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "agents_getAgentConfig",
+      "path": "/agents/{agent_id}/config",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-FAC-10": [
+    {
+      "case": "model-family-422",
+      "method": "PATCH",
+      "operationId": "agents_updateAgentDraft",
+      "path": "/agents/{agent_id}/draft",
+      "plane": "control-plane"
+    },
+    {
+      "case": "model-family-422",
+      "method": "PUT",
+      "operationId": "connections_updateRouting",
+      "path": "/models/routing",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-FAC-11": [
+    {
+      "case": "project-override-200",
+      "method": "GET",
+      "operationId": "agents_getAgentConfig",
+      "path": "/agents/{agent_id}/config",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-FAC-12": [
+    {
+      "case": "access-rules-200",
+      "method": "GET",
+      "operationId": "agents_getAgentConfig",
+      "path": "/agents/{agent_id}/config",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-FAC-13": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "agents_listHarnesses",
+      "path": "/harnesses",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-FAC-14": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "agents_installHarness",
+      "path": "/harnesses/{harness_id}/install",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-FAC-15": [
+    {
+      "case": "agent-mode-200",
+      "method": "POST",
+      "operationId": "agents_startBuilderSession",
+      "path": "/builder/sessions",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-FAC-16": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "agents_dryRunAgent",
+      "path": "/agents/{agent_id}/dry-run",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-GW-01": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "agentAccess_createConnection",
+      "path": "/agent-connections",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-GW-03": [
+    {
+      "case": "revoked-200",
+      "method": "GET",
+      "operationId": "lookups_getAgentSession",
+      "path": "/agent-sessions/{session_id}",
+      "plane": "ingest"
+    }
+  ],
+  "AS-GW-04": [
+    {
+      "case": "ok",
+      "method": "DELETE",
+      "operationId": "agentAccess_revokeConnection",
+      "path": "/agent-connections/{session_id}",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-GW-05": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "quotas_getUsage",
+      "path": "/quotas/usage",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-HOME-01": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "chat_createThread",
+      "path": "/chat/threads",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-HYB-04": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "codec_decodePayloads",
+      "path": "/codec/decode",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-ID-01": [
+    {
+      "case": "401",
+      "method": "GET",
+      "operationId": "identity_getMe",
+      "path": "/me",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-02": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "projects_listProjects",
+      "path": "/projects",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-03": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "identity_getMe",
+      "path": "/me",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-04": [
+    {
+      "case": "signed-out-401",
+      "method": "GET",
+      "operationId": "identity_getMe",
+      "path": "/me",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-05": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "identity_bootstrapOwner",
+      "path": "/bootstrap/owner",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-07": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "projects_createProject",
+      "path": "/projects",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-08": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "projects_inviteMember",
+      "path": "/projects/{project_id}/members",
+      "plane": "control-plane"
+    },
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "projects_listMembers",
+      "path": "/projects/{project_id}/members",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-09": [
+    {
+      "case": "owner-rule-403",
+      "method": "PATCH",
+      "operationId": "projects_changeMemberRole",
+      "path": "/projects/{project_id}/members/{member_id}",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-10": [
+    {
+      "case": "ok",
+      "method": "PUT",
+      "operationId": "projects_updateDeciders",
+      "path": "/projects/{project_id}/deciders",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-11": [
+    {
+      "case": "viewer-mapping-422",
+      "method": "PUT",
+      "operationId": "projects_updateDeciders",
+      "path": "/projects/{project_id}/deciders",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-12": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "identity_createPat",
+      "path": "/me/pats",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-13": [
+    {
+      "case": "decision-scope-201",
+      "method": "POST",
+      "operationId": "identity_createPat",
+      "path": "/me/pats",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-14": [
+    {
+      "case": "401",
+      "method": "GET",
+      "operationId": "identity_listPats",
+      "path": "/me/pats",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-15": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "capabilities_getCapabilities",
+      "path": "/capabilities",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-17": [
+    {
+      "case": "flags-on",
+      "method": "GET",
+      "operationId": "capabilities_getCapabilities",
+      "path": "/capabilities",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-18": [
+    {
+      "case": "ok",
+      "method": "PUT",
+      "operationId": "capabilities_uploadLicense",
+      "path": "/license",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-20": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "audit_listEntries",
+      "path": "/audit",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-ID-21": [
+    {
+      "case": "read-only",
+      "method": "GET",
+      "operationId": "audit_listEntries",
+      "path": "/audit",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-LAB-01": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "lab_listExperiments",
+      "path": "/lab/experiments",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-LAB-02": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "lab_getHealth",
+      "path": "/lab/health",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-LAB-03": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "lab_listIslands",
+      "path": "/lab/islands",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-LAB-04": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "lab_listFinalists",
+      "path": "/lab/finalists",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-LAB-05": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "lab_getRules",
+      "path": "/lab/rules",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-LAB-06": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "lab_listCaseSets",
+      "path": "/lab/case-sets",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-RD-01": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "artifacts_listArtifacts",
+      "path": "/artifacts",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-RD-02": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "metrics_getKpis",
+      "path": "/metrics/kpis",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-RD-03": [
+    {
+      "case": "median-wait-200",
+      "method": "GET",
+      "operationId": "metrics_getKpis",
+      "path": "/metrics/kpis",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-RT-01": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "events_streamHints",
+      "path": "/events",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-RT-02": [
+    {
+      "case": "resumed",
+      "method": "GET",
+      "operationId": "events_streamHints",
+      "path": "/events",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-RUN-01": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "work_getRun",
+      "path": "/runs/{run_id}",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-RUN-02": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "work_steerRun",
+      "path": "/runs/{run_id}/steer",
+      "plane": "control-plane"
+    },
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "sessions_streamEvents",
+      "path": "/runs/{run_id}/sessions/{session_id}/events",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-RUN-03": [
+    {
+      "case": "queued-200",
+      "method": "POST",
+      "operationId": "work_steerRun",
+      "path": "/runs/{run_id}/steer",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-RUN-04": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "work_getRunGraph",
+      "path": "/runs/{run_id}/graph",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-RUN-05": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "work_pullTask",
+      "path": "/runs/{run_id}/tasks/{task_id}/pull",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-RUN-06": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "work_pushTask",
+      "path": "/runs/{run_id}/tasks/{task_id}/push",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-RUN-07": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "work_releaseTask",
+      "path": "/runs/{run_id}/tasks/{task_id}/release",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-SH-04": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "agentAccess_listConnections",
+      "path": "/agent-connections",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-SWM-01": [
+    {
+      "case": "roster-family-uncovered-422",
+      "method": "POST",
+      "operationId": "work_startRun",
+      "path": "/runs",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-SWM-02": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "board_listTasks",
+      "path": "/runs/{run_id}/board/tasks",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-SWM-04": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "brain_listRecentEdits",
+      "path": "/brain/edits",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-SWM-07": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "swarm_listActivity",
+      "path": "/runs/{run_id}/activity",
+      "plane": "data-plane"
+    }
+  ],
+  "AS-WRK-01": [
+    {
+      "case": "ok",
+      "method": "POST",
+      "operationId": "work_startRun",
+      "path": "/runs",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-WRK-02": [
+    {
+      "case": "empty-goal-422",
+      "method": "POST",
+      "operationId": "work_startRun",
+      "path": "/runs",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-WRK-03": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "work_listRuns",
+      "path": "/runs",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-WRK-04": [
+    {
+      "case": "needs-you-swarm-ok",
+      "method": "GET",
+      "operationId": "work_listRuns",
+      "path": "/runs",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-WRK-05": [
+    {
+      "case": "ok",
+      "method": "GET",
+      "operationId": "work_getRunCounters",
+      "path": "/runs/counters",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-WRK-06": [
+    {
+      "case": "table-ok",
+      "method": "GET",
+      "operationId": "work_listRuns",
+      "path": "/runs",
+      "plane": "control-plane"
+    }
+  ],
+  "AS-WRK-07": [
+    {
+      "case": "billing-linear-chain-ok",
+      "method": "GET",
+      "operationId": "work_listRuns",
+      "path": "/runs",
+      "plane": "control-plane"
+    }
+  ]
+}

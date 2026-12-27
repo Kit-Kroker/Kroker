@@ -1,0 +1,4 @@
+# BAD for the CLI: this file is not valid YAML (an unclosed flow sequence). The CLI must fail with a
+# message, never a traceback.
+scenarios:
+  AS-ID-01: {test: [unclosed
