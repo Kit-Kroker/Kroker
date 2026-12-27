@@ -1,3 +1,4 @@
+import ast
 import inspect
 import pathlib
 from unittest.mock import MagicMock
@@ -75,3 +76,20 @@ async def test_qa_step_clean_context_execution():
     )
     assert ctx.role_called is True
     assert result.tests_passed is True
+
+
+def _queued_input_keywords(path: str) -> list[set[str]]:
+    """The keyword names of every QAInput(...) call in a source file."""
+    tree = ast.parse(pathlib.Path(path).read_text(encoding="utf-8"))
+    return [
+        {kw.arg for kw in node.keywords if kw.arg}
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "QAInput"
+    ]
+
+
+@pytest.mark.clause("QA-1.3")
+def test_qa_step_sends_contract_commands_and_the_joined_test_cmd():
+    calls = _queued_input_keywords("src/sdlc/stages/qa/step.py")
+    assert calls, "qa step must build a QAInput"
+    assert any({"commands", "test_cmd"} <= keys for keys in calls), calls
