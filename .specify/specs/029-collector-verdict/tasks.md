@@ -109,7 +109,7 @@ No behaviour changes here. Blocks every story.
 
 ## Phase 6: Close-out
 
-- [ ] T013 [BE] Update the slow tests in `tests/qa/test_task_lint.py`: their commands `true`, `echo …` and `exit 1` are probes now. Use a real passing or failing test runner and keep what each test proves about the lint.
+- [x] T013 [BE] Update the slow tests in `tests/qa/test_task_lint.py`: their commands `true`, `echo …` and `exit 1` are probes now. Use a real passing or failing test runner and keep what each test proves about the lint.
   - After: T008
   - Verify: `pytest tests/qa -m slow -q`, compared with the known failures on the base commit.
 - [ ] T014 [BE] Only if G5 is approved. Write `tests/qa/test_judge_probe_live.py` (marker `live`): eight cases, two judges, five repeats, with and without the G4 rule, 160 calls. It prints how often each judge raised an issue and stops at $1. Announce the start to the owner through the orchestrator before running it.
