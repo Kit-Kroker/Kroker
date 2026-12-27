@@ -45,8 +45,18 @@ Run with the default tier unless stated; each session had its own `--basetemp`.
 | quickstart 1 and 2 (`tests/qa tests/test_toolchain_runners.py tests/test_toolchain_junit.py tests/test_toolchain_scoped_contract.py tests/review tests/code tests/merge tests/analyze …`) | green except the known failures below                                                      |
 | `pytest tests/qa -m slow -q`                                                                                                                                                              | 16 passed (9 of them in `test_task_lint.py`, on a real runner since T013)                  |
 | `pytest tests/replay tests/durability/test_wire_neutrality.py -m "temporal or not temporal" -q`                                                                                           | 223 passed, 21 skipped; `git status --short tests/replay tests/durability` empty                    |
-| the default tier, `pytest`                                                                                                                                                                | DEFAULT_RESULT; every failure is also in the base commit's run on this machine (see below) |
-| `pytest -m temporal`, split by folder                                                                                                                                                     | GROUP5_RESULT                                                                              |
+| the default tier, `pytest`                                                                                                                                                                | 11 failed, all of them also in the base commit's run on this machine (list below) |
+| `pytest -m temporal`, split by folder                                                                                                                                                     | see below |
+
+The temporal tier, folder by folder:
+
+- `tests/*.py`: 136 passed, 1 failed (`test_pools_failfast.py::test_poller_freshness`, which fails on the base commit too: the dev server's poller signal vanishes in 0.00 s on this machine).
+- `tests/deploy` 8, `tests/durability` 21, `tests/graph_workflow` 26, `tests/platform` 4, `tests/replay` 37 (21 skipped), `tests/research` 4 (1 skipped), `tests/retro` 13: all passed.
+- `tests/maintenance`: **stopped at its time limit** (1500 s) after 35 of its 83 tests: 16 passed, 19 failed. The failures start at `test_workflow_exec_durability.py`, the group the 028 close-out also found hanging. The 48 tests after it were not run and are unverified; this branch touches nothing under `tests/maintenance/`.
+
+A first attempt ran all 358 temporal tests under `tests/` in one session and was stopped at 60 minutes, about half done, with the same streak of failures beginning at `tests/maintenance`. Each folder then got its own session with a 25-minute cap.
+
+The `.workspace` cards of T016 (the source card closed, two new cards) are not in git: `.workspace/` is ignored, so they exist on this machine only.
 
 ### Known failures on the base commit
 
