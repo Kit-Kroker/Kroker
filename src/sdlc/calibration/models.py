@@ -26,7 +26,9 @@ class LabelSource(StrEnum):
 
 
 class CalibrationSample(BaseModel):
-    """One past auto-approve, scored against what actually happened next."""
+    """One gate decision that had a confidence, scored against what actually
+    happened next. Since 028 the decision may be a person's: an approval is
+    scored by its outcome, a rejection or send-back is 0.0."""
 
     gate: str
     bucket_key: str
@@ -61,6 +63,9 @@ class BucketSummary(BaseModel):
     bucket_key: str
     verdict: CalibrationVerdict
     last_sample_at: str | None = None
+    # 028: the bucket's total samples at any confidence. `verdict.n` counts
+    # only those at or above the threshold the table was asked about.
+    recorded: int = 0
 
 
 INSUFFICIENT: Final[CalibrationVerdict] = CalibrationVerdict(verdict="insufficient_data")

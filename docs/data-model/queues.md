@@ -98,7 +98,7 @@ One row per registered name, 100 rows, in byte order.
 | `build_verification_branch` | `src/sdlc/vcs/integration.py:144` | kroker-sandbox | built: src/sdlc/pools.py:54 |
 | `cache_get` | `src/sdlc/memoization/activities.py:19` | kroker-light | design: docs/adr.md:103 |
 | `cache_put` | `src/sdlc/memoization/activities.py:30` | kroker-light | design: docs/adr.md:103 |
-| `calibration_verdict` | `src/sdlc/calibration/activities.py:42` | kroker-light | design: docs/adr.md:103 |
+| `calibration_verdict` | `src/sdlc/calibration/activities.py:59` | kroker-light | design: docs/adr.md:103 |
 | `capture_watermark` | `src/sdlc/memory/activities.py:155` | kroker-memory | design: docs/adr.md:106 |
 | `check_brownfield_delta` | `src/sdlc/stages/context/activities.py:82`, `src/sdlc/demo/fakes.py:137` | kroker-light | design: docs/adr.md:103 |
 | `check_test_drift` | `src/sdlc/vcs/git.py:200` | kroker-sandbox | built: src/sdlc/pools.py:60 |
@@ -148,7 +148,7 @@ One row per registered name, 100 rows, in byte order.
 | `read_round` | `src/sdlc/crew/activities.py:135` | kroker-sandbox | built: src/sdlc/pools.py:63 |
 | `recall_snapshot` | `src/sdlc/memory/activities.py:96` | kroker-memory | design: docs/adr.md:106 |
 | `record_benchmark` | `src/sdlc/benchmarks/recorder.py:123` | kroker-light | design: docs/adr.md:103 |
-| `record_calibration_samples` | `src/sdlc/calibration/activities.py:33` | kroker-light | design: docs/adr.md:103 |
+| `record_calibration_samples` | `src/sdlc/calibration/activities.py:50` | kroker-light | design: docs/adr.md:103 |
 | `reflect` | `src/sdlc/memory/activities.py:168` | kroker-memory | design: docs/adr.md:106 |
 | `remove_verification_tree` | `src/sdlc/vcs/integration.py:314` | kroker-sandbox | built: src/sdlc/pools.py:56 |
 | `research_subquestion` | `src/sdlc/stages/research/stage.py:395` | kroker-llm | design: docs/adr.md:104 |
