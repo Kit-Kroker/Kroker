@@ -25,6 +25,7 @@ from temporalio.exceptions import ApplicationError
 # then rejects (BrownfieldDelta via DeltaCheckInput, first post-B0
 # brownfield run, DS12).
 with workflow.unsafe.imports_passed_through():
+    from ... import pools
     from ...context.models import CodebaseMap
     from ...context.project import map_digest
     from ...context.render import render_for_prompt
@@ -240,7 +241,7 @@ async def produce(
                 commit_sha=codebase_map.commit_sha,
                 delta=arch.delta,
             ),
-            **_INTAKE_ACT,
+            **pools.on_light(_INTAKE_ACT, cfg.light_queue),
         )
         if delta_check.passed:
             return arch

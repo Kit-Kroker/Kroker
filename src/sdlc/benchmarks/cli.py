@@ -145,11 +145,23 @@ def dispatch_score(
 ) -> str:
     """Read every evidence store for one selector and write the full score
     directory. Seconds, no Temporal client, no worker."""
+    from .. import runs_paths
     from .evidence import load_evidence
-    from .score import default_out_dir, load_config_weights, parse_weights, write_score
+    from .score import (
+        default_out_dir,
+        load_config_weights,
+        parse_weights,
+        write_score,
+        write_score_to_s3,
+    )
 
     ev = load_evidence(bench=bench, case=case, all_=all_, root=root)
     w = parse_weights(weights) if weights else load_config_weights()
+    if out is None and root is None:
+        store = runs_paths.s3_runs_store()
+        if store is not None:
+            prefix = f"{runs_paths.BENCHMARKS_PREFIX}/{ev.selector}/score"
+            return "\n".join(write_score_to_s3(ev, prefix, w, store))
     out_dir = Path(out) if out else default_out_dir(ev.selector, root)
     written = write_score(ev, out_dir, w)
     return "\n".join(str(p) for p in written)
@@ -282,6 +294,7 @@ async def _run_matrix(
     from temporalio.client import Client
 
     from ..converter import sdlc_data_converter
+    from ..temporal_tls import tls_from_env
 
     spec = load_case_spec(case_path)
     # 012 (contract §1.3): a registered rubric or veto file that is missing
@@ -341,16 +354,21 @@ async def _run_matrix(
     if gate_policy is not None:
         spec = spec.model_copy(update={"gate_policy": GatePolicy(gate_policy)})
     client = await Client.connect(
-        os.environ.get("TEMPORAL_HOST", "localhost:7233"), data_converter=sdlc_data_converter
+        os.environ.get("TEMPORAL_HOST", "localhost:7233"),
+        data_converter=sdlc_data_converter,
+        tls=tls_from_env(),
     )
-    from ..pools import require_harness_poller, resolve_harness_queue
+    from ..pools import require_harness_poller, resolve_harness_queue, resolve_light_queue
     from ..worker import TASK_QUEUE
 
-    # 024 R6/W-4: refuse before start when routing is on with no fresh poller.
+    # 024 R6/W-4 / 027 T112: resolve harness + light routing before start.
     q = resolve_harness_queue()
+    light_q = resolve_light_queue()
     if q:
         await require_harness_poller(client, q)
         spec = spec.model_copy(update={"harness_queue": q})
+    if light_q:
+        spec = spec.model_copy(update={"light_queue": light_q})
     handle = await client.start_workflow(
         BenchmarkWorkflow.run,
         spec.model_dump_json(),
@@ -602,8 +620,7 @@ def dispatch_smoke(
     from .corpus import smoke_case
     from .matrix import expand_matrix
     from .paths import cases_dir
-    from .report import _read_all
-    from .report import _root as benchmarks_root
+    from .report import _read_all, list_record_files
 
     root_path = Path(cases_root) if cases_root else cases_dir()
     spec = smoke_case(root_path)
@@ -623,8 +640,7 @@ def dispatch_smoke(
     bench_run_id = extract_bench_run_id(raw_result)
 
     records = _read_all(bench_run_id, None)
-    bench_path = Path(benchmarks_root()) / bench_run_id
-    record_files = sorted(bench_path.rglob("*.jsonl")) if bench_path.is_dir() else []
+    record_files = list_record_files(bench_run_id)
 
     n_cells = len(expand_matrix(spec))
     commit = records[0].kroker_commit if (records and records[0].kroker_commit) else "unknown"

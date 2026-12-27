@@ -140,7 +140,9 @@ async def analyze_node(nc: NodeContext, act: Activation, cfg: PipelineConfig) ->
     )
     art = as_code_artifact(art)
     patch = (
-        await workflow.execute_activity(load_diff, LoadDiffInput(ref=art.patch_ref), **ACT)
+        await workflow.execute_activity(
+            load_diff, LoadDiffInput(ref=art.patch_ref), **pools.on_light(ACT, cfg.light_queue)
+        )
         if art.patch_ref
         else None
     )

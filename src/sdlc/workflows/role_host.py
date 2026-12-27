@@ -18,6 +18,7 @@ from temporalio.common import RetryPolicy
 from temporalio.exceptions import ApplicationError
 
 with workflow.unsafe.imports_passed_through():
+    from .. import pools
     from ..agents.model_ids import forwarded_model
     from ..agents.roles import OUTPUT_RETRIES, PROMPT_SHAS, STAGE_ROLES, resolve_role_model
     from ..calibration.activities import VerdictInput, calibration_verdict
@@ -139,12 +140,16 @@ class RoleHost:
             f"fwd1:{resolved}" if fwd is not None else resolved,
             slot,
         )
-        cached = await workflow.execute_activity(cache_get, CacheGetInput(key=key), **MEM_ACT)
+        cached = await workflow.execute_activity(
+            cache_get, CacheGetInput(key=key), **pools.on_light(MEM_ACT, cfg.light_queue)
+        )
         if cached is not None:
             return output_type.model_validate_json(cached), True
         result = await run_fn()
         await workflow.execute_activity(
-            cache_put, CachePutInput(key=key, payload_json=result.model_dump_json()), **MEM_ACT
+            cache_put,
+            CachePutInput(key=key, payload_json=result.model_dump_json()),
+            **pools.on_light(MEM_ACT, cfg.light_queue),
         )
         return result, False
 
@@ -158,6 +163,7 @@ class RoleHost:
     ) -> float | None:
         """Price one model's usage in an activity (replay-safe). Failure of
         ANY kind degrades to None; it must never fail the caller."""
+        light_q = getattr(getattr(self, "_cfg", None), "light_queue", None)
         try:
             return await workflow.execute_activity(
                 price_usage,
@@ -168,7 +174,7 @@ class RoleHost:
                     cache_read_tokens=cache_read_tokens,
                     cache_write_tokens=cache_write_tokens,
                 ),
-                **PRICE_ACT,
+                **pools.on_light(PRICE_ACT, light_q),
             )
         except Exception:
             return None
@@ -352,7 +358,7 @@ class RoleHost:
             return await workflow.execute_activity(
                 calibration_verdict,
                 VerdictInput(gate=gate, bucket_key=bucket_key(author_model, source)),
-                **CALIB_ACT,
+                **pools.on_light(CALIB_ACT, cfg.light_queue),
             )
         except Exception:
             return INSUFFICIENT

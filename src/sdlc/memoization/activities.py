@@ -1,8 +1,8 @@
-"""Temporal activities wrapping the local cache — filesystem I/O must
-happen in an activity, never workflow code."""
+"""Temporal activities wrapping the memo cache (off the event loop via to_thread)."""
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 
 from temporalio import activity
@@ -17,7 +17,7 @@ class CacheGetInput:
 
 @activity.defn
 async def cache_get(inp: CacheGetInput) -> str | None:
-    return cache.get(inp.key)
+    return await asyncio.to_thread(cache.get, inp.key)
 
 
 @dataclass
@@ -28,4 +28,4 @@ class CachePutInput:
 
 @activity.defn
 async def cache_put(inp: CachePutInput) -> None:
-    cache.put(inp.key, inp.payload_json)
+    await asyncio.to_thread(cache.put, inp.key, inp.payload_json)

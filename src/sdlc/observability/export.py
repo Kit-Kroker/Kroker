@@ -1,18 +1,102 @@
-"""Pure renderers for the retro export (E-32). No I/O: the activity in
-activities.py owns the file writes; these turn state into strings.
+"""Retro export renderers and local/S3 export I/O (E-32; 027 T109).
+
+``render_events_jsonl`` and ``render_report_html`` stay pure (no I/O);
+``write_run_export`` and ``iter_s3_single_segment_summaries`` own the
+local-disk / S3 storage behind ``SDLC_ARTIFACT_BACKEND`` (called off the
+event loop by ``observability/activities.py``).
 
 report.html is deliberately a deterministic, dependency-free template — the
 retro stage is `(deterministic + reflect)`, no LLM (SDLC-spec §58)."""
 
 from __future__ import annotations
 
+import os
 from datetime import datetime
 from html import escape
+from pathlib import Path
 
+from .. import runs_paths
 from ..core.models import (
     RunSummary,
 )
 from .trace import RunEvent
+
+EVENTS_FILENAME = "events.jsonl"
+REPORT_FILENAME = "report.html"
+SUMMARY_FILENAME = "summary.json"
+
+
+def _clean_run_id(run_id: str) -> str:
+    return "/".join(part for part in run_id.split("/") if part)
+
+
+def export_key(run_id: str, filename: str) -> str:
+    """Object-store key for one run-export file: ``pipeline/<run_id>/<filename>``."""
+    clean = _clean_run_id(run_id)
+    if clean:
+        return f"{runs_paths.EXPORT_PREFIX}/{clean}/{filename}"
+    return f"{runs_paths.EXPORT_PREFIX}/{filename}"
+
+
+def write_run_export(
+    run_id: str,
+    summary: RunSummary,
+    trace: list[RunEvent],
+    *,
+    root: str | os.PathLike[str] | None = None,
+) -> str:
+    """Write ``events.jsonl``, ``report.html`` and ``summary.json`` for one run.
+
+    Content and file names are byte-identical across local disk and S3. An explicit
+    ``root`` always writes locally (CLI/test seam); otherwise ``SDLC_ARTIFACT_BACKEND``
+    selects between local disk and ``S3RunsStore``.
+    """
+    events_text = render_events_jsonl(trace)
+    report_text = render_report_html(summary)
+    summary_text = summary.model_dump_json(indent=2)
+    if root is None:
+        store = runs_paths.s3_runs_store()
+        if store is not None:
+            store.put_bytes(export_key(run_id, EVENTS_FILENAME), events_text.encode("utf-8"))
+            store.put_bytes(export_key(run_id, REPORT_FILENAME), report_text.encode("utf-8"))
+            store.put_bytes(export_key(run_id, SUMMARY_FILENAME), summary_text.encode("utf-8"))
+            clean = _clean_run_id(run_id)
+            prefix = f"{runs_paths.EXPORT_PREFIX}/{clean}" if clean else runs_paths.EXPORT_PREFIX
+            return store.uri(prefix)
+    base = Path(root) if root is not None else Path(runs_paths.export_root())
+    run_dir = base / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / EVENTS_FILENAME).write_text(events_text, encoding="utf-8")
+    (run_dir / REPORT_FILENAME).write_text(report_text, encoding="utf-8")
+    # summary.json is RunSummary as DATA. report.html above is a lossy
+    # human view of the same object; the SC rollup needs the structure.
+    (run_dir / SUMMARY_FILENAME).write_text(summary_text, encoding="utf-8")
+    return str(run_dir)
+
+
+def iter_s3_single_segment_summaries(store: runs_paths.S3RunsStore) -> list[tuple[str, bytes]]:
+    """Read every ``pipeline/<run_id>/summary.json`` object (single-segment run ids).
+
+    Matches local ``Path(base).glob('*/summary.json')`` verbatim: ignores non-summary
+    files, root-level ``pipeline/summary.json``, and nested multi-segment keys.
+    Objects that vanish between listing and reading are skipped; S3 transport/auth
+    errors propagate verbatim.
+    """
+    prefix = f"{runs_paths.EXPORT_PREFIX}/"
+    suffix = f"/{SUMMARY_FILENAME}"
+    out: list[tuple[str, bytes]] = []
+    for key in store.list_keys(prefix):
+        rel = key[len(prefix) :]
+        if not (rel.endswith(suffix) and rel.count("/") == 1):
+            continue
+        run_label = rel[: -len(suffix)]
+        if not run_label:
+            continue
+        raw = store.get_bytes(key)
+        if raw is None:
+            continue
+        out.append((run_label, raw))
+    return out
 
 
 def render_events_jsonl(trace: list[RunEvent]) -> str:

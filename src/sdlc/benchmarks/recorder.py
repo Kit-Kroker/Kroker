@@ -1,12 +1,14 @@
-"""Recorder: a Temporal activity + a tiny file-backed record store.
+"""Recorder: a Temporal activity + a record store backed by local disk or S3 (027 T109).
 
-records.jsonl per (bench_run_id, cell_id) under SDLC_BENCHMARKS_ROOT
-(default runs/benchmarks/). One JSON object per line — a partial last line
-is skipped on read so a crashed writer never corrupts the readable history.
+records.jsonl / <cell>.jsonl per (bench_run_id, cell_id) under SDLC_BENCHMARKS_ROOT
+(default runs/benchmarks/) on local disk, or ``benchmarks/<bench_run_id>/...`` in
+SDLC_S3_BUCKET when SDLC_ARTIFACT_BACKEND='s3'. One JSON object per line — a partial
+last line is skipped on read so a crashed writer never corrupts the readable history.
 """
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 from temporalio import activity
@@ -44,6 +46,22 @@ def _sanitize_segment(s: str, allow_slash: bool) -> str:
     return "".join(out)
 
 
+def bench_prefix(bench_run_id: str) -> str:
+    """S3 key prefix for one benchmark run: ``benchmarks/<sanitized_bench_run_id>/``."""
+    parts = [p for p in _sanitize_segment(bench_run_id, allow_slash=True).split("/") if p]
+    if parts:
+        return f"{runs_paths.BENCHMARKS_PREFIX}/{'/'.join(parts)}/"
+    return f"{runs_paths.BENCHMARKS_PREFIX}/"
+
+
+def records_key(bench_run_id: str, cell_id: str | None) -> str:
+    """Object-store key for one record stream, mirroring ``records_path`` byte-for-byte."""
+    filename = (
+        f"{_sanitize_segment(cell_id, allow_slash=False)}.jsonl" if cell_id else "records.jsonl"
+    )
+    return f"{bench_prefix(bench_run_id)}{filename}"
+
+
 def records_path(bench_run_id: str, cell_id: str | None, root: str | None = None) -> Path:
     base = Path(root if root is not None else _root()) / _sanitize_segment(
         bench_run_id, allow_slash=True
@@ -53,42 +71,68 @@ def records_path(bench_run_id: str, cell_id: str | None, root: str | None = None
     return base / "records.jsonl"
 
 
+def parse_records_jsonl(text: str) -> list[BenchmarkRecord]:
+    """Parse newline-delimited BenchmarkRecord JSON, skipping blank or damaged lines."""
+    out: list[BenchmarkRecord] = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            out.append(BenchmarkRecord.model_validate_json(line))
+        except Exception:
+            continue  # skip corrupt / partial line
+    return out
+
+
 class RecordStore:
     def __init__(
         self, root: str | None = None, bench_run_id: str = "b1", cell_id: str | None = None
     ) -> None:
+        self._explicit_root = root
+        self.bench_run_id = bench_run_id
+        self.cell_id = cell_id
+        self.key = records_key(bench_run_id, cell_id)
         self.path = records_path(bench_run_id, cell_id, root)
 
     def append(self, record: BenchmarkRecord) -> None:
+        line = record.model_dump_json() + "\n"
+        if self._explicit_root is None:
+            store = runs_paths.s3_runs_store()
+            if store is not None:
+                store.append_bytes(self.key, line.encode("utf-8"))
+                return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with open(self.path, "a", encoding="utf-8") as f:
-            f.write(record.model_dump_json() + "\n")
+            f.write(line)
 
     def read_all(self) -> list[BenchmarkRecord]:
+        if self._explicit_root is None:
+            store = runs_paths.s3_runs_store()
+            if store is not None:
+                raw = store.get_bytes(self.key)
+                if raw is None:
+                    return []
+                return parse_records_jsonl(raw.decode("utf-8", errors="replace"))
         if not self.path.exists():
             return []
-        out: list[BenchmarkRecord] = []
-        with open(self.path, encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    out.append(BenchmarkRecord.model_validate_json(line))
-                except Exception:
-                    continue  # skip corrupt / partial line
-        return out
+        return parse_records_jsonl(self.path.read_text(encoding="utf-8", errors="replace"))
 
 
 @activity.defn
 async def record_benchmark(record: BenchmarkRecord) -> None:
-    """Append one BenchmarkRecord to the cell's records.jsonl.
+    """Append one BenchmarkRecord to the cell's records stream.
 
-    Non-deterministic I/O (filesystem) — must live in an activity, never in
-    workflow code. Retries on failure via Temporal RetryPolicy.
+    Non-deterministic I/O (filesystem or S3) — must live in an activity, never in
+    workflow code. Runs off the event loop via asyncio.to_thread; retries on
+    failure via Temporal RetryPolicy.
     """
-    store = RecordStore(bench_run_id=record.bench_run_id, cell_id=_cell_id_for(record))
-    store.append(record)
+
+    def _write() -> None:
+        store = RecordStore(bench_run_id=record.bench_run_id, cell_id=_cell_id_for(record))
+        store.append(record)
+
+    await asyncio.to_thread(_write)
 
 
 def _cell_id_for(record: BenchmarkRecord) -> str | None:

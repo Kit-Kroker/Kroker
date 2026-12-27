@@ -117,8 +117,8 @@ One row per registered name, 100 rows, in byte order.
 | `draft_constitution` | `src/sdlc/stages/constitution/stage.py:217` | kroker-llm | design: docs/adr.md:104 |
 | `draft_requirements` | `src/sdlc/stages/requirements/stage.py:225` | kroker-llm | design: docs/adr.md:104 |
 | `evaluate_gate` | `src/sdlc/stages/merge/activities.py:246` | kroker-light | design: docs/adr.md:103 |
-| `export_run_artifacts` | `src/sdlc/observability/activities.py:27` | kroker-light | design: docs/adr.md:103 |
-| `finalize_benchmark_report` | `src/sdlc/benchmarks/report.py:335` | kroker-light | design: docs/adr.md:103 |
+| `export_run_artifacts` | `src/sdlc/observability/activities.py:26` | kroker-light | design: docs/adr.md:103 |
+| `finalize_benchmark_report` | `src/sdlc/benchmarks/report.py:385` | kroker-light | design: docs/adr.md:103 |
 | `get_task_diff` | `src/sdlc/vcs/git.py:113`, `src/sdlc/demo/fakes.py:175` | kroker-sandbox | built: src/sdlc/pools.py:64 |
 | `grade_oracle` | `src/sdlc/benchmarks/oracle.py:308` | kroker-sandbox | built: src/sdlc/pools.py:68 |
 | `is_ancestor` | `src/sdlc/vcs/integration.py:297` | kroker-sandbox | built: src/sdlc/pools.py:66 |
@@ -126,10 +126,10 @@ One row per registered name, 100 rows, in byte order.
 | `load_blueprint` | `src/sdlc/assessment/activities.py:781` | kroker-light | design: docs/adr.md:103 |
 | `load_case_assets` | `src/sdlc/benchmarks/judge.py:329` | kroker-light | design: docs/adr.md:103 |
 | `load_crew` | `src/sdlc/crew/activities.py:503` | kroker-light | design: docs/adr.md:103 |
-| `load_diff` | `src/sdlc/artifacts/read.py:69` | kroker-light | design: docs/adr.md:103 |
+| `load_diff` | `src/sdlc/artifacts/read.py:84` | kroker-light | design: docs/adr.md:103 |
 | `load_dispositions` | `src/sdlc/assessment/activities.py:918` | kroker-light | design: docs/adr.md:103 |
 | `load_drift_globs` | `src/sdlc/stages/code/activities.py:124` | kroker-light | design: docs/adr.md:103 |
-| `load_session` | `src/sdlc/artifacts/read.py:50` | kroker-light | design: docs/adr.md:103 |
+| `load_session` | `src/sdlc/artifacts/read.py:65` | kroker-light | design: docs/adr.md:103 |
 | `measure_code_axis` | `src/sdlc/benchmarks/axis.py:199` | kroker-sandbox | built: src/sdlc/pools.py:61 |
 | `measure_coverage` | `src/sdlc/stages/merge/activities.py:37`, `src/sdlc/demo/fakes.py:208` | kroker-sandbox | built: src/sdlc/pools.py:73 |
 | `merge_into_integration` | `src/sdlc/vcs/integration.py:97`, `src/sdlc/demo/fakes.py:203` | kroker-sandbox | built: src/sdlc/pools.py:52 |
@@ -147,7 +147,7 @@ One row per registered name, 100 rows, in byte order.
 | `read_dead_attempt_usage` | `src/sdlc/stages/research/stage.py:403` | kroker-light | design: docs/adr.md:103 |
 | `read_round` | `src/sdlc/crew/activities.py:135` | kroker-sandbox | built: src/sdlc/pools.py:63 |
 | `recall_snapshot` | `src/sdlc/memory/activities.py:96` | kroker-memory | design: docs/adr.md:106 |
-| `record_benchmark` | `src/sdlc/benchmarks/recorder.py:84` | kroker-light | design: docs/adr.md:103 |
+| `record_benchmark` | `src/sdlc/benchmarks/recorder.py:123` | kroker-light | design: docs/adr.md:103 |
 | `record_calibration_samples` | `src/sdlc/calibration/activities.py:33` | kroker-light | design: docs/adr.md:103 |
 | `reflect` | `src/sdlc/memory/activities.py:168` | kroker-memory | design: docs/adr.md:106 |
 | `remove_verification_tree` | `src/sdlc/vcs/integration.py:314` | kroker-sandbox | built: src/sdlc/pools.py:56 |
@@ -176,7 +176,7 @@ One row per registered name, 100 rows, in byte order.
 | `set_task_authoritative` | `src/sdlc/board/activities.py:99`, `src/sdlc/demo/fakes.py:249` | kroker-light | design: docs/adr.md:103 |
 | `setup_integration_branch` | `src/sdlc/vcs/integration.py:58`, `src/sdlc/demo/fakes.py:142` | kroker-sandbox | built: src/sdlc/pools.py:53 |
 | `smoke_check` | `src/sdlc/stages/deploy/activities.py:181`, `src/sdlc/demo/fakes.py:279` | kroker-sandbox | built: src/sdlc/pools.py:78 |
-| `summarize_cell` | `src/sdlc/benchmarks/cell.py:57` | kroker-light | design: docs/adr.md:103 |
+| `summarize_cell` | `src/sdlc/benchmarks/cell.py:58` | kroker-light | design: docs/adr.md:103 |
 | `sync_plan_tasks` | `src/sdlc/board/activities.py:88`, `src/sdlc/demo/fakes.py:244` | kroker-light | design: docs/adr.md:103 |
 | `synthesize_brief` | `src/sdlc/stages/research/stage.py:519` | kroker-llm | design: docs/adr.md:104 |
 | `triage_baseline` | `src/sdlc/triage/activities.py:109` | kroker-light | design: docs/adr.md:103 |

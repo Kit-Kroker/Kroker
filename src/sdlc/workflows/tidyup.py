@@ -32,7 +32,7 @@ with workflow.unsafe.imports_passed_through():
         ProjectMode,
     )
     from ..pending import GateContext
-    from ..pools import validate_harness_queue_name
+    from ..pools import validate_harness_queue_name, validate_light_queue_name
     from ..tidyup.backlog import (
         admitted,
         mechanical_backlog,
@@ -88,6 +88,9 @@ class TidyUpInput(BaseModel):
     max_fix_runs: int = 10  # D10: a cap on spend, not on honesty
     # 024 R1: routing value, omitted from payloads when None (exclude_if).
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    light_queue: Annotated[str | None, AfterValidator(validate_light_queue_name)] = Field(
         default=None, exclude_if=lambda v: v is None
     )
 
@@ -207,6 +210,7 @@ class TidyUpWorkflow(GateHost):
                 advisory_source=inp.advisory_source,
                 gates=triage_gates(inp.gates, gating),
                 harness_queue=inp.harness_queue,
+                light_queue=inp.light_queue,
             ),
             id=f"{workflow.info().workflow_id}-triage-{suffix}",
             task_queue=workflow.info().task_queue,
@@ -232,7 +236,9 @@ class TidyUpWorkflow(GateHost):
                     repo_url=inp.repo_dir,
                     base_branch=inp.base_branch,
                 ),
-                cfg=inp.fix_cfg.model_copy(update={"harness_queue": inp.harness_queue}),
+                cfg=inp.fix_cfg.model_copy(
+                    update={"harness_queue": inp.harness_queue, "light_queue": inp.light_queue}
+                ),
                 seeded=seeded_work_for(identity, finding, signal_version),
                 task_queue=workflow.info().task_queue,
             )
@@ -253,6 +259,7 @@ class TidyUpWorkflow(GateHost):
 
     @workflow.run
     async def run(self, inp: TidyUpInput) -> TidyUpReport:
+        self._set_light_queue(inp.light_queue)
         self._status = "triaging"
         before = await self._triage(inp, "before", inp.commit)
 

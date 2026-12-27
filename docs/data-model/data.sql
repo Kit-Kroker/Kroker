@@ -1,6 +1,7 @@
 -- Kroker's data store (T040): the tables of the design's "Data store" section, in its order
--- (.specify/specs/027-p7-console/data-model.md), in the schemas `agent`, `system` and `secrets`.
--- Every column line ends `-- class:A`; tests/data_model/test_annotations_data.py reads them by a
+-- (.specify/specs/027-p7-console/data-model.md), in the schemas `agent`, `system`, `secrets` and `gateway`.
+-- Every column line ends `-- class:A` - the one table of the `gateway` schema, an operational
+-- ledger, ends `-- class:D`; tests/data_model/test_annotations_data.py reads them by a
 -- line grammar (tests/data_model/annotations.py). Each constraint stands on ONE line. Roles and
 -- grants are roles.sql; the apply on Postgres is T041's test.
 -- A reference to a table defined EARLIER in this file is a FOREIGN KEY line. One to a table
@@ -11,10 +12,14 @@
 
 CREATE SCHEMA agent;
 
--- today's board (ADR-21).
+-- today's board (ADR-21). The id is one key for every project, so it carries the task's own key:
+-- <project>:<plan_version>:<task> - the project's id, the plan's version and the engine's task id
+-- verbatim, as today's board keys a task (src/sdlc/board/schema.py:50). The first two parts hold
+-- no colon, so the id splits at its first two.
 CREATE TABLE agent.board_task (
     id text PRIMARY KEY, -- class:A
-    graph jsonb NOT NULL -- class:A
+    graph jsonb NOT NULL, -- class:A
+    CONSTRAINT board_task_id_shape CHECK (id ~ '^[^:[:space:]]+:[0-9]+:[^[:space:]]+$')
 );
 
 -- one live claim per task is the partial UNIQUE index below. The fencing value is monotonic per
@@ -258,6 +263,152 @@ CREATE TABLE system.lab_rules_version (
     CONSTRAINT lab_rules_version_published CHECK ((state = 'published') = (published_at IS NOT NULL))
 );
 
+-- The chain's board, today's board (ADR-21): rows the workflow writes, which had no home above.
+-- The swarm's live state stays in `agent` (claims, evidence, advisory status) and its verdicts in
+-- system.task_verdict. No agent writes a table of this block.
+
+-- the live status and the authoritative status, apart (ADR-21: that split is the whole design),
+-- on today's six states; task_verdict holds the swarm's two. task_id names agent.board_task, a
+-- table of another zone: no constraint across.
+CREATE TABLE system.task_state (
+    task_id text PRIMARY KEY, -- class:A
+    project text NOT NULL, -- class:A
+    plan_version integer NOT NULL, -- class:A
+    run_id text NOT NULL, -- class:A
+    status text NOT NULL, -- class:A
+    authoritative_status text NOT NULL, -- class:A
+    row_version bigint NOT NULL DEFAULT 1, -- class:A
+    fix_attempts integer NOT NULL DEFAULT 0, -- class:A
+    error text, -- class:A
+    branch text, -- class:A
+    updated_at timestamptz NOT NULL, -- class:A
+    CONSTRAINT task_state_status CHECK (status IN ('pending', 'in_progress', 'done', 'failed', 'blocked', 'quarantined')),
+    CONSTRAINT task_state_authoritative CHECK (authoritative_status IN ('pending', 'in_progress', 'done', 'failed', 'blocked', 'quarantined'))
+);
+CREATE INDEX task_state_project_idx ON system.task_state (project, authoritative_status);
+
+-- a project's typed artifact: the pointer a CURRENT version moves.
+CREATE TABLE system.board_artifact (
+    project text NOT NULL, -- class:A
+    key text NOT NULL, -- class:A
+    current_version bigint, -- class:A
+    status text NOT NULL, -- class:A
+    PRIMARY KEY (project, key)
+);
+
+-- one row per published version: n counts a key's versions from one, and supersedes names the
+-- version a CURRENT one replaced.
+CREATE TABLE system.board_artifact_version (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- class:A
+    project text NOT NULL, -- class:A
+    key text NOT NULL, -- class:A
+    n integer NOT NULL, -- class:A
+    run_id text NOT NULL, -- class:A
+    sha256 text NOT NULL, -- class:A
+    uri text NOT NULL, -- class:A
+    supersedes bigint, -- class:A
+    created_at timestamptz NOT NULL, -- class:A
+    CONSTRAINT board_artifact_version_one UNIQUE (project, key, n)
+);
+
+-- one row per status move and per published version: who moved it, with which authority, between
+-- which statuses.
+CREATE TABLE system.board_event (
+    seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- class:A
+    project text NOT NULL, -- class:A
+    subject text NOT NULL, -- class:A
+    actor text NOT NULL, -- class:A
+    authority text NOT NULL, -- class:A
+    from_status text, -- class:A
+    to_status text, -- class:A
+    at timestamptz NOT NULL, -- class:A
+    detail text NOT NULL DEFAULT '', -- class:A
+    CONSTRAINT board_event_authority CHECK (authority IN ('authoritative', 'observational'))
+);
+CREATE INDEX board_event_project_idx ON system.board_event (project, seq);
+
+-- the chain's evidence: a run's immutable observation about one attempt (a qa, review or deep
+-- review report), with no claim and no commit - so not agent.task_evidence, which names both.
+CREATE TABLE system.chain_evidence (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- class:A
+    project text NOT NULL, -- class:A
+    plan_version integer NOT NULL, -- class:A
+    task_id text NOT NULL, -- class:A
+    run_id text NOT NULL, -- class:A
+    kind text NOT NULL, -- class:A
+    sha256 text NOT NULL, -- class:A
+    uri text NOT NULL, -- class:A
+    created_at timestamptz NOT NULL -- class:A
+);
+
+-- the capability registry (E-47a): one registry per project, one identity per bounded context,
+-- and the events that moved an identity.
+CREATE TABLE system.capability_registry (
+    project text PRIMARY KEY, -- class:A
+    registry_version integer NOT NULL DEFAULT 0, -- class:A
+    next_ordinal integer NOT NULL DEFAULT 1 -- class:A
+);
+CREATE TABLE system.capability_identity (
+    project text NOT NULL, -- class:A
+    bc_id text NOT NULL, -- class:A
+    first_seen_run text NOT NULL, -- class:A
+    status text NOT NULL, -- class:A
+    retired_reason text, -- class:A
+    merged_into text, -- class:A
+    derived_from text, -- class:A
+    fingerprint text NOT NULL, -- class:A
+    updated_at timestamptz NOT NULL, -- class:A
+    PRIMARY KEY (project, bc_id)
+);
+CREATE TABLE system.capability_event (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- class:A
+    project text NOT NULL, -- class:A
+    bc_id text NOT NULL, -- class:A
+    actor text NOT NULL, -- class:A
+    operation text NOT NULL, -- class:A
+    detail text NOT NULL DEFAULT '', -- class:A
+    created_at timestamptz NOT NULL -- class:A
+);
+
+-- the finding dispositions: a person's decision that a finding stands, per project, and the events.
+CREATE TABLE system.finding_disposition_registry (
+    project text PRIMARY KEY, -- class:A
+    registry_version integer NOT NULL DEFAULT 0 -- class:A
+);
+CREATE TABLE system.finding_disposition (
+    project text NOT NULL, -- class:A
+    kind text NOT NULL, -- class:A
+    key text NOT NULL, -- class:A
+    disposition text NOT NULL, -- class:A
+    approved_by text NOT NULL, -- class:A
+    reason text NOT NULL, -- class:A
+    decided_at timestamptz NOT NULL, -- class:A
+    PRIMARY KEY (project, kind, key)
+);
+CREATE TABLE system.finding_disposition_event (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- class:A
+    project text NOT NULL, -- class:A
+    kind text NOT NULL, -- class:A
+    key text NOT NULL, -- class:A
+    actor text NOT NULL, -- class:A
+    operation text NOT NULL, -- class:A
+    detail text NOT NULL DEFAULT '', -- class:A
+    created_at timestamptz NOT NULL -- class:A
+);
+
+-- one calibration point per gate decision: the gate's confidence and the outcome it was labelled
+-- with, by run.
+CREATE TABLE system.gate_calibration (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- class:A
+    gate text NOT NULL, -- class:A
+    bucket_key text NOT NULL, -- class:A
+    confidence double precision NOT NULL, -- class:A
+    outcome_label double precision NOT NULL, -- class:A
+    run_id text NOT NULL, -- class:A
+    recorded_at timestamptz NOT NULL -- class:A
+);
+CREATE INDEX gate_calibration_bucket_idx ON system.gate_calibration (gate, bucket_key, id);
+
 CREATE SCHEMA secrets;
 
 -- the two shapes of a name (FR-PLT-040) are the CHECK; the value is the envelope, never the key.
@@ -268,3 +419,20 @@ CREATE TABLE secrets.secret (
     set_at timestamptz NOT NULL, -- class:A
     CONSTRAINT secret_name_shape CHECK (name ~ '^company/[a-z0-9][a-z0-9_-]*$' OR name ~ '^project/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*$')
 );
+
+CREATE SCHEMA gateway;
+
+-- the data plane's own idempotency ledger: the control store's idempotency_key without its tenant
+-- column (no tenant column is this store's rule), for the gateway's writes that take an
+-- Idempotency-Key. Reuse with another body, or on another path, is a 409, by the gateway.
+CREATE TABLE gateway.idempotency_key (
+    principal text NOT NULL, -- class:D
+    operation text NOT NULL, -- class:D
+    key text NOT NULL, -- class:D
+    body_hash text NOT NULL, -- class:D
+    response_ref text NOT NULL, -- class:D
+    created_at timestamptz NOT NULL, -- class:D
+    expires_at timestamptz NOT NULL, -- class:D
+    PRIMARY KEY (principal, operation, key)
+);
+CREATE INDEX idempotency_key_expiry_idx ON gateway.idempotency_key (expires_at);

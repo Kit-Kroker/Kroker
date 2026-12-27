@@ -133,3 +133,21 @@ By the implementer seat under the orchestrator's ruling received at 23:53 (`.wor
 | CHK011 | open | done | pass 1, finding 2 | CHK017 (pass 2) |
 
 Open after this pass: **CHK021**, as the reviewer left it. Read on 28 Nov 2026: T036 is ticked - written, committed and accepted, its contract having settled the change's shape for the ingest body (F-T36-9) and frozen the three bodies without an idempotency key (F-T36-7), its reviewer approving both defaults; T049 and T067 are open, and for them the plan's two findings are still open (plan.md:22-27): what the referenced change is, and whether the ingest rows carry a key. The partial rows are the reviewer's and are not touched.
+
+
+---
+
+# Pass 3 — SPEC & PLAN REVIEWER (tasks domain, phase 2 — closing CHK021)
+
+**Created**: 2026-12-15 · **Artifact**: [tasks.md](../tasks.md) (80 tasks, all ticked) · **Domain**: tasks · **Pass**: 3 · **Audience/timing**: SPEC & PLAN REVIEWER, dispatched on branch `027-be1-platform`
+**Method note**: `/speckit-checklist` (Pass 3 appended starting at `CHK023`; Passes 1–2 and the bookkeeping preserved verbatim). The phase-2 file was re-read for its one open row and its format only; it is complete. `[x]` holds · `[~]` partial · `[ ]` gap.
+
+- [x] CHK023 — Are T036, T049 and T067 written, and is CHK021 closed? [Dependency; tasks.md:103 (T036), :125 (T049), :148 (T067); this file, CHK021 and the bookkeeping of 28 Nov] — yes. All 80 tasks are ticked, each carries a verify line (T067's reads "Verify additionally") and the file holds no placeholder. The two contract questions CHK021 waited on were closed at the task level by approved defaults — one change id by reference (F-T36-9), the three bodies without an idempotency key (F-T36-7) — so the tasks could be and were written. Both stay open as questions: they are `checklists/plan.md` CHK028 and CHK029, and the backend tasks that meet them are T511 and T710 of `tasks-be.md`
+
+## Metrics
+
+- Checklist items: 1 — hold 1, partial 0, gap 0
+- Tasks: 80, all ticked; verify lines 80 of 80; placeholders 0
+- Open rows in this file after this pass: none
+
+VERDICT: pass

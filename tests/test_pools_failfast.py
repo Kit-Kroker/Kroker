@@ -116,6 +116,7 @@ BENCH_ARM = "zai-coding-plan-glm-5.3"
 
 class _Cfg(BaseModel):
     harness_queue: str | None = None
+    light_queue: str | None = None
 
 
 class _Graph(BaseModel):

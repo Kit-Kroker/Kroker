@@ -22,6 +22,7 @@ from temporalio import workflow
 from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
+    from ... import pools
     from ...agents.roles import resolve_role_model
     from ...benchmarks.models import BenchmarkOutcome
     from ...core.context import StageContext
@@ -55,7 +56,9 @@ def _workflow_id() -> str:
         return ""
 
 
-async def _price(ctx: StageContext, usage: RoleUsage) -> float | None:
+async def _price(
+    ctx: StageContext, usage: RoleUsage, *, light_queue: str | None = None
+) -> float | None:
     """Price one activity-returned RoleUsage (constitution's _price shape):
     the MODEL_USAGE event is how activity-side spend reaches the run's
     tracking — the run summary rolls roles up from these events. A
@@ -73,7 +76,7 @@ async def _price(ctx: StageContext, usage: RoleUsage) -> float | None:
                 cache_read_tokens=usage.cache_read_tokens,
                 cache_write_tokens=usage.cache_write_tokens,
             ),
-            **PRICE_ACT,
+            **pools.on_light(PRICE_ACT, light_queue),
         )
     except Exception:
         usd = None
@@ -137,7 +140,7 @@ async def step(
     # mode the drafter's input carried, whatever the workspace branch did.
     frozen = freeze(result.draft, mode=inp.deps.mode, max_stories=cfg.requirements.max_stories)
     req = frozen.frozen
-    usd = await _price(ctx, result.usage)
+    usd = await _price(ctx, result.usage, light_queue=cfg.light_queue)
 
     data: dict[str, str] = {
         "role": "product",

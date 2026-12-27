@@ -479,7 +479,7 @@ async def step(
     ]
 
     gate_report: GateReport = await _exec_activity(
-        evaluate_gate, QualityGateInput(checks=checks), **_ACT
+        evaluate_gate, QualityGateInput(checks=checks), **pools.on_light(_ACT, cfg.light_queue)
     )
 
     # 5b. Absolute failure = terminal. No override path exists.
@@ -573,7 +573,9 @@ async def step(
             overrides=",".join(o.check for o in overrides),
         )
         gate_report = await _exec_activity(
-            evaluate_gate, QualityGateInput(checks=checks, overrides=overrides), **_ACT
+            evaluate_gate,
+            QualityGateInput(checks=checks, overrides=overrides),
+            **pools.on_light(_ACT, cfg.light_queue),
         )
     else:
         # 5d. Gate passed clean. MergeVerdict is advisory and ONLY consulted under SOFT policy.
@@ -611,7 +613,7 @@ async def step(
                     calibration = await _exec_activity(
                         calibration_verdict,
                         VerdictInput(gate="merge", bucket_key=bucket_key(merge_model, source)),
-                        **_ACT,
+                        **pools.on_light(_ACT, cfg.light_queue),
                     )
                 except Exception:
                     calibration = INSUFFICIENT

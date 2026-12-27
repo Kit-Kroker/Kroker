@@ -1,11 +1,14 @@
 """The queue map, the refusals: what `docs/data-model/queues.md` must not hold (T043).
 
 Complements `test_queue_map.py` (the happy path). This file pins the refusals of T043's Part D
-with its amendments, `.workspace/tmp/2026-11-28-p7-T043-contract.md`; C01-C29 are written by
+with its amendments, `.workspace/tmp/2026-11-28-p7-T043-contract.md`; C01-C43 are written by
 qa-chaos. Each of C01-C25 and C27-C29 reads the tree's map, puts one claim on a copy of its text
 under `tmp_path`, and first shows that the rows it names refuse nothing on the unedited copy; the
-tree's file is only read. C26 offers an absent path. The reader, the walk and the referees
-`h01`-`h17` are the first file's.
+tree's file is only read. C26 offers an absent path. C30-C39 bound T103's empty planned table:
+each first shows that a copy with no planned row, heading and header kept, is read and passes h01,
+then breaks one thing of that copy. C40-C43 drop one table's separator row and expect read_map()
+to refuse the copy. C44-C47 (T112) move or drop a kroker-light row. The reader, the walk and the
+referees `h01`-`h18` are the first file's.
 """
 
 import re
@@ -17,6 +20,7 @@ import pytest
 from tests.contracts.test_queue_map import (
     _FAKES,
     _H1,
+    _HEADERS,
     MAP,
     _anchors,
     _cells,
@@ -39,6 +43,7 @@ from tests.contracts.test_queue_map import (
     h15,
     h16,
     h17,
+    h18,
     read_map,
 )
 
@@ -168,6 +173,38 @@ def _swapped(text: str, section: str) -> str:
 def _defined_in(*anchors: tuple[str, int]) -> str:
     """A Defined in cell of these anchors."""
     return ", ".join(f"`{path}:{line}`" for path, line in anchors)
+
+
+def _emptied(tmp_path: Path, claim: str) -> tuple[list[str], int]:
+    """The control of C30-C39: the map with no planned row, heading and header kept.
+
+    read_map() accepts it with an empty planned table and h01 refuses nothing; h16 is not asked,
+    its answer on an empty table being T103's change. Returns the lines and the header's index;
+    the header's separator is the next line.
+    """
+    text = _tree_text()
+    lines = text.splitlines()
+    for index, _ in reversed(_rows(lines, _PLANNED)):
+        del lines[index]
+    parsed = read_map(_copy(tmp_path, "emptied.md", "\n".join(lines) + "\n"))
+    assert parsed["planned"] == [], f"premise: {claim}: planned rows {parsed['planned']}"
+    said = h01(parsed, {})
+    assert said == [], f"premise: {claim}: h01 refuses the emptied map: {said}"
+    heading, header = f"## {_PLANNED}", _HEADERS["planned"]
+    assert lines.count(heading) == 1 and lines.count(header) == 1, f"premise: {claim}: not unique"
+    at = lines.index(header)
+    assert lines.index(heading) < at and set(lines[at + 1]) <= set("|- "), (
+        f"premise: {claim}: the header and its separator stand under the heading"
+    )
+    return lines, at
+
+
+def _unread(tmp_path: Path, claim: str, lines: list[str], why: str) -> None:
+    """read_map() refuses a copy of these lines, saying `why`."""
+    copy = _copy(tmp_path, "claimed.md", "\n".join(lines) + "\n")
+    with pytest.raises(AssertionError, match=re.escape(why)):
+        parsed = read_map(copy)
+        pytest.fail(f"{claim}: read_map is expected to refuse, returned {parsed['planned']}")
 
 
 # C01 — a live row removed: the walk's name has no row.
@@ -343,7 +380,7 @@ def test_c22_a_planned_row_moved_into_the_live_table_is_refused(tmp_path: Path) 
     named_at = _row(text, _PLANNED, "publish_event")[1][2]
     moved = ["`publish_event`", named_at, "kroker-light", "design: docs/adr.md:103"]
     claimed = _add(_drop(text, _PLANNED, "publish_event"), _LIVE, moved)
-    _refused(tmp_path, "C22 publish_event moved to the live table", text, claimed, h08, h05, h16)
+    _refused(tmp_path, "C22 publish_event moved to the live table", text, claimed, h08, h05)
 
 
 # C23 — another H1: read_map counts H1s, h01 reads their text.
@@ -410,3 +447,163 @@ def test_c29_swapped_classes_rows_are_refused(tmp_path: Path) -> None:
     text = _tree_text()
     claimed = _swapped(text, _CLASSES)
     _refused(tmp_path, "C29 the first two classes rows swapped", text, claimed, h02)
+
+
+# C30 — no planned row and no heading: the header stands under Activities, after its rows.
+def test_c30_an_empty_planned_table_without_its_heading_is_refused(tmp_path: Path) -> None:
+    claim = "C30 the planned row and heading dropped"
+    lines, _ = _emptied(tmp_path, claim)
+    lines.remove(f"## {_PLANNED}")
+    _unread(tmp_path, claim, lines, "the activities header is")
+
+
+# C31 — no planned row and no header, the separator left: it is read as the header.
+def test_c31_an_empty_planned_table_without_its_header_is_refused(tmp_path: Path) -> None:
+    claim = "C31 the planned row and header dropped"
+    lines, at = _emptied(tmp_path, claim)
+    del lines[at]
+    _unread(tmp_path, claim, lines, "the planned header is")
+
+
+# C32 — neither row, header nor separator: the heading alone is no table.
+def test_c32_a_planned_heading_without_a_table_is_refused(tmp_path: Path) -> None:
+    claim = "C32 the whole planned table dropped, the heading kept"
+    lines, at = _emptied(tmp_path, claim)
+    del lines[at : at + 2]
+    _unread(tmp_path, claim, lines, "no table for ['planned']")
+
+
+# C33 — the header of an empty table renamed: one column is not D7's.
+def test_c33_an_empty_planned_table_with_a_renamed_column_is_refused(tmp_path: Path) -> None:
+    claim = "C33 the planned header's Status becomes State"
+    lines, at = _emptied(tmp_path, claim)
+    lines[at] = _line(["Activity", "Class", "Named at", "State"])
+    _unread(tmp_path, claim, lines, "the planned header is")
+
+
+# C34 — the empty table under a renamed heading: a table outside D7's three sections.
+def test_c34_an_empty_planned_table_under_a_renamed_heading_is_refused(tmp_path: Path) -> None:
+    claim = "C34 the heading becomes ## Planned"
+    lines, _ = _emptied(tmp_path, claim)
+    lines[lines.index(f"## {_PLANNED}")] = "## Planned"
+    _unread(tmp_path, claim, lines, "a table under 'Planned'")
+
+
+# C35 — the empty table fenced as code: it shows the header and is no table.
+def test_c35_a_fenced_empty_planned_table_is_refused(tmp_path: Path) -> None:
+    claim = "C35 the planned header and separator fenced"
+    lines, at = _emptied(tmp_path, claim)
+    lines[at : at + 2] = ["```", *lines[at : at + 2], "```"]
+    _unread(tmp_path, claim, lines, "no table for ['planned']")
+
+
+# C36 — a second empty planned table under the heading.
+def test_c36_a_second_empty_planned_table_is_refused(tmp_path: Path) -> None:
+    claim = "C36 the planned header and separator twice"
+    lines, at = _emptied(tmp_path, claim)
+    lines[at + 2 : at + 2] = ["", *lines[at : at + 2]]
+    _unread(tmp_path, claim, lines, "more than one table under 'Planned activities'")
+
+
+# C37 — the empty table and its heading moved to the end: D7's order of H2s is broken. The
+# reader takes it, so h01 alone refuses.
+def test_c37_an_empty_planned_section_out_of_order_is_refused(tmp_path: Path) -> None:
+    claim = "C37 the planned heading and empty table moved to the end"
+    lines, at = _emptied(tmp_path, claim)
+    block = [f"## {_PLANNED}", "", *lines[at : at + 2]]
+    del lines[at : at + 2]
+    lines.remove(f"## {_PLANNED}")
+    parsed = read_map(_copy(tmp_path, "claimed.md", "\n".join([*lines, "", *block]) + "\n"))
+    assert parsed["planned"] == [], f"premise: {claim}: planned rows {parsed['planned']}"
+    said = h01(parsed, {})
+    assert any("H2 headings are" in line for line in said), f"{claim}: h01 returned {said}"
+
+
+# C38 — a row cut off the table by a blank line: the table looks empty and a row follows; the
+# reader takes that row for a header.
+def test_c38_a_planned_row_after_a_blank_line_is_refused(tmp_path: Path) -> None:
+    claim = "C38 the planned row detached by a blank line"
+    row = _line(_row(_tree_text(), _LIVE, "notify")[1])
+    lines, at = _emptied(tmp_path, claim)
+    lines[at + 2 : at + 2] = ["", row]
+    _unread(tmp_path, claim, lines, "the planned header is")
+
+
+# C39 — a row of blank cells is a row, not an empty table: h16 refuses its cells.
+def test_c39_a_planned_row_of_blank_cells_is_refused(tmp_path: Path) -> None:
+    claim = "C39 a planned row of four blank cells"
+    lines, at = _emptied(tmp_path, claim)
+    lines.insert(at + 2, _line(["", "", "", ""]))
+    parsed = read_map(_copy(tmp_path, "claimed.md", "\n".join(lines) + "\n"))
+    assert parsed["planned"] == [["", "", "", ""]], f"premise: {claim}: {parsed['planned']}"
+    said = h16(parsed, activity_defns())
+    assert "planned key '' is not in backticks" in said, f"{claim}: h16 returned {said}"
+
+
+def _unseparated(tmp_path: Path, key: str, lines: list[str]) -> None:
+    """read_map() refuses a copy of these lines less the separator under `key`'s header."""
+    header = _HEADERS[key]
+    assert lines.count(header) == 1, f"premise: {lines.count(header)} {key} headers"
+    at = lines.index(header) + 1
+    assert "-" in lines[at] and set(lines[at]) <= set("|-: "), (
+        f"premise: the line under the {key} header is {lines[at]!r}, no separator"
+    )
+    copy = _copy(tmp_path, "claimed.md", "\n".join(lines[:at] + lines[at + 1 :]) + "\n")
+    why = f"{copy}: the {key} table has no separator row under its header"
+    with pytest.raises(AssertionError, match=re.escape(why)):
+        read_map(copy)
+
+
+# C40 — the planned separator dropped, the row kept: the row is read as the separator.
+def test_c40_a_planned_row_without_a_separator_is_refused(tmp_path: Path) -> None:
+    lines = _tree_text().splitlines()
+    assert _rows(lines, _PLANNED), "premise: C40: the planned table holds no row to keep"
+    _unseparated(tmp_path, "planned", lines)
+
+
+# C41 — an empty planned table without its separator: a header alone is no empty table.
+def test_c41_an_empty_planned_table_without_a_separator_is_refused(tmp_path: Path) -> None:
+    lines, _ = _emptied(tmp_path, "C41 the empty planned table's separator dropped")
+    _unseparated(tmp_path, "planned", lines)
+
+
+# C42 — the live separator dropped, the rows kept: the first row is swallowed.
+def test_c42_a_live_table_without_a_separator_is_refused(tmp_path: Path) -> None:
+    lines = _tree_text().splitlines()
+    assert _rows(lines, _LIVE), "premise: C42: the live table holds no row"
+    _unseparated(tmp_path, "activities", lines)
+
+
+# C43 — the classes separator dropped, the rows kept: the first class is swallowed.
+def test_c43_a_classes_table_without_a_separator_is_refused(tmp_path: Path) -> None:
+    lines = _tree_text().splitlines()
+    assert _rows(lines, _CLASSES), "premise: C43: the classes table holds no row"
+    _unseparated(tmp_path, "classes", lines)
+
+
+# C44 — a kroker-light row leaves for another class: LIGHT_ACTIVITIES still names it.
+def test_c44_a_light_row_moved_to_kroker_llm_is_refused(tmp_path: Path) -> None:
+    text = _tree_text()
+    claimed = _set(text, _LIVE, "notify", {2: "kroker-llm", 3: "design: docs/adr.md:104"})
+    _refused(tmp_path, "C44 notify classed kroker-llm", text, claimed, h18)
+
+
+# C45 — a row joins kroker-light that LIGHT_ACTIVITIES does not name.
+def test_c45_a_memory_row_moved_to_kroker_light_is_refused(tmp_path: Path) -> None:
+    text = _tree_text()
+    claimed = _set(text, _LIVE, "retain", {2: "kroker-light", 3: "design: docs/adr.md:103"})
+    _refused(tmp_path, "C45 retain classed kroker-light", text, claimed, h18)
+
+
+# C46 — a kroker-light row dropped: h07 misses the defn, h18 the name.
+def test_c46_a_dropped_light_row_is_refused(tmp_path: Path) -> None:
+    text = _tree_text()
+    claimed = _drop(text, _LIVE, "cache_get")
+    _refused(tmp_path, "C46 the cache_get row dropped", text, claimed, h07, h18)
+
+
+# C47 — a harness row moved to kroker-light: h15 loses a sandbox key, h18 gains a light one.
+def test_c47_a_sandbox_row_moved_to_kroker_light_is_refused(tmp_path: Path) -> None:
+    text = _tree_text()
+    claimed = _set(text, _LIVE, "run_lint", {2: "kroker-light"})
+    _refused(tmp_path, "C47 run_lint classed kroker-light", text, claimed, h15, h18)

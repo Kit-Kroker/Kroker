@@ -21,6 +21,7 @@ from temporalio import workflow
 from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
+    from .. import pools
     from ..assessment.activities import (
         AssessmentTree,
         AssessmentTreeInput,
@@ -215,7 +216,11 @@ def _merged_row(out: MergeOutput) -> ScanSignalResult:
 
 
 async def scan_tree(
-    repo_dir: str, commit_sha: str, triage: RepoTriage | None = None
+    repo_dir: str,
+    commit_sha: str,
+    triage: RepoTriage | None = None,
+    *,
+    light_queue: str | None = None,
 ) -> ScanOutcome:
     """Thirteen signals over one pinned tree.
 
@@ -234,7 +239,7 @@ async def scan_tree(
         tree: AssessmentTree = await workflow.execute_activity(
             assessment_resolve_tree,
             AssessmentTreeInput(repo_dir=repo_dir, commit_sha=commit_sha),
-            **TREE_ACT,
+            **pools.on_light(TREE_ACT, light_queue),
         )
     except Exception as e:  # noqa: BLE001
         # Without a tree hash nothing can be memoized or reproduced, so a
@@ -273,7 +278,7 @@ async def scan_tree(
                 run_or_degrade(
                     SCAN_ACTIVITIES[SCAN_SIGNALS[sid].activity],
                     arg,
-                    SCAN_ACT,
+                    pools.on_light(SCAN_ACT, light_queue),
                     fallback=_fallback,
                 )
             )

@@ -18,6 +18,7 @@ from temporalio.common import RetryPolicy
 # the marker the sandbox re-imports them isolated, duplicating classes
 # pydantic then rejects (first post-B0 brownfield run, DS12).
 with workflow.unsafe.imports_passed_through():
+    from ... import pools
     from ...artifacts.retention import (
         RetentionInput,
         apply_session_retention,
@@ -92,7 +93,7 @@ async def step(
                     summary=summary,
                     trace=trace,
                 ),
-                **_EXPORT_ACT,
+                **pools.on_light(_EXPORT_ACT, cfg.light_queue),
             )
         except Exception:
             pass
@@ -114,7 +115,7 @@ async def step(
                         is_benchmark=cfg.benchmark.case_id is not None,
                     ),
                 ),
-                **_EXPORT_ACT,
+                **pools.on_light(_EXPORT_ACT, cfg.light_queue),
             )
         except Exception:
             pass
@@ -133,7 +134,7 @@ async def step(
                 await workflow.execute_activity(
                     record_calibration_samples,
                     RecordSamplesInput(samples=samples),
-                    **_LEDGER_ACT,
+                    **pools.on_light(_LEDGER_ACT, cfg.light_queue),
                 )
         except Exception:
             pass

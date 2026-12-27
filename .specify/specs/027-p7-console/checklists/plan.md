@@ -131,3 +131,39 @@ By the implementer seat under the orchestrator's ruling received at 23:53 (`.wor
 Open after this pass: **CHK024**, as the reviewer left it. Read on 28 Nov 2026: T036's behaviour contract settled the ingest body's SHAPE - `definition_change` is one id by reference (fork F-T36-9, its default; the alternative `{definition_id, draft_id}` set aside because no source names a draft id) - and T036 is committed and accepted; but no source yet says what that id names, who creates it and when, so the reference still has no referent. The plan carries this finding and finding 2 as open until T049 and T067 are written (plan.md:22-27).
 
 The partial row **CHK025** is unchanged. Read on 28 Nov 2026: the three frozen bodies declare no idempotency key (`src/sdlc/contracts/published.py`: message {kind, principal, text, artifact_ids}; card {action, rows, payload_hash}; proposal {now, proposed, why, definition_change}); the three ingest rows are T067's, not yet written. The other partial rows are the reviewer's and are not touched.
+
+
+---
+
+# Pass 3 — SPEC & PLAN REVIEWER (plan domain, 027-be1-platform)
+
+**Created**: 2026-12-15 · **Artifact**: [plan.md](../plan.md) as committed in c3df3752, re-read against the frozen contract (`api/**`, `src/sdlc/contracts/published.py`), the two signed change requests ([CR-P3-01](../change-requests/CR-P3-01.md), [CR-P3-02](../change-requests/CR-P3-02.md)), [tasks.md](../tasks.md) and [tasks-be.md](../tasks-be.md) · **Domain**: plan
+**Pass**: 3 · **Depth**: standard · **Audience/timing**: SPEC & PLAN REVIEWER, dispatched on branch `027-be1-platform` with the spec, plan and tasks domains named and no review brief
+**Method note**: `/speckit-checklist` (Pass 3 appended starting at `CHK028`; Passes 1–2 and the bookkeeping preserved verbatim). The prerequisite script is PowerShell-only on this host; FEATURE_DIR was taken from `.specify/feature.json`. No hooks. Constitution v1.1.0 loaded. `[x]` holds · `[~]` partial · `[ ]` gap.
+
+## The two carried findings
+
+- [ ] CHK028 — Is finding 1 settled: does a proposal's change have a carrier? [Gap, Dependency; plan.md:22-27; CR-P3-01.md:265-293 (e); tasks-be.md:696-700 (T710)] — no. CR-P3-01 (e), signed 2026-12-14 and landed by T102 (4c181fff), adds `proposal.definition_change text NOT NULL` and says of it: "the contract has it as one id under the identifier rule and does not say which table it names" (CR-P3-01.md:287-289). The column stores the reference; nothing yet names its referent, so T710 ("apply exists only for a measured proposal and goes through publish") still has no draft to publish. `plan.md:25-26` says both findings "are settled before T036, T049 and T067 are written"; all three are written and ticked (tasks.md:103, :125, :148), and this one is not → Gap 1
+- [ ] CHK029 — Is finding 2 settled: are the three ingest `published_*` writes safe to retry? [Edge Case, Completeness; plan.md:24-25; `api/ingest/`; CR-P3-01.md:230-262 (d); tasks-be.md:474-478 (T511)] — no. `api/ingest/` holds no `Idempotency-Key` and no `idempotency_mismatch` (0 hits today); CR-P3-01 (d) gives a ledger to five data-plane writes, none of them a publish; CR-P3-02 adds no key; and T511 states no replay behaviour. T036 froze the bodies without a key on an approved default (F-T36-7; `checklists/tasks.md:135`). What is owed is the decision in the plan: a change request that adds the key (the senders of T214, T503, T511 and T516 then use a deterministic one), or a clause in FR-PLT-003 / FR-CHT-004 and in T511 that states what a replay does → Gap 2
+
+## Constitution Check
+
+- [x] CHK030 — Does the plan's Constitution Check still hold as the record of phase 2? [Constitution; plan.md:85-103] — yes: eight rows, one per principle, "No violations", and the post-design re-check. The object-store ruling of 2026-12-13 (15d753d6) does not touch this plan; it touches the executing track file and the constitution's Architecture Constraints (`constitution.md:166` still names MinIO) → recorded in `checklists/tasks-be.md` CHK041 and in the analysis, not here
+
+## Plan and executing track
+
+- [~] CHK031 — Does the plan hand the track a complete and current set of open items? [Consistency, Dependency; plan.md:22-27, :248-268; spec.md:114-122 (PR-7); traceability.md:183 (FR-CLI-003); tasks-be.md:503 (T517)] — partial. The 13 rows of §Commitments handed to the track task files are all taken by `tasks-be.md` §Commitments map. The open-findings paragraph is not current: it gives a deadline that has passed (CHK028, CHK029), and it says the pass-2 notes (CHK026, CHK027; analyze G3, G6–G9) ride with the two findings. One of those is still owed to this file: PR-7 and the trace of FR-CLI-003 say the internal tools are named in _the plan_, and the list stands in `tasks-be.md:503` (T517), not here. CR-P3-02 §6.2 adds an open owner choice — how the oasdiff gate treats the growth of an open enum — that the plan does not carry → Gap 1 and Gap 2 for the first; Notes 2a and 2b for the others
+
+## Findings
+
+1. **Record how each carried finding was in fact settled, or carry it to a change request — blocking for the plan's record now, and for T511, T516 and T710 (CHK028, CHK029, CHK031).** Rewrite `plan.md:22-27`. Finding 1: say what `definition_change` names (`definition_draft` or `definition_version`) and which task creates it. Finding 2: name the change request that adds `Idempotency-Key` to the three publishes, or state the accepted replay behaviour.
+2. **Notes — non-blocking (CHK031).** (a) Carry CR-P3-02 §6.2's choice (the gate learns `x-open-enum`, or a named ignore) into the plan or into a Crew-only task. (b) Add the internal-tool list to plan.md, or point PR-7 and the FR-CLI-003 trace at `tasks-be.md:503`.
+
+## Metrics
+
+- Checklist items: 4 — hold 1 (CHK030), partial 1 (CHK031), gap 2 (CHK028, CHK029)
+- Carried findings: 2 (plan pass 2 CHK024, CHK025; analyze G1, G2) — open since 2026-11-24; the deadline the plan set (before T036, T049 and T067 are written) passed with all three accepted
+- Change requests signed 2026-12-14: CR-P3-01 (landed by T102), CR-P3-02 (T424 open); neither adds an idempotency key to a publish; CR-P3-01 (e) names the carrier question and leaves the referent open
+- Placeholders in plan.md: 0
+
+VERDICT: fixes-needed

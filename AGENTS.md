@@ -55,7 +55,12 @@ Node-dependent tiers. `pytest -m ""` overrides `addopts` and runs truly
 everything. `tests/conftest.py` sets dummy API keys for import-only, so
 plain `pytest` needs no real credentials. It also disables `.env` loading
 (`PYTHON_DOTENV_DISABLED=1`). Build a spawned CLI child's env with
-`child_env(...)` from the same file.
+`child_env(...)` from the same file. `addopts` also sets
+`--basetemp=/var/tmp/p7-tier`, so pytest's temp tree lives on the root disk
+instead of the 1M-inode `/tmp` tmpfs (a full tier is about 470k inodes);
+that one directory is deleted at the start of every session, so run one
+pytest session at a time per machine or container: a second one wipes the
+first's temp files.
 
 ## Lint / format / typecheck
 

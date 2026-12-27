@@ -69,7 +69,7 @@ this file is the design of option B.
 | D6 | Run read model = **Temporal visibility with custom search attributes**; the in-process fleet poller is retired | A run-index table projected from events (copies run state, violates ADR-26) | §13 |
 | D7 | Real-time = events as **hints**: workers post to ingest, Postgres `NOTIFY` fans out to SSE on every API replica, clients refetch | WebSocket hub with authoritative state; Redis in P7 | §13 |
 | D8 | **Sandbox per code task**, addressed by id, recreated from a pushed checkpoint branch and a session snapshot in object storage — no worker affinity | Worker-specific task queues (AP-2.6); shared session volume across hosts | §14 |
-| D9 | Storage: Postgres (control DB, data DB, Temporal, Hindsight), **S3-compatible object store** (MinIO self-hosted) for artifacts and Temporal payload offload; SQLite and local disk leave production | Keeping SQLite and `LocalFileStore` behind a volume | §9 |
+| D9 | Storage: Postgres (control DB, data DB, Temporal, Hindsight), **S3-compatible object store** (RustFS 1.0.7 self-hosted; SeaweedFS 4.57 fallback) for artifacts and Temporal payload offload; SQLite and local disk leave production | Keeping SQLite and `LocalFileStore` behind a volume | §9 |
 | D10 | Secrets stay in the data plane behind a `SecretsBackend`; Community encrypts them in the **data** DB, Enterprise adds Vault/KMS; the control plane stores only references | Keys in the control-plane DB; one global env for all projects | §15 |
 | D11 | Frontend stays **Vue 3 + Pinia + `@kroker/ui`**; generated client (`openapi-typescript` + `openapi-fetch`), MSW mocks from the contract | Rewriting in React to match the prototype | §16 |
 | D12 | Packaging: compose bundle with profiles in P7, Helm chart at the hybrid milestone; migrations and a restore drill in CI | Hand-written install docs | §17 |
@@ -1165,7 +1165,7 @@ test with identical test results, so gVisor is the Community default
 - **Images**: `kroker-server` (API + SPA static + migrations), `kroker-gateway`,
   `kroker-agent-gateway`, `kroker-worker` (core, harness, evaluator and hidden
   evaluator, mode by env as today), `kroker-sandbox` (harness CLIs and
-  toolchains), plus upstream Temporal, Postgres, MinIO, Hindsight, Caddy,
+  toolchains), plus upstream Temporal, Postgres, RustFS, Hindsight, Caddy,
   optional IdP. One image set serves both editions.
 - **Compose bundle** with profiles: `dev` (single user, local process sandbox,
   dev principal, Temporal dev server allowed), `prod` (everything above,
@@ -1174,7 +1174,7 @@ test with identical test results, so gVisor is the Community default
 - **Migrations**: Django migrations for the control DB, Alembic-free SQL
   migrations for the board backend already in `board/schema.py` style,
   Temporal's own schema tool, all run by the one-shot job.
-- **Backup and restore**: `pg_dump` of every database, MinIO bucket mirror,
+- **Backup and restore**: `pg_dump` of every database, object-store bucket mirror,
   secrets exported by the provider; a restore script, and a CI job that
   restores a fixture backup into a fresh stack and runs a smoke run.
 - **Observability**: OpenTelemetry traces from the API through Temporal

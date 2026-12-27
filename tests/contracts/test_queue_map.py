@@ -3,7 +3,7 @@
 This file pins `docs/data-model/queues.md` (T043, R-17, ADR-9's amendment): every activity
 definition under `src/` has exactly one of the eight queue classes of `zones.md`, counted once
 by its registered name; the evaluator classes hold Lab activities only (`src/sdlc/lab/`); and
-P7's one named activity that no defn carries is marked `planned`. H01-H17 are written by
+P7's one named activity that no defn carries is marked `planned`. H01-H18 are written by
 qa-happy (T043): each reads the map through `read_map()` and the walk through `activity_defns()`.
 The refusals (C01-C29) are written by qa-chaos in `test_queue_map_chaos.py`, each on a
 copy of the map under `tmp_path`. The walk is the standard library's `ast`; the one import is
@@ -78,11 +78,20 @@ def _anchors(cell: str) -> list[tuple[str, int]]:
     return [(path, int(line)) for path, line in re.findall(r"`([^`]+):(\d+)`", cell)]
 
 
-def _scan(text: str) -> tuple[list[str], list[str], list[tuple[str, str, list[list[str]]]]]:
-    """The H1 texts, the H2 texts, and each table as (its H2, its header line, its rows)."""
+def _is_separator(line: str) -> bool:
+    """A separator row: pipes, dashes, colons and spaces alone, a dash at least."""
+    stripped = line.strip()
+    return "-" in stripped and set(stripped) <= set("|-: ")
+
+
+def _scan(text: str) -> tuple[list[str], list[str], list[tuple[str, str, str, list[list[str]]]]]:
+    """The H1 texts, the H2 texts, and each table as (its H2, its header, its separator, its rows).
+
+    The separator is the block's second line, or the empty string when the block is one line.
+    """
     h1: list[str] = []
     h2: list[str] = []
-    tables: list[tuple[str, str, list[list[str]]]] = []
+    tables: list[tuple[str, str, str, list[list[str]]]] = []
     section = ""
     fenced = False
     block: list[str] = []
@@ -92,7 +101,8 @@ def _scan(text: str) -> tuple[list[str], list[str], list[tuple[str, str, list[li
             block.append(stripped)
             continue
         if block:
-            tables.append((section, block[0], [_cells(row) for row in block[2:]]))
+            separator = block[1] if len(block) > 1 else ""
+            tables.append((section, block[0], separator, [_cells(row) for row in block[2:]]))
             block = []
         if stripped.startswith("```"):
             fenced = not fenced
@@ -162,7 +172,8 @@ def read_map(path: Path = MAP) -> dict[str, Any]:
     The keys are `classes`, `activities` and `planned`; each is a list of rows, a row the list of
     its cells, the header row not among them. The key `text` holds the file's text. It raises
     `AssertionError`, naming `path`, when the file is absent or D7's shape fails: one H1, the
-    three tables under their sections with their header rows exact, and no other table.
+    three tables under their sections with their header rows exact and a separator row under
+    each, and no other table.
     """
     if not path.is_file():
         raise AssertionError(f"{path}: the map is absent")
@@ -171,7 +182,7 @@ def read_map(path: Path = MAP) -> dict[str, Any]:
     if len(h1) != 1:
         raise AssertionError(f"{path}: {len(h1)} H1 headings, D7 gives one")
     parsed: dict[str, Any] = {"text": text, "h1": h1, "h2": h2}
-    for section, header, rows in tables:
+    for section, header, separator, rows in tables:
         key = _SECTIONS.get(section)
         if key is None:
             raise AssertionError(f"{path}: a table under {section!r}; D7 gives three sections")
@@ -179,6 +190,8 @@ def read_map(path: Path = MAP) -> dict[str, Any]:
             raise AssertionError(
                 f"{path}: the {key} header is {header!r}, D7 gives {_HEADERS[key]!r}"
             )
+        if not _is_separator(separator):
+            raise AssertionError(f"{path}: the {key} table has no separator row under its header")
         if key in parsed:
             raise AssertionError(f"{path}: more than one table under {section!r}")
         parsed[key] = rows
@@ -193,7 +206,7 @@ def _zone_rows() -> dict[str, list[str]]:
     if not ZONES.is_file():
         raise AssertionError(f"{ZONES}: absent")
     _, _, tables = _scan(ZONES.read_text(encoding="utf-8"))
-    found = [rows for _, header, rows in tables if header == _ZONE_HEADER]
+    found = [rows for _, header, _, rows in tables if header == _ZONE_HEADER]
     if len(found) != 1:
         raise AssertionError(f"{ZONES}: {len(found)} queue tables, expected one")
     return {_name(row[0]): row for row in found[0]}
@@ -485,13 +498,15 @@ def h15(parsed: dict[str, Any], defns: dict[str, list[tuple[str, int]]]) -> list
 
 
 def h16(parsed: dict[str, Any], defns: dict[str, list[tuple[str, int]]]) -> list[str]:
-    """D7, D9: the planned table names no live key and no defn; its anchor resolves."""
+    """D7, D9: the planned table names no live key and no defn; its anchor resolves.
+
+    An empty table, its heading, header and separator kept, refuses nothing: a planned row
+    leaves for the live table when its activity is built (T103).
+    """
     planned = parsed["planned"]
     live_keys = {_name(_at(row, 0)) for row in parsed["activities"]}
     zones = _zone_rows()
     failures: list[str] = []
-    if not planned:
-        failures.append("the planned table holds no rows")
     for row in planned:
         if len(row) != 4:
             failures.append(f"planned row has {len(row)} cells, expected 4")
@@ -522,6 +537,27 @@ def h16(parsed: dict[str, Any], defns: dict[str, list[tuple[str, int]]]) -> list
                     failures.append(f"{key}: {path}:{line} does not hold the name")
         if _at(row, 3) != "planned":
             failures.append(f"{key}: Status {_at(row, 3)!r}, expected 'planned'")
+    return failures
+
+
+def h18(parsed: dict[str, Any], defns: dict[str, list[tuple[str, int]]]) -> list[str]:
+    """T112: LIGHT_ACTIVITIES equals the kroker-light rows, is non-empty, and misses HARNESS."""
+    from sdlc.pools import HARNESS_ACTIVITIES, LIGHT_ACTIVITIES
+
+    live = parsed["activities"]
+    light_rows = {_name(_at(row, 0)) for row in live if _at(row, 2) == "kroker-light"}
+    light = set(LIGHT_ACTIVITIES)
+    failures: list[str] = []
+    if not light:
+        failures.append("LIGHT_ACTIVITIES is empty")
+    if light != light_rows:
+        failures.append(
+            f"LIGHT_ACTIVITIES holds {sorted(light - light_rows)} beyond the kroker-light rows; "
+            f"the rows hold {sorted(light_rows - light)} beyond it"
+        )
+    overlap = light & set(HARNESS_ACTIVITIES)
+    if overlap:
+        failures.append(f"LIGHT_ACTIVITIES and HARNESS_ACTIVITIES share {sorted(overlap)}")
     return failures
 
 
@@ -651,8 +687,34 @@ def test_h16_the_planned_table_names_a_name_no_defn_carries() -> None:
     assert h16(parsed, defns) == []
 
 
+# H16 — an empty planned table, its heading and header kept, refuses nothing (T103).
+def test_h16_an_empty_planned_table_with_its_heading_and_header_is_accepted(tmp_path: Path) -> None:
+    text = MAP.read_text(encoding="utf-8")
+    planned_row = "| `publish_event` | kroker-light |"
+    assert text.count(planned_row) == 1
+    copy = tmp_path / "queues.md"
+    copy.write_text(
+        "".join(
+            line for line in text.splitlines(keepends=True) if not line.startswith(planned_row)
+        ),
+        encoding="utf-8",
+    )
+    assert "## Planned activities" in copy.read_text(encoding="utf-8")
+    assert "| Activity | Class | Named at | Status |" in copy.read_text(encoding="utf-8")
+    parsed = read_map(copy)
+    assert parsed["planned"] == []
+    assert h16(parsed, activity_defns()) == []
+
+
 # H17 — D2: the file holds none of the future or undecided register (will, soon, TODO, TBD, ...).
 def test_h17_the_file_holds_no_future_or_undecided_register() -> None:
     parsed = read_map()
     defns = activity_defns()
     assert h17(parsed, defns) == []
+
+
+# H18 — T112: LIGHT_ACTIVITIES equals the kroker-light rows of the map, disjoint from harness.
+def test_h18_light_activities_equal_the_light_rows_and_miss_harness() -> None:
+    parsed = read_map()
+    defns = activity_defns()
+    assert h18(parsed, defns) == []

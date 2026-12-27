@@ -284,3 +284,35 @@ By the implementer seat under the orchestrator's ruling received at 23:53 (`.wor
 | CHK015 | open | done | pass 2, finding 5 | CHK027 (pass 3) |
 
 Open after this pass, in this file: none. The partial rows are the reviewer's and are not touched.
+
+
+---
+
+# Pass 5 — SPEC & PLAN REVIEWER (spec domain, 027-be1-platform)
+
+**Created**: 2026-12-15 · **Artifact**: [spec.md](../spec.md) + the six domain files, [`traceability.md`](../traceability.md), as committed in c3df3752 · **Domain**: spec
+**Pass**: 5 · **Depth**: standard · **Audience/timing**: SPEC & PLAN REVIEWER, dispatched on branch `027-be1-platform` with the spec, plan and tasks domains named and no review brief
+**Method note**: `/speckit-checklist`; FEATURE_DIR from `.specify/feature.json` (the prerequisite script is PowerShell-only on this host; its resolution replicated). No clarifying questions; no `before_checklist`/`after_checklist` hooks. Constitution v1.1.0 loaded. The battery of passes 2–4 repeated on the committed set; the frozen contract and the two signed change requests read where an item depends on them. `[x]` holds · `[~]` partial · `[ ]` gap.
+
+## Requirement Completeness
+
+- [x] CHK043 — Are the identifiers unique, defined and traced in both directions on the committed set? [Consistency, Traceability; traceability.md:9-14, :366-367] — yes: 314 FR, 162 AS, 15 NFR-P7, 10 SC, 7 PR, 5 US, 11 OQ-S and 37 matrix permissions, the counts of pass 4; no id defined twice; no reference to an undefined FR or AS; every permission-shaped token in the seven files is in the matrix or is plainly not a permission (tool names, `agent.custom`, `safe.directory`, file names). The trace has 314 rows for 314 requirements (252 with a scenario, 62 by a check only); `gen_traceability.py`'s own checks pass and no row differs from its map
+- [x] CHK044 — Are pass 4's two notes applied? [Consistency; spec.md:185-190 (FR-X-017), :623-624] — yes: FR-X-017 reads "Every class-B text field, whoever wrote it (…)", and the coverage map counts 314 rows
+- [~] CHK045 — Is the replay of a published write specified as an edge case? [Edge Case, Coverage; FR-CHT-004 (spec-work.md:246), FR-CHT-012 (:271), FR-DEC-045 (spec-decisions.md:237), FR-PLT-003 (spec-platform.md:77); spec.md:406-428] — no. A publish is an activity and so runs at least once (constitution IV). FR-CHT-004 holds per card: a replayed card post makes a second confirmable card, and a replayed "Queue work" can start two runs (FR-X-001). Neither FR-PLT-003 nor FR-CHT-004 states what a replay does, the frozen bodies carry no key (`api/ingest/`: no `Idempotency-Key`), and §Edge cases has no entry. The spec is one of the two places plan pass 2 named for the fix → carried to `checklists/plan.md` CHK029
+
+## Requirement Consistency
+
+- [~] CHK046 — Is a name the contract froze still hedged in the spec? [Consistency; spec-decisions.md:30] — one: `triage.hold` is marked _(name proposed)_, while the kind is frozen (`api/control-plane/components/schemas/core/core.yaml:155`, four examples). Pass 2 CHK016 accepted the flag where it stood; since gate 2 it reads as open → Note 1
+
+## Notes (none blocks)
+
+1. Drop _(name proposed)_ from `triage.hold` (CHK046).
+2. CHK045 is settled with plan CHK029: a clause in FR-PLT-003 or FR-CHT-004, or a change request that adds the key.
+
+## Metrics
+
+- Checklist items: 4 — hold 2 (CHK043, CHK044), partial 2 (CHK045, CHK046), gap 0
+- Battery: 314 FR · 162 AS · 15 NFR-P7 · 10 SC · 7 PR · 5 US · 11 OQ-S · 37 permissions — duplicates 0, undefined references 0; trace 314 of 314, no scenario uncited; placeholders 0
+- The spec set was committed in c3df3752 (25 Nov, after pass 4); its id battery equals pass 4's; every file is under the 1000-line ceiling (largest spec.md, 731)
+
+VERDICT: pass

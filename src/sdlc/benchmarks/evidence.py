@@ -20,12 +20,13 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from .. import runs_paths
 from ..core.models import (
     RunSummary,
 )
+from ..observability.export import SUMMARY_FILENAME, export_key, iter_s3_single_segment_summaries
 from .models import BenchmarkRecord
 
 DEFAULT_EXPORT_ROOT = runs_paths.EXPORT_DEFAULT
@@ -138,11 +139,25 @@ def load_run_summaries(root: str | None = None) -> tuple[list[RunSummary], list[
     """Every runs/*/summary.json under the export root, plus notes for the
     ones that could not be read. A malformed export degrades that one run,
     never the rollup."""
+    if root is None:
+        store = runs_paths.s3_runs_store()
+        if store is not None:
+            notes: list[str] = []
+            out: list[RunSummary] = []
+            for run_label, raw in iter_s3_single_segment_summaries(store):
+                try:
+                    out.append(RunSummary.model_validate_json(raw.decode("utf-8")))
+                except (ValidationError, UnicodeDecodeError, ValueError) as e:
+                    notes.append(f"unreadable summary {run_label}: {e}")
+            if not out and not notes:
+                uri = store.uri(runs_paths.EXPORT_PREFIX)
+                notes.append(f"no summary.json under {uri}; no SC rates computed")
+            return out, notes
     base = export_root(root)
-    notes: list[str] = []
+    notes = []
     if not base.is_dir():
         return [], [f"export root {base} does not exist; no SC rates computed"]
-    out: list[RunSummary] = []
+    out = []
     for p in sorted(base.glob("*/summary.json")):
         try:
             out.append(RunSummary.model_validate_json(p.read_text(encoding="utf-8")))
@@ -150,6 +165,31 @@ def load_run_summaries(root: str | None = None) -> tuple[list[RunSummary], list[
             notes.append(f"unreadable summary {p.parent.name}: {e}")
     if not out and not notes:
         notes.append(f"no summary.json under {base}; no SC rates computed")
+    return out, notes
+
+
+def _summaries_by_run_id_s3(
+    store: runs_paths.S3RunsStore, run_ids: list[str]
+) -> tuple[list[RunSummary], list[str]]:
+    """S3 twin of ``_summaries_by_run_id``: exact per-run lookup under ``pipeline/``."""
+    if not run_ids:
+        return [], []
+    notes: list[str] = []
+    out: list[RunSummary] = []
+    for run_id in run_ids:
+        raw = store.get_bytes(export_key(run_id, SUMMARY_FILENAME))
+        if raw is None:
+            notes.append(f"no summary for run {run_id}")
+            continue
+        try:
+            summary = RunSummary.model_validate_json(raw.decode("utf-8"))
+        except (ValidationError, UnicodeDecodeError, ValueError) as e:
+            notes.append(f"unreadable summary for run {run_id}: {e}")
+            continue
+        if summary.run_id != run_id:
+            notes.append(f"summary for run {run_id} reports run_id {summary.run_id}; ignored")
+            continue
+        out.append(summary)
     return out, notes
 
 
@@ -232,7 +272,11 @@ def load_evidence(
         notes.append("smoke case not resolvable; nothing excluded from the selection")
     scored = [rid for rid in run_ids if rid not in set(excluded_smoke)]
 
-    summaries, s_notes = _summaries_by_run_id(export_root(export_root_), scored)
+    exp_store = runs_paths.s3_runs_store() if export_root_ is None else None
+    if exp_store is not None:
+        summaries, s_notes = _summaries_by_run_id_s3(exp_store, scored)
+    else:
+        summaries, s_notes = _summaries_by_run_id(export_root(export_root_), scored)
     summarized = {s.run_id for s in summaries}
     no_summary = [
         NoSummaryRun(
@@ -243,11 +287,16 @@ def load_evidence(
         for rid in scored
         if rid not in summarized
     ]
-    roots = runs_paths.roots_report()
-    if root is not None:
-        roots = replace(roots, records=root)
-    if export_root_ is not None:
-        roots = replace(roots, export=export_root_)
+    if root is not None and export_root_ is not None:
+        roots = runs_paths.RootsReport(
+            records=root, export=export_root_, records_how="explicit", export_how="explicit"
+        )
+    else:
+        roots = runs_paths.roots_report()
+        if root is not None:
+            roots = replace(roots, records=root, records_how="explicit")
+        if export_root_ is not None:
+            roots = replace(roots, export=export_root_, export_how="explicit")
     return Evidence(
         records=records,
         summaries=summaries,
@@ -268,13 +317,24 @@ def _case_of(records: list[BenchmarkRecord], run_id: str) -> str:
 
 def _read_all_benches(root: str | None) -> list[BenchmarkRecord]:
     """Every record under every bench_run_id directory."""
-    from .recorder import _root
+    from .recorder import _root, parse_records_jsonl
     from .report import _read_all
 
+    if root is None:
+        store = runs_paths.s3_runs_store()
+        if store is not None:
+            out: list[BenchmarkRecord] = []
+            for key in store.list_keys(f"{runs_paths.BENCHMARKS_PREFIX}/"):
+                if not key.endswith(".jsonl"):
+                    continue
+                raw = store.get_bytes(key)
+                if raw is not None:
+                    out.extend(parse_records_jsonl(raw.decode("utf-8", errors="replace")))
+            return out
     base = Path(root if root is not None else _root())
     if not base.is_dir():
         return []
-    out: list[BenchmarkRecord] = []
+    out = []
     for d in sorted(p for p in base.iterdir() if p.is_dir()):
         out.extend(_read_all(d.name, root))
     return out

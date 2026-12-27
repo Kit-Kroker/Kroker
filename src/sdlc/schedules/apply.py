@@ -142,8 +142,9 @@ async def apply_changes(
     # (023a R1), and the loop's routing rides its own state.config, set at
     # ENABLE time — the R1 remedy (re-apply schedules with the queue unset
     # after re-enabling) covers the drift case.
-    from ..pools import require_harness_poller, resolve_harness_queue
+    from ..pools import require_harness_poller, resolve_harness_queue, resolve_light_queue
 
+    resolve_light_queue()
     q = resolve_harness_queue()
     if q:
         await require_harness_poller(client, q)

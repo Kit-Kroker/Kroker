@@ -2,19 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import yaml
 from temporalio import activity
 
+from .. import runs_paths
 from .models import (
     BenchmarkRecord,
     BenchmarkSummary,
     CompositeWeights,
 )
 from .paths import case_dir as _resolve_case_dir
-from .recorder import RecordStore, _root
+from .recorder import _root, bench_prefix, parse_records_jsonl
 from .scoring import compute_summaries
 
 if TYPE_CHECKING:
@@ -50,17 +52,34 @@ def aggregate(
     )
 
 
+def list_record_files(bench_run_id: str, root: str | None = None) -> list[str | Path]:
+    """Every ``*.jsonl`` record stream under ``bench_run_id``, on local disk or S3."""
+    if root is None:
+        store = runs_paths.s3_runs_store()
+        if store is not None:
+            return [k for k in store.list_keys(bench_prefix(bench_run_id)) if k.endswith(".jsonl")]
+    base = Path(root if root is not None else _root()) / bench_run_id
+    return list(sorted(base.rglob("*.jsonl"))) if base.is_dir() else []
+
+
 def _read_all(bench_run_id: str, root: str | None) -> list[BenchmarkRecord]:
+    if root is None:
+        store = runs_paths.s3_runs_store()
+        if store is not None:
+            out: list[BenchmarkRecord] = []
+            for key in store.list_keys(bench_prefix(bench_run_id)):
+                if not key.endswith(".jsonl"):
+                    continue
+                raw = store.get_bytes(key)
+                if raw is not None:
+                    out.extend(parse_records_jsonl(raw.decode("utf-8", errors="replace")))
+            return out
     base = Path(root if root is not None else _root()) / bench_run_id
     if not base.exists():
         return []
-    out: list[BenchmarkRecord] = []
-    for p in base.rglob("*.jsonl"):
-        store = RecordStore(
-            root=root, bench_run_id=bench_run_id, cell_id=p.stem if p.stem != "records" else None
-        )
-        store.path = p
-        out.extend(store.read_all())
+    out = []
+    for p in sorted(base.rglob("*.jsonl")):
+        out.extend(parse_records_jsonl(p.read_text(encoding="utf-8", errors="replace")))
     return out
 
 
@@ -68,10 +87,25 @@ def scan_case_records(case_id: str, root: str | None = None) -> list[BenchmarkRe
     """Read every record for case_id across EVERY bench_run_id directory
     under root (default: recorder._root()). Powers the cross-run task/error
     matrices -- scan-on-demand, no separate history store to keep in sync."""
+    if root is None:
+        store = runs_paths.s3_runs_store()
+        if store is not None:
+            out: list[BenchmarkRecord] = []
+            for key in store.list_keys(f"{runs_paths.BENCHMARKS_PREFIX}/"):
+                if not key.endswith(".jsonl"):
+                    continue
+                raw = store.get_bytes(key)
+                if raw is not None:
+                    out.extend(
+                        r
+                        for r in parse_records_jsonl(raw.decode("utf-8", errors="replace"))
+                        if r.case_id == case_id
+                    )
+            return out
     base = Path(root if root is not None else _root())
     if not base.is_dir():
         return []
-    out: list[BenchmarkRecord] = []
+    out = []
     for bench_dir in sorted(p for p in base.iterdir() if p.is_dir()):
         out.extend(r for r in _read_all(bench_dir.name, root) if r.case_id == case_id)
     return out
@@ -331,15 +365,25 @@ def write_heatmap(
     return html_p, json_p
 
 
+def _finalize_benchmark_report_sync(bench_run_id: str) -> str:
+    from .evidence import load_evidence
+    from .score import load_config_weights, write_score, write_score_to_s3
+
+    store = runs_paths.s3_runs_store()
+    ev = load_evidence(bench=bench_run_id)
+    weights = load_config_weights()
+    if store is not None:
+        prefix = bench_prefix(bench_run_id).rstrip("/")
+        write_score_to_s3(ev, prefix, weights, store)
+        return store.uri(f"{prefix}/report.md")
+    out_dir = Path(_root()) / bench_run_id
+    write_score(ev, out_dir, weights)
+    return str(out_dir / "report.md")
+
+
 @activity.defn
 async def finalize_benchmark_report(bench_run_id: str) -> str:
     """Activity: the end-of-run report IS the score command's writer aimed
     at the bench directory (013 contract 11.2): same evidence loading, same
-    files, same figures. All file I/O lives in score.write_score."""
-    from .evidence import load_evidence
-    from .score import load_config_weights, write_score
-
-    ev = load_evidence(bench=bench_run_id)
-    out_dir = Path(_root()) / bench_run_id
-    write_score(ev, out_dir, load_config_weights())
-    return str(out_dir / "report.md")
+    files, same figures. Runs off the event loop via asyncio.to_thread."""
+    return await asyncio.to_thread(_finalize_benchmark_report_sync, bench_run_id)

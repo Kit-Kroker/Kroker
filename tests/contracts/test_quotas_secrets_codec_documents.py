@@ -90,7 +90,7 @@ BODIES: dict[str, dict[str, tuple[str, str]]] = {
         "200": ("codec", "CodecPayloadBatch"),
     },
 }
-# D8, F-T66-d: the scope enum is CLOSED, the four values of data.sql:123's CHECK.
+# D8, F-T66-d: the scope enum is CLOSED, the four values of data.sql:128's CHECK.
 SCOPES: list[str] = ["session", "experiment", "swarm", "project"]
 # D8, F-T66-h: the open 403 enum's two codes, both registered.
 FORBIDDEN_CODES = {"not_a_person", "not_in_mapped_role"}
@@ -501,7 +501,7 @@ def _secrets(failures: list[str]) -> None:
         failures.append("SecretMetadata carries a value: the value is in no response (F-T66-c)")
     name = _mapping(props.get("name"))
     if name.get("pattern") != SECRET_NAME_PATTERN or name.get(CONTENT_CLASS) != "A":
-        failures.append("SecretMetadata.name is not data.sql:269's pattern, class A")
+        failures.append("SecretMetadata.name is not data.sql:420's pattern, class A")
     if _mapping(props.get("set_by")).get("type") != "string" or (
         _mapping(props.get("set_by")).get(CONTENT_CLASS) != "A"
     ):

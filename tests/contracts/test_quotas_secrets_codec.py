@@ -92,7 +92,7 @@ OPERATIONS = 4
 ROW_PREFIX = re.compile(r"^\| (?:quotas|secrets|codec)_")
 UNESCAPED_PIPE = re.compile(r"(?<!\\)\|")
 PATH_PARAMETER = re.compile(r"\{[^}]+\}")
-# data.sql:269's two shapes of a secret name, as one pattern (FR-PLT-040, D2).
+# data.sql:420's two shapes of a secret name, as one pattern (FR-PLT-040, D2).
 SECRET_NAME_PATTERN = (
     "^(?:company/[a-z0-9][a-z0-9_-]*|project/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*)$"
 )
@@ -325,7 +325,7 @@ def test_h03_the_marks_are_the_cells_own_and_only_secrets_is_person() -> None:
 # H04 - D2: the paths and queries. Each operation's path parameters are the placeholders its path
 # spells, each REQUIRED; `quotas_getUsage` names REQUIRED query `project` (a `$ref` to Project's id)
 # and no other query; `secrets_setSecret` names REQUIRED path parameter `name` carrying
-# data.sql:269's regex and no query; the two codec operations name NO path and NO query parameter.
+# data.sql:420's regex and no query; the two codec operations name NO path and NO query parameter.
 def test_h04_the_paths_and_queries_are_the_inventorys() -> None:
     failures: list[str] = []
     operations = tag_operations()
@@ -365,7 +365,7 @@ def test_h04_the_paths_and_queries_are_the_inventorys() -> None:
             schema = deref(name[0].get("schema"), base) if name else None
             pattern = schema.get("pattern") if isinstance(schema, dict) else None
             if pattern != SECRET_NAME_PATTERN:
-                failures.append(f"{label}: path parameter name does not carry data.sql:269's regex")
+                failures.append(f"{label}: path parameter name does not carry data.sql:420's regex")
         if oid.startswith("codec_") and params:
             failures.append(f"{label}: it names {len(params)} parameters, expected none")
     assert failures == []

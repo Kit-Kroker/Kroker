@@ -30,7 +30,7 @@ from pydantic import (
 )
 
 from ..core.models import GateDecision
-from ..pools import validate_harness_queue_name
+from ..pools import validate_harness_queue_name, validate_light_queue_name
 from ..triage.models import RepoTriage, TriageFinding
 from ..triage.signals import build_probe, dependencies, secrets
 
@@ -126,6 +126,9 @@ class MaintenanceConfig(BaseModel):
     # fails validation loudly (research R1's rollback asymmetry, remedy in
     # docs/operations/worker-pools.md).
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    light_queue: Annotated[str | None, AfterValidator(validate_light_queue_name)] = Field(
         default=None, exclude_if=lambda v: v is None
     )
 

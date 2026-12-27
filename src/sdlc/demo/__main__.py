@@ -37,10 +37,15 @@ _CONNECT_WAIT_S = 30.0
 
 async def _connect(host: str, client_cls: Any, data_converter: Any) -> Any:
     """A connected client, or None once the server has had its chance."""
+    # Read here, outside the loop: a wrong TLS setting is an error of configuration that
+    # names its variable at once, not a failed connection to retry for the whole wait.
+    from ..temporal_tls import tls_from_env
+
+    tls = tls_from_env()
     deadline = asyncio.get_running_loop().time() + _CONNECT_WAIT_S
     while True:
         try:
-            return await client_cls.connect(host, data_converter=data_converter)
+            return await client_cls.connect(host, data_converter=data_converter, tls=tls)
         except Exception as e:  # noqa: BLE001 -- any connect failure gets the same advice
             if asyncio.get_running_loop().time() >= deadline:
                 print(f"cannot reach Temporal at {host}: {e}")
@@ -62,7 +67,7 @@ async def main() -> int:
     # After the placeholders: these imports build the agent registry.
     from temporalio.client import Client
 
-    from .converter import sdlc_data_converter
+    from ..converter import sdlc_data_converter
     from .run import render_result, run_demo
 
     host = os.environ.get("TEMPORAL_HOST", "localhost:7233")

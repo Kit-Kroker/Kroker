@@ -5,9 +5,11 @@ This file pins the extension of `tests/data_model/annotations.py` against the T0
 line grammar of the data DDL (D3'), the design's data store read mechanically (D5'), the checks
 on the DDL (every column tagged `A`, every table in the design, every schema created above it -
 D6', D7'), and the roles file's grammar and checks (D5'', D6'', D7''): system and secrets are
-written by no agent role (AS-PLT-08; ADR-32; R-16), and the five roles are the design's. H01-H16
+written by no agent role (AS-PLT-08; ADR-32; R-16), and the roles are the design's. H01-H16
 are written by qa-happy (T040); the refusals (C01-C18) are written by qa-chaos in this same file,
-after these rows. The helper's names are imported inside each test, never at the top of the file,
+after these rows. T102 lands CR-P3-01 (v1.1.0): thirty-five tables in four schemas, six roles,
+and `kroker_harness` among the agent roles (C19). The helper's names are imported inside each
+test, never at the top of the file,
 so that red is one failure per test, each with its type.
 """
 
@@ -208,27 +210,31 @@ def test_h09_the_nine_statements_are_read_as_grants():
 
 # H10 — D5', D8': the real design, counted: 22 data tables, first and last by name, every letter A,
 # by schema 12, 9 and 1; and the five roles in the design's row order.
-def test_h10_the_real_design_has_22_tables_and_five_roles():
+def test_h10_the_real_design_has_35_tables_six_roles_and_one_d_table():
     annotations = _annotations()
     from tests.data_model.annotations import design_roles, parse_data_design
 
     design = parse_data_design(annotations.DESIGN.read_text(encoding="utf-8"))
-    assert len(design) == 22
+    assert len(design) == 35
     assert list(design)[0] == "agent.board_task"
-    assert list(design)[-1] == "secrets.secret"
-    assert {row.letter for row in design.values()} == {"A"}
+    assert list(design)[-1] == "gateway.idempotency_key"
+    assert {row.letter for row in design.values()} == {"A", "D"}
+    assert {k for k, row in design.items() if row.letter == "D"} == {"gateway.idempotency_key"}
     schemas = [key.split(".")[0] for key in design]
-    assert {name: schemas.count(name) for name in ("agent", "system", "secrets")} == {
+    assert {name: schemas.count(name) for name in ("agent", "system", "secrets", "gateway")} == {
         "agent": 12,
-        "system": 9,
+        "system": 21,
         "secrets": 1,
+        "gateway": 1,
     }
-    assert design_roles(annotations.DESIGN.read_text(encoding="utf-8")) == [
+    roles = design_roles(annotations.DESIGN.read_text(encoding="utf-8"))
+    assert roles == [
         "kroker_control",
         "kroker_agent",
         "kroker_gateway",
         "kroker_system",
         "kroker_secrets",
+        "kroker_harness",
     ]
 
 
@@ -605,7 +611,7 @@ def test_c15_the_defaults_and_the_paths_are_pinned():
         WRITE_PRIVILEGES,
     )
 
-    assert AGENT_ROLES == ("kroker_agent", "kroker_gateway")
+    assert AGENT_ROLES == ("kroker_agent", "kroker_gateway", "kroker_harness")
     assert PROTECTED_SCHEMAS == ("system", "secrets")
     assert PROTECTED_WRITERS == ("kroker_system", "kroker_secrets")
     writes = ("INSERT", "UPDATE", "DELETE", "TRUNCATE", "CREATE", "ALL", "ALL PRIVILEGES")
@@ -691,3 +697,72 @@ def test_c18_crlf_and_whitespace_change_nothing():
     assert data_findings(_respaced(DG), DD) == []
     indented = "".join(f"  {line}\n" for line in RG.splitlines())
     assert roles_findings(indented, DD, **FP) == []
+
+
+# C19 — D6'' (ii, iii), T102: kroker_harness is an agent role with the module's defaults, so a
+# write on system or secrets, or a membership of their writers, granted to it is a finding; its
+# reads and its one INSERT are not.
+def test_c19_harness_writes_no_protected_schema_and_joins_no_writer():
+    _annotations()
+    from tests.data_model.annotations import roles_findings
+
+    roles = (
+        "CREATE ROLE kroker_agent NOLOGIN;\n"
+        "CREATE ROLE kroker_gateway NOLOGIN;\n"
+        "CREATE ROLE kroker_harness NOLOGIN;\n"
+    )
+    design = (
+        "## Database roles (`roles.sql` - fixture)\n\n"
+        "| Role | Store | Grants |\n|---|---|---|\n"
+        "| kroker_agent | data | reads and writes agent |\n"
+        "| kroker_gateway | data | writes gateway |\n"
+        "| kroker_harness | data | inserts session_event |\n"
+    )
+    refused = (
+        (
+            "GRANT INSERT ON ALL TABLES IN SCHEMA system TO kroker_harness;",
+            "L4: kroker_harness is granted INSERT on system.*",
+        ),
+        (
+            "GRANT UPDATE ON TABLE system.task_state TO kroker_harness;",
+            "L4: kroker_harness is granted UPDATE on system.task_state",
+        ),
+        (
+            "GRANT ALL ON TABLE secrets.secret TO kroker_harness;",
+            "L4: kroker_harness is granted ALL on secrets.secret",
+        ),
+        (
+            "GRANT CREATE ON SCHEMA secrets TO kroker_harness;",
+            "L4: kroker_harness is granted CREATE on secrets",
+        ),
+        (
+            "GRANT kroker_system TO kroker_harness;",
+            "L4: kroker_harness is made a member of kroker_system",
+        ),
+        (
+            "GRANT kroker_secrets TO kroker_harness;",
+            "L4: kroker_harness is made a member of kroker_secrets",
+        ),
+    )
+    for line, finding in refused:
+        assert roles_findings(roles + line + "\n", design) == [finding], line
+    # Reached through another role: kroker_reporter is a member of kroker_system, and harness
+    # joins kroker_reporter.
+    through = roles + (
+        "GRANT kroker_system TO kroker_reporter;\nGRANT kroker_reporter TO kroker_harness;\n"
+    )
+    assert roles_findings(through, design) == [
+        "L5: kroker_harness is made a member of kroker_reporter, through which it reaches "
+        "kroker_system"
+    ]
+    # The harness's two grants, as the design gives them, are no finding.
+    own = roles + (
+        "GRANT USAGE ON SCHEMA agent TO kroker_harness;\n"
+        "GRANT INSERT ON TABLE agent.session_event TO kroker_harness;\n"
+    )
+    assert roles_findings(own, design) == []
+    # The grammar judges writes alone (H16): a read on a protected schema, which the design does
+    # not give the harness, is none of its findings. The docker rows H13 and C15 hold that the
+    # harness in fact reads nothing there.
+    reads = own + "GRANT SELECT ON ALL TABLES IN SCHEMA system TO kroker_harness;\n"
+    assert roles_findings(reads, design) == []

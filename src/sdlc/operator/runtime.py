@@ -25,6 +25,7 @@ from ..converter import sdlc_data_converter
 from ..dashboard.fleet import FleetPoller
 from ..graph.start import start_graph_run
 from ..task_queue import TASK_QUEUE
+from ..temporal_tls import tls_from_env
 from .deps import OperatorDeps
 
 GRAPH_WORKFLOW_NAME = "GraphWorkflow"
@@ -38,7 +39,9 @@ async def connect() -> Client:
     round-trip (cli.py).
     """
     return await Client.connect(
-        os.environ.get("TEMPORAL_HOST", "localhost:7233"), data_converter=sdlc_data_converter
+        os.environ.get("TEMPORAL_HOST", "localhost:7233"),
+        data_converter=sdlc_data_converter,
+        tls=tls_from_env(),
     )
 
 

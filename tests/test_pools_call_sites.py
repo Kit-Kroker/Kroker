@@ -16,15 +16,18 @@ Rules (all offenders are listed ``file:line`` in one assertion message):
 
 1. A harness-class activity site routes through ``on_harness``: a call to
    ``<anything>.on_harness(...)`` among its arguments, as a ``**`` splat or as a
-   value passed on to a forwarder (call sites use ``pools.on_harness``).
-2. A core-class activity site has no ``task_queue=`` keyword and no
-   ``on_harness`` call.
+   value passed on to a forwarder (call sites use ``pools.on_harness``). A harness
+   site never routes through ``on_light``.
+1b. (T112) A light-class activity site routes through ``on_light`` the same way, and
+   never through ``on_harness``.
+2. A core-class activity site has no ``task_queue=`` keyword, no ``on_harness`` call
+   and no ``on_light`` call.
 3. Nothing aliases ``workflow.execute_activity`` / ``workflow.start_activity``
    (any use other than calling it), so the walk cannot be dodged.
-4. No ``workflow.execute_local_activity`` call names a harness activity.
-
-RED until T026-T028 route the harness sites (research R3's 33, plus the
-analyze-stage and triage-probe sites R3's grep missed).
+4. No ``workflow.execute_local_activity`` call names a harness or light activity.
+5. (T112) Every dynamic scan fan-out (``run_or_degrade(SCAN_ACTIVITIES[...], ...)`` in
+   ``workflows/scanning.py``) passes ``pools.on_light(...)`` as its options, and every
+   scan activity is a light activity.
 """
 
 from __future__ import annotations
@@ -39,7 +42,7 @@ import pytest
 SRC = Path(__file__).resolve().parent.parent / "src" / "sdlc"
 SCHEDULERS = {"execute_activity", "start_activity"}
 
-Classes = tuple[dict[str, str], frozenset[str], set[str]]
+Classes = tuple[dict[str, str], frozenset[str], frozenset[str], set[str]]
 
 
 def _is_workflow_attr(node: ast.AST, names: set[str]) -> bool:
@@ -51,17 +54,17 @@ def _is_workflow_attr(node: ast.AST, names: set[str]) -> bool:
     )
 
 
-def _is_on_harness_call(node: ast.AST) -> bool:
+def _is_on_call(node: ast.AST, attr: str) -> bool:
     return (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "on_harness"
+        and node.func.attr == attr
     )
 
 
-def _routed(call: ast.Call) -> bool:
+def _routed_to(call: ast.Call, attr: str) -> bool:
     values = [*call.args, *(k.value for k in call.keywords)]
-    return any(_is_on_harness_call(v) for v in values)
+    return any(_is_on_call(v, attr) for v in values)
 
 
 def _callee_name(call: ast.Call) -> str | None:
@@ -117,8 +120,12 @@ def _forwarders(trees: dict[str, ast.Module]) -> dict[str, set[int]]:
 
 @pytest.fixture(scope="module")
 def classes() -> Classes:
-    """(function name -> activity name, harness names, every registered activity name)."""
-    from sdlc.pools import HARNESS_ACTIVITIES
+    """(function name -> activity name, harness names, light names, every registered name).
+
+    The light set is read with ``getattr`` so the harness rules still run before T112 lands
+    (the empty set is then refused in the test body, not by an import error).
+    """
+    from sdlc import pools
     from sdlc.worker import get_worker_activities
 
     by_func: dict[str, str] = {}
@@ -126,7 +133,8 @@ def classes() -> Classes:
         defn: Any = act.__temporal_activity_definition  # type: ignore[attr-defined]
         by_func[act.__name__] = defn.name
         by_func.setdefault(defn.name, defn.name)
-    return by_func, HARNESS_ACTIVITIES, set(by_func.values())
+    light = frozenset(getattr(pools, "LIGHT_ACTIVITIES", frozenset()))
+    return by_func, pools.HARNESS_ACTIVITIES, light, set(by_func.values())
 
 
 def _resolve(arg: ast.expr, by_func: dict[str, str], aliases: dict[str, str]) -> str | None:
@@ -138,7 +146,9 @@ def _resolve(arg: ast.expr, by_func: dict[str, str], aliases: dict[str, str]) ->
 
 
 def test_harness_sites_routed(classes: Classes) -> None:
-    by_func, harness, registered = classes
+    by_func, harness, light, registered = classes
+    assert light, "LIGHT_ACTIVITIES is empty or missing: no light sites can be checked"
+    assert not light & harness, f"light and harness share {sorted(light & harness)}"
     trees = _parse_tree()
     forwarders = _forwarders(trees)
     offenders: list[tuple[str, str]] = []
@@ -175,9 +185,9 @@ def test_harness_sites_routed(classes: Classes) -> None:
                 continue
             if _is_workflow_attr(n.func, {"execute_local_activity"}):
                 nm = _resolve(n.args[0], by_func, aliases) if n.args else None
-                if nm in harness:
+                if nm in harness | light:
                     offenders.append(
-                        (rel, f"{rel}:{n.lineno}: rule 4: local activity {nm!r} is harness")
+                        (rel, f"{rel}:{n.lineno}: rule 4: local activity {nm!r} is harness/light")
                     )
                 continue
             if _is_workflow_attr(n.func, SCHEDULERS):
@@ -192,13 +202,16 @@ def test_harness_sites_routed(classes: Classes) -> None:
                 if name is None or name not in registered:
                     continue  # indirect (a parameter) or not a registered activity
                 sites += 1
-                routed = _routed(n)
-                if name in harness and not routed:
+                to_harness = _routed_to(n, "on_harness")
+                to_light = _routed_to(n, "on_light")
+                if name in harness and (not to_harness or to_light):
                     offenders.append(
                         (rel, f"{rel}:{n.lineno}: rule 1: harness {name!r} not routed")
                     )
-                if name not in harness and (
-                    routed or any(k.arg == "task_queue" for k in n.keywords)
+                elif name in light and (not to_light or to_harness):
+                    offenders.append((rel, f"{rel}:{n.lineno}: rule 1b: light {name!r} not routed"))
+                elif name not in harness | light and (
+                    to_harness or to_light or any(k.arg == "task_queue" for k in n.keywords)
                 ):
                     offenders.append(
                         (rel, f"{rel}:{n.lineno}: rule 2: core {name!r} must stay unrouted")
@@ -271,16 +284,20 @@ def _start_sites(
     return out
 
 
-def test_start_paths_resolve() -> None:
-    trees = _parse_tree()
-
-    resolvers = {
+def _resolver_names(trees: dict[str, ast.Module], target: str) -> set[str]:
+    """``target`` plus every function that calls it (one level: the resolver's callers)."""
+    return {target} | {
         fn.name
         for t in trees.values()
         for fn in ast.walk(t)
-        if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)
-        and "resolve_harness_queue" in _called_names(fn)
+        if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef) and target in _called_names(fn)
     }
+
+
+def test_start_paths_resolve() -> None:
+    trees = _parse_tree()
+    harness_ok = _resolver_names(trees, "resolve_harness_queue")
+    light_ok = _resolver_names(trees, "resolve_light_queue")
 
     census: Counter[str] = Counter()
     offenders: list[str] = []
@@ -289,11 +306,15 @@ def test_start_paths_resolve() -> None:
             continue
         for call, fns in _start_sites(tree):
             census[rel] += 1
-            ok = any({"resolve_harness_queue", *resolvers} & _called_names(fn) for fn in fns)
-            if not ok:
-                where = fns[0].name if fns else "<module>"
+            names = [_called_names(fn) for fn in fns]
+            where = fns[0].name if fns else "<module>"
+            if not any(harness_ok & n for n in names):
                 offenders.append(
                     f"{rel}:{call.lineno}: {where}() starts without resolve_harness_queue"
+                )
+            if not any(light_ok & n for n in names):
+                offenders.append(
+                    f"{rel}:{call.lineno}: {where}() starts without resolve_light_queue"
                 )
 
     assert dict(census) == EXPECTED_START_SITES, (
@@ -431,3 +452,40 @@ def test_workflow_defn_exclusion_only_covers_workflow_class_bodies() -> None:
     assert kept == [1, 4, 5, 6, 8]
     module_level = [fns for c, fns in sites if marker(c) == 8]
     assert module_level == [[]]
+
+
+# ------------------------------------------------- T112: the dynamic scan fan-out
+
+
+def _scan_fanout_calls(tree: ast.AST) -> list[ast.Call]:
+    return [
+        c
+        for c in ast.walk(tree)
+        if isinstance(c, ast.Call)
+        and _callee_name(c) == "run_or_degrade"
+        and c.args
+        and isinstance(c.args[0], ast.Subscript)
+        and isinstance(c.args[0].value, ast.Name)
+        and c.args[0].value.id == "SCAN_ACTIVITIES"
+    ]
+
+
+def test_dynamic_scan_fanout_routes_to_light() -> None:
+    from sdlc import pools
+    from sdlc.workflows.scanning import SCAN_ACTIVITIES
+
+    light = set(getattr(pools, "LIGHT_ACTIVITIES", ()))
+    assert light, "LIGHT_ACTIVITIES is empty or missing: the fan-out cannot route to it"
+    path = SRC / "workflows" / "scanning.py"
+    calls = _scan_fanout_calls(ast.parse(path.read_text(encoding="utf-8")))
+    assert calls, "the dynamic scan fan-out (run_or_degrade over SCAN_ACTIVITIES) is not found"
+
+    offenders = [
+        f"{path.name}:{c.lineno}: run_or_degrade options are not pools.on_light(...)"
+        for c in calls
+        if len(c.args) < 3 or not _is_on_call(c.args[2], "on_light")
+    ]
+    assert not offenders, "dynamic scan fan-out dodges kroker-light:\n" + "\n".join(offenders)
+
+    names = {act.__temporal_activity_definition.name for act in SCAN_ACTIVITIES.values()}
+    assert names <= light, f"scan activities not on kroker-light: {sorted(names - light)}"

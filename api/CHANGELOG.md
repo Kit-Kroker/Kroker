@@ -7,6 +7,38 @@ After Gate 2 sign-off, the orchestrator tags `api-v1.0.0` and `oasdiff` enforces
 no breaking changes against that tag; subsequent contract changes land by change
 request with a new version entry here and regenerated artifacts.
 
+## 1.1.0 — 2026-12-14
+
+Additive change-request release on the `1.x` line (no OpenAPI breaking changes
+against `api-v1.0.0`). T102 opens `1.1.0` with the data-model changes of
+CR-P3-01; T424 extends `1.1.0` with the HTTP changes of CR-P3-02.
+
+### Data model (CR-P3-01, landed by T102)
+
+Signed 2026-12-14 (BE, FE, QA — all parts approved: `a1 a2 a3 a4`, `b`, `c1 c2 c3`,
+`d`, `e`, `f1 f2`). No OpenAPI document changes and no generated client moves.
+
+- **Database roles (`docs/data-model/roles.sql`)**: 5 → 6 roles (adds `kroker_harness`,
+  INSERT-only on `agent.session_event` for sandbox workers); adds `kroker_system`
+  INSERT/UPDATE on `agent.board_task` and INSERT on `agent.task_claim` (`kroker-light`
+  board writes), `kroker_gateway` INSERT/UPDATE on `agent.task_claim`, UPDATE on
+  `agent.board_task`, and ALL on `gateway.*` (never writing `system`), and
+  `kroker_control` ALL on `sign_in_session` and `sign_in_request`.
+- **Control store (`docs/data-model/control.sql`)**: 34 → 36 tables and 216 → 236
+  tagged column lines (class B 10, class C 114, class D 112; zero class A). Adds
+  five columns and two state CHECKs (`definition_change`, `metrics`,
+  `applied_version`, `dismissed_by`, `dismissed_at`) to `proposal`, plus
+  `sign_in_session` and `sign_in_request`.
+- **Data store (`docs/data-model/data.sql`)**: 22 → 35 tables across 3 → 4 schemas
+  (`agent` 12, `system` 21, `secrets` 1, `gateway` 1) and 125 → 217 tagged column
+  lines (class A 210, class D 7 on `gateway.idempotency_key`). Adds 12 `system.*`
+  tables for chain board, capability registry, finding dispositions and gate
+  calibration, `board_task_id_shape` CHECK (`<project>:<plan_version>:<task>`) on
+  `agent.board_task`, and `gateway.idempotency_key`.
+- **Zone map & docs (`docs/data-model/zones.md`, `docs/data-model/README.md`,
+  `.specify/specs/027-p7-console/data-model.md`)**: updated to 71 tables, 6 roles,
+  30 schema-usage cells, and 11 grant profiles.
+
 ## 1.0.0 — 2026-12-13 (Gate 2 Freeze)
 
 Initial frozen contract baseline for the P7 Console & Hybrid platform. Every

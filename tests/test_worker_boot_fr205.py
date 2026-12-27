@@ -36,12 +36,12 @@ async def test_single_pool_boots_with_the_fr205_activity_set() -> None:
     )
     async with await WorkflowEnvironment.start_local() as env:
         workers = _build_workers(env.client, pool_boot_plan("all", None, None))
-        assert len(workers) == 1
+        assert len(workers) == 2
 
 
 async def test_both_pools_boot_with_the_fr205_activity_set() -> None:
-    """The 024 split (core + harness, cap 2) constructs too; the harness
-    set excludes paths_exist, the core set does not."""
+    """The 024 split + 027 T112 kroker-light (harness + light + core) constructs
+    too; the harness set excludes paths_exist, the light and core sets do not."""
     async with await WorkflowEnvironment.start_local() as env:
         workers = _build_workers(env.client, pool_boot_plan("all", "fleet-boot-q", 2))
-        assert len(workers) == 2
+        assert len(workers) == 3
