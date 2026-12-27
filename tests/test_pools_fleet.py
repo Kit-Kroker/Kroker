@@ -57,6 +57,7 @@ from sdlc.harness.models import HarnessRunResult
 from sdlc.pools import HARNESS_ACTIVITIES
 from sdlc.stages.code.activities import CodingTaskInput
 from tests.fakes.canned import AGENT_SPECS
+from tests.fakes.fake_activities import fake_record_calibration_samples
 from tests.test_pools_routing import (
     CORE_ID,
     CORE_Q,
@@ -139,6 +140,7 @@ def _bundle() -> list[Any]:
         _barrier_coding_task,
         _collect_record,
         _calibration_verdict,
+        fake_record_calibration_samples,
         _load_case_assets,
         _summarize_cell,
         _measure_code_axis,

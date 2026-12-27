@@ -29,7 +29,7 @@ from ..capability.store import (
     LedgerConfigError,  # noqa: F401 -- the switch's error, re-exported for callers of this ledger
     ledger_backend,
 )
-from ..core.models import RunSummary
+from ..core.models import GateConfig, RunSummary
 from .metrics import GateDecisionRecord
 from .models import BucketSummary, CalibrationSample
 from .verdict import WINDOW, verdict_for
@@ -59,43 +59,64 @@ class SqliteCalibrationLedger:
             [(s.gate, s.bucket_key, s.confidence, s.outcome_label, s.run_id, at) for s in samples],
         )
 
-    def recent(self, gate: str, bucket_key: str, limit: int = WINDOW) -> list[tuple[float, float]]:
+    def recent(
+        self,
+        gate: str,
+        bucket_key: str,
+        limit: int = WINDOW,
+        *,
+        min_confidence: float | None = None,
+    ) -> list[tuple[float, float]]:
         """The window's (confidence, outcome_label) pairs, oldest-first.
 
         Ruling OQ5 bounds what the verdict READS, not what the table keeps:
-        superseded samples stay on disk so a past verdict can be audited."""
-        rows = self._conn.execute(
-            "SELECT confidence, outcome_label FROM gate_calibration "
-            "WHERE gate = ? AND bucket_key = ? ORDER BY id DESC LIMIT ?",
-            (gate, bucket_key, limit),
-        ).fetchall()
+        superseded samples stay on disk so a past verdict can be audited.
+
+        028 (ruling G1): with `min_confidence` set, only samples at or above
+        it are read, and that filter runs BEFORE the window. A gate judges its
+        bucket on the population it can auto-approve, so low-confidence
+        samples neither help nor crowd out the confident ones."""
+        if min_confidence is None:
+            rows = self._conn.execute(
+                "SELECT confidence, outcome_label FROM gate_calibration "
+                "WHERE gate = ? AND bucket_key = ? ORDER BY id DESC LIMIT ?",
+                (gate, bucket_key, limit),
+            ).fetchall()
+        else:
+            rows = self._conn.execute(
+                "SELECT confidence, outcome_label FROM gate_calibration "
+                "WHERE gate = ? AND bucket_key = ? AND confidence >= ? ORDER BY id DESC LIMIT ?",
+                (gate, bucket_key, min_confidence, limit),
+            ).fetchall()
         return [(r[0], r[1]) for r in reversed(rows)]
 
-    def summary(self) -> list[BucketSummary]:
+    def summary(self, *, min_confidence: float | None = None) -> list[BucketSummary]:
         """One row per DISTINCT (gate, bucket_key) bucket, each verdict
         computed over the same windowed read (`recent` -> `verdict_for`)
         the gate's decision path makes -- so what the operator sees is
         what the gate would do, not a second statistic. FR-301's read
-        surface; nothing decides from it."""
+        surface; nothing decides from it.
+
+        Without a threshold the rows are judged at `GateConfig`'s default,
+        the bar an unconfigured gate clears. `recorded` is the bucket's
+        total at any confidence (028)."""
+        threshold = GateConfig().threshold if min_confidence is None else min_confidence
         buckets = self._conn.execute(
-            "SELECT DISTINCT gate, bucket_key FROM gate_calibration ORDER BY gate, bucket_key"
+            "SELECT gate, bucket_key, COUNT(*), MAX(recorded_at) FROM gate_calibration "
+            "GROUP BY gate, bucket_key ORDER BY gate, bucket_key"
         ).fetchall()
-        out: list[BucketSummary] = []
-        for gate, bucket_key in buckets:
-            verdict = verdict_for(self.recent(gate, bucket_key))
-            row = self._conn.execute(
-                "SELECT MAX(recorded_at) FROM gate_calibration WHERE gate = ? AND bucket_key = ?",
-                (gate, bucket_key),
-            ).fetchone()
-            out.append(
-                BucketSummary(
-                    gate=gate,
-                    bucket_key=bucket_key,
-                    verdict=verdict,
-                    last_sample_at=row[0] if row is not None else None,
-                )
+        return [
+            BucketSummary(
+                gate=gate,
+                bucket_key=bucket_key,
+                verdict=verdict_for(
+                    self.recent(gate, bucket_key, WINDOW, min_confidence=threshold)
+                ),
+                last_sample_at=latest,
+                recorded=recorded,
             )
-        return out
+            for gate, bucket_key, recorded, latest in buckets
+        ]
 
 
 class PostgresCalibrationLedger:
@@ -125,45 +146,62 @@ class PostgresCalibrationLedger:
                 ],
             )
 
-    def recent(self, gate: str, bucket_key: str, limit: int = WINDOW) -> list[tuple[float, float]]:
+    def recent(
+        self,
+        gate: str,
+        bucket_key: str,
+        limit: int = WINDOW,
+        *,
+        min_confidence: float | None = None,
+    ) -> list[tuple[float, float]]:
         """The window's pairs, oldest first, as the dev backend reads them."""
         from ..board.postgres import ROLE, pools
 
         with pools().connection(ROLE) as conn, conn.cursor() as cur:
-            return _window(cur, gate, bucket_key, limit)
+            return _window(cur, gate, bucket_key, limit, min_confidence)
 
-    def summary(self) -> list[BucketSummary]:
+    def summary(self, *, min_confidence: float | None = None) -> list[BucketSummary]:
         """One row per bucket over the same windowed read the gate makes, all on one
         connection. The model declares last_sample_at as a string, so the timestamp is
-        written back as ISO."""
+        written back as ISO. The default threshold is `GateConfig`'s."""
         from ..board.postgres import ROLE, pools
 
+        threshold = GateConfig().threshold if min_confidence is None else min_confidence
         with pools().connection(ROLE) as conn, conn.cursor() as cur:
-            # one grouped read names every bucket and its newest sample at once
+            # one grouped read names every bucket, its size and newest sample
             buckets = cur.execute(
-                "SELECT gate, bucket_key, MAX(recorded_at) FROM system.gate_calibration "
+                "SELECT gate, bucket_key, COUNT(*), MAX(recorded_at) FROM system.gate_calibration "
                 "GROUP BY gate, bucket_key ORDER BY gate, bucket_key"
             ).fetchall()
-            out: list[BucketSummary] = []
-            for gate, bucket_key, latest in buckets:
-                out.append(
-                    BucketSummary(
-                        gate=gate,
-                        bucket_key=bucket_key,
-                        verdict=verdict_for(_window(cur, gate, bucket_key, WINDOW)),
-                        last_sample_at=latest.isoformat() if latest is not None else None,
-                    )
+            return [
+                BucketSummary(
+                    gate=gate,
+                    bucket_key=bucket_key,
+                    verdict=verdict_for(_window(cur, gate, bucket_key, WINDOW, threshold)),
+                    last_sample_at=latest.isoformat() if latest is not None else None,
+                    recorded=recorded,
                 )
-        return out
+                for gate, bucket_key, recorded, latest in buckets
+            ]
 
 
-def _window(cur: Any, gate: str, bucket_key: str, limit: int) -> list[tuple[float, float]]:
-    """The newest `limit` pairs of one bucket, oldest first, on the given cursor."""
-    rows = cur.execute(
-        "SELECT confidence, outcome_label FROM system.gate_calibration "
-        "WHERE gate = %s AND bucket_key = %s ORDER BY id DESC LIMIT %s",
-        (gate, bucket_key, limit),
-    ).fetchall()
+def _window(
+    cur: Any, gate: str, bucket_key: str, limit: int, min_confidence: float | None = None
+) -> list[tuple[float, float]]:
+    """The newest `limit` pairs of one bucket, oldest first, on the given cursor.
+    A threshold, when given, filters before the limit."""
+    if min_confidence is None:
+        rows = cur.execute(
+            "SELECT confidence, outcome_label FROM system.gate_calibration "
+            "WHERE gate = %s AND bucket_key = %s ORDER BY id DESC LIMIT %s",
+            (gate, bucket_key, limit),
+        ).fetchall()
+    else:
+        rows = cur.execute(
+            "SELECT confidence, outcome_label FROM system.gate_calibration "
+            "WHERE gate = %s AND bucket_key = %s AND confidence >= %s ORDER BY id DESC LIMIT %s",
+            (gate, bucket_key, min_confidence, limit),
+        ).fetchall()
     return [(r[0], r[1]) for r in reversed(rows)]
 
 
@@ -194,11 +232,18 @@ class CalibrationLedger:
     def append(self, samples: Sequence[CalibrationSample]) -> None:
         self._backend.append(samples)
 
-    def recent(self, gate: str, bucket_key: str, limit: int = WINDOW) -> list[tuple[float, float]]:
-        return self._backend.recent(gate, bucket_key, limit)
+    def recent(
+        self,
+        gate: str,
+        bucket_key: str,
+        limit: int = WINDOW,
+        *,
+        min_confidence: float | None = None,
+    ) -> list[tuple[float, float]]:
+        return self._backend.recent(gate, bucket_key, limit, min_confidence=min_confidence)
 
-    def summary(self) -> list[BucketSummary]:
-        return self._backend.summary()
+    def summary(self, *, min_confidence: float | None = None) -> list[BucketSummary]:
+        return self._backend.summary(min_confidence=min_confidence)
 
 
 def gate_decisions_from_exports(

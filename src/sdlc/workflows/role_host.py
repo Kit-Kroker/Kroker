@@ -24,7 +24,6 @@ with workflow.unsafe.imports_passed_through():
     from ..calibration.activities import VerdictInput, calibration_verdict
     from ..calibration.decision import auto_decision_for
     from ..calibration.models import INSUFFICIENT, CalibrationVerdict, LabelSource
-    from ..calibration.verdict import bucket_key
     from ..core.models import (
         GateConfig,
         GateDecision,
@@ -346,9 +345,8 @@ class RoleHost:
     async def _calibration_verdict(
         self, cfg: PipelineConfig, gate: str, author_model: str
     ) -> CalibrationVerdict:
-        """C7. A lookup that cannot answer is INSUFFICIENT, not an exception:
-        the gate then waits for a human, which is the same fail-safe direction
-        as a None confidence. A storage outage must not fail the run."""
+        """C7. A lookup that cannot answer is INSUFFICIENT, never an exception:
+        the gate then waits for a human. A storage outage must not fail the run."""
         source = (
             LabelSource.BENCHMARK
             if cfg.benchmark.case_id is not None
@@ -357,7 +355,7 @@ class RoleHost:
         try:
             return await workflow.execute_activity(
                 calibration_verdict,
-                VerdictInput(gate=gate, bucket_key=bucket_key(author_model, source)),
+                VerdictInput.at_gate_threshold(gate, author_model, source, cfg),
                 **pools.on_light(CALIB_ACT, cfg.light_queue),
             )
         except Exception:

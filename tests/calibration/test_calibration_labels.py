@@ -6,6 +6,8 @@ clean run labels near 1.0 and a bad one near 0.0, on the same [0, 1] scale the
 self-reported confidence uses.
 """
 
+import pytest
+
 from sdlc.calibration.labels import fix_attempt_label, plan_drift_label, unhinted_ratio
 from sdlc.stages.plan.models import PlanDrift
 
@@ -80,7 +82,7 @@ def test_fix_attempt_label_guards_a_zero_cap():
 from sdlc.calibration.labels import calibration_samples_for
 from sdlc.calibration.models import LabelSource
 from sdlc.calibration.verdict import bucket_key
-from sdlc.core.models import GateOutcomeSummary, RunSummary, StageOutcome
+from sdlc.core.models import GateOutcome, GateOutcomeSummary, RunSummary, StageOutcome
 
 _T = "2026-09-10T12:00:00+00:00"
 
@@ -204,19 +206,348 @@ def test_a_contract_score_never_displaces_the_proxy_label():
     assert samples[0].outcome_label == 0.75
 
 
-def test_a_human_decided_gate_is_not_a_sample():
-    """Only auto-approves are calibration evidence: a human-decided gate has
-    no 'would the human have caught it' counterfactual to score against."""
-    g = GateOutcomeSummary(
-        gate="plan",
-        round=1,
-        policy="soft",
-        decided_by="human",
-        approved=True,
-        confidence=0.9,
-        author_model="m/x",
+def _decided(
+    gate: str,
+    decided_by: str,
+    *,
+    policy: str = "soft",
+    approved: bool = True,
+    confidence: float | None = 0.9,
+    model: str | None = "m/x",
+    round_no: int = 1,
+    outcome: GateOutcome | None = None,
+) -> GateOutcomeSummary:
+    """A gate decision as the run summary records it, whoever decided it."""
+    return GateOutcomeSummary(
+        gate=gate,
+        round=round_no,
+        policy=policy,
+        decided_by=decided_by,
+        approved=approved,
+        outcome=outcome,
+        confidence=confidence,
+        author_model=model,
     )
-    s = _summary([g], [_stage("code", "dev", plan_drift=0.0)])
+
+
+@pytest.mark.parametrize("decided_by", ["human", "maksim"])
+def test_a_person_approved_soft_plan_gate_is_labelled_like_a_policy_approval(decided_by):
+    """Replaces 'a human-decided gate is not a sample'. FR-001 and FR-002: a
+    person's approval of a SOFT gate is a sample, and the same run outcome gets
+    the same label whoever approved the gate. Only the decider differs."""
+    tasks = [_stage("code", "dev", plan_drift=0.25)]
+    (by_policy,) = calibration_samples_for(
+        _summary([_decided("plan", "policy")], tasks), max_fix_attempts=2, benchmarking=False
+    )
+    (by_person,) = calibration_samples_for(
+        _summary([_decided("plan", decided_by)], tasks), max_fix_attempts=2, benchmarking=False
+    )
+    assert by_person.outcome_label == by_policy.outcome_label == 0.75
+    assert by_person.confidence == 0.9
+    assert by_person.bucket_key == bucket_key("m/x", LabelSource.PRODUCTION_PROXY)
+
+
+def test_a_person_approved_gate_without_confidence_is_not_a_sample_but_with_one_is():
+    """Row 2: a person-approved gate with no confidence gives no sample. The
+    same gate with a confidence does give one, so the confidence is the only
+    thing that differs between the two halves."""
+    tasks = [_stage("code", "dev", plan_drift=0.25)]
+    no_confidence = _summary([_decided("plan", "human", confidence=None)], tasks)
+    assert calibration_samples_for(no_confidence, max_fix_attempts=2, benchmarking=False) == []
+    with_confidence = _summary([_decided("plan", "human")], tasks)
+    assert (
+        len(calibration_samples_for(with_confidence, max_fix_attempts=2, benchmarking=False)) == 1
+    )
+
+
+def test_a_person_approved_architecture_gate_is_labelled_from_fix_attempts():
+    """Row 8, architecture: a person's approval takes the same fix-attempt label
+    as the policy's, not a label of its own."""
+    s = _summary(
+        [_decided("architecture", "human", confidence=0.8)],
+        [_stage("code", "dev", fix_attempts=1)],
+    )
+    (sample,) = calibration_samples_for(s, max_fix_attempts=2, benchmarking=False)
+    assert sample.gate == "architecture"
+    assert sample.outcome_label == 0.5
+
+
+def test_a_person_approved_gate_prefers_the_judge_score_when_benchmarking():
+    """Row 8 under benchmarking: the judge score for this stage still wins over
+    the proxy, and the sample lands in the benchmark bucket, as it does for a
+    policy approval."""
+    s = _summary(
+        [_decided("plan", "human")],
+        [
+            _stage("plan", "planner", quality_score=0.85, quality_judge="llm_judge"),
+            _stage("code", "dev", plan_drift=0.9),
+        ],
+    )
+    (sample,) = calibration_samples_for(s, max_fix_attempts=2, benchmarking=True)
+    assert sample.outcome_label == 0.85
+    assert sample.bucket_key == bucket_key("m/x", LabelSource.BENCHMARK)
+
+
+def test_a_reviewer_name_counts_as_a_person_for_the_label():
+    """Row 8 with a reviewer name as the decider. R6: any decider except
+    policy, timeout and '?' is a person, so the gate takes its label as a
+    person's approval does."""
+    s = _summary(
+        [_decided("architecture", "maksim", confidence=0.8)],
+        [_stage("code", "dev", fix_attempts=1)],
+    )
+    (sample,) = calibration_samples_for(s, max_fix_attempts=2, benchmarking=False)
+    assert sample.outcome_label == 0.5
+
+
+def test_a_person_approved_gate_with_nothing_measured_is_not_a_sample_but_measured_is():
+    """Row 9: nothing measured gives no sample, for a person-approved gate too.
+    The same gate with a measured drift (row 8) gives one."""
+    unmeasured = _summary([_decided("plan", "human")], [_stage("plan", "planner")])
+    assert calibration_samples_for(unmeasured, max_fix_attempts=2, benchmarking=False) == []
+    measured = _summary(
+        [_decided("plan", "human")],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    assert len(calibration_samples_for(measured, max_fix_attempts=2, benchmarking=False)) == 1
+
+
+@pytest.mark.parametrize("decided_by", ["timeout", "?"])
+def test_a_timeout_or_missing_decider_is_not_a_sample(decided_by):
+    """Row 4, guard: the policy did not decide and no person did, so there is
+    no approval to score. Every other input is present, so only the decider
+    rules the sample out."""
+    s = _summary([_decided("plan", decided_by)], [_stage("code", "dev", plan_drift=0.25)])
+    assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
+
+
+@pytest.mark.parametrize("approved", [True, False])
+def test_a_policy_decision_on_a_hard_gate_is_never_a_sample(approved):
+    """Row 5, guard: HARD always asks a person, so a policy decision on one is a
+    record of something that did not happen (or an OFF-like synthetic), approved
+    or not. It is not evidence about the policy."""
+    s = _summary(
+        [_decided("plan", "policy", policy="hard", approved=approved)],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
+
+
+# --- HARD gates (FR-004, US4, T013): a person's decision samples like a SOFT one
+# RED until T014 accepts HARD in row 1. A HARD gate still always asks; the
+# samples are the evidence gathered before the switch to SOFT.
+
+
+def test_a_person_approved_hard_plan_gate_gives_a_drift_labelled_sample():
+    """FR-004 with FR-001: a person's approval of a HARD plan gate is evidence
+    about the proposer's confidence, labelled exactly as a SOFT gate is."""
+    s = _summary(
+        [_decided("plan", "human", policy="hard")],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    (sample,) = calibration_samples_for(s, max_fix_attempts=2, benchmarking=False)
+    assert sample.gate == "plan"
+    assert sample.outcome_label == 0.75
+    assert sample.confidence == 0.9
+
+
+def test_a_person_approved_hard_architecture_gate_is_labelled_from_fix_attempts():
+    s = _summary(
+        [_decided("architecture", "human", policy="hard", confidence=0.8)],
+        [_stage("code", "dev", fix_attempts=1)],
+    )
+    (sample,) = calibration_samples_for(s, max_fix_attempts=2, benchmarking=False)
+    assert sample.gate == "architecture"
+    assert sample.outcome_label == 0.5
+
+
+def test_a_person_refused_hard_plan_gate_is_a_zero_sample():
+    """FR-004 with FR-003: a person's refusal of a HARD gate is 0.0, as a
+    refusal of a SOFT gate is."""
+    s = _summary(
+        [_decided("plan", "human", policy="hard", approved=False, outcome=GateOutcome.REJECT)],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    (sample,) = calibration_samples_for(s, max_fix_attempts=2, benchmarking=False)
+    assert sample.outcome_label == 0.0
+
+
+# --- HARD and OFF guards: these stay green after T014 -----------------------
+
+
+@pytest.mark.parametrize("decided_by", ["policy", "human"])
+def test_an_off_gate_gives_nothing_whoever_approved_it(decided_by):
+    """OFF gates decide nothing, so no approval by anyone is evidence. Guard."""
+    s = _summary(
+        [_decided("plan", decided_by, policy="off")],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
+
+
+def test_a_hard_gate_with_no_confidence_gives_nothing():
+    """Row 2, guard on HARD: no confidence, no sample, whoever decided."""
+    s = _summary(
+        [_decided("plan", "human", policy="hard", confidence=None)],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
+
+
+def test_a_hard_gate_with_no_author_gives_nothing():
+    """Row 2, guard on HARD: no author model, no sample."""
+    s = _summary(
+        [_decided("plan", "human", policy="hard", model=None)],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
+
+
+def test_a_timeout_on_a_hard_gate_gives_nothing():
+    """Row 4, guard on HARD: a timeout is not a decision, even when approved."""
+    s = _summary(
+        [_decided("plan", "timeout", policy="hard", approved=True)],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
+
+
+def test_a_policy_refusal_is_not_a_sample():
+    """Row 6, guard: the policy did not approve, so there is no auto-approval to
+    score. Green since T009. Row 6 is the policy's own refusal, which is not a
+    person's judgement and so gets no 0.0 (row 7 is for people only)."""
+    s = _summary(
+        [_decided("plan", "policy", approved=False)],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
+
+
+# --- row 7: a person did not approve (FR-003, FR-005, T011) -----------------
+# RED until T011: today `if not g.approved: continue` drops every refusal.
+
+
+def test_a_person_rejected_soft_plan_gate_is_a_zero_sample():
+    """FR-003 / row 7: a person's rejection is evidence the confidence was too
+    high, so it is recorded as outcome 0.0, with the same confidence and bucket
+    an approval would carry."""
+    s = _summary(
+        [_decided("plan", "human", approved=False, outcome=GateOutcome.REJECT)],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    (sample,) = calibration_samples_for(s, max_fix_attempts=2, benchmarking=False)
+    assert sample.gate == "plan"
+    assert sample.outcome_label == 0.0
+    assert sample.confidence == 0.9
+    assert sample.bucket_key == bucket_key("m/x", LabelSource.PRODUCTION_PROXY)
+
+
+def test_a_person_sent_back_gives_a_zero_sample():
+    """FR-003 / row 7: a send-back (REVISE) refuses the artifact as it stood, so
+    it is also 0.0."""
+    s = _summary(
+        [_decided("plan", "human", approved=False, outcome=GateOutcome.REVISE)],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    (sample,) = calibration_samples_for(s, max_fix_attempts=2, benchmarking=False)
+    assert sample.outcome_label == 0.0
+
+
+def test_a_send_back_then_an_approval_gives_two_samples_in_round_order():
+    """FR-003 with FR-001: each person decision is a sample. Round 1's send-back
+    is 0.0; round 2's approval takes the C7 label (the drift label, 0.75 here)."""
+    s = _summary(
+        [
+            _decided("plan", "human", approved=False, outcome=GateOutcome.REVISE, round_no=1),
+            _decided("plan", "human", approved=True, outcome=GateOutcome.APPROVE, round_no=2),
+        ],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    samples = calibration_samples_for(s, max_fix_attempts=2, benchmarking=False)
+    assert [x.outcome_label for x in samples] == [0.0, 0.75]
+
+
+def test_a_refusal_is_zero_even_when_a_judge_score_exists():
+    """Row 7 under benchmarking: the judge score takes precedence over the proxy
+    for an approval, but never replaces the 0.0 of a refusal."""
+    s = _summary(
+        [_decided("plan", "human", approved=False, outcome=GateOutcome.REJECT)],
+        [
+            _stage("plan", "planner", quality_score=0.9, quality_judge="llm_judge"),
+            _stage("code", "dev", plan_drift=0.25),
+        ],
+    )
+    (sample,) = calibration_samples_for(s, max_fix_attempts=2, benchmarking=True)
+    assert sample.outcome_label == 0.0
+    assert sample.bucket_key == bucket_key("m/x", LabelSource.BENCHMARK)
+
+
+def test_a_refused_architecture_gate_is_a_zero_sample_even_with_no_task_run():
+    """Row 7 needs no measurement: a refusal is 0.0 whether or not any task ran.
+    Only an approval needs an outcome to measure (row 9)."""
+    s = _summary(
+        [
+            _decided(
+                "architecture",
+                "human",
+                approved=False,
+                confidence=0.8,
+                outcome=GateOutcome.REJECT,
+            )
+        ]
+    )
+    (sample,) = calibration_samples_for(s, max_fix_attempts=2, benchmarking=False)
+    assert sample.gate == "architecture"
+    assert sample.outcome_label == 0.0
+
+
+# --- row 7 guards: these stay green after T011 ------------------------------
+
+
+def test_an_approved_architecture_with_no_task_run_is_still_not_a_sample():
+    """Row 9, guard: an approval with nothing measured gives none. Row 7 must
+    not turn 'nothing measured' into a label for approvals."""
+    s = _summary([_decided("architecture", "human", confidence=0.8)])
+    assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
+
+
+@pytest.mark.parametrize("confidence", [0.9, 0.1])
+@pytest.mark.parametrize("gate", ["merge", "task:T-1", "budget", "deploy", "clarify"])
+def test_a_refused_gate_without_an_outcome_label_gives_nothing(gate, confidence):
+    """Row 3 before row 7, guard: a gate with no outcome label gives no sample
+    whatever the refusal, and whatever the confidence. The two confidences are
+    made up to show that they do not matter."""
+    s = _summary(
+        [
+            _decided(
+                gate,
+                "human",
+                approved=False,
+                confidence=confidence,
+                outcome=GateOutcome.REJECT,
+            )
+        ],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
+
+
+def test_a_timeout_gives_nothing_even_when_approved():
+    """Row 4, guard: a timeout is not a decision by anyone, so it is not evidence
+    whatever its approved flag reads."""
+    s = _summary(
+        [_decided("plan", "timeout", approved=True)],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
+
+
+def test_a_refused_gate_with_no_author_gives_nothing():
+    """Row 2, guard: a refusal with no author model has no model to charge it to."""
+    s = _summary(
+        [_decided("plan", "human", approved=False, model=None, outcome=GateOutcome.REJECT)],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
     assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
 
 
@@ -266,16 +597,9 @@ def test_an_unlabellable_run_yields_nothing():
     assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
 
 
-def test_a_pre_c7_gate_row_buckets_as_unknown_and_still_samples():
-    g = GateOutcomeSummary(
-        gate="plan",
-        round=1,
-        policy="soft",
-        decided_by="policy",
-        approved=True,
-        confidence=0.9,
-        author_model=None,
-    )
-    s = _summary([g], [_stage("code", "dev", plan_drift=0.0)])
-    samples = calibration_samples_for(s, max_fix_attempts=2, benchmarking=False)
-    assert samples[0].bucket_key == bucket_key(None, LabelSource.PRODUCTION_PROXY)
+def test_a_gate_without_an_author_model_is_not_a_sample():
+    """Replaces 'a pre-C7 gate row buckets as unknown and still samples'. FR-009
+    and ruling G6: with no author model there is no model whose confidence this
+    is, so the sample would land in a bucket that no model owns."""
+    s = _summary([_decided("plan", "policy", model=None)], [_stage("code", "dev", plan_drift=0.0)])
+    assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []

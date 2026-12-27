@@ -469,9 +469,20 @@ A gate is a durable signal wait with policy:
 ```
 policy: hard  -> always wait for human
         soft  -> auto-approve iff proposal.confidence >= threshold
+                 AND the author's bucket is `calibrated` at that threshold
                  AND deterministic checks pass; else wait
         off   -> proceed
 ```
+
+A bucket is calibrated when at least 20 past decisions by that author model
+at that gate, all at or above the gate's threshold, show at least 75% of
+confidences within 0.15 of the measured outcome. Since 028 every observed
+gate decision with a confidence and an author is a sample, on SOFT and HARD
+gates alike: a person's approval is scored by what the run then did, a
+person's rejection or send-back is 0.0, and the policy's own approval is
+scored as before. A cold bucket therefore fills from person-approved gates,
+an `uncalibrated` one can recover, and an unearned one still asks. Samples
+below the threshold are recorded but never counted (ruling G1).
 
 A decision carries an **outcome ∈ {approve, reject, revise}** (not a bare
 boolean): `approve` proceeds, `reject` is terminal, `revise` feeds `guidance`
@@ -520,9 +531,10 @@ Hindsight, self-hosted (Postgres). Banks: `org` (cross-project) and
 Guardrails: memory is advisory context — validators and contracts always
 outrank it (hard rules live in code via "failures become validators";
 memory learns the soft rules). Retains are fire-and-forget with retries and
-a PII/secret scrub hook. Calibration: retro compares agent confidence
-scores against human overrides and retains miscalibration, feeding threshold
-tuning.
+a PII/secret scrub hook. Calibration: retro scores each observed gate
+decision's confidence against the run's measured outcome (a person's
+rejection scores 0.0) and appends it to the gate-calibration ledger, which
+the SOFT gate reads before it approves on its own.
 
 **Target (plan, not built):**
 

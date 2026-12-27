@@ -4,7 +4,7 @@ python -m sdlc.cli start   --title "Add SSO" --mode brownfield --repo <url>
 python -m sdlc.cli status  --id feature-add-sso
 python -m sdlc.cli inbox
 python -m sdlc.cli gates-list
-python -m sdlc.cli calibration [--db board.sqlite3]
+python -m sdlc.cli calibration [--db board.sqlite3] [--threshold 0.80]
 python -m sdlc.cli doctor
 python -m sdlc.cli doctor --json --strict
 python -m sdlc.cli answer  --id feature-add-sso --q Q1 --text "Use OIDC"

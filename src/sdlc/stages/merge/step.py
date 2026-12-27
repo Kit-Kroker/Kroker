@@ -26,7 +26,6 @@ with workflow.unsafe.imports_passed_through():
     from ...calibration.activities import VerdictInput, calibration_verdict
     from ...calibration.decision import auto_decision_for
     from ...calibration.models import INSUFFICIENT, LabelSource
-    from ...calibration.verdict import bucket_key
     from ...core.context import StageContext
     from ...core.models import (
         GateConfig,
@@ -612,7 +611,7 @@ async def step(
                 try:
                     calibration = await _exec_activity(
                         calibration_verdict,
-                        VerdictInput(gate="merge", bucket_key=bucket_key(merge_model, source)),
+                        VerdictInput.at_gate_threshold("merge", merge_model, source, cfg),
                         **pools.on_light(_ACT, cfg.light_queue),
                     )
                 except Exception:

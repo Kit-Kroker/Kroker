@@ -17,6 +17,8 @@ from sdlc.board.activities import (
     SetTaskStatusInput,
     SyncPlanTasksInput,
 )
+from sdlc.calibration.activities import RecordSamplesInput
+from sdlc.calibration.models import CalibrationSample
 from sdlc.context.delta import DELTA_CHECK
 from sdlc.context.models import RepoObservation
 from sdlc.core.models import (
@@ -226,6 +228,23 @@ BOARD_FAKES = [
     fake_attach_task_evidence,
 ]
 
+# T003 (028, R3): same-named fake for the calibration ledger write. Retro calls
+# record_calibration_samples after a run; without this fake the "not
+# registered" error is swallowed by retro and the test stays green while
+# testing nothing. Every batch received is kept, so a test can read what was
+# recorded; no ledger DB is touched.
+RECORDED_CALIBRATION_BATCHES: list[list[CalibrationSample]] = []
+
+
+def reset_recorded_calibration_batches() -> None:
+    RECORDED_CALIBRATION_BATCHES.clear()
+
+
+@activity.defn(name="record_calibration_samples")
+async def fake_record_calibration_samples(inp: RecordSamplesInput) -> None:
+    RECORDED_CALIBRATION_BATCHES.append(list(inp.samples))
+
+
 GIT_FAKES = [
     fake_setup_integration_branch,
     fake_create_worktree,
@@ -244,6 +263,7 @@ GIT_FAKES = [
     fake_apply_session_retention,
     fake_build_trace_inventory,
     fake_read_dead_attempt_usage,
+    fake_record_calibration_samples,
     price_usage,  # E-33: real activity — pure local table lookup, no network
     load_diff,  # FR-702: real activity — reads what fake_get_task_diff stored
     # A-terminal: real activity — in a capture environment the run's worktree

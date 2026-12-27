@@ -43,6 +43,7 @@
   "notify",
   "export_run_artifacts",
   "apply_session_retention",
+  "record_calibration_samples",
   "cleanup_run_worktrees"
  ],
  "model_requests": [

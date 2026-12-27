@@ -2,9 +2,15 @@
 
 The ledger records every SOFT-gate auto-approve and its realized outcome,
 but nothing showed it: an operator watching nothing auto-approve had no
-way to ask why. One row per bucket -- gate, bucket, verdict, n, agreement,
-and the effectively-HARD flag -- answers it directly: a bucket that is not
-`calibrated` can never auto-approve, whatever the gate's SOFT class says.
+way to ask why. One row per bucket -- gate, bucket, verdict, n, recorded,
+agreement, and the effectively-HARD flag -- answers it directly: a bucket
+that is not `calibrated` can never auto-approve, whatever the gate's SOFT
+class says.
+
+Since 028 every gate decision with a confidence is recorded, and the ledger
+records samples below the gate's threshold too. `--threshold` (default: the
+gate's own) is the bar the verdict and `n` are judged at; `recorded` is the
+bucket's total, so a cold bucket shows the evidence it has gathered.
 
 SC-6 extends the surface with one line: the soft-gate override rate over
 the run exports the retro stage already retains -- are humans deciding
@@ -19,6 +25,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 
+from ..core.models import GateConfig
 from .metrics import OverrideRate, soft_gate_override_rate
 from .models import BucketSummary
 from .store import CalibrationLedger, gate_decisions_from_exports
@@ -39,6 +46,13 @@ def add_calibration_parser(sub: argparse._SubParsersAction) -> None:
         default=None,
         help="run-export root holding <run_id>/summary.json "
         "(default: SDLC_EXPORT_ROOT or runs/pipeline)",
+    )
+    cal.add_argument(
+        "--threshold",
+        type=float,
+        default=GateConfig().threshold,
+        help="confidence threshold the verdict and n are judged at "
+        "(default: the gate's own, GateConfig.threshold)",
     )
 
 
@@ -67,11 +81,13 @@ def render_calibration(rows: Sequence[BucketSummary]) -> str:
     bucket_w = max(len("bucket"), max(len(_bucket_cell(r.bucket_key)) for r in rows))
     verdict_w = max(len("verdict"), max(len(r.verdict.verdict) for r in rows))
     n_w = max(len("n"), max(len(str(r.verdict.n)) for r in rows))
+    recorded_w = max(len("recorded"), max(len(str(r.recorded)) for r in rows))
     agreement_w = max(len("agreement"), max(len(_agreement_cell(r)) for r in rows))
     hard_w = len("effectively-HARD?")
     lines = [
         f"{'gate':<{gate_w}} | {'bucket':<{bucket_w}} | {'verdict':<{verdict_w}} | "
-        f"{'n':<{n_w}} | {'agreement':<{agreement_w}} | effectively-HARD?"
+        f"{'n':<{n_w}} | {'recorded':<{recorded_w}} | {'agreement':<{agreement_w}} | "
+        "effectively-HARD?"
     ]
     for r in rows:
         hard = "no" if r.verdict.verdict == "calibrated" else "yes"
@@ -79,6 +95,7 @@ def render_calibration(rows: Sequence[BucketSummary]) -> str:
         lines.append(
             f"{r.gate:<{gate_w}} | {bucket:<{bucket_w}} | "
             f"{r.verdict.verdict:<{verdict_w}} | {r.verdict.n:<{n_w}} | "
+            f"{r.recorded:<{recorded_w}} | "
             f"{_agreement_cell(r):<{agreement_w}} | {hard:<{hard_w}}"
         )
     return "\n".join(lines)
@@ -113,7 +130,7 @@ def run_calibration(args: argparse.Namespace) -> str:
     state rather than the verb going quiet."""
     ledger = CalibrationLedger(args.db)
     try:
-        rows = ledger.summary()
+        rows = ledger.summary(min_confidence=args.threshold)
     finally:
         ledger.close()
     line = render_override_line(soft_gate_override_rate(gate_decisions_from_exports(args.exports)))

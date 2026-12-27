@@ -5,7 +5,13 @@ where they pin wiring and behavioural where they pin the decision, because
 the decision itself is already covered by test_calibration_decision.py.
 """
 
+import asyncio
 import pathlib
+from typing import Any
+
+from sdlc.calibration.models import CalibrationVerdict
+from sdlc.core.models import GateConfig, GatePolicy, PipelineConfig
+from sdlc.workflows import role_host
 
 ROLE_HOST = pathlib.Path("src/sdlc/workflows/role_host.py")
 MERGE = pathlib.Path("src/sdlc/stages/merge/step.py")
@@ -173,3 +179,52 @@ def test_merge_soft_path_hands_the_rule_a_clean_verdict_by_construction():
     assert idx != -1
     tail = src[idx : idx + 1800]
     assert "Verdict(checks_run=True, ok=True)" in tail
+
+
+# ---------------------------------------------------------------------------
+# 028 T004 (R1, data-model "Verdict lookup"): a lookup counts only the samples
+# at or above the gate's own threshold, so both call sites hand the activity
+# a min_confidence taken from that gate's config.
+# ---------------------------------------------------------------------------
+
+
+def _lookup_input(monkeypatch, cfg: PipelineConfig, gate: str) -> Any:
+    """Run the live host lookup with the activity call replaced by a recorder,
+    and return the VerdictInput the host built. The lookup swallows exceptions
+    as INSUFFICIENT, so the recorder's call count is asserted, not assumed."""
+    sent: list[Any] = []
+
+    async def recorder(_activity, inp, **_opts):
+        sent.append(inp)
+        return CalibrationVerdict(verdict="insufficient_data")
+
+    monkeypatch.setattr(role_host.workflow, "execute_activity", recorder)
+    asyncio.run(role_host.RoleHost()._calibration_verdict(cfg, gate, "some/model"))
+    assert len(sent) == 1, "the lookup never reached the activity call"
+    return sent[0]
+
+
+def test_the_host_lookup_passes_the_gates_own_threshold(monkeypatch):
+    """A SOFT gate configured at 0.66 is looked up at 0.66: samples between the
+    default bar and this one count toward the gate that set it."""
+    cfg = PipelineConfig(gates={"architecture": GateConfig(policy=GatePolicy.SOFT, threshold=0.66)})
+    inp = _lookup_input(monkeypatch, cfg, "architecture")
+    assert inp.min_confidence == 0.66
+
+
+def test_the_host_lookup_of_an_unconfigured_gate_uses_the_default_threshold(monkeypatch):
+    """No gate entry -> GateConfig's own default (0.8), never a literal copy."""
+    inp = _lookup_input(monkeypatch, PipelineConfig(), "architecture")
+    assert inp.min_confidence == GateConfig().threshold == 0.8
+
+
+def test_the_merge_lookup_passes_the_merge_gates_threshold():
+    """The merge call site builds its VerdictInput inline, so it is pinned by
+    source, in the same style as the rest of this file: the threshold it sends
+    is the merge gate's own config, not a fixed number."""
+    src = MERGE.read_text(encoding="utf-8")
+    idx = src.find('VerdictInput.at_gate_threshold("merge"')
+    assert idx != -1
+    # The factory (calibration/activities.py) reads the threshold off cfg.
+    acts = pathlib.Path("src/sdlc/calibration/activities.py").read_text(encoding="utf-8")
+    assert "min_confidence=cfg.gates.get(gate, GateConfig()).threshold" in acts

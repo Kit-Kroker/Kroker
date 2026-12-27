@@ -26,7 +26,9 @@ class LabelSource(StrEnum):
 
 
 class CalibrationSample(BaseModel):
-    """One past auto-approve, scored against what actually happened next."""
+    """One gate decision that had a confidence, scored against what actually
+    happened next. Since 028 the decision may be a person's: an approval is
+    scored by its outcome, a rejection or send-back is 0.0."""
 
     gate: str
     bucket_key: str
@@ -40,7 +42,8 @@ class CalibrationVerdict(BaseModel):
     skip a human.
 
     `insufficient_data` is a first-class third state, not an error: it is what
-    a cold-start bucket, an unknown model, and a failed lookup all resolve to,
+    a cold-start bucket, an unknown model, a failed lookup and (since 028) a
+    lookup made without a threshold all resolve to,
     and it is treated exactly like `uncalibrated` at the decision. Collapsing
     it into either of the other two would be the "check that did not run, read
     as a check that passed" defect one layer up.
@@ -61,6 +64,9 @@ class BucketSummary(BaseModel):
     bucket_key: str
     verdict: CalibrationVerdict
     last_sample_at: str | None = None
+    # 028: the bucket's total samples at any confidence. `verdict.n` counts
+    # only those at or above the threshold the table was asked about.
+    recorded: int = 0
 
 
 INSUFFICIENT: Final[CalibrationVerdict] = CalibrationVerdict(verdict="insufficient_data")

@@ -10,7 +10,10 @@ projections (`golden/`), and the tests that capture and replay them.
    and `tests/replay/test_capture_assessment.py` (behind its own switch)
    are the only writers, each under the capture-twice rule: a scenario
    runs twice and the fixtures are written only when both projections
-   agree (SG-1). No hand-edited fixture, ever.
+   agree (SG-1). No hand-edited fixture, ever. Exception: the byte-identical
+   copies under `tests/replay/fixtures/pre028/` are frozen pre-028 anchors,
+   made once by `cp` in 028 T002, never edited, and not written by any
+   capture test.
 2. **Intentional golden changes re-baseline from GraphWorkflow** with the
    projection diff attached to the review. Since 020 T018 every fixture
    carries GraphWorkflow provenance; a re-capture that changes anything
