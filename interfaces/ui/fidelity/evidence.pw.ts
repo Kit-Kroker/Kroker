@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
@@ -32,7 +32,8 @@ function tmpFidelityState(): string {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name)
       if (entry.isDirectory()) out.push(...walk(full))
-      else out.push(full)
+      // the write time too: an overwritten file keeps its name
+      else out.push(`${full} ${statSync(full).mtimeMs}`)
     }
     return out
   }

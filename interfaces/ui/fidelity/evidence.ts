@@ -61,7 +61,8 @@ function parse(args: string[]) {
   return { name, theme: theme as Theme, screen: SCREENS[name] }
 }
 
-async function shootPrototype(page: Page, file: string, screen: Screen, theme: Theme) {
+/** A file that is not the prototype fails here, before anything is written. */
+async function loadPrototype(page: Page, file: string) {
   await page.goto(pathToFileURL(file).href)
   await page
     .locator('[data-screen-label]')
@@ -70,6 +71,9 @@ async function shootPrototype(page: Page, file: string, screen: Screen, theme: T
     .catch(() => {
       throw new Error(`the prototype did not load: ${file} (it needs unpkg.com)`)
     })
+}
+
+async function shootPrototype(page: Page, screen: Screen, theme: Theme) {
   const button = (name: RegExp) => page.getByRole('button', { name })
   const press = (name: RegExp) => button(name).first().click()
   if (theme === 'light') await press(/^Switch to light theme/)
@@ -140,10 +144,11 @@ async function capture(args: string[]) {
   let stop = () => {}
   try {
     const prototype = await browser.newPage({ viewport: SIZE })
-    // A screen the prototype cannot be clicked to still gets its console shot.
     prototype.setDefaultTimeout(5000)
+    await loadPrototype(prototype, file)
+    // A screen the prototype cannot be clicked to still gets its console shot.
     let missed: Error | undefined
-    const p = await shootPrototype(prototype, file, screen, theme).catch((error: Error) => {
+    const p = await shootPrototype(prototype, screen, theme).catch((error: Error) => {
       missed = error
       return undefined
     })
