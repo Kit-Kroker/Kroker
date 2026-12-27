@@ -6,7 +6,9 @@ directly, so they must not live on different scales.
 
 None means UNLABELLABLE, and an unlabellable gate decision produces no sample
 at all. It never degrades to a default like 1.0, which would silently vote
-"that went fine" for a run that measured nothing.
+"that went fine" for a run that measured nothing. The one label that is not
+measured is a person's refusal (0.0, since 028): a person stopped the
+artifact, and that is the outcome.
 """
 
 from __future__ import annotations

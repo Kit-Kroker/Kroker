@@ -3,6 +3,11 @@
 Reuses benchmarks/calibration.py's compute_agreement rather than inventing a
 second statistic (spec 4.1) -- but over a different population: self-reported
 confidence vs. a realized-outcome label, not judge score vs. human score.
+
+Since 028 the ledger records every observed gate decision, including samples
+below a gate's threshold. A verdict is computed over the samples at or above
+that threshold only (the store filters before the window), so a bucket is
+judged on the population the gate may auto-approve on.
 """
 
 from __future__ import annotations
@@ -33,7 +38,8 @@ def bucket_key(author_model: str | None, source: LabelSource) -> str:
 
 
 def verdict_for(pairs: list[tuple[float, float]]) -> CalibrationVerdict:
-    """`pairs` are (confidence, outcome_label). Below MIN_SAMPLES the answer
+    """`pairs` are (confidence, outcome_label), already filtered to the gate's
+    threshold by the caller. Below MIN_SAMPLES the answer
     is insufficient_data -- not 'uncalibrated', which would be a claim the
     data cannot support either."""
     if len(pairs) < MIN_SAMPLES:

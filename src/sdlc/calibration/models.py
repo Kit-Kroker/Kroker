@@ -42,7 +42,8 @@ class CalibrationVerdict(BaseModel):
     skip a human.
 
     `insufficient_data` is a first-class third state, not an error: it is what
-    a cold-start bucket, an unknown model, and a failed lookup all resolve to,
+    a cold-start bucket, an unknown model, a failed lookup and (since 028) a
+    lookup made without a threshold all resolve to,
     and it is treated exactly like `uncalibrated` at the decision. Collapsing
     it into either of the other two would be the "check that did not run, read
     as a check that passed" defect one layer up.
