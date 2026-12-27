@@ -91,3 +91,18 @@ The paid check did not produce a table. What happened:
 **The effect of G4 on the judges is therefore not measured.** It stays "not measured until the next fleet run", as in the plan's row for a refused G5. The rule itself is unchanged, as tasks.md T014 asks.
 
 Two of the cases tasks.md named were replaced by a task of the same run, as the task allows: smoke-2 T1's diff is a requirements file only, so it meets none of smoke-1 T1's assertions (replaced by smoke-1 T1); readtime-07's control would remove `.flake8`, which breaks no assertion (replaced by readtime-02). The judgements are in the harness report; they were made by reading the diffs, not by running the suites.
+
+## For the orchestrator: T303 and T304 in `.specify/specs/027-p7-console/tasks-be.md`
+
+That file cannot change on this branch (G8). After integration, tick both and replace their lines with:
+
+```markdown
+- [x] T303 [P] [BE] [US1] **Q2 spec**: the tests verdict comes from the contract test's own exit, and probes are diagnostics (card `2026-11-19-validator-artifacts-mask-green-tests`).
+  - Files: `.specify/specs/029-collector-verdict/spec.md`
+  - After: T118
+  - Verify: `grep -qE '^Gate 1 approved: .+' .specify/specs/029-collector-verdict/spec.md && grep -qE '^## Gate 2' .specify/specs/029-collector-verdict/spec.md`
+- [x] T304 [BE] [US1] **Q2 built**, failing first on the five recorded shapes. **Closes before T522 closes BE-5, and before T617.**
+  - Files: `src/sdlc/stages/qa/{activities,collector,models,step}.py`, `src/sdlc/stages/code/{step,attempt_failure}.py`, `src/sdlc/stages/{merge,analyze,review}/step.py`, `src/sdlc/workflows/task_host.py`, `src/sdlc/toolchain/{runners,record_exit}.py`, `src/sdlc/stages/qa/{qa.md,AGENTS.md}`, `src/sdlc/stages/code/code.md`, `src/sdlc/stages/merge/merge.md`, `docs/data-model/queues.md`, `tests/qa/test_collector_verdict.py`, `tests/qa/fixtures/`, `tests/test_toolchain_runners.py`, `tests/qa/test_judge_probe_live.py`, `tests/qa/{test_task_lint,test_qa_stage_judging,test_qa_report_outcome,test_qa_slice_contract}.py`, `tests/conftest.py`, `tests/test_attempt_failure.py`, `tests/test_fix_loop_feedback.py`, `tests/test_stack_contract.py`, `tests/{code,merge,analyze,review}/`
+  - After: T303
+  - Verify: `pytest tests/qa tests/test_toolchain_runners.py tests/test_toolchain_junit.py tests/test_toolchain_scoped_contract.py tests/test_stack_contract.py tests/code/test_code_slice_contract.py tests/contracts/test_queue_map.py -q` and `pytest tests/qa -m slow -q`
+```

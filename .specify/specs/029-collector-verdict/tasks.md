@@ -125,7 +125,7 @@ No behaviour changes here. Blocks every story.
   - the default tier: `pytest`, compared with the known failures on the base commit;
   - `pytest -m temporal`, split by folder.
   - After: T001, T012, T013, and T014 if it runs
-- [ ] T016 [BE] For the orchestrator, who also commits it on its own branch after integration: in `.specify/specs/027-p7-console/tasks-be.md` tick T303 and T304 and extend T304's `Files` and `Verify` lines (G8); that file cannot change on this branch. Tick Q2 in `docs/roadmap/console.md`, note in `ROADMAP.md` that SC-1's named cause is fixed and its target not yet measured, and close the source card. File two cards: the planner's instructions do not say that each command starts in a fresh shell; the next fleet run should record probe durations (G10).
+- [x] T016 [BE] For the orchestrator, who also commits it on its own branch after integration: in `.specify/specs/027-p7-console/tasks-be.md` tick T303 and T304 and extend T304's `Files` and `Verify` lines (G8); that file cannot change on this branch. Tick Q2 in `docs/roadmap/console.md`, note in `ROADMAP.md` that SC-1's named cause is fixed and its target not yet measured, and close the source card. File two cards: the planner's instructions do not say that each command starts in a fresh shell; the next fleet run should record probe durations (G10).
   - Verify: `grep -q 'test_toolchain_runners.py' .specify/specs/027-p7-console/tasks-be.md && grep -qE '^- \[[xX]\] T304' .specify/specs/027-p7-console/tasks-be.md && grep -qE '^- \[[xX]\] \*\*Q2' docs/roadmap/console.md`
   - After: T015
 
