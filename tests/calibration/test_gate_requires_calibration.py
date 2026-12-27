@@ -177,8 +177,7 @@ def test_merge_soft_path_hands_the_rule_a_clean_verdict_by_construction():
     src = MERGE.read_text(encoding="utf-8")
     idx = src.rfind('"merge_verdict"')
     assert idx != -1
-    # 028 T005 grew the lookup by the threshold it passes on (three lines)
-    tail = src[idx : idx + 2000]
+    tail = src[idx : idx + 1800]
     assert "Verdict(checks_run=True, ok=True)" in tail
 
 
