@@ -1,10 +1,12 @@
 """Split verdicts merge both reviewers' findings into the retry prompt."""
 
+from sdlc.stages.qa.models import QAReport
 from sdlc.stages.qa.step import _fix_loop_issues
 from sdlc.stages.review.models import (
     ReviewFinding,
     ReviewReport,
 )
+from sdlc.stages.review.step import _get_qa_raw_json
 
 
 class _QA:
@@ -184,7 +186,15 @@ def test_adversary_receives_the_same_test_info_as_the_primary():
     assert "_get_qa_raw_json(qa_raw)" in primary
     assert "_get_qa_raw_json(qa_raw)" in adv
     helper = src[src.find("def _get_qa_raw_json") : src.find("def _role_model")]
-    assert 'exclude={"lint"}' in helper
+    # 029: the helper hands the judges' evidence; the lint stays out of it.
+    assert "judge_evidence()" in helper
+    from sdlc.measurement import CollectionState
+    from sdlc.toolchain.lint_scope import ScopedLintReport
+
+    linted = QAReport(
+        tests_passed=True, lint=ScopedLintReport(state=CollectionState.NOT_COLLECTED, reason="r")
+    )
+    assert '"lint"' not in _get_qa_raw_json(linted)
     assert "Test output:" not in adv
 
 

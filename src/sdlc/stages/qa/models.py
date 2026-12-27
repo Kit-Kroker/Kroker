@@ -34,6 +34,12 @@ _DIAGNOSTIC_RULE = (
 _OUTPUT_MAX = 16_000
 
 
+def _how_it_ended(result: CommandResult) -> str:
+    if result.outcome == "not_run":
+        return "not run"
+    return "stopped" if result.exit_code is None else f"exit {result.exit_code}"
+
+
 class CommandResult(BaseModel):
     """One contract command as the collector ran it (029, data-model.md).
 
@@ -136,17 +142,18 @@ class QAReport(BaseModel):
         with the rule that a failed probe is not by itself an issue."""
         failed = [c for c in self.commands if c.is_failed_diagnostic]
         no_test = self.tests_outcome == "no_contract_test"
-        exclude: set[str] = {"lint"}
-        if no_test:
-            exclude.add("tests_passed")
+        # The verdict is exactly the JSON the judges read before 029: the
+        # per-command results are not part of it (they would change every
+        # clean prompt and repeat what the block says).
+        exclude: set[str] = {"lint", "commands"}
+        exclude.add("tests_passed" if no_test else "outcome")
         text = self.model_dump_json(exclude=exclude)
         if not failed and not no_test:
             return text
         lines = ["", _NO_CONTRACT_NOTE] if no_test else []
         lines.append(_DIAGNOSTIC_HEADING)
         for c in failed:
-            code = "stopped" if c.exit_code is None else f"exit {c.exit_code}"
-            lines.append(f"- {c.command} ({code})")
+            lines.append(f"- {c.command} ({_how_it_ended(c)})")
             tail = c.output[-_JUDGE_OUTPUT_MAX:].strip()
             if tail:
                 lines.append("  " + tail)

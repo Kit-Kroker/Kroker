@@ -39,8 +39,9 @@ def _diagnostics_block(qa_raw: Any) -> str:
         return ""
     lines = ["Diagnostic probes (they did not decide the tests verdict):"]
     for c in failed:
-        code = "stopped" if c.exit_code is None else f"exit {c.exit_code}"
-        lines.append(f"- diagnostic probe failed: {c.command} ({code})")
+        from .models import _how_it_ended  # noqa: PLC0415 - same slice, narrow import
+
+        lines.append(f"- diagnostic probe failed: {c.command} ({_how_it_ended(c)})")
         tail = c.output[-_DIAGNOSTIC_LINE_MAX:].strip()
         if tail:
             lines.append("  " + tail)

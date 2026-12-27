@@ -314,18 +314,32 @@ DIAGNOSTIC_RULE = (
 )
 
 # Today's stored form, pinned literally (the commands are serialised with the report).
-OLD_JUDGE_PASS = (
-    '{"tests_passed":true,"commands":[{"command":"pytest -q","kind":"test",'
-    '"runner_exits":[0],"exit_code":0,"output":"","outcome":"passed"}],'
-    '"failing_tests":[],"issues":[],"stack_mismatch":false,"stopped_early":false,'
-    '"report_ref":null}'
-)
-OLD_JUDGE_FAIL = (
-    '{"tests_passed":false,"commands":[{"command":"pytest -q","kind":"test",'
-    '"runner_exits":[1],"exit_code":1,"output":"1 failed","outcome":"failed"}],'
-    '"failing_tests":["t::a"],"issues":[],"stack_mismatch":false,"stopped_early":false,'
-    '"report_ref":null}'
-)
+# "Today's JSON" is the text the judges read before 029: no per-command
+# results, no outcome field. A collector-shaped report (tests_outcome and
+# commands set) must still produce exactly it.
+OLD_JUDGE_PASS = OLD_STORED_PASS
+OLD_JUDGE_FAIL = OLD_STORED_FAIL
+
+
+def _clean_pass() -> QAReport:
+    return QAReport(
+        tests_passed=True,
+        tests_outcome="passed",
+        commands=[_cmd("pytest -q", "test", "passed", exit_code=0, runner_exits=[0])],
+    )
+
+
+def _clean_fail() -> QAReport:
+    return QAReport(
+        tests_passed=False,
+        tests_outcome="failed",
+        failing_tests=["t::a"],
+        issues=["x"],
+        stopped_early=True,
+        commands=[
+            _cmd("pytest -q", "test", "failed", exit_code=1, runner_exits=[1], output="1 failed")
+        ],
+    )
 
 
 def _cmd(command, kind, outcome, *, exit_code=None, runner_exits=None, output=""):
@@ -379,47 +393,29 @@ def _probe_report() -> QAReport:
 
 
 def test_guard_passing_contract_test_gives_todays_stored_json():
-    """Guard, passes now: with a passing contract test and no failed diagnostic,
-    today's dump is the pinned text the judges have always received."""
-    report = QAReport(
-        tests_passed=True,
-        commands=[_cmd("pytest -q", "test", "passed", exit_code=0, runner_exits=[0])],
-    )
+    """Guard, passes now: the report a collector writes for a passing contract
+    test still dumps to the pinned text when its new fields are left out."""
+    report = _clean_pass()
 
-    assert report.model_dump_json(exclude={"lint"}) == OLD_JUDGE_PASS
+    assert report.model_dump_json(exclude={"lint", "commands", "outcome"}) == OLD_JUDGE_PASS
 
 
 def test_guard_failing_contract_test_gives_todays_stored_json():
     """Guard, passes now: a failed contract test is not a diagnostic, so its
     evidence is still today's text."""
-    report = QAReport(
-        tests_passed=False,
-        failing_tests=["t::a"],
-        commands=[
-            _cmd("pytest -q", "test", "failed", exit_code=1, runner_exits=[1], output="1 failed")
-        ],
-    )
+    report = _clean_fail()
 
-    assert report.model_dump_json(exclude={"lint"}) == OLD_JUDGE_FAIL
+    assert report.model_dump_json(exclude={"lint", "commands", "outcome"}) == OLD_JUDGE_FAIL
 
 
 def test_judge_evidence_is_todays_json_when_the_contract_test_passes():
-    report = QAReport(
-        tests_passed=True,
-        commands=[_cmd("pytest -q", "test", "passed", exit_code=0, runner_exits=[0])],
-    )
+    report = _clean_pass()
 
     assert report.judge_evidence() == OLD_JUDGE_PASS
 
 
 def test_judge_evidence_is_todays_json_when_the_contract_test_fails():
-    report = QAReport(
-        tests_passed=False,
-        failing_tests=["t::a"],
-        commands=[
-            _cmd("pytest -q", "test", "failed", exit_code=1, runner_exits=[1], output="1 failed")
-        ],
-    )
+    report = _clean_fail()
 
     assert report.judge_evidence() == OLD_JUDGE_FAIL
 
@@ -428,13 +424,14 @@ def test_judge_evidence_with_a_passing_probe_beside_a_passing_test_adds_no_block
     """A passing probe is not listed, so the evidence is today's text."""
     report = QAReport(
         tests_passed=True,
+        tests_outcome="passed",
         commands=[
             _cmd("pytest -q", "test", "passed", exit_code=0, runner_exits=[0]),
             _cmd("python3 -c 'print(1)'", "probe", "passed", exit_code=0, output="1"),
         ],
     )
 
-    assert report.judge_evidence() == report.model_dump_json(exclude={"lint"})
+    assert report.judge_evidence() == OLD_JUDGE_PASS
 
 
 def test_no_contract_test_says_so_and_leaves_tests_passed_out_of_the_json():
@@ -448,6 +445,7 @@ def test_no_contract_test_says_so_and_leaves_tests_passed_out_of_the_json():
 
     assert NO_CONTRACT_TEST_SENTENCE in text
     assert "tests_passed" not in _json_part(text)
+    assert _json_part(text)["tests_outcome"] == "no_contract_test"
 
 
 def test_failed_diagnostics_block_has_the_heading_probes_count_and_rule():
@@ -455,6 +453,9 @@ def test_failed_diagnostics_block_has_the_heading_probes_count_and_rule():
     block = _block(text)
     lines = block.splitlines()
 
+    # The verdict JSON stays today's text: the probes live only in the block.
+    assert text[: text.index(DIAGNOSTIC_HEADING)].strip() == OLD_STORED_PASS
+    assert "commands" not in _json_part(text)
     assert lines[0] == DIAGNOSTIC_HEADING
     assert lines[-1] == DIAGNOSTIC_RULE
     assert re.search(r"\b1 probes? passed\.", block)
@@ -478,6 +479,7 @@ def test_failed_diagnostics_block_lists_the_failed_probe_and_its_output_end():
 
     assert "python3 -c 'import nope'" in block
     assert "END-OF-OUTPUT" in block
+    assert "commands" not in _json_part(report.judge_evidence())
 
 
 def test_a_test_command_that_passed_but_exited_non_zero_is_listed():
