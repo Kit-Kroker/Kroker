@@ -32,7 +32,10 @@ is a rule someone can delete.
 `.specify/specs/028-calibration-cold-start/data-model.md`; the first row that
 matches wins. A person's approval gets the same outcome label as the policy's
 (FR-002). No confidence, no author model, no outcome label, a timeout, a
-policy decision on a HARD gate or a policy refusal each give no sample. Never
+policy decision on a HARD gate or a policy refusal each give no sample. A
+person's rejection or send-back is a sample with outcome 0.0 (FR-003), and a
+judge score never replaces it: scoring only approvals would make a model look
+better than it is. Never
 restore the old "SOFT and policy only" filter: it made an empty ledger
 permanent. A decision without an author model is never a sample (ruling OQ4).
 

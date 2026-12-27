@@ -121,11 +121,13 @@ def calibration_samples_for(
       4. a timeout, or a missing decider: none.
       5. the policy on a HARD gate: none.
       6. the policy, and not an approval: none.
-      7. approved, and the outcome was measured: the C7 label, the judge
+      7. a person did not approve (rejected or sent back): outcome 0.0
+         (FR-003). A judge score never replaces it.
+      8. approved, and the outcome was measured: the C7 label, the judge
          score in preference to the proxy when benchmarking.
-      8. approved, and nothing was measured: none.
-    Who approved does not change the label: the run continues with the same
-    artifact, so its outcome is measured the same way (FR-002).
+      9. approved, and nothing was measured: none.
+    Who approved does not change the label of an approval: the run continues
+    with the same artifact, so its outcome is measured the same way (FR-002).
     """
     source = LabelSource.BENCHMARK if benchmarking else LabelSource.PRODUCTION_PROXY
     tasks = [s for s in summary.stages if s.stage == _TASK_STAGE]
@@ -144,15 +146,22 @@ def calibration_samples_for(
             continue
         if g.decided_by == _POLICY and not g.approved:
             continue
+        label: float | None
         if not g.approved:
-            continue
-        # Per-gate, not hoisted: the judge label is attributed to the stage
-        # that earned it.
-        judged = _judge_label(summary, g.gate) if benchmarking else None
-        if g.gate in _DRIFT_GATES:
-            label = judged if judged is not None else drift
+            # Row 7: a person stopped the artifact. That is a judgement, and
+            # it is recorded as one: confidence stated, nothing delivered.
+            # The label check above comes first, so a gate with no outcome
+            # label can never be sampled, refused or not. A judge score
+            # never replaces the 0.0.
+            label = 0.0
         else:
-            label = judged if judged is not None else fixes
+            # Per-gate, not hoisted: the judge label is attributed to the
+            # stage that earned it.
+            judged = _judge_label(summary, g.gate) if benchmarking else None
+            if g.gate in _DRIFT_GATES:
+                label = judged if judged is not None else drift
+            else:
+                label = judged if judged is not None else fixes
         if label is None:
             continue
         out.append(
