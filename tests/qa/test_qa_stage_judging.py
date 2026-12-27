@@ -67,3 +67,16 @@ def test_pass_gate_uses_qa_raw_not_the_llm_qa_report():
     # it's deliberately avoiding.
     code_lines = [ln for ln in src.splitlines() if not ln.strip().startswith("#")]
     assert "qa.tests_passed" not in "\n".join(code_lines)
+
+
+@pytest.mark.clause("QA-1.3")
+def test_task_passed_reads_the_tests_failed_property_never_the_judge_report():
+    """029 FR-006 / plan G9: the task verdict reads the deterministic
+    `qa_raw.tests_failed`. The judge's own report (`qa`) never decides the
+    tests part, so a contract without a test (no_contract_test) is not a
+    failure by the judge's say-so, nor a pass."""
+    lines = CODE_STEP_PY.read_text(encoding="utf-8").splitlines()
+    definition = next(ln.strip() for ln in lines if ln.strip().startswith("task_passed = "))
+    assert "qa_raw.tests_failed" in definition
+    for judge_field in ("qa.tests_passed", "qa.tests_failed", "qa.tests_outcome"):
+        assert judge_field not in definition

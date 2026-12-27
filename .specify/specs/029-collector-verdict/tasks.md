@@ -80,7 +80,7 @@ No behaviour changes here. Blocks every story.
 
 **Independent test**: one probe-only contract followed through the attempt, the records, the analyst's summary and the merge.
 
-- [ ] T009 [US3] [BE] Write failing tests:
+- [x] T009 [US3] [BE] Write failing tests:
   - `tests/code/test_attempt_records.py`: a probe-only attempt with a clean judge passes, and its QA record reads `pass` (G9);
   - `tests/test_attempt_failure.py`: `no_contract_test` never gives the check `tests`;
   - `tests/qa/test_qa_stage_judging.py`: the `task_passed` line reads `qa_raw.tests_failed` and never the judge's own report;

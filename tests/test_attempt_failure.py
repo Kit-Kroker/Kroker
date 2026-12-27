@@ -351,3 +351,24 @@ def test_edge_fenced_lint_finding_passes_through_attempt_failure():
     failure = af(raw, CLEAN_QA, CLEAN_DRIFT, True, None, ())
     assert failure is not None
     assert failure.checks == ["lint"]
+
+
+# --- 029 FR-006: "no contract test" never gives the check `tests` ---------------
+
+
+def test_a_probe_only_attempt_with_a_clean_judge_is_not_a_failure():
+    af = _attempt_failure()
+    raw = QAReport(tests_passed=False, tests_outcome="no_contract_test", failing_tests=[])
+    assert af(raw, CLEAN_QA, CLEAN_DRIFT, True, None) is None
+
+
+def test_a_failed_verdict_is_still_checked_as_tests():
+    af = _attempt_failure()
+    raw = QAReport(
+        tests_passed=False,
+        tests_outcome="failed",
+        failing_tests=["tests/test_x.py::test_y"],
+    )
+    failure = af(raw, CLEAN_QA, CLEAN_DRIFT, True, None)
+    assert failure is not None
+    assert "tests" in failure.checks

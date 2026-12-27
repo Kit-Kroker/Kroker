@@ -148,3 +148,52 @@ def test_merge_evidence_one_failing_fails():
         lens_outcomes=_lenses_ran(),
     )
     assert not _merge_evidence_all_green([ok, bad])
+
+
+# --- 029 G6: the merge evidence with no stack detected ----------------------
+# Plain stand-in results: only `.qa` matters to _merge_evidence_all_green.
+
+from types import SimpleNamespace  # noqa: E402
+
+
+def _stub(qa):
+    return SimpleNamespace(qa=qa)
+
+
+def test_no_stack_one_passed_and_one_no_contract_test_is_green():
+    """G6: a task with no contract test is not a failure. With one task
+    passed and none failed, the merge evidence is green."""
+    results = [
+        _stub(QAReport(tests_passed=True)),
+        _stub(QAReport(tests_passed=False, tests_outcome="no_contract_test")),
+    ]
+    assert _merge_evidence_all_green(results)
+
+
+def test_no_stack_all_no_contract_test_is_not_green():
+    """G6 guard: with no passed task at all, the evidence is not green."""
+    results = [
+        _stub(QAReport(tests_passed=False, tests_outcome="no_contract_test")),
+        _stub(QAReport(tests_passed=False, tests_outcome="no_contract_test")),
+    ]
+    assert not _merge_evidence_all_green(results)
+
+
+def test_no_stack_one_failed_is_not_green_even_beside_a_no_contract_test():
+    results = [
+        _stub(QAReport(tests_passed=False, tests_outcome="failed")),
+        _stub(QAReport(tests_passed=False, tests_outcome="no_contract_test")),
+    ]
+    assert not _merge_evidence_all_green(results)
+
+
+def test_no_results_is_not_green():
+    assert not _merge_evidence_all_green([])
+
+
+def test_a_result_without_qa_is_not_green_beside_a_no_contract_test():
+    results = [
+        _stub(None),
+        _stub(QAReport(tests_passed=False, tests_outcome="no_contract_test")),
+    ]
+    assert not _merge_evidence_all_green(results)

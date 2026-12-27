@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -20,6 +21,7 @@ from sdlc.stages.analyze.models import (
 )
 from sdlc.stages.analyze.prompts import analyst_prompt, analyst_prompt_v2
 from sdlc.stages.plan.models import DevTask
+from sdlc.stages.qa.models import QAReport
 from sdlc.vcs.models import CodeArtifact
 from sdlc.workflows.models import TaskResult
 
@@ -259,3 +261,49 @@ async def test_analyze_step_unpatched_path():
     assert rec.outcome == BenchmarkOutcome.PASS
     assert rec.trace is None
     assert rec.error is None
+
+
+# --- 029: the analyst's summary names the tests outcome ---------------------
+
+
+def _summary_line_for(qa: QAReport) -> str:
+    """Drive the v1 prompt path (as the unpatched test does) and return the
+    analyst's per-task summary line for one task's QA report."""
+    tasks = [DevTask(id="T1", title="Task 1", description="d", acceptance_criteria=["c1"])]
+    report = AnalysisReport(
+        traceability=[CriterionTrace(task_id="T1", criterion="c1", tests=["test_one"])],
+        summary="x",
+    )
+    ctx = _StubStageContext(report)
+    results = [TaskResult(task_id="T1", status="done", attempts=1, branch="b", qa=qa)]
+
+    async def _go():
+        with patch("sdlc.stages.analyze.step._EVIDENCE_V2", return_value=False):
+            await analyze.step(
+                ctx,
+                cfg=PipelineConfig(),
+                integration_wt="/fake/wt",
+                tasks=tasks,
+                task_results=results,
+                diff=CodeArtifact(stat="stat"),
+                patch="patch",
+                analyst_agent=SimpleNamespace(),
+            )
+
+    asyncio.run(_go())
+    return next(ln for ln in ctx.prompts[0].splitlines() if ln.startswith("- T1: "))
+
+
+def test_summary_names_no_contract_test_for_a_probe_only_task():
+    line = _summary_line_for(QAReport(tests_passed=False, tests_outcome="no_contract_test"))
+    assert "tests=no_contract_test" in line
+
+
+def test_summary_text_for_an_old_passed_report_is_unchanged():
+    line = _summary_line_for(QAReport(tests_passed=True))
+    assert line == "- T1: tests_passed=True failing=[]"
+
+
+def test_summary_text_for_an_old_failed_report_is_unchanged():
+    line = _summary_line_for(QAReport(tests_passed=False, failing_tests=["t::a"]))
+    assert line == "- T1: tests_passed=False failing=['t::a']"
