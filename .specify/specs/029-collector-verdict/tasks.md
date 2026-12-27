@@ -118,7 +118,7 @@ No behaviour changes here. Blocks every story.
   - Build the cases into a folder outside the repository, named by an environment variable; the test skips without it. The sources are read-only.
   - After: T012
   - Verify: `SDLC_LIVE_TESTS=1 pytest tests/qa/test_judge_probe_live.py -m live -q -s`; the table and the cost go to `verification.md`. No pass mark. If the rule does not help, report that; do not change it here.
-- [ ] T015 [BE] Run the close-out checks and write `.specify/specs/029-collector-verdict/verification.md`: the red outputs, one row per success criterion, what was not tested (Windows, the real `go`, `tox` and `nox`), and what is not measured (probe durations; the judges, if G5 was refused). Run these groups at the same time, each with its own `--basetemp`:
+- [x] T015 [BE] Run the close-out checks and write `.specify/specs/029-collector-verdict/verification.md`: the red outputs, one row per success criterion, what was not tested (Windows, the real `go`, `tox` and `nox`), and what is not measured (probe durations; the judges, if G5 was refused). Run these groups at the same time, each with its own `--basetemp`:
   - quickstart steps 1 and 2;
   - `pytest tests/qa -m slow -q`;
   - `pytest tests/replay tests/durability/test_wire_neutrality.py -m "temporal or not temporal" -q`; `git status --short tests/replay tests/durability` must be empty;
