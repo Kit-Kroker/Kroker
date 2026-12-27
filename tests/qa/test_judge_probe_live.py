@@ -426,7 +426,7 @@ def _render(cases: list[dict[str, Any]], run: dict[str, Any]) -> str:
     lines = [
         "# Judge probe: raised an issue, out of the calls made",
         "",
-        "Without = verdict JSON only. With = the G4 evidence block (judge_evidence).",
+        "Without = the labelled failed probe, no rule. With = the same plus the G4 rule line.",
         "Judges: qa = QAReport.issues non-empty; reviewer = approve is false.",
         "",
         "| case | label | judge | without | with |",
