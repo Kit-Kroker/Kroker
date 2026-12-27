@@ -6,8 +6,8 @@ Pure projections over sdlc.graph: the models here are the HTTP contract the
 canvas consumes. E-76's routes (catalog, parse, serialize) use them now;
 E-75's routes use the run-graph and run-state models, FINAL since E-75
 (spec 2026-09-17-graph-queries-design §7.4), so a route cannot drift from
-the fixtures `scripts/dump_graph_fixtures.py` records from these same
-functions.
+these functions: what a route serves is one of these projections, tested
+at its live declaration site.
 
 Nothing here decides legality (FR-1202): `connectable` is Python's
 `ports_compatible` served as data, and there is deliberately no validate
