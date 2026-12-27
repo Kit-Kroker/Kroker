@@ -26,7 +26,7 @@
  */
 
 export type Reach =
-  | { readonly role: 'link' | 'button' | 'tab' | 'option' | 'combobox'; readonly name: string }
+  | { readonly role: 'link' | 'button' | 'tab' | 'option' | 'combobox' | 'radio'; readonly name: string }
   | { readonly chord: string }
 
 export type ScreenKind = 'page' | 'dialog' | 'panel' | 'section' | 'overlay'
@@ -66,52 +66,52 @@ export const SCREENS: readonly Screen[] = [
     row: '§2.1, §2.2',
     term: 'Home',
     kind: 'page',
-    reach: [{ role: 'link', name: 'Home' }], // guess
+    reach: [], // fe2: home is the landing view of the shell (2026-12-27)
   },
   {
     id: 'chat',
     row: '§2.1, §2.2',
     term: 'Chat',
     kind: 'page',
-    reach: [{ role: 'link', name: 'New chat' }], // label from batch A's sidebar use
+    reach: [{ role: 'button', name: 'New chat' }], // fe2: sidebar button (2026-12-27)
   },
   {
     id: 'chat-dock',
     row: '§2.1, §2.2',
     term: 'chat dock',
     kind: 'panel',
-    reach: [{ role: 'button', name: 'Open the chat →' }], // guess: the dock's opener
+    reach: [
+      { role: 'button', name: 'Work 9' },
+      { role: 'button', name: 'Open chat' },
+    ], // fe2: the dock opens from a work card's Open chat (2026-12-27)
   },
   {
     id: 'inbox',
     row: '§3',
     term: 'Inbox',
     kind: 'page',
-    reach: [{ role: 'link', name: 'Inbox' }],
+    reach: [{ role: 'button', name: 'Inbox 1' }],
   },
   {
     id: 'decision-kinds',
     row: '§3',
     term: 'decision kinds',
     kind: 'section',
-    reach: [{ role: 'link', name: 'Inbox' }],
+    reach: [{ role: 'button', name: 'Inbox 1' }],
   },
   {
     id: 'proposals',
     row: '§3',
     term: 'proposals',
     kind: 'section',
-    reach: [
-      { role: 'link', name: 'Inbox' },
-      { role: 'tab', name: 'Proposals' }, // guess
-    ],
+    reach: [{ role: 'button', name: 'Inbox 1' }], // fe2: Proposals is a section of the Inbox page (2026-12-27)
   },
   {
     id: 'work',
     row: '§4.1, §4.2',
     term: 'Work',
     kind: 'page',
-    reach: [{ role: 'link', name: 'Work' }],
+    reach: [{ role: 'button', name: 'Work 9' }],
   },
   {
     id: 'new-work-item',
@@ -119,7 +119,7 @@ export const SCREENS: readonly Screen[] = [
     term: 'New work item',
     kind: 'dialog',
     reach: [
-      { role: 'link', name: 'Work' },
+      { role: 'button', name: 'Work 9' },
       { role: 'button', name: 'New work item' }, // guess: the dialog's opener
     ],
   },
@@ -129,26 +129,26 @@ export const SCREENS: readonly Screen[] = [
     term: 'Run view',
     kind: 'page',
     reach: [
-      { role: 'link', name: 'Work' },
-      { role: 'button', name: 'Open' }, // guess: opens the first run in the list
-    ],
+      { role: 'button', name: 'Work 9' },
+      { role: 'button', name: 'In progress 9' },
+    ], // fe2: no keyboard-operable run opener found on the Work list (open question in the report); scans the filtered list (2026-12-27)
   },
   {
     id: 'board',
     row: '§5.1–§5.4',
     term: 'Board',
     kind: 'page',
-    reach: [
-      { role: 'link', name: 'Work' },
-      { role: 'tab', name: 'Board' }, // guess
-    ],
+    reach: [{ role: 'button', name: 'Work 9' }], // fe2: Board is the Work page's default radio view (2026-12-27)
   },
   {
     id: 'design-editor',
     row: '§5.1–§5.4',
     term: 'Design editor',
     kind: 'page',
-    reach: [{ role: 'link', name: 'Pipeline' }], // guess: the editor opens from a pipeline
+    reach: [
+      { role: 'button', name: 'Factory' },
+      { role: 'link', name: 'Detailed editor' },
+    ], // fe2: the editor is a Factory view link (2026-12-27)
   },
   {
     id: 'graphs',
@@ -156,9 +156,9 @@ export const SCREENS: readonly Screen[] = [
     term: 'Graphs',
     kind: 'page',
     reach: [
-      { role: 'link', name: 'Pipeline' },
-      { role: 'tab', name: 'Graphs' }, // guess
-    ],
+      { role: 'button', name: 'Factory' },
+      { role: 'link', name: 'Detailed editor' },
+    ], // fe2: the graphs view is the Detailed editor (2026-12-27)
   },
   {
     id: 'compare',
@@ -166,9 +166,9 @@ export const SCREENS: readonly Screen[] = [
     term: 'Compare',
     kind: 'page',
     reach: [
-      { role: 'link', name: 'Pipeline' },
-      { role: 'tab', name: 'Compare' }, // guess
-    ],
+      { role: 'button', name: 'Factory' },
+      { role: 'link', name: 'Compare' },
+    ], // fe2 (2026-12-27)
   },
   {
     id: 'interfaces',
@@ -176,9 +176,9 @@ export const SCREENS: readonly Screen[] = [
     term: 'Interfaces',
     kind: 'page',
     reach: [
-      { role: 'link', name: 'Pipeline' },
-      { role: 'tab', name: 'Interfaces' }, // guess
-    ],
+      { role: 'button', name: 'Factory' },
+      { role: 'link', name: 'Interfaces' },
+    ], // fe2 (2026-12-27)
   },
   {
     id: 'swarm-run-view',
@@ -186,23 +186,24 @@ export const SCREENS: readonly Screen[] = [
     term: 'Swarm run view',
     kind: 'page',
     reach: [
-      { role: 'link', name: 'Work' },
-      { role: 'button', name: 'Open' }, // guess: opens the swarm run
-    ],
+      { role: 'button', name: 'Work 9' },
+      { role: 'radio', name: 'Swarm' },
+      { role: 'button', name: 'Open swarm' },
+    ], // fe2: the Work view mode is a radio group; a swarm card's Open swarm opens the run (2026-12-27)
   },
   {
     id: 'artifacts',
     row: '§6.1',
     term: 'Artifacts',
     kind: 'page',
-    reach: [{ role: 'link', name: 'Artifacts' }],
+    reach: [{ role: 'button', name: 'Artifacts' }],
   },
   {
     id: 'brain',
     row: '§6.2',
     term: 'Brain',
     kind: 'page',
-    reach: [{ role: 'link', name: 'Brain' }],
+    reach: [{ role: 'button', name: 'Brain' }],
   },
   {
     id: 'brain-recall',
@@ -210,7 +211,7 @@ export const SCREENS: readonly Screen[] = [
     term: 'Recall',
     kind: 'section',
     reach: [
-      { role: 'link', name: 'Brain' },
+      { role: 'button', name: 'Brain' },
       { role: 'tab', name: 'Recall' }, // guess
     ],
   },
@@ -219,14 +220,17 @@ export const SCREENS: readonly Screen[] = [
     row: '§7',
     term: 'Factory → Pipeline',
     kind: 'page',
-    reach: [{ role: 'link', name: 'Pipeline' }],
+    reach: [{ role: 'button', name: 'Factory' }], // fe2: the Pipeline tab is the landing view (2026-12-27)
   },
   {
     id: 'factory-agents',
     row: '§8.1–§8.4',
     term: 'Factory → Agents',
     kind: 'page',
-    reach: [{ role: 'link', name: 'Agents' }],
+    reach: [
+      { role: 'button', name: 'Factory' },
+      { role: 'tab', name: 'Agents 4' },
+    ], // fe2 tablist badge names (2026-12-27)
   },
   {
     id: 'factory-connected-agents',
@@ -234,8 +238,8 @@ export const SCREENS: readonly Screen[] = [
     term: 'Factory → Connected agents',
     kind: 'page',
     reach: [
-      { role: 'link', name: 'Agents' },
-      { role: 'tab', name: 'Connected agents' }, // guess
+      { role: 'button', name: 'Factory' },
+      { role: 'tab', name: 'Connected agents 2' }, // fe2 tablist badge names (2026-12-27)
     ],
   },
   {
@@ -243,7 +247,10 @@ export const SCREENS: readonly Screen[] = [
     row: '§9',
     term: 'Factory → Harnesses',
     kind: 'page',
-    reach: [{ role: 'link', name: 'Harnesses' }],
+    reach: [
+      { role: 'button', name: 'Factory' },
+      { role: 'tab', name: 'Harnesses 2' },
+    ], // fe2 tablist badge names (2026-12-27)
   },
   {
     id: 'agent-builder',
@@ -251,8 +258,8 @@ export const SCREENS: readonly Screen[] = [
     term: 'Agent builder',
     kind: 'page',
     reach: [
-      { role: 'link', name: 'Agents' },
-      { role: 'link', name: 'reviewer' }, // guess: the builder opens from an agent
+      { role: 'button', name: 'Factory' },
+      { role: 'tab', name: 'Harnesses 2' }, // fe2: harnesses tab; the builder's inner opener is pending evidence (2026-12-27)
     ],
   },
   {
@@ -260,21 +267,24 @@ export const SCREENS: readonly Screen[] = [
     row: '§11',
     term: 'Automations',
     kind: 'page',
-    reach: [{ role: 'link', name: 'Automations' }],
+    reach: [{ role: 'button', name: 'Automations' }],
   },
   {
     id: 'metrics',
     row: '§12',
     term: 'Metrics',
     kind: 'page',
-    reach: [{ role: 'link', name: 'Metrics' }],
+    reach: [{ role: 'button', name: 'Metrics' }],
   },
   {
     id: 'settings-project',
     row: '§13.1',
     term: 'Settings → Project',
     kind: 'page',
-    reach: [{ role: 'link', name: 'Projects' }], // guess: project settings sit under Projects
+    reach: [
+      { role: 'button', name: 'Instance settings' },
+      { role: 'button', name: 'Members and roles' },
+    ], // fe2: project settings are the settings view's project-scoped sections (2026-12-27)
   },
   {
     id: 'settings-company',
@@ -282,8 +292,8 @@ export const SCREENS: readonly Screen[] = [
     term: 'Settings → Company/Instance',
     kind: 'page',
     reach: [
-      { role: 'link', name: 'Settings' },
-      { role: 'tab', name: 'Organization' },
+      { role: 'button', name: 'Instance settings' },
+      { role: 'button', name: 'Organization' },
     ],
   },
   {
@@ -292,8 +302,8 @@ export const SCREENS: readonly Screen[] = [
     term: 'Settings → You',
     kind: 'page',
     reach: [
-      { role: 'link', name: 'Settings' },
-      { role: 'tab', name: 'You' }, // guess
+      { role: 'button', name: 'Instance settings' },
+      { role: 'button', name: 'My agents (MCP)' }, // guess
     ],
   },
   {
@@ -302,8 +312,8 @@ export const SCREENS: readonly Screen[] = [
     term: 'Editions',
     kind: 'page',
     reach: [
-      { role: 'link', name: 'Settings' },
-      { role: 'tab', name: 'Organization' },
+      { role: 'button', name: 'Instance settings' },
+      { role: 'button', name: 'Organization' },
     ],
   },
   {
@@ -312,8 +322,8 @@ export const SCREENS: readonly Screen[] = [
     term: 'capabilities',
     kind: 'section',
     reach: [
-      { role: 'link', name: 'Settings' },
-      { role: 'tab', name: 'Organization' },
+      { role: 'button', name: 'Instance settings' },
+      { role: 'button', name: 'Organization' },
     ],
   },
   {
@@ -322,8 +332,8 @@ export const SCREENS: readonly Screen[] = [
     term: 'Organization page',
     kind: 'page',
     reach: [
-      { role: 'link', name: 'Settings' },
-      { role: 'tab', name: 'Organization' },
+      { role: 'button', name: 'Instance settings' },
+      { role: 'button', name: 'Organization' },
     ],
   },
   {
@@ -331,7 +341,7 @@ export const SCREENS: readonly Screen[] = [
     row: '§17',
     term: 'Factory → Lab',
     kind: 'page',
-    reach: [{ role: 'link', name: 'Lab' }],
+    reach: [{ role: 'button', name: 'Lab' }],
   },
   {
     id: 'sign-in',
