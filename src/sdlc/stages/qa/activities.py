@@ -416,8 +416,8 @@ async def run_test_suite(inp: QAInput) -> QAReport:
     this way while the same worktrees passed cleanly once re-run against a
     real venv)."""
     # 029: each contract command runs on its own; only the test runner's
-    # own exit decides. An older workflow sends no `commands`, and its
-    # joined `test_cmd` is then one command, judged as a whole.
+    # own exit decides. An older workflow sends no `commands`: its joined
+    # `test_cmd` is then treated as one command.
     commands = list(inp.commands) if inp.commands else [inp.test_cmd]
     provisioning = await _ensure_py_launcher_versions(" ".join(commands), inp.worktree)
     if provisioning:

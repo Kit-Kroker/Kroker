@@ -45,6 +45,7 @@ COMMAND_TEXT_MAX = 500
 OUTPUT_FAILED_MAX = 1500
 OUTPUT_PASSED_MAX = 300
 REPORT_OUTPUT_MAX = 16_000
+_RUNNER_EXITS_MAX = 20
 # Never read more than this of a command's output; only the tail is kept.
 _OUTPUT_READ_MAX = 200_000
 _SETUP_FAILED = "the setup before the test runner failed"
@@ -251,15 +252,15 @@ _NO_LOG = RunnerLog(started=False, exits=[])
 def _test_outcome(run: _Run, output: str) -> tuple[str, str]:
     """The outcome of a `test` command and the reason when it is not a pass.
     First match wins (data-model.md, "Result of one command")."""
-    if not any(run.started):
+    if not run.started or not all(run.started):
         reason = (
             "the time ran out before the test runner started" if run.timed_out else _SETUP_FAILED
         )
         return "failed", reason
     if run.unfinished:
         return ("timed_out" if run.timed_out else "failed"), _NO_RESULT
-    if all(code == 0 for code in run.exits) or (
-        run.exits and run.exits[-1] == 5 and "no tests ran" in output
+    if run.exits and all(
+        code == 0 or (code == 5 and "no tests ran" in output) for code in run.exits
     ):
         return "passed", ""
     return "failed", f"the test runner exited {run.exits}"
@@ -334,9 +335,9 @@ async def collect(inp: CollectorInput) -> QAReport:
                 CommandResult(
                     command=command[:COMMAND_TEXT_MAX],
                     kind=cast(CommandKind, kind),
-                    runner_exits=list(run.exits),
+                    runner_exits=run.exits[:_RUNNER_EXITS_MAX],
                     exit_code=run.exit_code,
-                    output=_shorten(run.output, outcome),
+                    output=_shorten(run.output, outcome, kind, run.exit_code),
                     outcome=cast(CommandOutcome, outcome),
                 )
             )
@@ -346,8 +347,12 @@ async def collect(inp: CollectorInput) -> QAReport:
     return _report(results, runs, reasons, limits)
 
 
-def _shorten(output: str, outcome: str) -> str:
-    limit = OUTPUT_PASSED_MAX if outcome == "passed" else OUTPUT_FAILED_MAX
+def _shorten(output: str, outcome: str, kind: str, exit_code: int | None) -> str:
+    """The end of the output: more when something in the command failed. A
+    test command can pass and still end badly (a later part failed or was
+    stopped), and that is a failed diagnostic too."""
+    failed_tail = kind == TEST and exit_code != 0
+    limit = OUTPUT_PASSED_MAX if outcome == "passed" and not failed_tail else OUTPUT_FAILED_MAX
     return output[-limit:]
 
 
@@ -364,7 +369,7 @@ def _cap_report_output(results: list[CommandResult]) -> list[CommandResult]:
             break
         cut = min(len(results[i].output), overflow)
         if cut:
-            results[i] = results[i].model_copy(update={"output": results[i].output[:-cut]})
+            results[i] = results[i].model_copy(update={"output": results[i].output[cut:]})
             overflow -= cut
     return results
 
@@ -400,12 +405,11 @@ def _report(
     stopped = False
     for i in bearing:
         run, result = runs[i], results[i]
-        if run is None:
-            continue
-        for ln in run.output.splitlines():
-            if ln.startswith("FAILED") and (tok := ln.split(" ")[0]) not in failing:
-                failing.append(tok)
-        stopped = stopped or _stopped_early(run.output)
+        if run is not None:
+            for ln in run.output.splitlines():
+                if ln.startswith("FAILED") and (tok := ln.split(" ")[0]) not in failing:
+                    failing.append(tok)
+            stopped = stopped or _stopped_early(run.output)
         if result.outcome != "passed":
             issues.append(_issue(result, run, reasons[i], limits[i]))
     return QAReport(

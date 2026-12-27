@@ -405,7 +405,7 @@ def test_heredoc_then_a_test_command_both_succeed(
     _edge_tests_exit(monkeypatch, 0)
     _edge_probe_exit(monkeypatch, 0)
 
-    report = _run_in(edge_root, ["python3 - <<'_EDGE_PY'\nprint('hi')\nPY", "pytest -q"])
+    report = _run_in(edge_root, [f"{_EDGE_PY} - <<'PY'\nprint('hi')\nPY", "pytest -q"])
 
     assert report.tests_outcome == "passed"
     assert report.commands[0].outcome == "passed"
@@ -419,7 +419,7 @@ def test_heredoc_then_a_failing_test_command_still_fails(
     _edge_tests_exit(monkeypatch, 1)
     _edge_probe_exit(monkeypatch, 0)
 
-    report = _run_in(edge_root, ["python3 - <<'_EDGE_PY'\nprint('hi')\nPY", "pytest -q"])
+    report = _run_in(edge_root, [f"{_EDGE_PY} - <<'PY'\nprint('hi')\nPY", "pytest -q"])
 
     assert report.tests_outcome == "failed"
     assert report.commands[1].kind == "test"
@@ -608,3 +608,127 @@ def test_default_budgets_split_the_timeout() -> None:
     from sdlc.stages.qa.collector import Budgets, budgets
 
     assert budgets(600) == Budgets(tests=600.0, probes=600.0, probe_max=300.0)
+
+
+# ---------------------------------------------------------------------------
+# E. Reviewer findings on the first collector: none of these may read as a pass.
+# ---------------------------------------------------------------------------
+
+
+def _per_arg_pytest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A real stand-in pytest first on PATH whose exit depends on its argument:
+    `pytest fail` exits 1, `pytest empty` prints "no tests ran" and exits 5,
+    anything else exits 0."""
+    bin_dir = tmp_path / "pytest-bin"
+    bin_dir.mkdir()
+    npm = bin_dir / "pytest"
+    npm.write_text(
+        "#!/bin/sh\n"
+        'case "$1" in\n'
+        "  fail) exit 1;;\n"
+        "  empty) echo 'no tests ran'; exit 5;;\n"
+        "esac\n"
+        "exit 0\n"
+    )
+    npm.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
+
+
+def test_a_runner_that_never_starts_behind_another_fails(
+    edge_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, standins: Path
+) -> None:
+    """Found by review: only `any` runner had to start. Every runner must."""
+    _per_arg_pytest(tmp_path, monkeypatch)
+
+    for command in ("false && pytest fail; pytest pass", "pytest pass; false && pytest fail"):
+        report = _run_in(edge_root, [command])
+
+        assert report.tests_outcome == "failed", command
+        assert report.commands[0].outcome == "failed", command
+
+
+def test_one_failing_runner_beside_an_empty_one_fails(
+    edge_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, standins: Path
+) -> None:
+    """Found by review: exit 5 with "no tests ran" excused an earlier exit 1."""
+    _per_arg_pytest(tmp_path, monkeypatch)
+
+    report = _run_in(edge_root, ["pytest fail; pytest empty"])
+
+    assert report.tests_outcome == "failed"
+    assert report.commands[0].runner_exits == [1, 5]
+
+
+def test_two_test_commands_of_which_one_fails(
+    edge_root: Path, monkeypatch: pytest.MonkeyPatch, standins: Path
+) -> None:
+    """US2.4: two contract tests, one fails. The real interpreter's unittest
+    help run passes; the stand-in pytest fails."""
+    _edge_tests_exit(monkeypatch, 1)
+
+    for commands in (
+        ["pytest a", f"{_EDGE_PY} -m unittest -h"],
+        [f"{_EDGE_PY} -m unittest -h", "pytest a"],
+    ):
+        report = _run_in(edge_root, commands)
+
+        assert report.tests_outcome == "failed", commands
+        assert [c.kind for c in report.commands] == ["test", "test"]
+
+
+def test_a_verdict_bearing_command_that_never_ran_is_named_in_the_issues(
+    edge_root: Path, monkeypatch: pytest.MonkeyPatch, standins: Path
+) -> None:
+    """Found by review: a test command left `not_run` produced no issue."""
+    _edge_tests_exit(monkeypatch, 0)
+    _edge_budgets(monkeypatch, tests=0.25, probes=5, probe_max=5)
+
+    report = _run_in(edge_root, ["pytest -q && sleep 0.5", "pytest -q"])
+
+    assert [c.outcome for c in report.commands] == ["passed", "not_run"]
+    assert report.tests_outcome == "failed"
+    assert report.issues and "not run" in report.issues[0]
+
+
+def test_a_passing_test_command_with_a_failed_tail_keeps_the_long_output(
+    edge_root: Path, monkeypatch: pytest.MonkeyPatch, standins: Path
+) -> None:
+    """Found by review: the runner passed, the rest of the command failed:
+    a failed diagnostic, so 1500 characters of output, not 300."""
+    _edge_tests_exit(monkeypatch, 0)
+    monkeypatch.setenv("SDLC_STANDIN_TEST_SAY", "x" * 5000)
+
+    report = _run_in(edge_root, ["pytest -q && false"])
+
+    result = report.commands[0]
+    assert result.outcome == "passed"
+    assert result.exit_code == 1
+    assert result.is_failed_diagnostic
+    assert len(result.output) == 1500
+
+
+def test_the_report_cap_keeps_the_end_of_each_output(
+    edge_root: Path, monkeypatch: pytest.MonkeyPatch, standins: Path
+) -> None:
+    """Found by review: the cap cut the tail off; output is its end."""
+    noisy = _edge_py("import sys; sys.stderr.write('HEAD' + 'm' * 1490 + 'TAIL'); sys.exit(1)")
+
+    report = _run_in(edge_root, [noisy] * 11)
+
+    assert sum(len(c.output) for c in report.commands) <= 16000
+    assert all(c.output.endswith("TAIL") for c in report.commands)
+
+
+def test_many_runners_in_one_command_do_not_break_the_report(
+    edge_root: Path, monkeypatch: pytest.MonkeyPatch, standins: Path
+) -> None:
+    """Found by review: more runner exits than the report can hold."""
+    _edge_tests_exit(monkeypatch, 0)
+
+    report = _run_in(
+        edge_root,
+        ["for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22; do pytest -q; done"],
+    )
+
+    assert report.tests_outcome == "passed"
+    assert len(report.commands[0].runner_exits) == 20
