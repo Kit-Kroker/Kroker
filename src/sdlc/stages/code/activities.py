@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -22,6 +23,8 @@ from ...harness.containment import (
 from ...harness.models import HarnessRunResult, ToolGrant
 from ...harness.registry import HARNESSES
 from ...observability.logfire_setup import span
+from ...sandbox.runtime import sandbox_id_for
+from ...sandbox.task import TaskSandbox, open_task_sandbox_for_run, sandbox_lock
 from ...toolchain.adapters import detect
 from ...toolchain.lint_scope import LintAutofix, autofix_files, changed_python_files
 from ...vcs.git import _git
@@ -57,6 +60,10 @@ class CodingTaskInput:
     # construction sites, so an activity-side inference would leave every
     # crew repair attempt silently unfrozen.
     repair: bool = False
+    # 027 T209 (FR-PLT-020): the CLI runs in the task's sandbox. The code step
+    # sets it for every coding task; a caller that leaves it out runs the CLI on
+    # the worker, as before the sandbox per task.
+    in_sandbox: bool = False
 
 
 def _resolve_containment(
@@ -134,26 +141,73 @@ async def load_drift_globs(inp: DriftGlobsInput) -> DriftGlobs:
     return DriftGlobs(fence=repair_patterns(policy), report=list(policy.drift_paths))
 
 
+def _workflow_id() -> str:
+    """The id the run is addressed by across its restarts (FR-PLT-026): the workflow's. Outside
+    an activity — a row that calls one directly — there is none."""
+    try:
+        return activity.info().workflow_id or "local"
+    except RuntimeError:
+        return "local"
+
+
+def _sandbox_held(run_id: str, inp: CodingTaskInput) -> AbstractContextManager[None]:
+    """What a coding task holds for the length of its attempt (027 T209): the lock of its
+    sandbox where it has one — one attempt of a sandbox at a time — and nothing where it has
+    none."""
+    if not inp.in_sandbox:
+        return nullcontext()
+    return sandbox_lock(sandbox_id_for(run_id, inp.task_id))
+
+
 @activity.defn
 async def run_coding_task(inp: CodingTaskInput) -> HarnessRunResult:
-    """Execute claude -p / opencode run inside the task worktree.
+    """Execute claude -p / opencode run inside the task worktree -- in the
+    task's sandbox where it has one (027 T209).
 
     Long-running: heartbeats while the harness streams output so Temporal
     can detect a hung/dead worker and retry elsewhere.
     """
+    run_id = _workflow_id()
+    with _sandbox_held(run_id, inp):
+        return await _coding_task(inp, run_id)
+
+
+async def _coding_task(inp: CodingTaskInput, run_id: str) -> HarnessRunResult:
+    """One attempt of a coding task, from the sandbox (made, attached to, or made again) to the
+    checkpoint commit."""
     harness = HARNESSES[inp.harness]
+    task_sandbox: TaskSandbox | None = None
+    if inp.in_sandbox:
+        task_sandbox = await asyncio.to_thread(
+            open_task_sandbox_for_run,
+            run_id,
+            inp.task_id,
+            worktree=inp.worktree,
+            env=provider_env(),
+            attempt=inp.attempt,
+        )
     req = HarnessRequest(
         prompt=inp.prompt,
-        cwd=inp.worktree,
+        cwd=task_sandbox.workspace if task_sandbox is not None else inp.worktree,
         model=inp.model,
         session_id=inp.session_id,
         timeout_s=inp.timeout_s,
         repair=inp.repair,
         env=provider_env(),
+        sandbox=task_sandbox,
     )
     policy, report = _resolve_containment(harness, inp, req)
+    if task_sandbox is not None:
+        # The tree as the worker has it — with opencode's config, written into it just now —
+        # goes in before the CLI starts.
+        async with heartbeat_while(activity.heartbeat):
+            await asyncio.to_thread(task_sandbox.send_tree)
     with span("harness.run", harness=inp.harness.value, task_id=inp.task_id, attempt=inp.attempt):
         result = await harness.run(req, heartbeat=activity.heartbeat)
+    if task_sandbox is not None:
+        # and what the CLI left inside comes back over the worktree, before anything reads it
+        async with heartbeat_while(activity.heartbeat):
+            await asyncio.to_thread(task_sandbox.receive_tree)
     # O2: the beat that covers the post-harness work (transcript capture, lint
     # autofix, the checkpoint commit) — the harness run beats itself, nothing
     # else in the body did, and a lost completion report must be detectable at
@@ -174,13 +228,17 @@ async def run_coding_task(inp: CodingTaskInput) -> HarnessRunResult:
         # Best-effort: a failure here (incl. running outside an activity context
         # in tests) must never break the coding task itself.
         try:
-            run_id = activity.info().workflow_run_id
+            session_run = activity.info().workflow_run_id
         except RuntimeError:
-            run_id = "local"
-        run_id = run_id or "local"  # temporalio types the field as Optional
+            session_run = "local"
+        session_run = session_run or "local"  # temporalio types the field as Optional
         with span("session.capture", task_id=inp.task_id, stdout_bytes=len(result._raw_stdout)):
             ref, digest = capture_session(
-                harness, result._raw_stdout, run_id=run_id, task_id=inp.task_id, attempt=inp.attempt
+                harness,
+                result._raw_stdout,
+                run_id=session_run,
+                task_id=inp.task_id,
+                attempt=inp.attempt,
             )
             result.session_ref = ref
             result.session_digest = digest
@@ -226,6 +284,12 @@ async def run_coding_task(inp: CodingTaskInput) -> HarnessRunResult:
                 commit.returncode,
                 commit.stderr.strip() or commit.stdout.strip(),
             )
+        if task_sandbox is not None:
+            result.sandbox = task_sandbox.record
+            if result.exit_code == 0:
+                # A failed attempt leaves its sandbox for the next one, which attaches to it
+                # and resumes the session in; this one succeeded, and its sandbox ends here.
+                await asyncio.to_thread(task_sandbox.end)
     return result
 
 

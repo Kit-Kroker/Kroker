@@ -43,7 +43,7 @@ async def step(
     observed = await workflow.execute_activity(
         classify_repo,
         RepoProbeInput(repo_dir=target_repo, base_branch=idea.base_branch),
-        **pools.on_light(_INTAKE_ACT, cfg.light_queue),
+        **pools.on_class(_INTAKE_ACT, classify_repo),
     )
     verdict = classify(observed, idea.mode)
     if verdict.warning:

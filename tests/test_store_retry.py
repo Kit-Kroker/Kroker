@@ -297,7 +297,7 @@ def test_every_store_row_is_in_the_set_so_no_store_activity_skips_the_policy() -
 # --- 4 and 5: every call site routes through STORE_RETRY, and binds its activity by symbol ---
 
 _SCHEDULERS = frozenset({"execute_activity", "execute_local_activity"})
-_ON_QUEUE = frozenset({"on_light", "on_harness"})
+_ON_QUEUE = frozenset({"on_class"})
 
 # A call schedules an activity when it is `workflow.execute_activity(...)` itself, or when one of
 # its positional arguments is an activity function and another carries an activity config. The
@@ -585,12 +585,19 @@ def test_the_scan_reads_the_call_sites_the_task_names_and_the_graph_nodes_too() 
         assert required in files, f"the scan did not see a scheduling call in {required}"
 
 
-# --- the leaf rule, amended: pools imports the standard library and temporalio.common only ---
+# --- the leaf rule, amended twice: pools imports the standard library and, lazily, temporalio ---
 
 
 def test_pools_imports_only_the_standard_library_and_temporalio_common() -> None:
+    # temporalio.api came with the poller check (027 T203), temporalio.workflow with routing by
+    # class (027 T220: the helper reads the run's queue): both inside functions, never at the
+    # module level, so the pure validators still import pools with no Temporal loaded.
     tree = ast.parse(POOLS.read_text(encoding="utf-8"))
-    allowed = set(sys.stdlib_module_names) | {"temporalio.common", "temporalio.api"}
+    allowed = set(sys.stdlib_module_names) | {
+        "temporalio.common",
+        "temporalio.api",
+        "temporalio.workflow",
+    }
 
     def allowed_module(module: str) -> bool:
         return module in allowed or module.startswith("temporalio.api.")

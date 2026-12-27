@@ -241,7 +241,7 @@ async def produce(
                 commit_sha=codebase_map.commit_sha,
                 delta=arch.delta,
             ),
-            **pools.on_light(_INTAKE_ACT, cfg.light_queue),
+            **pools.on_class(_INTAKE_ACT, check_brownfield_delta),
         )
         if delta_check.passed:
             return arch

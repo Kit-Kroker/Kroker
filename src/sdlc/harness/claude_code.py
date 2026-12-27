@@ -16,7 +16,7 @@ from pathlib import Path
 
 from ..core.models import HarnessKind
 from ..memory.scrub import scrub
-from .base import SUMMARY_MAX, CodingHarness, HarnessRequest, _split_reason
+from .base import SUMMARY_MAX, CodingHarness, HarnessRequest, _split_reason, runs_in_sandbox
 from .containment import (
     Action,
     Phase,
@@ -92,6 +92,15 @@ class ClaudeCodeHarness(CodingHarness):
         block the very call the human approved.
         """
         grants_path = self._write_grants(grants)
+        # 027 T209: inside a sandbox these files live in the sandbox's own HOME — outside the
+        # tree, where the agent may write anything — and are named by their paths there.
+        policy_path: Path | None = policy.source_path
+        if runs_in_sandbox(req):
+            assert req.sandbox is not None
+            if policy_path is not None:
+                policy_path = Path(req.sandbox.stage(policy_path, "containment.yaml"))
+            if grants_path is not None:
+                grants_path = req.sandbox.stage(grants_path, "grants.json")
         # C2: rules whose phase does not match this invocation are compiled
         # into NEITHER layer. Filtering the MATCHER too (not just the deny
         # list) keeps a pass-1 settings file byte-identical to pre-C2: with
@@ -105,7 +114,7 @@ class ClaudeCodeHarness(CodingHarness):
                     "hooks": [
                         {
                             "type": "command",
-                            "command": self._hook_command(req, policy.source_path, grants_path),
+                            "command": self._hook_command(req, policy_path, grants_path),
                         }
                     ],
                 }
@@ -129,6 +138,9 @@ class ClaudeCodeHarness(CodingHarness):
         fd, path = tempfile.mkstemp(prefix="sdlc-containment-", suffix=".json")
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(doc, fh)
+        if runs_in_sandbox(req):
+            assert req.sandbox is not None
+            path = req.sandbox.stage(path, "settings.json")
 
         req.extra_args = [*req.extra_args, "--settings", path, "--include-hook-events"]
         return ContainmentReport(
@@ -159,8 +171,14 @@ class ClaudeCodeHarness(CodingHarness):
         resolve a different `python` than the worker's venv. Forward slashes
         because claude runs hooks through Git Bash on Windows. The policy
         path is passed explicitly because the hook's cwd is the worktree (a
-        temp dir), where repo-root discovery would fail."""
-        exe = Path(sys.executable).as_posix()
+        temp dir), where repo-root discovery would fail. Inside a sandbox
+        (027 T209) the interpreter is the image's own, and the policy and
+        grants are the files staged into its HOME."""
+        if runs_in_sandbox(req):
+            assert req.sandbox is not None
+            exe = req.sandbox.python
+        else:
+            exe = Path(sys.executable).as_posix()
         # write_root, not cwd, when the two differ: the hook's --worktree IS
         # the confinement root (`_abs_under(target, worktree)`), and cwd is
         # only where the process runs.

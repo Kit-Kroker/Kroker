@@ -17,6 +17,8 @@ from typing import Any
 
 import pytest
 
+from sdlc.pools import HARNESS_ACTIVITIES
+
 ROOT = Path(__file__).resolve().parents[2]
 MAP = Path("docs/data-model/queues.md")
 SCRIPT = ROOT / "scripts" / "contracts" / "reanchor_queue_map.py"
@@ -174,7 +176,7 @@ def test_stale_built_cells_cite_the_pools_literal_lines(tmp_path: Path) -> None:
     stale_src(root)
     result = mod().reanchor(original, root)
     built = [line for line in original.splitlines() if "| built: src/sdlc/pools.py:" in line]
-    assert len(built) == 28
+    assert len(built) == len(HARNESS_ACTIVITIES)  # every harness literal has its built: row
     for line in built:
         name = cells(line)[0].strip("`")
         number = int(POOLS_LINE.search(line).group(1))
@@ -188,7 +190,10 @@ def test_a_stale_activities_count_is_set_to_the_live_rows_of_its_class(tmp_path:
         line for line in original.splitlines() if line.startswith("| `kroker-sandbox` |")
     )
     assert original.count(class_row) == 1
-    stale = original.replace(class_row, class_row.replace("| 28 |", "| 27 |"))
+    count = f"| {len(HARNESS_ACTIVITIES)} |"
+    stale = original.replace(
+        class_row, class_row.replace(count, f"| {len(HARNESS_ACTIVITIES) - 1} |")
+    )
     assert stale != original
     assert mod().reanchor(stale, root) == original
 

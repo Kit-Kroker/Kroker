@@ -49,7 +49,6 @@ class _Poller:
 def test_no_fresh_pollers_fails_with_the_remedy(monkeypatch) -> None:
     import time
 
-    monkeypatch.setenv("KROKER_HARNESS_QUEUE", "pools-doctor-q")
     stale = _Poller(int(time.time()) - 3600)
 
     async def connect(host: str) -> _FakeClient:
@@ -57,16 +56,15 @@ def test_no_fresh_pollers_fails_with_the_remedy(monkeypatch) -> None:
 
     result = asyncio.run(check_worker_pools(connect=connect))
     assert result.status is Status.FAIL
-    assert "KROKER_WORKER_POOL=harness" in result.detail
+    assert "has no poller fresher than" in result.detail
+    assert "KROKER_WORKER_PROCESS=" in result.detail
 
 
 def test_connect_timeout_fails_as_unreachable(monkeypatch) -> None:
-    monkeypatch.setenv("KROKER_HARNESS_QUEUE", "pools-doctor-q")
-
     async def _hang(host: str) -> object:
         await asyncio.sleep(60)
         return None
 
     result = asyncio.run(check_worker_pools(connect=_hang))
     assert result.status is Status.FAIL
-    assert "routing on: cannot reach" in result.detail
+    assert "cannot reach" in result.detail

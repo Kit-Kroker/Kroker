@@ -206,8 +206,8 @@ with the worker's environment.
 `ai-sdlc` queue. Setting `KROKER_HARNESS_QUEUE` moves the activities that
 spawn a coding CLI, run repo code or touch a run's worktree to a second
 queue, and `docker-compose.pools.yml` is an opt-in overlay that runs the
-two pools as two services. Routing is off unless you set it; see
-[`docs/operations/worker-pools.md`](docs/operations/worker-pools.md).
+five worker processes of ADR-9's amendment. Routing is off until it is on
+by default; see [worker-pools.md](docs/operations/worker-pools.md).
 
 **Published image.** Each `v*` tag publishes
 `ghcr.io/kit-kroker/kroker-worker:<version>` (and `latest`) from the same

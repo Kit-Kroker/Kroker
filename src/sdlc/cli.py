@@ -47,13 +47,8 @@ from .core.models import (
     ProjectMode,
 )
 from .dashboard.fleet import FleetCapacityExceeded, guard_fleet_capacity
+from .fairness import project_key_of_repo, start_run
 from .naming import slug
-from .pools import (
-    HarnessQueueUnpolled,
-    require_harness_poller,
-    resolve_harness_queue,
-    resolve_light_queue,
-)
 from .temporal_tls import tls_from_env
 
 # The worker and the workflows are imported inside main(), after `doctor` has
@@ -789,21 +784,18 @@ async def main() -> None:
         # (call-overload: mypy misses the start_workflow overload for a
         # run-method plus id/task_queue keywords -- the legacy-workflow form
         # above only passes because its run() takes an optional argument.)
-        light_q = resolve_light_queue()
-        if q := resolve_harness_queue():
-            await require_harness_poller(client, q)
-        handle = await client.start_workflow(
+        handle = await start_run(
+            client,
             TriageWorkflow.run,  # type: ignore[call-overload,arg-type]
             TriageInput(
                 repo_dir=repo,
                 commit=args.commit,
                 build_probe=not args.no_build_probe,
                 advisory_source=args.advisory_source,
-                harness_queue=q,
-                light_queue=light_q,
             ),
             id=wf_id,
             task_queue=TASK_QUEUE,
+            project_key=project_key_of_repo(repo),  # FR-PLT-032: system work, its own project
         )
         print(f"started {handle.id}")
         print(
@@ -838,10 +830,8 @@ async def main() -> None:
         repo = os.path.abspath(args.repo)
         wf_id = tidyup_workflow_id(repo)
         assert client is not None
-        light_q = resolve_light_queue()
-        if q := resolve_harness_queue():
-            await require_harness_poller(client, q)
-        handle = await client.start_workflow(
+        handle = await start_run(
+            client,
             TidyUpWorkflow.run,  # type: ignore[call-overload,arg-type]
             TidyUpInput(
                 repo_dir=repo,
@@ -850,11 +840,10 @@ async def main() -> None:
                 advisory_source=args.advisory_source,
                 base_branch=args.base_branch,
                 max_fix_runs=args.max_fix_runs,
-                harness_queue=q,
-                light_queue=light_q,
             ),
             id=wf_id,
             task_queue=TASK_QUEUE,
+            project_key=project_key_of_repo(repo),  # FR-PLT-032: system work, its own project
         )
         print(f"started {handle.id}")
         print(
@@ -894,10 +883,8 @@ async def main() -> None:
         project_key = args.project or os.path.basename(repo)
         wf_id = assess_workflow_id(repo)
         assert client is not None
-        light_q = resolve_light_queue()
-        if q := resolve_harness_queue():
-            await require_harness_poller(client, q)
-        handle = await client.start_workflow(
+        handle = await start_run(
+            client,
             AssessmentWorkflow.run,  # type: ignore[call-overload,arg-type]
             AssessmentInput(
                 repo_dir=repo,
@@ -905,11 +892,10 @@ async def main() -> None:
                 build_probe=not args.no_build_probe,
                 advisory_source=args.advisory_source,
                 project_key=project_key,
-                harness_queue=q,
-                light_queue=light_q,
             ),
             id=wf_id,
             task_queue=TASK_QUEUE,
+            project_key=project_key,  # FR-PLT-032: system work, the named project
         )
         print(f"started {handle.id}")
         # The FR-903 gate opens on the CHILD, so the operator needs the
@@ -979,10 +965,4 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    try:
-        asyncio.run(main())
-    except HarnessQueueUnpolled as e:
-        # W-4: every start path's poller refusal, one chokepoint — the
-        # message on stderr, exit 2 (usage-class refusal).
-        print(e, file=sys.stderr)
-        raise SystemExit(2) from None
+    asyncio.run(main())

@@ -102,10 +102,9 @@ def _cell_config(
     the cell runs — a violation raises, recording a failed cell rather than a
     silent bad run."""
     cfg = base.model_copy(deep=True)
-    # 024 R1 / 027 T112 inheritance: the cell's child run carries the case's
-    # routing values verbatim (children copy; never mutated inside a workflow).
-    cfg.harness_queue = spec.harness_queue
-    cfg.light_queue = spec.light_queue
+    # 027 T220: the cell's child run takes the base config's roles and nothing of the case's
+    # queue fields (CaseSpec keeps them for the case files; nothing reads them: every activity
+    # routes to its own class).
     resolved = cell.role_models
     roles: dict[str, RoleConfig] = {}
     for role, model in resolved.items():
@@ -338,7 +337,7 @@ class BenchmarkWorkflow:
         rubrics = await workflow.execute_activity(
             load_case_assets,
             args=[spec.case_id, dict(spec.rubrics)],
-            **pools.on_light(RECORD_ACT, spec.light_queue),
+            **pools.on_class(RECORD_ACT, load_case_assets),
         )
         # E-83: veto files use the same {stage: path} -> {stage: text} shape as
         # rubrics. load_case_assets is generic over file contents, so it does
@@ -348,7 +347,7 @@ class BenchmarkWorkflow:
             await workflow.execute_activity(
                 load_case_assets,
                 args=[spec.case_id, dict(spec.vetoes)],
-                **pools.on_light(RECORD_ACT, spec.light_queue),
+                **pools.on_class(RECORD_ACT, load_case_assets),
             )
             if spec.vetoes
             else {}
@@ -359,7 +358,7 @@ class BenchmarkWorkflow:
         provenance: Provenance | None = None
         if workflow.patched("012-cell-record"):
             provenance = await workflow.execute_activity(
-                resolve_provenance, **pools.on_light(RECORD_ACT, spec.light_queue)
+                resolve_provenance, **pools.on_class(RECORD_ACT, resolve_provenance)
             )
         for cell in cells:
             child_id = f"{bench_run_id}/{cell.cell_id}"
@@ -417,14 +416,14 @@ class BenchmarkWorkflow:
                 progress = await workflow.execute_activity(
                     summarize_cell,
                     args=[bench_run_id, cell.cell_id],
-                    **pools.on_light(RECORD_ACT, spec.light_queue),
+                    **pools.on_class(RECORD_ACT, summarize_cell),
                 )
                 reach = with_final_stage(progress.stage_reach, spec)
                 has_oracle = spec.language is not None
                 grade: OracleGrade | None = None
                 if spec.language is not None and progress.code_finished:
                     started = workflow.now()
-                    # cast: the **on_harness splat hides the typed overload
+                    # cast: the **pools.on_class splat hides the typed overload
                     # from mypy (grade_oracle -> OracleGrade).
                     grade = cast(
                         OracleGrade,
@@ -439,7 +438,7 @@ class BenchmarkWorkflow:
                                 author_model=cell.role_models.get("dev", ""),
                                 judge_model=spec.judge_model,
                             ),
-                            **pools.on_harness(ORACLE_ACT, spec.harness_queue),
+                            **pools.on_class(ORACLE_ACT, grade_oracle),
                         ),
                     )
                     ended = workflow.now()
@@ -457,7 +456,7 @@ class BenchmarkWorkflow:
                             oracle_id=progress.oracle_id,
                             stage_reach=reach,
                         ),
-                        **pools.on_light(RECORD_ACT, spec.light_queue),
+                        **pools.on_class(RECORD_ACT, record_benchmark),
                     )
                     # §3: oracle-task records only for a graded cell — a
                     # scoreless grade writes the one not_evaluated record.
@@ -476,7 +475,7 @@ class BenchmarkWorkflow:
                             await workflow.execute_activity(
                                 record_benchmark,
                                 rec,
-                                **pools.on_light(RECORD_ACT, spec.light_queue),
+                                **pools.on_class(RECORD_ACT, record_benchmark),
                             )
                 status = CellStatus(
                     pipeline_finished=pipeline_finished,
@@ -500,7 +499,7 @@ class BenchmarkWorkflow:
                         oracle_id=progress.oracle_id,
                         stage_reach=reach,
                     ),
-                    **pools.on_light(RECORD_ACT, spec.light_queue),
+                    **pools.on_class(RECORD_ACT, record_benchmark),
                 )
                 if workflow.patched("015-quality-axis"):
                     # 015 (contract §2.1): the objective quality axis, one
@@ -519,7 +518,7 @@ class BenchmarkWorkflow:
                             base_branch=idea.base_branch,
                             code_finished=progress.code_finished,
                         ),
-                        **pools.on_harness(AXIS_ACT, spec.harness_queue),
+                        **pools.on_class(AXIS_ACT, measure_code_axis),
                     )
                     await workflow.execute_activity(
                         record_benchmark,
@@ -533,7 +532,7 @@ class BenchmarkWorkflow:
                             provenance=provenance,
                             graph_sha=arm_graph_sha,
                         ),
-                        **pools.on_light(RECORD_ACT, spec.light_queue),
+                        **pools.on_class(RECORD_ACT, record_benchmark),
                     )
             elif spec.language:
                 # pre-012 path, kept verbatim for replay of in-flight runs
@@ -552,7 +551,7 @@ class BenchmarkWorkflow:
                             author_model=cell.role_models.get("dev", ""),
                             judge_model=spec.judge_model,
                         ),
-                        **pools.on_harness(ORACLE_ACT, spec.harness_queue),
+                        **pools.on_class(ORACLE_ACT, grade_oracle),
                     ),
                 )
                 ended = workflow.now()
@@ -561,13 +560,13 @@ class BenchmarkWorkflow:
                     _oracle_record(
                         cell, grade, bench_run_id, child_id, started, ended, graph_sha=arm_graph_sha
                     ),
-                    **pools.on_light(RECORD_ACT, spec.light_queue),
+                    **pools.on_class(RECORD_ACT, record_benchmark),
                 )
                 for rec in _oracle_task_records(
                     cell, grade, bench_run_id, child_id, started, ended, graph_sha=arm_graph_sha
                 ):
                     await workflow.execute_activity(
-                        record_benchmark, rec, **pools.on_light(RECORD_ACT, spec.light_queue)
+                        record_benchmark, rec, **pools.on_class(RECORD_ACT, record_benchmark)
                     )
 
         # All file I/O (aggregate + write_report) is isolated in this
@@ -575,6 +574,6 @@ class BenchmarkWorkflow:
         report_path = await workflow.execute_activity(
             finalize_benchmark_report,
             bench_run_id,
-            **pools.on_light(RECORD_ACT, spec.light_queue),
+            **pools.on_class(RECORD_ACT, finalize_benchmark_report),
         )
         return report_path

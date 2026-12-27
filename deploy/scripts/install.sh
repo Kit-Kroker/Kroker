@@ -5,7 +5,7 @@
 #   install.sh units DIR [--backup-dir DIR]
 #
 # Brings the stack of docker-compose.prod.yml up from nothing and waits until every service is
-# running and healthy: the seven one-shots at exit 0 and the seven long-running services healthy
+# running and healthy: the seven one-shots at exit 0 and the eight long-running services healthy
 # (measured 2026-12-16: about 70 seconds from nothing, the images on the host). Before anything is
 # started it asks the image itself whether the stack's keys are in place: the doctor's own row
 # (sdlc.doctor.checks.check_provider_keys) derives their names from the agent registry, so this
@@ -20,6 +20,11 @@
 # Images: by default they are pulled (the pinned ones, then the kroker image from its registry: a
 # private one needs `docker login` first). --build builds the kroker image from this checkout
 # instead. --no-pull uses what the host holds (an image loaded by hand) and pulls nothing.
+# The egress proxy's image (deploy/sandbox/egress/Dockerfile, 027 T208) is this checkout's
+# own and no registry has it: it is built in the first two modes, and with --no-pull it must
+# already be on the host. And before anything is started, the workers must be told of the network
+# the engine gives under this project (`<project>_kroker-sandbox`), by KROKER_SANDBOX_EGRESS_NETWORK:
+# told another name, they refuse every sandbox while the proxy is up and healthy.
 #
 # `units DIR` renders the two systemd units of T116 with this install's paths, writes a backup.env
 # beside them and prints the three commands that schedule the daily backup. No script here runs
@@ -37,8 +42,9 @@ usage() {
   printf 'usage: install.sh [--profile prod|dev|idp] [--build | --no-pull] [--no-smoke]\n'
   printf '       install.sh units DIR [--backup-dir DIR]\n'
   printf '  --profile P      prod (the default). dev and idp are refused by name: installed here they are not\n'
-  printf '  --build          build the kroker image from this checkout instead of pulling it\n'
-  printf '  --no-pull        use the images on this host (one loaded by hand); nothing is pulled\n'
+  printf '  --build          build the kroker image and the egress proxy image from this checkout\n'
+  printf '  --no-pull        use the images on this host (ones loaded by hand, the proxy one built);\n'
+  printf '                   nothing is pulled and nothing is built\n'
   printf '  --no-smoke       do not run the token-free demo at the end\n'
   printf '  units DIR        write the two systemd units with the paths of this install, and backup.env, into DIR\n'
   printf '  --backup-dir D   where the daily backup writes (KROKER_BACKUP_DIR); required by `units`\n'
@@ -274,7 +280,7 @@ show_log() {
 # No `.Id` in this template. A template that names it is executed over the decoded JSON, where
 # a one-shot container's absent State.Health is an error and its line is lost; without it the
 # template runs over the typed object, where an absent health is simply none (measured on
-# Docker 29.10.1: seven lines of fourteen). A failure here is not hidden: it ends the script.
+# Docker 29.10.1: eight lines of fifteen). A failure here is not hidden: it ends the script.
 states() {
   ids=$(compose ps -a -q) || return 1
   [ -n "$ids" ] || return 0
@@ -282,7 +288,7 @@ states() {
   docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Status}} {{.State.ExitCode}} {{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' $ids
 }
 
-LONG="postgres temporal rustfs hindsight worker-core worker-harness edge"
+LONG="postgres temporal rustfs hindsight worker-core worker-harness edge sandbox-egress"
 
 show_status() { # the states, one line each: a long-running service with its health, a one-shot with its code
   printf '%s\n' "$STATES" | LC_ALL=C sort |
@@ -321,6 +327,13 @@ else
     awk '/^  migrate:/{f=1;next} f && /^  [^ ]/{exit} f && /^    image:/{print $2; exit}')
   [ -n "$KROKER_IMAGE" ] ||
     die "the kroker image cannot be read from the compose file (the migrate service's image)"
+  # The egress proxy's image as the compose names it: the sandbox-egress service's. It is this
+  # checkout's own (deploy/sandbox/egress/Dockerfile) and no registry has it, so it is built
+  # wherever anything is fetched (027 T208); with --no-pull it must be on the host.
+  EGRESS_IMAGE=$(compose config 2>/dev/null |
+    awk '/^  sandbox-egress:/{f=1;next} f && /^  [^ ]/{exit} f && /^    image:/{print $2; exit}')
+  [ -n "$EGRESS_IMAGE" ] ||
+    die "the egress proxy's image cannot be read from the compose file (the sandbox-egress service's image)"
 
   case $MODE in
     pull)
@@ -332,22 +345,47 @@ else
         show_log
         die "the kroker image could not be pulled: $KROKER_IMAGE; nothing was changed (a private registry needs docker login; an image built from this checkout needs --build)"
       fi
+      # the proxy's image is nobody's to pull: built here, after everything that was pulled
+      if ! compose build --quiet sandbox-egress >"$LOG" 2>&1; then
+        show_log
+        die "the egress proxy's image could not be built from this checkout; nothing was changed"
+      fi
       ;;
     build)
       if ! compose pull --quiet --ignore-buildable >"$LOG" 2>&1; then
         show_log
         die "the pinned images could not be pulled; nothing was changed"
       fi
-      if ! compose build --quiet migrate >"$LOG" 2>&1; then
+      if ! compose build --quiet migrate sandbox-egress >"$LOG" 2>&1; then
         show_log
-        die "the kroker image could not be built from this checkout; nothing was changed"
+        die "the kroker image, or the egress proxy image, could not be built from this checkout; nothing was changed"
       fi
       ;;
     none)
       docker image inspect "$KROKER_IMAGE" >/dev/null 2>&1 ||
         die "the kroker image is not on this host: $KROKER_IMAGE (pull it, or build it with --build); nothing was changed"
+      docker image inspect "$EGRESS_IMAGE" >/dev/null 2>&1 ||
+        die "the egress proxy image is not on this host: $EGRESS_IMAGE (it is built from this checkout: docker compose --env-file .env.prod -f docker-compose.prod.yml build sandbox-egress); nothing was changed"
       ;;
   esac
+
+  # --- the workers are told of the network the engine gives (027 T208)
+  # The engine names a network after the compose project (<project>_kroker-sandbox); a worker
+  # takes the name from KROKER_SANDBOX_EGRESS_NETWORK, and its default lives in the image. Told
+  # another name, a worker refuses every sandbox while the proxy is up and healthy (the review's
+  # round 2). Both names are read here, before anything is started.
+  TOLD_FROM=$ENV_FILE
+  WORKER_NETWORK=$(envvar KROKER_SANDBOX_EGRESS_NETWORK "")
+  if [ -z "$WORKER_NETWORK" ]; then
+    WORKER_NETWORK=$(docker run --rm --network none --entrypoint python \
+      "$KROKER_IMAGE" -c 'from sdlc.sandbox.policy import EGRESS_NETWORK; print(EGRESS_NETWORK)' 2>/dev/null)
+    TOLD_FROM="the image's default"
+  fi
+  ENGINE_NETWORK=$(compose config 2>/dev/null |
+    awk '/^networks:/{f=1;next} f && /^  kroker-sandbox:/{g=1;next} f && g && /^    name:/{print $2; exit}')
+  if [ -z "$WORKER_NETWORK" ] || [ -z "$ENGINE_NETWORK" ] || [ "$WORKER_NETWORK" != "$ENGINE_NETWORK" ]; then
+    die "the workers are told the sandboxes' network is '${WORKER_NETWORK:-unknown}' (from ${TOLD_FROM}), and the engine names it '${ENGINE_NETWORK:-unknown}' under this project: every sandbox would be refused by name. Set KROKER_SANDBOX_EGRESS_NETWORK in $ENV_FILE to the engine's name; nothing was started"
+  fi
 
   # --- 3. the keys: the doctor's own row, in the image, with this environment -----------------
   # It derives the key names from the agent registry and judges each one. A plain docker run, so

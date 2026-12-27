@@ -14,9 +14,19 @@
 limit.maxIDLength:
   - value: 255
 
+# Fairness and internal priority (027 T204, FR-PLT-032, ADR-9 amendment): the new matcher
+# with fairness on, and the migration of the existing task partitions onto it. The stamp
+# itself is set by src/sdlc/fairness.py at every start - the fairness key is the project id,
+# priority 1 puts system work ahead of agent work's 3. Neither value is part of any contract.
+# Without these three the server is first in, first out and both fields are inert.
+matching.useNewMatcher:
+  - value: true
+matching.enableFairness:
+  - value: true
+matching.enableMigration:
+  - value: true
+
 # Deliberately absent:
 #   - system.forceSearchAttributesCacheRefreshOnRead. It would make a freshly registered search
 #     attribute usable at once, and Temporal marks it "should not be turned on in production":
 #     every read then costs a database query.
-#   - matching.useNewMatcher, matching.enableFairness, matching.enableMigration. T204 turns the
-#     three on; until then the server is first in, first out.

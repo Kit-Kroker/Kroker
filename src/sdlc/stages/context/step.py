@@ -26,7 +26,8 @@ with workflow.unsafe.imports_passed_through():
 
 
 async def build_map(
-    repo_path: str, commit_sha: str, *, light_queue: str | None = None
+    repo_path: str,
+    commit_sha: str,
 ) -> CodebaseMap:
     """Stage 2 (E-84). The same thirteen signals the audit tier runs, over
     the same memo, with no triage (D1/D5).
@@ -34,7 +35,7 @@ async def build_map(
     Nothing here executes the repository's code: every signal reads blob
     bytes at the pinned commit (NFR-9).
     """
-    out = await scan_tree(repo_path, commit_sha, None, light_queue=light_queue)
+    out = await scan_tree(repo_path, commit_sha, None)
     if out.scan is None:
         return CodebaseMap(
             tree_hash=out.tree_hash or "",
@@ -66,7 +67,7 @@ async def step(
         return None
 
     ctx.stage("mapping", "context")
-    codebase_map = await build_map(repo_path, commit_sha, light_queue=cfg.light_queue)
+    codebase_map = await build_map(repo_path, commit_sha)
     if codebase_map.collected.state is not CollectionState.MEASURED:
         # D6: proceeding would silently drop the delta check exactly
         # when the ground is weakest -- the shape of the

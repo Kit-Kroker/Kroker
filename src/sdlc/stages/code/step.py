@@ -37,6 +37,7 @@ with workflow.unsafe.imports_passed_through():
         RoleUsage,
     )
     from ...crew.activities import LoadCrewInput, load_crew
+    from ...fairness import workflow_priority  # 027 T204
     from ...harness.models import (
         DeferredToolUse,
         EscalationOutcome,
@@ -257,11 +258,10 @@ async def _execute_coding_task(
                 repair=repair,
                 gate_settings=cfg.gate_settings(),
                 max_tool_escalations=cfg.max_tool_escalations,
-                harness_queue=cfg.harness_queue,
-                light_queue=cfg.light_queue,
             ),
             id=f"{_workflow_id()}-crew-{task_id}-{attempt}",
             execution_timeout=timedelta(seconds=crew_layout.limits.wall_clock_s + 600),
+            priority=workflow_priority(CrewTaskWorkflow.run, project_key=cfg.project_key),
         )
         return crew.run, crew.sessions, crew.session_refs
     else:
@@ -281,8 +281,9 @@ async def _execute_coding_task(
                 containment_strict=cfg.containment.strict,
                 grants=grants,
                 repair=repair,
+                in_sandbox=True,
             ),
-            **pools.on_harness(_long_act(role_cfg), cfg.harness_queue),
+            **pools.on_class(_long_act(role_cfg), run_coding_task),
         )
         refs = [run.session_ref] if run.session_ref is not None else []
         return run, {}, refs
@@ -374,7 +375,7 @@ async def _run_handoff(
         loaded = await workflow.execute_activity(
             load_session,
             LoadSessionInput(ref=run.session_ref),
-            **pools.on_light(pools.store_act(ACT), cfg.light_queue),
+            **pools.on_class(pools.store_act(ACT), load_session),
         )
         model = resolve_role_model(cfg, "handoff")
         spend = RoleUsage(role="handoff", model=model)
@@ -491,7 +492,7 @@ async def step(
                     lead_harness=role_cfg.lead_harness,
                     lead_model=role_cfg.model,
                 ),
-                **pools.on_light(FS_ACT, cfg.light_queue),
+                **pools.on_class(FS_ACT, load_crew),
             )
             crew_layout, crew_roles, crew_protocol = (crew.layout, crew.roles, crew.protocol)
 
@@ -659,7 +660,7 @@ async def step(
             policy_globs = await workflow.execute_activity(
                 load_drift_globs,
                 DriftGlobsInput(policy_path=cfg.containment.policy_path),
-                **pools.on_light(ACT, cfg.light_queue),
+                **pools.on_class(ACT, load_drift_globs),
             )
             report_only = list(policy_globs.fence)
             drift = await workflow.execute_activity(
@@ -670,7 +671,7 @@ async def step(
                     fence_globs=policy_globs.fence,
                     report_globs=policy_globs.report,
                 ),
-                **pools.on_harness(ACT, cfg.harness_queue),
+                **pools.on_class(ACT, check_test_drift),
             )
         elif cfg.containment_enabled and _is_repair_attempt(attempt, thawed):
             # Skip-and-RECORD, never skip-and-report-clean: with no anchor
@@ -695,7 +696,7 @@ async def step(
         qa_raw = await workflow.execute_activity(
             run_test_suite,
             QAInput(worktree=worktree, test_cmd=test_cmd, **lint_in),
-            **pools.on_harness(_long_act(cfg.roles.get("test", role_cfg)), cfg.harness_queue),
+            **pools.on_class(_long_act(cfg.roles.get("test", role_cfg)), run_test_suite),
         )
         # FR-702: the diff is claim-checked — get_task_diff stores git's FULL output
         # and returns the small artifact; ONE bounded load_diff read-back materializes
@@ -704,7 +705,7 @@ async def step(
         art = await workflow.execute_activity(
             get_task_diff,
             DiffInput(worktree=worktree, branch_point=branch_point, label=f"{task.id}-a{attempt}"),
-            **pools.on_harness(pools.store_act(ACT), cfg.harness_queue),
+            **pools.on_class(pools.store_act(ACT), get_task_diff),
         )
         art = as_code_artifact(art)
         run.diff_ref = art.patch_ref
@@ -712,7 +713,7 @@ async def step(
             await workflow.execute_activity(
                 load_diff,
                 LoadDiffInput(ref=art.patch_ref),
-                **pools.on_light(pools.store_act(ACT), cfg.light_queue),
+                **pools.on_class(pools.store_act(ACT), load_diff),
             )
             if art.patch_ref
             else None

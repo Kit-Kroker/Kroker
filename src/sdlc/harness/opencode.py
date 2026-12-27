@@ -14,7 +14,7 @@ import logging
 from pathlib import Path
 
 from ..core.models import HarnessKind
-from .base import SUMMARY_MAX, CodingHarness, HarnessRequest
+from .base import SUMMARY_MAX, CodingHarness, HarnessRequest, tree_of
 from .containment import (
     Phase,
     Policy,
@@ -135,7 +135,9 @@ class OpenCodeHarness(CodingHarness):
         # also "deny" is indistinguishable from ours and will be removed on
         # thaw. Scoped to the `edit` bucket because G is PATH_MATCHES; a
         # future COMMAND_MATCHES repair rule would live in `bash`.
-        path = Path(req.cwd) / "opencode.json"
+        # 027 T209: inside a sandbox the file travels with the tree. It is written into the
+        # worker's worktree before the tree is sent, and is the CLI's cwd inside once there.
+        path = Path(tree_of(req)) / "opencode.json"
         doc: dict = {}
         if path.is_file():
             try:

@@ -647,14 +647,14 @@ flowchart LR
     GH[(Git remote / CI)]; WH --> GH
 ```
 
-> **Status: two queues are built (E-91, round 024; operations in
+> **Status: routing by class is on by default (E-91, round 024; 027 T202,
+> T203, T220; operations in
 > [`docs/operations/worker-pools.md`](docs/operations/worker-pools.md)).**
-> The core pool runs every workflow plus the cheap, pure activities on
-> `ai-sdlc`; the harness pool runs the harness activities on the queue named
-> by `KROKER_HARNESS_QUEUE` — routing is **off by default** (the variable
-> unset means one pool). The five-pool target below is still plan (AP-2.5b,
-> needs AP-2.1), and worker-specific queues remain AP-2.6 (ADR-9 tracks
-> both).
+> `pools.py` maps every activity to one of eight queue classes and every call
+> site schedules on that class; new runs start on `kroker-orchestrator`. Five
+> worker processes poll the classes (`KROKER_WORKER_PROCESS`), or one runs
+> every class when nothing is named; the old queues are drained, not cut
+> over (AP-2.5b, AP-2.6: ADR-9).
 
 Two task queues split the fleet: lightweight proposer/support workers scale
 on LLM throughput; heavy harness workers (harness CLIs, language toolchains,
@@ -673,12 +673,16 @@ changes.
 | `kroker-orchestrator` | workflows only | small, 1–2 replicas |
 | `kroker-llm` | tool-less role calls: critics, release summary, handoff | provider rate limits |
 | `kroker-repo-read` | roles with read-only tools | horizontally; needs a clone or the task sandbox |
-| `kroker-sandbox` | dev and test harness, contract dry-run, `run_single_test` | heavy hosts or a remote sandbox; strict activity concurrency |
+| `kroker-sandbox` | the harness CLI and toolchain of each code task, in a sandbox of its own (027 T209); dev and test harness, contract dry-run, `run_single_test` | heavy hosts or a remote sandbox; strict activity concurrency |
 | `kroker-memory` | recall, retain, reflect | small, beside Hindsight |
 
-A task's worktree lives on one host, so its activities follow it through a
-worker-specific queue and the worktree is recreated elsewhere on worker
-loss; a remote sandbox addressed by id needs no affinity. Independent plan
+A task's worktree lives on one worker, and the sandbox its harness runs in
+(027 T209) is addressed by an id made from the run's and the task's: any
+worker that polls the sandbox class attaches to it or makes it again, and the
+tree travels in and out of it as a tar, so the worker's worktree stays what
+every other activity reads. No activity names a particular worker
+(FR-PLT-020); what is still one host's is the worktree itself, and the session
+a harness CLI keeps in its sandbox (027 T210 lifts both). Independent plan
 tasks run as parallel child workflows only when the planner declares no
 module or file overlap between them (wave mode); overlapping tasks still
 serialize, and serial stays the default (ADR-13). Pool sizes, not the
@@ -691,7 +695,8 @@ resumes from its last checkpoint instead of starting over (§11).
 ## 10. Security & governance
 
 - **Harness containment, tiered — a worktree is not a sandbox** (same host,
-  FS, and env; it prevents file collisions, not escape). P1: harness runs as
+  FS, and env; it prevents file collisions, not escape; since 027 T209 the harness CLI itself
+  runs in a sandbox of the task's own, see the tiers below). P1: harness runs as
   a restricted OS user with FS ACLs (worktree-only) + egress policy. Fleet
   scale: container per run (rootless, read-only base FS, worktree bind-mount
   rw, egress-restricted). Generated code confined under `runs/<run_id>/`.
@@ -719,6 +724,15 @@ resumes from its last checkpoint instead of starting over (§11).
   model, so the evaluator runs in the workflow on a deferred call, as
   escalation does; and a harness with no hook layer (opencode today)
   cannot enforce it, so the gap is recorded or, under `strict`, refused.
+- **Sandbox tiers, built in part** (027 T205; ADR-29; operations in
+  [`docs/operations/sandbox.md`](docs/operations/sandbox.md)). One
+  `SandboxRuntime` protocol. The `container` tier is gVisor where the engine
+  offers `runsc` and rootless with a syscall filter where it does not; on an
+  engine with neither it is a named refusal. `process` is for development and
+  tests only, and `prod` refuses it at boot. A sandbox per code task is built
+  (027 T209): `run_coding_task` ensures one for the attempt, the task's tree goes in as a
+  tar, the CLI and its hook run inside, and the tree comes back out over the worker's worktree.
+  `prod` is not wired to an engine yet (the owner's card, with T217).
 - Secrets: never in prompts, history, or memory; scrub hook on retain;
   harness credentials only on harness workers, repo-scoped and short-lived.
 - Budgets per run (steps, wall-clock, cost) — exhaustion escalates.

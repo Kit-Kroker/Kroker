@@ -141,7 +141,7 @@ class RoleHost:
             slot,
         )
         cached = await workflow.execute_activity(
-            cache_get, CacheGetInput(key=key), **pools.on_light(MEM_ACT, cfg.light_queue)
+            cache_get, CacheGetInput(key=key), **pools.on_class(MEM_ACT, cache_get)
         )
         if cached is not None:
             return output_type.model_validate_json(cached), True
@@ -149,7 +149,7 @@ class RoleHost:
         await workflow.execute_activity(
             cache_put,
             CachePutInput(key=key, payload_json=result.model_dump_json()),
-            **pools.on_light(MEM_ACT, cfg.light_queue),
+            **pools.on_class(MEM_ACT, cache_put),
         )
         return result, False
 
@@ -163,7 +163,6 @@ class RoleHost:
     ) -> float | None:
         """Price one model's usage in an activity (replay-safe). Failure of
         ANY kind degrades to None; it must never fail the caller."""
-        light_q = getattr(getattr(self, "_cfg", None), "light_queue", None)
         try:
             return await workflow.execute_activity(
                 price_usage,
@@ -174,7 +173,7 @@ class RoleHost:
                     cache_read_tokens=cache_read_tokens,
                     cache_write_tokens=cache_write_tokens,
                 ),
-                **pools.on_light(PRICE_ACT, light_q),
+                **pools.on_class(PRICE_ACT, price_usage),
             )
         except Exception:
             return None
@@ -358,7 +357,7 @@ class RoleHost:
             return await workflow.execute_activity(
                 calibration_verdict,
                 VerdictInput(gate=gate, bucket_key=bucket_key(author_model, source)),
-                **pools.on_light(CALIB_ACT, cfg.light_queue),
+                **pools.on_class(CALIB_ACT, calibration_verdict),
             )
         except Exception:
             return INSUFFICIENT

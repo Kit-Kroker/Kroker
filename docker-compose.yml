@@ -53,6 +53,14 @@ services:
     depends_on: ["temporal", "hindsight"]
     environment:
       TEMPORAL_HOST: "temporal:7233"
+      # 027 T208: the dev stack has no egress proxy, so its sandboxes have
+      # no network at all (the doctor's row "sandbox runtimes" says so otherwise).
+      KROKER_SANDBOX_EGRESS: "none"
+      # 027 T209: a code task runs in its sandbox. This stack's worker has no engine to make
+      # one through, and the dev profile's sandbox is the local process (FR-PLT-017). The
+      # process tier refuses root, and this worker is root in its container: until the image
+      # gets a user, its coding tasks run on the worker, with a warning (sdlc doctor says so).
+      KROKER_SANDBOX_TIER: process
       # merge activity commits on the pipeline's behalf; git refuses to
       # commit with no identity configured ("Committer identity unknown")
       GIT_AUTHOR_NAME: "SDLC Benchmark Worker"

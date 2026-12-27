@@ -45,14 +45,19 @@ def _default_replay_workflows() -> tuple[type, ...]:
     return (GraphWorkflow, DeploymentWorkflow, CrewTaskWorkflow)
 
 
-def replayer(*workflows: type) -> Replayer:
+def replayer(*workflows: type, debug_mode: bool = False) -> Replayer:
     """The shared Replayer construction (020 T004, moved from
     test_feature_replay.py): the production worker's data converter, sandbox
-    plugin and failure types, with an explicit default workflow tuple."""
+    plugin and failure types, with an explicit default workflow tuple.
+
+    ``debug_mode`` turns the SDK's two-second deadlock detector off (027 T220): a row that
+    puts a wall-clock bound of its own in its place may ask for it.
+    """
     return Replayer(
         workflows=list(workflows) or list(_default_replay_workflows()),
         data_converter=sdlc_data_converter,
         plugins=[SdlcPydanticAIPlugin()],
+        debug_mode=debug_mode,
     )
 
 

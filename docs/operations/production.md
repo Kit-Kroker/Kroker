@@ -52,7 +52,10 @@ environment. A missing key stops the install there, named, with nothing started.
 **The images.** By default `install.sh` pulls them: the six pinned images from their registries
 and the kroker image from `ghcr.io/kit-kroker/kroker-worker` at the tag `KROKER_IMAGE_TAG`
 (`latest` by default). A private registry needs `docker login` first. To build the kroker image
-from the checkout instead, give `--build`.
+from the checkout instead, give `--build`. One image is always built from the checkout, the
+egress proxy's (`deploy/sandbox/egress/Dockerfile`, 027 T208): it is Squid's build against
+OpenSSL, no registry has it, and the first install of a release needs the checkout for it
+([`deploy/sandbox/egress/README.md`](../../deploy/sandbox/egress/README.md)).
 
 **For the daily backup**, which is not scheduled until you schedule it: a directory on storage
 you encrypt, and a certificate made off the stack, to which the backup seals the environment
@@ -79,11 +82,16 @@ The script goes in this order, and stops at the first thing that is wrong.
    Docker.
 2. On a stack that is already installed and healthy it stops here, before any image is fetched.
 3. It pulls the images, or builds the kroker image with `--build`, or with `--no-pull` uses the
-   images already on the host and pulls nothing.
+   images already on the host and pulls nothing. In the first two it builds the egress proxy's
+   image from the checkout; with `--no-pull` that image must be on the host too, and the script
+   names the command that builds it. It also reads that the workers are told of the sandboxes'
+   network under the name the engine gives it in this project (`KROKER_SANDBOX_EGRESS_NETWORK`):
+   told another name, they would refuse every sandbox.
 4. It asks the image whether the agent keys are in place (above). A refusal here starts nothing
    and leaves nothing behind: no container, no volume.
 5. It brings the whole stack up in one command and waits until every service is healthy: the
-   seven one-shot jobs at exit 0 and the seven long-running services reporting healthy. It
+   seven one-shot jobs at exit 0 and the eight long-running services reporting healthy (the
+   egress proxy among them since 027 T208: healthy when it refuses). It
    names no service on that command; a half-finished install is resumed by running the script
    again.
 6. It prints one line per service, then runs the token-free demo once through the
@@ -156,14 +164,19 @@ flag that skips it. The order is the requirement's own.
    gone. Each upgrade keeps one such tag; remove the ones you no longer need with
    `docker image rm <tag>`.
 3. The images are pulled (the default), built from the checkout with `--build`, or with
-   `--no-pull` taken as they are on the host. A failure here changes nothing: the stack runs
-   on as before.
+   `--no-pull` taken as they are on the host. The egress proxy's image is built from the
+   checkout in the first two (027 T208), and its previous image is kept under a `rollback-`
+   tag as the kroker image's is. Then it reads that the workers are told of the sandboxes'
+   network under the name the engine gives it, as the install does. A failure here changes
+   nothing: the stack runs on as before.
 4. The backup runs (`backup.sh ... --leave-stopped`), and the writers stay down.
 5. The migration job runs once, with the new image (`src/kroker_migrate/runner.py`: one
    transaction per version, a ledger row with each, forward only).
-6. The stack restarts onto the new image in one command that waits for health. It is an
-   ordered restart: the four services on the kroker image get new containers, and every other
-   service keeps its container unless its own configuration changed.
+6. The stack restarts onto the new images in one command that waits for health. It is an
+   ordered restart: the four services on the kroker image get new containers, the egress
+   proxy gets a new one when its own image changed (it is rebuilt when anything is fetched,
+   and it is named by `KROKER_IMAGE_TAG` too), and every other service keeps its container
+   unless its own configuration changed.
 7. The smoke run, unless `--no-smoke`.
 
 **What is down, and for how long.** The four writers are down from the backup to the restart.
@@ -186,7 +199,8 @@ whole upgrade with the smoke run. The stores and the edge keep serving meanwhile
 - _The smoke run fails._ The new version is up and stays up; the upgrade exits 1 and names the
   rollback tag.
 
-**Going back.** A successful upgrade prints the two lines that put the previous image back:
+**Going back.** A successful upgrade prints the two lines that put the previous image back
+(and a third for the egress proxy's image, when the upgrade rebuilt it under its name):
 
 ```bash
 docker tag ghcr.io/kit-kroker/kroker-worker:rollback-<time> ghcr.io/kit-kroker/kroker-worker:<tag>
@@ -226,8 +240,9 @@ with an error. Three causes are worth knowing because their symptoms point elsew
 ## From the registry or from source
 
 `KROKER_IMAGE_TAG` in `.env.prod` names the kroker image (`.env.prod.example:23`). The release
-workflow publishes one per `v*` tag, as `X.Y.Z` and as `latest`. Two ways of installing follow
-from that.
+workflow publishes one per `v*` tag, as `X.Y.Z` and as `latest`. The egress proxy's image is
+named by the same variable and built from the checkout: the workflow does not publish it yet
+(`deploy/sandbox/egress/README.md`). Two ways of installing follow from that.
 
 - **From the registry.** Keep `latest`, or pin a version. Pinning is the safer of the two: with
   a version tag, the previous image keeps its own name across an upgrade, and the rollback tag

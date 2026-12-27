@@ -257,10 +257,11 @@ def test_registry_failure_reports_skip_rather_than_a_second_fail(monkeypatch):
 # --- the registry -----------------------------------------------------------
 
 
-def test_checks_registry_has_thirteen_entries():
+def test_checks_registry_has_fourteen_entries():
     """RULING 4 shipped twelve; 024 T012 adds the worker-pools row
-    (P-FR-008), next to temporal, async like it."""
-    assert len(checks.CHECKS) == 13
+    (P-FR-008), next to temporal, async like it; 027 T207 the sandbox-runtimes
+    row, sync, read-only."""
+    assert len(checks.CHECKS) == 14
 
 
 def test_registry_names_are_unique():

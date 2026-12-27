@@ -98,7 +98,7 @@ built.
   routing off by default (`docs/operations/worker-pools.md`). *The
   five-pool amendment stays plan (AP-2.5b):* pools routed per role (§9),
   with worktree affinity and shared storage as prerequisites.
-  *Amended 2026-11-24 (accepted at P7 gate 1; not built; concept §14.4):*
+  *Amended 2026-11-24 (accepted at P7 gate 1; authority, processes and drain built by 027 T202/T203, routing by class built by 027 T220; concept §14.4):*
   **eight task queues**, AP-2.5b's five plus three. `kroker-orchestrator`
   (workflows only), `kroker-light` (event hints, notifications, store and
   board writes, control-plane lookups), `kroker-llm` (tool-less LLM role
@@ -536,7 +536,7 @@ gate 1 (`.specify/assessments/production-console/open-questions.md`).
   single install; the split is paid for now so hybrid (M10) is a deployment
   change, not a data migration.
 - **ADR-29 Sandbox per code task, no worker affinity; sandbox tiers**
-  *(accepted 2026-11-24 at P7 gate 1; not built; supersedes AP-2.6;
+  *(accepted 2026-11-24 at P7 gate 1; tiers partly built since 027 T205; supersedes AP-2.6;
   implements ARCHITECTURE §10's container tier; concept D8, §14.1, §14.5)*.
   Every code task runs in its own sandbox, addressed by a deterministic id.
   The harness activity creates it if absent, attaches if present, and

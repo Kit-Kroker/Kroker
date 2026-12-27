@@ -238,8 +238,13 @@ def test_h01_dynamicconfig_sets_the_id_limit_and_no_forbidden_key() -> None:
     cfg = yaml.safe_load(DYNAMIC_CONFIG.read_text())
     assert cfg["limit.maxIDLength"] == [{"value": 255}]
     assert "system.forceSearchAttributesCacheRefreshOnRead" not in cfg
+    # 027 T204 (FR-PLT-032): the three flags are ON - fairness and priority are live in prod.
     fairness = ("matching.useNewMatcher", "matching.enableFairness", "matching.enableMigration")
-    assert not set(fairness) & cfg.keys()
+    values = {
+        key: entry[0]["value"] for key, entry in cfg.items() if isinstance(entry, list) and entry
+    }
+    for flag in fairness:
+        assert values.get(flag) is True, {flag: values.get(flag)}
 
 
 def test_h02_compose_pins_wires_and_exposes_nothing_of_postgres_or_temporal() -> None:

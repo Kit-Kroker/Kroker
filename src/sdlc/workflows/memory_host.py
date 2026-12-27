@@ -61,7 +61,7 @@ class MemoryHost:
                 base_url=cfg.memory.base_url,
                 run_id=workflow.info().workflow_id,
             ),
-            **MEM_ACT,
+            **pools.on_class(MEM_ACT, recall_snapshot),
         )
         # 021 FR-011/R-6: record what memory this stage saw — hash, uri and
         # flags, never items. Emitted from the host (not the activity) so a
@@ -93,7 +93,7 @@ class MemoryHost:
                     backend=cfg.memory.backend,
                     base_url=cfg.memory.base_url,
                 ),
-                **MEM_ACT,
+                **pools.on_class(MEM_ACT, retain),
             )
         except Exception:
             pass

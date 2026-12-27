@@ -299,7 +299,7 @@ async def run_deep_review(
         loaded = await workflow.execute_activity(
             load_session,
             LoadSessionInput(ref=run.session_ref),
-            **pools.on_light(pools.store_act(ACT), cfg.light_queue),
+            **pools.on_class(pools.store_act(ACT), load_session),
         )
         transcript = session_text_from_jsonl(loaded.text) + (
             f"\n[transcript truncated; digest follows]\n{run.session_digest.model_dump_json()}"
