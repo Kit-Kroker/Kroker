@@ -34,6 +34,7 @@ class RunnerLog(NamedTuple):
 
     started: bool
     exits: list[int]
+    starts: int = 0  # how many times it started (a shell loop can run one slot twice)
 
 
 def _emit(log: str, number: int, event: str, **fields: object) -> None:
@@ -60,9 +61,11 @@ def read_log(text: str) -> dict[int, RunnerLog]:
             continue
         entry = out.setdefault(number, RunnerLog(started=False, exits=[]))
         if event == "start":
-            out[number] = RunnerLog(started=True, exits=entry.exits)
+            out[number] = RunnerLog(started=True, exits=entry.exits, starts=entry.starts + 1)
         else:
-            out[number] = RunnerLog(started=entry.started, exits=[*entry.exits, code])
+            out[number] = RunnerLog(
+                started=entry.started, exits=[*entry.exits, code], starts=entry.starts
+            )
     return out
 
 

@@ -483,7 +483,7 @@ def test_read_log_pairs_start_and_exit() -> None:
         + "\n"
     )
 
-    assert read_log(text) == {0: RunnerLog(started=True, exits=[3])}
+    assert read_log(text) == {0: RunnerLog(started=True, exits=[3], starts=1)}
 
 
 def test_read_log_start_without_exit() -> None:
@@ -491,7 +491,7 @@ def test_read_log_start_without_exit() -> None:
 
     text = json.dumps({"n": 0, "event": "start"}) + "\n"
 
-    assert read_log(text) == {0: RunnerLog(started=True, exits=[])}
+    assert read_log(text) == {0: RunnerLog(started=True, exits=[], starts=1)}
 
 
 def test_read_log_missing_program_only() -> None:

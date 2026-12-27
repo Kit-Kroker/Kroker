@@ -732,3 +732,29 @@ def test_many_runners_in_one_command_do_not_break_the_report(
 
     assert report.tests_outcome == "passed"
     assert len(report.commands[0].runner_exits) == 20
+
+
+def test_a_loop_that_runs_one_runner_twice_needs_two_exits(
+    edge_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, standins: Path
+) -> None:
+    """Reviewer's corner: the same runner slot runs twice; the second run is
+    killed before it logs an exit. One logged exit must not excuse it."""
+    bin_dir = tmp_path / "loop-bin"
+    bin_dir.mkdir()
+    counter = tmp_path / "runs"
+    script = bin_dir / "pytest"
+    script.write_text(
+        "#!/bin/sh\n"
+        f'echo x >> "{counter}"\n'
+        f'if [ "$(wc -l < "{counter}")" -ge 2 ]; then\n'
+        "  kill -9 $$\n"
+        "fi\n"
+        "exit 0\n"
+    )
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
+
+    report = _run_in(edge_root, ["for i in 1 2; do pytest -q; done"])
+
+    assert report.commands[0].outcome == "failed"
+    assert report.tests_outcome == "failed"

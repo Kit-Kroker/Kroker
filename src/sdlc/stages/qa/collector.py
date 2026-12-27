@@ -240,8 +240,9 @@ def _recorded(run: _Run, log: str, runners: int) -> _Run:
     logged = read_log(log)
     run.started = [n in logged and logged[n].started for n in range(runners)]
     run.exits = [code for n in range(runners) for code in logged.get(n, _NO_LOG).exits]
+    # Every start must have its exit: a loop can run one slot twice.
     run.unfinished = any(
-        n in logged and logged[n].started and not logged[n].exits for n in range(runners)
+        n in logged and len(logged[n].exits) < logged[n].starts for n in range(runners)
     )
     return run
 
