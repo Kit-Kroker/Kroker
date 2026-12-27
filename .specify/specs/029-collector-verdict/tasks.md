@@ -24,7 +24,7 @@ description: "Tasks for 029: collector verdict from the contract test (T304 of t
 
 ## Phase 1: Setup
 
-- [ ] T001 [P] [BE] Apply the gate 2 rulings to `.specify/specs/029-collector-verdict/spec.md`: FR-001 (G1), FR-002 and FR-007 (G2), FR-004, FR-005 and SC-002 (G3), FR-009 (G4), FR-006 (G6 and G9), FR-011 (G10), and three evidence rows (G7). Add a "Gate 2" section with one row per ruling. Update the `Status` line and leave the Gate 1 section as it is.
+- [x] T001 [P] [BE] Apply the gate 2 rulings to `.specify/specs/029-collector-verdict/spec.md`: FR-001 (G1), FR-002 and FR-007 (G2), FR-004, FR-005 and SC-002 (G3), FR-009 (G4), FR-006 (G6 and G9), FR-011 (G10), and three evidence rows (G7). Add a "Gate 2" section with one row per ruling. Update the `Status` line and leave the Gate 1 section as it is.
   - Verify: in `spec.md`, `## Gate 2` exists with ten rows (`grep -cE '^\| \*?\*?G(10|[1-9])\b' .specify/specs/029-collector-verdict/spec.md` prints 10), `broke a route rule` is gone, and FR-001, 002, 004, 005, 006, 007, 009 and 011 each name their ruling (`grep -cE '^- \*\*FR-0(01|02|04|05|06|07|09|11)\*\*.*ruling G' .specify/specs/029-collector-verdict/spec.md` prints 8).
 - [ ] T002 [P] [BE] Create the fixtures in `tests/qa/fixtures/`. Every entry has a `source`: `verbatim` with the run and task it came from, or `reconstructed` with the record it follows.
   - `recorded_contracts.json`: the `test_commands` of all 72 contracts, copied by a script from `/home/maksim/work/kroker-fleet-runs-027/pipeline/bench-*/*/artifacts/plan-v*.json` and `/home/maksim/work/Kroker/docs/evidence/r026/evidence/case-smoke-1-pipeline/*/artifacts/plan-v1.json` (both read-only). Commands only, no local paths.
