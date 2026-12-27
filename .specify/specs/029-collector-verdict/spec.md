@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-27
 
-**Status**: Draft, waiting for gate 1
+**Status**: Approved. Gate 1 approved 2026-12-27; planning T304
 
 **Input**: Task T303 of `.specify/specs/027-p7-console/tasks-be.md`: the tests verdict comes from the contract test's own exit, and probes are diagnostics only. Source card: `.workspace/tasks/2026-11-19-validator-artifacts-mask-green-tests.md`.
 
@@ -196,10 +196,6 @@ Reaching SC-1's target of 0.80 is **not** an exit criterion here. That needs a n
 | 3 | May T304 change files outside its list? The join is in `src/sdlc/stages/code/step.py` and `src/sdlc/stages/qa/step.py`; the report and the judge's evidence are in `qa/models.py` and `qa/prompts.py`. The plan will fix the final list | Yes. Once the commands are joined, they cannot be separated reliably | T304 can fix only the verdict inside the collector. The join defects stay, including shape 1 |
 | 4 | Should the judges see failed probes? | Yes, labelled as diagnostics. For half of the contracts they are the only measured evidence. The QA role's instructions stay unchanged | Hide them: fewer false issues from the judge, but real defects found by probes are lost |
 | 5 | Are reconstructed cases acceptable for shapes 2 to 5? | Yes, labelled as reconstructions, with verbatim 027 cases beside them (a leaked directory with 77 tests passing, a failed probe with 116 passing) | Someone must find the original 026 run data before T304 starts |
-
-## Gate 1
-
-Waiting for the owner.
 
 ## Gate 1
 
