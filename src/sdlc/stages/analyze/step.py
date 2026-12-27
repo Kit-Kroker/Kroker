@@ -91,6 +91,17 @@ def _workflow_id() -> str:
         return ""
 
 
+def _tests_text(qa: Any) -> str:
+    """One task's tests verdict for the analyst's summary. An old report
+    (no outcome) reads exactly as before 029; "no contract test" is
+    named, never shown as a failed or passed run."""
+    if qa is None:
+        return "tests_passed=n/a"
+    if getattr(qa, "tests_outcome", None) == "no_contract_test":
+        return "tests=no_contract_test"
+    return f"tests_passed={qa.tests_passed}"
+
+
 async def step(
     ctx: StageContext,
     *,
@@ -166,8 +177,7 @@ async def step(
         results_iter = []
 
     _qa_lines = "\n".join(
-        f"- {r.task_id}: tests_passed={r.qa.tests_passed if r.qa else 'n/a'}"
-        f" failing={r.qa.failing_tests if r.qa else []}"
+        f"- {r.task_id}: {_tests_text(r.qa)} failing={r.qa.failing_tests if r.qa else []}"
         for r in results_iter
     )
 

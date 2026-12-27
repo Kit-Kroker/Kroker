@@ -267,3 +267,107 @@ async def test_deep_review_fail_open_and_integrity_verification(monkeypatch):
         deep_review_agent=MagicMock(),
     )
     assert fail_report is None
+
+
+# --- 029 T011: the reviewer and the adversary get the judges' evidence -----------
+
+
+def _failed_probe_qa() -> QAReport:
+    from sdlc.stages.qa.models import CommandResult
+
+    return QAReport(
+        tests_passed=True,
+        commands=[
+            CommandResult(
+                command="python3 -c 'import nope'",
+                kind="probe",
+                outcome="failed",
+                exit_code=1,
+                output="ModuleNotFoundError: nope",
+            )
+        ],
+    )
+
+
+class _CapturingCtx:
+    """Keeps each role's prompt; answers every role with an approval."""
+
+    def __init__(self) -> None:
+        self.prompts: dict[str, str] = {}
+        self.records: list = []
+
+    async def run_role(self, cfg, role, model, agent, prompt, into=None):
+        self.prompts[role] = prompt
+        res = MagicMock()
+        res.output = ReviewReport(approve=True, findings=[])
+        return res
+
+    def stage_record(self, cfg, **kwargs):
+        rec = MagicMock()
+        rec.stage = kwargs.get("stage", "review")
+        rec.outcome = kwargs.get("outcome", BenchmarkOutcome.PASS)
+        return rec
+
+    async def record(self, cfg, record):
+        self.records.append(record)
+
+    async def retain(self, *args, **kwargs):
+        pass
+
+
+def _task_and_contract():
+    task = MagicMock()
+    task.id = "t1"
+    task.acceptance_criteria = ["assertion-1"]
+    contract = MagicMock()
+    contract.assertions = ["assertion-1"]
+    return task, contract
+
+
+@pytest.mark.clause("REVIEW-1.2")
+@pytest.mark.asyncio
+async def test_reviewer_is_given_the_same_evidence_text_as_the_qa_judge():
+    qa = _failed_probe_qa()
+    ctx = _CapturingCtx()
+    task, contract = _task_and_contract()
+
+    await review.step(
+        ctx,
+        cfg=PipelineConfig(review_enabled=True),
+        task=task,
+        contract=contract,
+        patch="--- a\n+++ b",
+        reviewer_agent=MagicMock(),
+        qa_raw=qa,
+    )
+
+    assert qa.judge_evidence() in ctx.prompts["reviewer"]
+
+
+@pytest.mark.clause("REVIEW-1.3")
+@pytest.mark.asyncio
+async def test_adversary_is_given_the_same_evidence_text_as_the_qa_judge():
+    qa = _failed_probe_qa()
+    ctx = _CapturingCtx()
+    task, contract = _task_and_contract()
+
+    await review.run_adversary(
+        ctx,
+        cfg=PipelineConfig(adversarial_review_enabled=True),
+        contract=contract,
+        assertions=["assertion-1"],
+        patch="--- a\n+++ b",
+        qa_raw=qa,
+        task=task,
+        adversary_agent=MagicMock(),
+    )
+
+    assert qa.judge_evidence() in ctx.prompts["adversary"]
+
+
+@pytest.mark.clause("REVIEW-1.2")
+def test_qa_and_review_stages_call_judge_evidence_and_not_the_raw_dump():
+    for path in ("src/sdlc/stages/qa/step.py", "src/sdlc/stages/review/step.py"):
+        src = pathlib.Path(path).read_text(encoding="utf-8")
+        assert "judge_evidence(" in src, path
+        assert 'qa_raw.model_dump_json(exclude={"lint"})' not in src, path

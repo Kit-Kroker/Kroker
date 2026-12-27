@@ -159,8 +159,8 @@ One row per registered name, 100 rows, in byte order.
 | `run_coding_task` | `src/sdlc/stages/code/activities.py:137`, `src/sdlc/demo/fakes.py:161` | kroker-sandbox | built: src/sdlc/pools.py:48 |
 | `run_crew_turn` | `src/sdlc/crew/activities.py:282` | kroker-sandbox | built: src/sdlc/pools.py:49 |
 | `run_integration_checks` | `src/sdlc/stages/merge/activities.py:124`, `src/sdlc/demo/fakes.py:213` | kroker-sandbox | built: src/sdlc/pools.py:74 |
-| `run_lint` | `src/sdlc/stages/qa/activities.py:597`, `src/sdlc/demo/fakes.py:193` | kroker-sandbox | built: src/sdlc/pools.py:71 |
-| `run_test_suite` | `src/sdlc/stages/qa/activities.py:390`, `src/sdlc/demo/fakes.py:188` | kroker-sandbox | built: src/sdlc/pools.py:70 |
+| `run_lint` | `src/sdlc/stages/qa/activities.py:520`, `src/sdlc/demo/fakes.py:193` | kroker-sandbox | built: src/sdlc/pools.py:71 |
+| `run_test_suite` | `src/sdlc/stages/qa/activities.py:399`, `src/sdlc/demo/fakes.py:188` | kroker-sandbox | built: src/sdlc/pools.py:70 |
 | `scan_ci` | `src/sdlc/assessment/activities.py:459` | kroker-light | design: docs/adr.md:103 |
 | `scan_config_infra` | `src/sdlc/assessment/activities.py:365` | kroker-light | design: docs/adr.md:103 |
 | `scan_coverage` | `src/sdlc/assessment/activities.py:423` | kroker-light | design: docs/adr.md:103 |
@@ -172,7 +172,7 @@ One row per registered name, 100 rows, in byte order.
 | `scan_sensitivity` | `src/sdlc/assessment/activities.py:386` | kroker-light | design: docs/adr.md:103 |
 | `scan_testability` | `src/sdlc/assessment/activities.py:443` | kroker-light | design: docs/adr.md:103 |
 | `scan_tests_inventory` | `src/sdlc/assessment/activities.py:405` | kroker-light | design: docs/adr.md:103 |
-| `scoped_security_scan` | `src/sdlc/stages/qa/activities.py:747`, `src/sdlc/demo/fakes.py:198` | kroker-sandbox | built: src/sdlc/pools.py:72 |
+| `scoped_security_scan` | `src/sdlc/stages/qa/activities.py:670`, `src/sdlc/demo/fakes.py:198` | kroker-sandbox | built: src/sdlc/pools.py:72 |
 | `set_task_authoritative` | `src/sdlc/board/activities.py:99`, `src/sdlc/demo/fakes.py:249` | kroker-light | design: docs/adr.md:103 |
 | `setup_integration_branch` | `src/sdlc/vcs/integration.py:58`, `src/sdlc/demo/fakes.py:142` | kroker-sandbox | built: src/sdlc/pools.py:53 |
 | `smoke_check` | `src/sdlc/stages/deploy/activities.py:181`, `src/sdlc/demo/fakes.py:279` | kroker-sandbox | built: src/sdlc/pools.py:78 |

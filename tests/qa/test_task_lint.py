@@ -12,8 +12,13 @@ depend on a repo-owned config rather than on defaults.
 
 Fixture: a Python repo (requirements.txt marker, so the adapter is detected)
 with a base commit containing `a.py` (pre-existing F401). The task worktree
-then commits `b.py` with a NEW F401. Test commands are shell `echo`/`true`,
-so no venv is needed for the non-lint paths.
+then commits `b.py` with a NEW F401. Test commands run a real runner (pytest on a
+tiny test file in the repo) wherever the fixture has a stack marker, because
+a shell `true` or `echo` is a probe since 029 and never decides the tests
+verdict. Repos without a marker keep `true`: their commands are whole, and
+whole commands decide by exit code as before. No venv is built: the
+ambient interpreter that runs these tests (sys.executable) runs pytest.
+
 """
 
 from __future__ import annotations
@@ -21,6 +26,8 @@ from __future__ import annotations
 import asyncio
 import inspect
 import os
+import shlex
+import sys
 from pathlib import Path
 
 import pytest
@@ -34,7 +41,11 @@ from tests.conftest import run_git
 
 BASE_A = "import os\n\n\ndef f():\n    return 1\n"  # pre-existing F401 (os)
 HEAD_B = "import sys\n\n\ndef g():\n    return 2\n"  # the attempt's NEW F401 (sys)
-PASSING = "true"  # a test command that passes and writes nothing
+OK_TEST = "def test_ok():\n    assert True\n"
+BAD_TEST = "def test_bad():\n    assert False\n"
+PASSING = "true"  # no stack marker: a whole command, passes and writes nothing
+_PY = shlex.quote(sys.executable)
+PASSING_TESTS = f"{_PY} -m pytest test_ok.py -q -p no:cacheprovider"  # 029: a real runner
 
 
 @pytest.fixture(autouse=True)
@@ -61,6 +72,7 @@ def task_repo(git_repo, request):
     if getattr(request, "param", True):
         (repo / "requirements.txt").write_text("\n", encoding="utf-8")
     (repo / "a.py").write_text(BASE_A, encoding="utf-8")
+    (repo / "test_ok.py").write_text(OK_TEST, encoding="utf-8")
     run_git(["add", "-A"], repo)
     run_git(["commit", "-m", "base"], repo)
     setup = asyncio.run(
@@ -111,7 +123,7 @@ async def test_lint_delta_holds_exactly_the_new_finding(task_repo):
     _attempt(task_repo["wt"], task_repo["base_sha"])
     report = await _run(
         worktree=task_repo["wt"],
-        test_cmd=PASSING,
+        test_cmd=PASSING_TESTS,
         lint_base=task_repo["base_sha"],
         lint_key="run-tl/T1",
     )
@@ -144,7 +156,7 @@ async def test_base_worktree_is_a_sibling_under_the_root_and_is_removed(task_rep
 
     monkeypatch.setattr("sdlc.stages.qa.activities.scoped_lint", spy, raising=False)
 
-    await _run(worktree=task_repo["wt"], test_cmd=PASSING, lint_base=task_repo["base_sha"])
+    await _run(worktree=task_repo["wt"], test_cmd=PASSING_TESTS, lint_base=task_repo["base_sha"])
 
     base = seen.get("base")
     assert base, "scoped_lint was never handed a base worktree"
@@ -163,7 +175,7 @@ async def test_base_worktree_is_a_sibling_under_the_root_and_is_removed(task_rep
 @pytest.mark.slow
 async def test_unresolvable_base_is_not_collected_and_tests_still_pass(task_repo):
     _attempt(task_repo["wt"], task_repo["base_sha"])
-    report = await _run(worktree=task_repo["wt"], test_cmd=PASSING, lint_base="de" * 20)
+    report = await _run(worktree=task_repo["wt"], test_cmd=PASSING_TESTS, lint_base="de" * 20)
     assert report.tests_passed is True
     assert report.lint is not None
     assert report.lint.state is CollectionState.NOT_COLLECTED
@@ -178,10 +190,12 @@ async def test_unresolvable_base_is_not_collected_and_tests_still_pass(task_repo
 @pytest.mark.slow
 async def test_report_only_paths_stay_in_the_report_not_filtered_here(task_repo):
     _attempt(task_repo["wt"], task_repo["base_sha"])
-    plain = await _run(worktree=task_repo["wt"], test_cmd=PASSING, lint_base=task_repo["base_sha"])
+    plain = await _run(
+        worktree=task_repo["wt"], test_cmd=PASSING_TESTS, lint_base=task_repo["base_sha"]
+    )
     fenced = await _run(
         worktree=task_repo["wt"],
-        test_cmd=PASSING,
+        test_cmd=PASSING_TESTS,
         lint_base=task_repo["base_sha"],
         lint_report_only=["b.py"],
     )
@@ -207,7 +221,7 @@ async def test_tests_run_before_lint_and_the_verdict_is_unchanged(task_repo, mon
         return await real(*args, **kwargs)
 
     monkeypatch.setattr("sdlc.stages.qa.activities.scoped_lint", spy, raising=False)
-    cmd = f"echo tests >> {marker}"
+    cmd = f"echo tests >> {marker} && {PASSING_TESTS}"
 
     with_lint = await _run(worktree=task_repo["wt"], test_cmd=cmd, lint_base=task_repo["base_sha"])
     assert marker.read_text(encoding="utf-8").splitlines() == ["tests", "lint"]
@@ -250,7 +264,11 @@ async def test_edge_same_lint_key_twice_is_idempotent_and_leaves_no_base(task_re
     dir is gone afterwards, so the second never trips on 'already exists'."""
     _attempt(task_repo["wt"], task_repo["base_sha"])
     bases = _spy_bases(monkeypatch)
-    kw = {"worktree": task_repo["wt"], "test_cmd": PASSING, "lint_base": task_repo["base_sha"]}
+    kw = {
+        "worktree": task_repo["wt"],
+        "test_cmd": PASSING_TESTS,
+        "lint_base": task_repo["base_sha"],
+    }
 
     first = await _run(**kw, lint_key="run-tl/T1")
     second = await _run(**kw, lint_key="run-tl/T1")
@@ -277,8 +295,9 @@ async def test_edge_no_python_marker_means_no_lint_and_tests_still_run(task_repo
 async def test_edge_test_failure_and_introduced_finding_both_surface(task_repo):
     """A failing suite does not hide the lint delta, and a lint finding does
     not change the test verdict: the two are independent surfaces."""
+    Path(task_repo["wt"], "test_bad.py").write_text(BAD_TEST, encoding="utf-8")
     _attempt(task_repo["wt"], task_repo["base_sha"])
-    failing_cmd = "echo 'FAILED tests/test_b.py::test_g - boom' && exit 1"
+    failing_cmd = f"{_PY} -m pytest test_bad.py -q -p no:cacheprovider"
 
     alone = await _run(worktree=task_repo["wt"], test_cmd=failing_cmd)
     both = await _run(
@@ -299,11 +318,11 @@ async def test_edge_empty_report_only_list_matches_none(task_repo):
     finding, exactly as it does with the argument omitted."""
     _attempt(task_repo["wt"], task_repo["base_sha"])
     omitted = await _run(
-        worktree=task_repo["wt"], test_cmd=PASSING, lint_base=task_repo["base_sha"]
+        worktree=task_repo["wt"], test_cmd=PASSING_TESTS, lint_base=task_repo["base_sha"]
     )
     empty = await _run(
         worktree=task_repo["wt"],
-        test_cmd=PASSING,
+        test_cmd=PASSING_TESTS,
         lint_base=task_repo["base_sha"],
         lint_report_only=[],
     )
@@ -321,7 +340,7 @@ async def test_edge_rename_keeps_a_base_finding_preexisting(task_repo):
     _git(["mv", "a.py", "new_name.py"], wt)
     _git(["commit", "-m", "rename"], wt)
 
-    report = await _run(worktree=wt, test_cmd=PASSING, lint_base=task_repo["base_sha"])
+    report = await _run(worktree=wt, test_cmd=PASSING_TESTS, lint_base=task_repo["base_sha"])
 
     assert report.lint is not None
     assert report.lint.state is CollectionState.MEASURED

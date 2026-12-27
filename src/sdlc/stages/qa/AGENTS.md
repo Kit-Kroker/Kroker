@@ -11,7 +11,10 @@ file carries only what is true *here*.
 - The step signature takes `ctx: StageContext` as first argument, never the workflow instance.
 - The step never calls `ctx.gate`: QA is a clean-context validator and holds no direct gates.
 - Agents arrive as keyword arguments (`qa_agent`), never imported from `sdlc.agents.roles` to prevent circular imports during worker boot.
-- Subprocess exit code `qa_raw.tests_passed` is deterministic ground truth and must never be overridden by model outputs.
+- The tests verdict is deterministic ground truth and must never be overridden by model outputs. Gates read `qa_raw.tests_failed` (or `tests_outcome`), never `tests_passed`: "no contract test" is neither.
+- Each contract command runs on its own, from the task root, in its own shell and process group; a failure never stops the later commands.
+- Only the exit codes the recorder logs for a test runner decide a `test` command. A probe never counts. The recogniser (`toolchain/runners.py`) is pure; the recorder (`toolchain/record_exit.py`) is standard library only and runs by path with `python -I`.
+- Every file keeps the 1000-line ceiling (`code/step.py` starts near it in T304).
 
 ## Temporal notes for this slice
 
@@ -26,8 +29,12 @@ file carries only what is true *here*.
 
 ## Activities
 
-- `run_test_suite`: runs test runner against a provisioned venv with
-  traceback capture. The venv is SHARED by default — cache-keyed by the
+- `run_test_suite`: prepares the environment, then calls `collector.collect`
+  with the contract's commands (`QAInput.commands`; the joined `test_cmd`
+  is one command when an older workflow sends none). `collector.py` also
+  holds `_diagnostic_slice` and `_stopped_early`, re-exported here because
+  `stages/merge/scoping.py` imports them from `activities`. Before 029 it
+  ran one joined line against a provisioned venv with traceback capture. The venv is SHARED by default — cache-keyed by the
   manifest fingerprint under the run's worktree root (`venv_cache.py`);
   the produced project is never installed into it (PYTHONPATH supplies
   importability). uv workspaces, off-layout worktrees, lock contention

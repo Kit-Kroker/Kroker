@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import inspect
 import pathlib
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -412,3 +413,20 @@ async def test_code_step_escalates_to_task_gate_on_exhaustion():
 
     assert tr.status == "quarantined"
     assert "task:task-3" in ctx.gates_called
+
+
+def _queued_input_keywords(path: str) -> list[set[str]]:
+    """The keyword names of every QAInput(...) call in a source file."""
+    tree = ast.parse(pathlib.Path(path).read_text(encoding="utf-8"))
+    return [
+        {kw.arg for kw in node.keywords if kw.arg}
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "QAInput"
+    ]
+
+
+@pytest.mark.clause("CODE-1.9")
+def test_code_step_sends_contract_commands_and_the_joined_test_cmd():
+    calls = _queued_input_keywords("src/sdlc/stages/code/step.py")
+    assert calls, "code step must build a QAInput"
+    assert any({"commands", "test_cmd"} <= keys for keys in calls), calls

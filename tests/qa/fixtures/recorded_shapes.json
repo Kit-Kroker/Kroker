@@ -1,0 +1,130 @@
+{
+ "source": "mixed",
+ "note": "The five recorded shapes of the source card and three join defects of round 027. Shapes 2 to 5 are reconstructed from the card and labelled so; shape 1 and the three defects are verbatim copies of recorded contracts (also in recorded_contracts.json). No local paths: the scripts each contract expects must be provided by the test.",
+ "shapes": [
+  {
+   "id": 1,
+   "where": "smoke-1 T1",
+   "source": "verbatim",
+   "record": {
+    "round": "026",
+    "case": "smoke-1",
+    "run": "smoke-1",
+    "task": "T1"
+   },
+   "what_failed": "heredoc broken by the join",
+   "contract_test": "none",
+   "expected_outcome": "no_contract_test",
+   "commands": [
+    "python3 -m venv .venv-ci && .venv-ci/bin/pip install -q --upgrade pip && .venv-ci/bin/pip install -q -r requirements-dev.txt && .venv-ci/bin/python -c \"import fastapi, uvicorn, pydantic, starlette, pytest, httpx; from starlette.testclient import TestClient; print('scaffold-deps-ok')\"",
+    "python3 - <<'PY'\nimport re, pathlib\nfor f in (\"requirements.txt\", \"requirements-dev.txt\"):\n    for line in pathlib.Path(f).read_text().splitlines():\n        line = line.strip()\n        if line and not line.startswith(\"#\") and not line.startswith(\"-r\"):\n            assert re.fullmatch(r\"[A-Za-z0-9_.-]+==.+\", line), (f, line)\nprint(\"pins-ok\")\nPY",
+    "grep -q 'todos.db\\*' .gitignore && grep -q '__pycache__/' .gitignore && grep -q '.venv/' .gitignore && grep -q '.venv-ci/' .gitignore && test -f tests/__init__.py && echo gitignore-ok"
+   ]
+  },
+  {
+   "id": 2,
+   "where": "smoke-2 T1",
+   "source": "reconstructed",
+   "record": "follows the source card, occurrence 2: probe read anyio.__version__, an AttributeError in anyio 4.16; the run itself was not found",
+   "what_failed": "probe assumed anyio.__version__",
+   "contract_test": "not known; the card names none",
+   "expected_outcome": "no_contract_test",
+   "commands": [
+    "python3 -c \"import fastapi, httpx; print('scaffold-deps-ok')\"",
+    "python3 -c \"import anyio; assert anyio.__version__; print('anyio', anyio.__version__)\""
+   ]
+  },
+  {
+   "id": 3,
+   "where": "readtime T-07",
+   "source": "reconstructed",
+   "record": "follows the source card, occurrence 3: tests_passed=false over an embedded log showing '16 passed in 0.13s'; the run itself was not found. The commands follow 027 run 1795149394-5772d9 T-07, whose demo probe counts the lines of the demo output; the count is raised here so that the probe fails beside passing tests",
+   "what_failed": "verdict false beside 16 passed",
+   "contract_test": "passed",
+   "expected_outcome": "passed",
+   "commands": [
+    "python3 -m pip install -r requirements.txt -r requirements-dev.txt && python3 -m pytest tests -q",
+    "python3 -m pip install -r requirements.txt -r requirements-dev.txt && sh ./examples/demo.sh | tee /tmp/demo.out && test $(grep -Ec '[0-9]+ min read' /tmp/demo.out) -ge 17"
+   ]
+  },
+  {
+   "id": 4,
+   "where": "lice T06",
+   "source": "reconstructed",
+   "record": "follows the source card, occurrence 4: a python -c probe with an unterminated string literal, 'harness-side probe artifact only'; the run itself was not found",
+   "what_failed": "inline probe with an unterminated string",
+   "contract_test": "not known; the card calls it a probe artifact only",
+   "expected_outcome": "no_contract_test",
+   "commands": [
+    "python3 -c \"import lice; print('lice', lice.__version__)\"",
+    "python3 -c \"s = 'unterminated; print(s)\""
+   ]
+  },
+  {
+   "id": 5,
+   "where": "lice T07",
+   "source": "reconstructed",
+   "record": "follows the source card, occurrence 5: the contract test ran 62 tests OK with unittest (exit 0); an inline probe held a literal newline inside single quotes; the run itself was not found",
+   "what_failed": "inline probe with a literal newline inside quotes",
+   "contract_test": "passed, 62 tests",
+   "expected_outcome": "passed",
+   "commands": [
+    "python3 -m unittest discover -s tests -q",
+    "python3 -c 'print(\"first line\"\nsecond line)'"
+   ]
+  }
+ ],
+ "join_defects": [
+  {
+   "id": "leaked_directory",
+   "source": "verbatim",
+   "record": {
+    "round": "027",
+    "run": "1795173338-8bc4bd",
+    "task": "T-005"
+   },
+   "what_failed": "after cd tests && pytest the next command starts in tests/",
+   "expected_outcome": "passed",
+   "commands": [
+    "python -m pip install --quiet -r requirements.txt && python -m pytest tests -q",
+    "python -m pip install --quiet -r requirements.txt && cd tests && python -m pytest -q .",
+    "python -m pip install --quiet -r requirements.txt && test $(python -m pytest tests --collect-only -q | grep -c '::') -ge 25 && echo 'collection count ok'"
+   ]
+  },
+  {
+   "id": "hidden_failure",
+   "source": "verbatim",
+   "record": {
+    "round": "027",
+    "run": "1795149394-5772d9",
+    "task": "T-07"
+   },
+   "what_failed": "a later ; hides a failing command: the joined line exits 0 although the first command fails",
+   "contract_test": "none",
+   "expected_outcome": "no_contract_test",
+   "commands": [
+    "python3 -m pip install -r requirements.txt -r requirements-dev.txt && sh ./examples/demo.sh | tee /tmp/demo.out && test $(grep -Ec '[0-9]+ min read' /tmp/demo.out) -ge 6",
+    "REPO=$(pwd) && cd /tmp && sh \"$REPO/examples/demo.sh\"",
+    "mv samples samples.bak; python3 examples/demo.py; rc=$?; mv samples.bak samples; test $rc -eq 0"
+   ]
+  },
+  {
+   "id": "failed_probe",
+   "source": "verbatim",
+   "record": {
+    "round": "027",
+    "run": "1795162442-264986",
+    "task": "readtime-07"
+   },
+   "what_failed": "the last probe fails beside passing tests (116 passed)",
+   "contract_test": "passed",
+   "expected_outcome": "passed",
+   "commands": [
+    "python3 -m pip install --quiet -e \".[dev]\" && python3 -m pytest tests -q",
+    "python3 -m pip install --quiet . && cd /tmp && python3 -c \"import readtime; assert 'site-packages' in readtime.__file__; r = readtime.of_text(' '.join(['word'] * 265)); assert r.seconds() == 60 and r.text() == '1m 0s' and isinstance(r, readtime.Result)\" && python3 -m pip show readtime | grep -q '^Version: 1.0.0'",
+    "python3 -c \"import readtime; names={'of_text','of_html','of_markdown','Result','read_time','read_time_as_seconds','parse_html'}; assert set(readtime.__all__)==names; assert all(hasattr(readtime,n) for n in names); assert readtime.__version__=='1.0.0'\"",
+    "sh examples/demo.sh"
+   ]
+  }
+ ]
+}

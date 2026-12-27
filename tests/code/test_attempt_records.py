@@ -52,9 +52,10 @@ class _FakeWorkflow:
     controllable clock (+100 s per call); execute_activity dispatches by
     the activity function's name."""
 
-    def __init__(self) -> None:
+    def __init__(self, qa_report: QAReport | None = None) -> None:
         self._t = 0
         self.activity_calls: list = []
+        self.qa_report = qa_report
 
     # delegate the sandbox marker and config class to the real module
     unsafe = real_workflow.unsafe
@@ -79,7 +80,7 @@ class _FakeWorkflow:
                 cost_usd=0.01,
             )
         if fn.__name__ == "run_test_suite":
-            return QAReport(tests_passed=True, failing_tests=[], issues=[])
+            return self.qa_report or QAReport(tests_passed=True, failing_tests=[], issues=[])
         if fn.__name__ == "get_task_diff":
             # FR-702: a real CodeArtifact with real stored bytes, so the
             # step's load_diff read-back is the genuine round-trip.
@@ -155,8 +156,8 @@ def _task() -> DevTask:
     return DevTask(id="t1", title="T", description="D", acceptance_criteria=["ac1"])
 
 
-def _run_step(monkeypatch, tmp_path, *, review_approve=True, cfg=None):
-    fake_wf = _FakeWorkflow()
+def _run_step(monkeypatch, tmp_path, *, review_approve=True, cfg=None, qa_report=None):
+    fake_wf = _FakeWorkflow(qa_report=qa_report)
     monkeypatch.setattr(code_step, "workflow", fake_wf)
     monkeypatch.setenv("SDLC_ARTIFACT_ROOT", str(tmp_path))
     ctx = _FakeCtx(review_approve=review_approve)
@@ -363,3 +364,19 @@ def test_reviewer_rejection_task_result_matches_the_base_verdict(monkeypatch, tm
     assert result.status == "quarantined"
     assert result.attempts == 1
     assert result.qa.tests_passed is True
+
+
+# --- (4) 029 G9: a probe-only attempt (no contract test) --------------------
+
+
+def test_probe_only_attempt_with_a_clean_judge_passes_and_records_pass(monkeypatch, tmp_path):
+    """029 FR-006 / G9: a contract with no contract test is not a tests
+    failure. With a clean judge the attempt passes, and the QA record reads
+    PASS: the QA stage let the attempt through."""
+    result, ctx, _ = _run_step(
+        monkeypatch,
+        tmp_path,
+        qa_report=QAReport(tests_passed=False, tests_outcome="no_contract_test"),
+    )
+    assert result.status == "done"
+    assert _by_stage(ctx)["qa"].outcome is BenchmarkOutcome.PASS

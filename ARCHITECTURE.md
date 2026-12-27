@@ -113,7 +113,13 @@ task's acceptance criteria are compiled into a frozen **Validation
 Contract** — machine-checkable assertions defined before any code exists, so
 correctness is measured against requirements rather than implementation
 bias. Then: worktree + branch per task → harness session implements → tests
-run → validators judge **against the contract**. Validators (Reviewer, QA
+run → validators judge **against the contract**. Each contract command runs on
+its own from the task root. The tests verdict comes from the exit codes a
+recorder logs for the test runner (for a runner it cannot attach to, or with no
+detected stack, from that command's own exit). Probes are diagnostics that never
+decide it, and a contract without a test gives a third outcome, "no contract
+test", which `tests_failed` does not count as a failure. Tests and probes have
+separate time budgets (029; `src/sdlc/stages/qa/qa.md`). Validators (Reviewer, QA
 analyst) are *clean-context*: they receive task + contract + materialized
 diff + test output, never the worker's session or self-reported narrative.
 On failure the same harness session resumes with the issues (bounded,
@@ -911,7 +917,7 @@ Kroker/
 │   ├── notify/                # routes, schedule, notifiers, render (E-9)
 │   ├── observability/         # trace, export (events.jsonl/report.html), usage, logfire
 │   ├── eval/                  # promptfoo prompt gate + verdicts (E-82)
-│   ├── deploy/ · toolchain/ · schedules/ · tidyup/   # toolchain/lint_scope.py: the scoped lint merge and per-task QA share (026)
+│   ├── deploy/ · toolchain/ · schedules/ · tidyup/   # toolchain/lint_scope.py: the scoped lint merge and per-task QA share (026); runners.py + record_exit.py: find the test runner, record its exit (029)
 │   ├── runs_paths.py          # the one resolver for both evidence roots: SDLC_RUNS_ROOT → benchmarks/ + pipeline/ (026)
 │   ├── gate.py                # DeterministicQualityGate + ABSOLUTE_FLOOR
 │   ├── pending.py             # PendingDecision — the four gate variants

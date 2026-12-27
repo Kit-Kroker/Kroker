@@ -516,6 +516,7 @@ Detail and ordering: [`docs/roadmap/console.md`](docs/roadmap/console.md). Sourc
 ## 4. Success criteria (PRD §8)
 
 - [ ] — **SC-1** ≥80% runs reach merge gate unattended — **measured, missed (R026 0.60).** Aggregated by `src/sdlc/benchmarks/sc_rollup.py` / `sdlc benchmark score` over the benchmark matrix (§9.8, E-34).
+      **Named cause fixed 2026-12-27 by 029 (T304, Q2):** the tests verdict now comes from the contract test's own exit, with each command run separately and probes kept as diagnostics. The target is not yet measured; the next fleet run measures it.
       **Measured at R025 (2026-11-18, fleet report §SC-1)**: n=6 scored
       runs at one commit — **0 unattended; rate n/a (missed)**. Every run's
       stage gates were decided by the attendant (owner ruling: on-call

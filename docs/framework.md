@@ -201,7 +201,10 @@ slice is banned. Move it to a horizontal package and have both stages call it th
 Example: the scoped lint, which merge's `lint_clean` and the code stage's per-task lint
 (via `qa.run_test_suite`) both need, moved verbatim from `stages/merge/scoping.py` to
 `src/sdlc/toolchain/lint_scope.py` in round 026. The base-worktree materialization
-became `vcs.integration.materialize_base` in the same change.
+became `vcs.integration.materialize_base` in the same change. In round 029
+`_diagnostic_slice` and `_stopped_early` moved from `stages/qa/activities.py` to
+`stages/qa/collector.py`; `activities` re-exports them because
+`stages/merge/scoping.py` imports them from there.
 
 `src/sdlc/core/` holds only the types that **no stage produces**:
 cross-cutting envelopes and shared configuration used across the orchestrator

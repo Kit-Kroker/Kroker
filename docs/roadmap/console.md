@@ -228,11 +228,20 @@ three engine items run beside M0–M3 with deadlines inside P7:
       before phase 4 (integration)**; in the backend track it is BE-3, before the
       decision services of BE-5: the v13 gate tiles (spec §4.2, §14 rule 3) offer "asks if
       n% sure".
-- [ ] **Q2 — Collector verdict from the contract test's exit** → SC-1 (P4
+- [x] **Q2 — Collector verdict from the contract test's exit** → SC-1 (P4
       exit); card `.workspace/tasks/2026-11-19-validator-artifacts-mask-green-tests.md`.
       R026's three SC-1 misses were all the validator/collector-artifact class.
       **Must close before phase 4 (integration)**, BE-3 in the backend track:
       P7's exit has a work item reach merge.
+      **Landed (029-collector-verdict, 2026-12-27):** each contract command
+      runs on its own from the task root; a recorder in front of the test
+      runner supplies the exit codes that alone decide the tests verdict;
+      probes are diagnostics; a contract without a test reads
+      "no contract test" everywhere (gate-2 rulings G1–G10); spec +
+      verification live in `.specify/specs/029-collector-verdict/`.
+      SC-1's named cause is fixed and its target remains unmeasured — the
+      next fleet run measures it (and should record probe durations, plan
+      G10); the judges' rule (plan G4) was not measured either (G5).
 - [ ] **Q3 — Memory benefit measured** → SC-4; card
       `.workspace/tasks/2026-11-21-sc4-proxy-immobility.md`. R027 showed no
       measurable on/off benefit. Not a P7 gate. OQ-11 was answered without it
