@@ -137,7 +137,7 @@ Blocks every story.
   - `pytest -m temporal`, split by folder. No log may say that `record_calibration_samples` is not registered;
   - `pytest tests/platform/test_ledger_backends.py -m "docker or not docker" -q`.
   - After: T015, T016, T017
-- [ ] T019 [BE] For the orchestrator, after integration: tick T301 and T302 in `.specify/specs/027-p7-console/tasks-be.md`, tick Q1 in `docs/roadmap/console.md`, update SC-6 in `ROADMAP.md` (cause fixed, target not yet measured), close the source card, and file a card for proxy labels in the benchmark bucket.
+- [ ] T019 [BE] For the orchestrator, after integration: tick T301 and T302 in `.specify/specs/027-p7-console/tasks-be.md`, tick Q1 in `docs/roadmap/console.md`, update SC-6 in `ROADMAP.md` (cause fixed, target not yet measured), close the source card, and file a card for proxy labels in the benchmark bucket. Also apply the G5 `Files` patch to T302 (`/var/tmp/028-impl-LcRr7J/t001-tasks-be.patch`, kept off this branch by the feature-branch hook) and correct the sentence in `ROADMAP.md` that says every SOFT gate behaves as HARD today (found by the scribe).
   - After: T018
 
 ## Dependencies
