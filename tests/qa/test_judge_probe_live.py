@@ -45,8 +45,10 @@ ENV_FILE_ENV = "SDLC_JUDGE_PROBE_ENV"
 
 JUDGES = ("qa", "reviewer")
 VARIANTS = ("without", "with")
-REPEATS = 5
-MAX_CALLS = 160  # 8 cases x 2 variants x 2 judges x 5 repeats
+REPEATS = int(
+    os.environ.get("SDLC_JUDGE_PROBE_REPEATS", "5")
+)  # calls = cases x 2 variants x 2 judges x this
+MAX_CALLS = 8 * len(VARIANTS) * len(JUDGES) * REPEATS
 BUDGET_USD = 1.0
 MAX_UNPRICED = 5  # stop when the spend cannot be measured
 PLACEHOLDER_KEYS = {"", "test-key", "test-dummy"}
@@ -320,6 +322,16 @@ class _Stop(Exception):
     """Raised out of the call loop when the budget or the call cap is reached."""
 
 
+def _calls_log() -> Path:
+    return _out_dir() / "calls.jsonl"
+
+
+def _log_call(*fields: Any) -> None:
+    """One JSON line per call, written before the next call starts."""
+    with open(_calls_log(), "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(list(fields)) + "\n")
+
+
 async def _run_calls(
     cases: list[dict[str, Any]], agents: dict[str, Any], prices: dict[str, str]
 ) -> dict[str, Any]:
@@ -354,7 +366,7 @@ async def _run_calls(
                         out = result.output
                         raised = bool(out.issues) if judge == "qa" else (not out.approve)
                         cell.append(raised)
-                        usage = result.usage()
+                        usage = result.usage
                         cost = await price_usage(
                             PriceUsageInput(
                                 model=prices[judge],
@@ -372,6 +384,15 @@ async def _run_calls(
                                 raise _Stop(f"{unpriced} calls could not be priced")
                         else:
                             total_cost += cost
+                        _log_call(
+                            case["id"],
+                            variant,
+                            judge,
+                            raised,
+                            cost,
+                            calls,
+                            round(total_cost, 4),
+                        )
     except _Stop as stop:
         stop_reason = str(stop)
     return {
