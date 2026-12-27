@@ -10,7 +10,7 @@ Pure aggregation + rendering, no I/O -- mirrors heatmap.py.
 from __future__ import annotations
 
 from collections import defaultdict
-from statistics import median
+from statistics import mean, median
 
 from pydantic import BaseModel, Field
 
@@ -77,6 +77,59 @@ class SC4Point(BaseModel):
     human_rate: float
 
 
+# 030 (FR-001 to FR-005): the questions-per-run series and its on/off
+# companion. Rules: 030 data-model §1. All fields default so stored
+# reports still load (FR-009); `rates` and `sc4_series` keep their shape.
+class QuestionPoint(BaseModel):
+    """One measured run of the series."""
+
+    run_id: str
+    # 1, 2, 3 ... within its own side of the group, by start time.
+    position: int
+    # The run's setting, not proof that anything was recalled.
+    memory_enabled: bool
+    # Number of entries in RunSummary.clarifications, answered or not.
+    questions: int
+
+
+class QuestionSide(BaseModel):
+    """One side of the comparison. mean/median are None below MIN_RUNS,
+    the floor every rate in this report follows (FR-005)."""
+
+    n: int
+    mean: float | None = None
+    median: float | None = None
+
+
+class QuestionGroup(BaseModel):
+    """One case x arm x clarifier-model group: the series and its
+    companion. Runs of different groups are never combined (FR-003)."""
+
+    case_id: str
+    arm: str
+    clarify_model: str
+    # Both sides together, by start time.
+    points: list[QuestionPoint] = Field(default_factory=list)
+    on: QuestionSide
+    off: QuestionSide
+    # off.mean - on.mean: positive means fewer questions with memory.
+    # None when either mean is None or the case is unknown (FR-004/005).
+    difference: float | None = None
+    # The distinct commits of these runs; the flag names a mixed or
+    # unknown set ("" = clean), like the rollup-level provenance (FR-024).
+    commits: set[str] = Field(default_factory=set)
+    commit_flag: str = ""
+
+
+class UnmeasuredRun(BaseModel):
+    """A run the series cannot count (FR-002): no summary, or it ended
+    before clarify finished. Never counted as 0."""
+
+    run_id: str
+    case_id: str
+    reason: str
+
+
 class SC2Extra(BaseModel):
     """025 FR-013: the companions rendered beside the SC-2 rows, over the
     all-scored measured population (zeros are measured; not-measured runs
@@ -116,6 +169,11 @@ class SCRollup(BaseModel):
     excluded_smoke: list[str] = Field(default_factory=list)
     roots: RootsReport | None = None
     roots_line: str = ""
+    # 030 (FR-001): the questions-per-run series with its on/off
+    # companion, grouped by case, arm and clarifier model, and the runs
+    # the series cannot count. Defaults keep stored reports loadable.
+    question_groups: list[QuestionGroup] = Field(default_factory=list)
+    questions_unmeasured: list[UnmeasuredRun] = Field(default_factory=list)
 
 
 def _rate(n_hits: int, n: int) -> float | None:
@@ -149,6 +207,7 @@ def build_sc_rollup(
     record_run_ids = {r.run_id for r in records}
     vouched = [s for s in ordered if s.run_id in record_run_ids] if record_run_ids else ordered
     sc1 = _sc1(vouched, no_summary)
+    question_groups, questions_unmeasured = _questions_series(ordered, data, no_summary)
     return SCRollup(
         rates=[
             sc1,
@@ -159,6 +218,8 @@ def build_sc_rollup(
             *_sc6(ordered),
         ],
         sc4_series=_sc4_series(ordered),
+        question_groups=question_groups,
+        questions_unmeasured=questions_unmeasured,
         pre012_records=sum(1 for r in data if is_pre012(r)),
         summary_runs=len(summaries),
         selection_runs=selection_runs,
@@ -429,6 +490,147 @@ def _sc4_series(summaries: list[RunSummary]) -> list[SC4Point]:
             SC4Point(index=len(out), run_id=s.run_id, human_rate=human / len(s.clarifications))
         )
     return out
+
+
+# ------------------------------------------------- 030 questions series
+
+
+# data-model §1, row 4's fixed reason.
+_END_BEFORE_CLARIFY = "ended before clarify finished"
+
+# data-model §1: a measured zero needs a `clarify` stage line that PASSED;
+# the outcome vocabulary of a stage line is BenchmarkOutcome's.
+_CLARIFY_PASS = str(BenchmarkOutcome.PASS)
+
+
+def _run_case_arm(data: list[BenchmarkRecord], run_id: str) -> tuple[str, str]:
+    """(case_id, arm) from the run's benchmark records, else the
+    'unknown' that is never compared (FR-003, data-model §1)."""
+    recs = [r for r in data if r.run_id == run_id]
+    case = recs[0].case_id if recs else "unknown"
+    arm = next((r.arm for r in recs if r.arm is not None), None)
+    return case, arm or "unknown"
+
+
+def _clarify_model(data: list[BenchmarkRecord], run_id: str, s: RunSummary) -> str:
+    """The run's `clarify` record's model, else the summary's `clarify`
+    role, else 'unknown' (data-model §1)."""
+    recs = sorted(
+        (r for r in data if r.run_id == run_id and r.stage == "clarify"),
+        key=lambda r: r.attempt or 0,
+    )
+    if recs:
+        return recs[-1].model
+    role = next((u for u in s.roles if u.role == "clarify"), None)
+    return role.model if role else "unknown"
+
+
+def _group_side(questions: list[int]) -> QuestionSide:
+    n = len(questions)
+    floor = n >= MIN_RUNS
+    return QuestionSide(
+        n=n,
+        mean=mean(questions) if floor else None,
+        median=median(questions) if floor else None,
+    )
+
+
+def _group_commits(records: list[BenchmarkRecord], run_ids: set[str]) -> tuple[set[str], str]:
+    """The distinct commits of ONE group's runs, flagged when mixed or
+    when a run has none (030 data-model §1) - the per-group twin of
+    _commit_provenance."""
+    commits_by_run: dict[str, set[str]] = defaultdict(set)
+    for r in records:
+        if r.kroker_commit:
+            commits_by_run[r.run_id].add(r.kroker_commit)
+    commits: set[str] = set()
+    unknown = 0
+    for run_id in run_ids:
+        joined = commits_by_run.get(run_id)
+        if joined:
+            commits |= joined
+        else:
+            unknown += 1
+    parts: list[str] = []
+    if len(commits) > 1:
+        parts.append(f"multiple commits ({'+'.join(sorted(commits))})")
+    if unknown:
+        parts.append(f"{unknown} run(s) commit unknown")
+    return commits, "; ".join(parts)
+
+
+def _questions_series(
+    summaries: list[RunSummary],
+    data: list[BenchmarkRecord],
+    no_summary: list[NoSummaryRun],
+) -> tuple[list[QuestionGroup], list[UnmeasuredRun]]:
+    """030 data-model §1: group the measured runs by case, arm and
+    clarifier model; every other input run lands in questions_unmeasured.
+    'Is a run measured?', first match wins: no summary -> unmeasured with
+    the terminal class; any question -> measured; a passed clarify stage
+    -> measured with 0; anything else -> unmeasured, ended before
+    clarify finished (FR-002)."""
+    unmeasured = [
+        UnmeasuredRun(run_id=x.run_id, case_id=x.case_id, reason=x.terminal_class)
+        for x in no_summary
+    ]
+    measured: list[tuple[RunSummary, str, str, str]] = []
+    for s in summaries:  # already in (started_at, run_id) order
+        if s.clarifications or any(
+            x.stage == "clarify" and x.outcome == _CLARIFY_PASS for x in s.stages
+        ):
+            case, arm = _run_case_arm(data, s.run_id)
+            model = _clarify_model(data, s.run_id, s)
+            measured.append((s, case, arm, model))
+        else:
+            case, _ = _run_case_arm(data, s.run_id)
+            unmeasured.append(
+                UnmeasuredRun(run_id=s.run_id, case_id=case, reason=_END_BEFORE_CLARIFY)
+            )
+
+    grouped: dict[tuple[str, str, str], list[tuple[RunSummary, str, str, str]]] = defaultdict(list)
+    for entry in measured:
+        grouped[(entry[1], entry[2], entry[3])].append(entry)
+
+    groups: list[QuestionGroup] = []
+    for (case, arm, model), entries in sorted(grouped.items()):
+        points: list[QuestionPoint] = []
+        by_side: dict[bool, list[int]] = defaultdict(list)
+        positions: dict[bool, int] = {True: 0, False: 0}
+        for s, *_ in entries:
+            side = s.memory_enabled
+            positions[side] += 1
+            by_side[side].append(len(s.clarifications))
+            points.append(
+                QuestionPoint(
+                    run_id=s.run_id,
+                    position=positions[side],
+                    memory_enabled=side,
+                    questions=len(s.clarifications),
+                )
+            )
+        on = _group_side(by_side[True])
+        off = _group_side(by_side[False])
+        difference = (
+            off.mean - on.mean
+            if on.mean is not None and off.mean is not None and case != "unknown"
+            else None
+        )
+        commits, flag = _group_commits(data, {s.run_id for s, *_ in entries})
+        groups.append(
+            QuestionGroup(
+                case_id=case,
+                arm=arm,
+                clarify_model=model,
+                points=points,
+                on=on,
+                off=off,
+                difference=difference,
+                commits=commits,
+                commit_flag=flag,
+            )
+        )
+    return groups, unmeasured
 
 
 def _sc6(summaries: list[RunSummary]) -> list[SCRate]:

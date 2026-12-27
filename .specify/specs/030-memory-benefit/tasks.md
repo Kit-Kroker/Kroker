@@ -49,7 +49,7 @@ description: "Tasks for 030-memory-benefit: the SC-4 instrument, the storage fix
   - every input run is in exactly one place (SC-003)
   - guard, green now and later: a stored `SCRollup` JSON without the new fields still loads
   - See red: `pytest tests/test_benchmark_sc4_series.py -q`
-- [ ] T003 [US1] [BE] Make T002 pass in `src/sdlc/benchmarks/sc_rollup.py` with the models and rules of data-model §1. Leave `sc4_series` and every rate as they are.
+- [x] T003 [US1] [BE] Make T002 pass in `src/sdlc/benchmarks/sc_rollup.py` with the models and rules of data-model §1. Leave `sc4_series` and every rate as they are.
   - Verify: `pytest tests/test_benchmark_sc4_series.py tests/test_benchmark_sc_rollup.py -q`
 
 ---
