@@ -41,10 +41,28 @@ _EXPORT_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(minutes=2),
     retry_policy=RetryPolicy(maximum_attempts=1),
 )
+# 028 R4: one attempt. The write is not idempotent -- a retry after a lost
+# reply can store a batch twice and reach the trust floor early. Recording is
+# best-effort, so a lost batch only delays trust.
 _LEDGER_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(seconds=30),
-    retry_policy=RetryPolicy(maximum_attempts=3),
+    retry_policy=RetryPolicy(maximum_attempts=1),
 )
+
+# 028 R2: a wire name, recorded in histories. Never rename it.
+SCORE_GATES_PATCH = "028-score-observed-gates"
+
+
+def _marker_taken() -> bool:
+    """True outside a workflow (new runs, unit tests) or when the history
+    carries the 028 marker. The guard shape of stages/plan/models.py.
+
+    The 028 rule writes where the old one wrote nothing, so a run recorded
+    before it must keep writing nothing: without the marker the step
+    schedules no command, exactly as every earlier run did."""
+    if not workflow.in_workflow():
+        return True
+    return workflow.patched(SCORE_GATES_PATCH)
 
 
 async def step(
@@ -120,17 +138,18 @@ async def step(
         except Exception:
             pass
 
-        # C7: score this run's SOFT auto-approves against what actually
-        # happened, so the next run's confidence has something behind it.
-        # Best-effort like the export above -- a ledger outage must never
-        # change a run's outcome (RETRO-1.4).
+        # C7 + 028: score this run's observed gate decisions against what
+        # actually happened, so the next run's confidence has something
+        # behind it (RETRO-1.6). The marker is taken only when there are
+        # samples to write. Best-effort like the export above -- a ledger
+        # outage must never change a run's outcome (RETRO-1.4).
         try:
             samples = calibration_samples_for(
                 summary,
                 max_fix_attempts=cfg.max_fix_attempts,
                 benchmarking=cfg.benchmark.case_id is not None,
             )
-            if samples:
+            if samples and _marker_taken():
                 await workflow.execute_activity(
                     record_calibration_samples,
                     RecordSamplesInput(samples=samples),

@@ -92,16 +92,40 @@ def _judge_label(summary: RunSummary, gate: str) -> float | None:
     return max(0.0, min(1.0, sum(scores) / len(scores)))
 
 
+# 028 (data-model "Scoring rule"): the gate policies whose decisions are
+# scored. HARD gates are scored too, by a later task; until then only SOFT.
+_SCORED_POLICIES = frozenset({"soft"})
+
+# Row 4: nobody judged the artifact. "?" is the placeholder for a missing
+# value on a damaged or pre-FR-304 record.
+_NOT_A_DECISION = frozenset({"timeout", "?"})
+
+_POLICY = "policy"
+
+
 def calibration_samples_for(
     summary: RunSummary, *, max_fix_attempts: int, benchmarking: bool
 ) -> list[CalibrationSample]:
-    """Pure. Every SOFT gate this run auto-approved on a self-reported
-    confidence, scored against what the rest of the run then did.
+    """Pure. Every gate decision this run made on a self-reported confidence,
+    scored against what the rest of the run then did -- whoever decided it
+    (028 FR-001).
 
-    The gate filter is narrower than "decided_by == 'policy'": GatePolicy.OFF
-    synthesizes that too (gates.py:195-198), and the budget gate emits its own
-    GATE_DECIDED. Only a SOFT gate that had a confidence to honour is
-    evidence about whether honouring confidence works.
+    The first matching row of the scoring rule wins (data-model.md):
+      1. a policy that is neither SOFT nor HARD: none. GatePolicy.OFF
+         synthesizes `decided_by == 'policy'` too (gates.py), and an OFF gate
+         decided nothing.
+      2. no confidence, or no author model: none. Without an author the
+         sample would pool into the `_unknown` bucket and let one model earn
+         trust for another (ruling OQ4).
+      3. no outcome label for the gate: none.
+      4. a timeout, or a missing decider: none.
+      5. the policy on a HARD gate: none.
+      6. the policy, and not an approval: none.
+      7. approved, and the outcome was measured: the C7 label, the judge
+         score in preference to the proxy when benchmarking.
+      8. approved, and nothing was measured: none.
+    Who approved does not change the label: the run continues with the same
+    artifact, so its outcome is measured the same way (FR-002).
     """
     source = LabelSource.BENCHMARK if benchmarking else LabelSource.PRODUCTION_PROXY
     tasks = [s for s in summary.stages if s.stage == _TASK_STAGE]
@@ -110,17 +134,25 @@ def calibration_samples_for(
 
     out: list[CalibrationSample] = []
     for g in summary.gates:
-        if g.policy != "soft" or g.decided_by != "policy" or g.confidence is None:
+        if g.policy not in _SCORED_POLICIES:
+            continue
+        if g.confidence is None or not g.author_model:
+            continue
+        if g.gate not in _DRIFT_GATES and g.gate not in _FIX_ATTEMPT_GATES:
+            continue
+        if g.decided_by in _NOT_A_DECISION:
+            continue
+        if g.decided_by == _POLICY and not g.approved:
+            continue
+        if not g.approved:
             continue
         # Per-gate, not hoisted: the judge label is attributed to the stage
         # that earned it.
         judged = _judge_label(summary, g.gate) if benchmarking else None
         if g.gate in _DRIFT_GATES:
             label = judged if judged is not None else drift
-        elif g.gate in _FIX_ATTEMPT_GATES:
-            label = judged if judged is not None else fixes
         else:
-            label = None
+            label = judged if judged is not None else fixes
         if label is None:
             continue
         out.append(

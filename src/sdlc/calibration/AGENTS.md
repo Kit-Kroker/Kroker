@@ -27,6 +27,26 @@ because it is never sampled (no ledger row is written for it —
 exist), not because any code knows its name. Keep it that way — a named rule
 is a rule someone can delete.
 
+**A sample is every observed gate decision, whoever decided it (028).**
+`calibration_samples_for` applies the ordered scoring rule in
+`.specify/specs/028-calibration-cold-start/data-model.md`; the first row that
+matches wins. A person's approval gets the same outcome label as the policy's
+(FR-002). No confidence, no author model, no outcome label, a timeout, a
+policy decision on a HARD gate or a policy refusal each give no sample. Never
+restore the old "SOFT and policy only" filter: it made an empty ledger
+permanent. A decision without an author model is never a sample (ruling OQ4).
+
+**A verdict counts only samples at or above the gate's threshold (ruling G1).**
+Every sample is recorded; the ledger filters by `min_confidence` BEFORE the
+window of 200, and a lookup without a threshold answers `insufficient_data`.
+The threshold is read in one place, `VerdictInput.at_gate_threshold`, so the
+ledger's comparison is the gate's own (`>=`, as in `auto_decision_for`).
+
+**Retro writes under a patch marker.** The ledger write runs only when there
+are samples and `workflow.patched("028-score-observed-gates")` answers true:
+a run recorded before 028 must schedule no new command (FR-012). The write has
+one attempt, because a retry can store a batch twice.
+
 **`labels.py`, `verdict.py`, `decision.py` and `models.py` are pure.** No
 `temporalio`, no I/O, no `ctx`. SQLite lives in `store.py`, reached only
 through `activities.py`.
