@@ -134,7 +134,10 @@ pythonpath = [".", "src"]
 # `docker`, `prompt_eval`, `crew` and `mcp` are opt-in the same way (daemon,
 # tokens, a real coding CLI, a built binary); `contract` runs schemathesis
 # against the bundled contract (tests/schemathesis).
-addopts = "-q -m 'not slow and not temporal and not docker and not prompt_eval and not crew and not mcp and not contract'"
+# --basetemp moves the temp tree off /tmp: a tmpfs cannot hold pytest's
+# leftovers, and a full one turns the whole tier into quota errors (027:
+# the same line the BE branches carry; PR #35 hit it running the tier).
+addopts = "-q --basetemp=/var/tmp/p7-tier -m 'not slow and not temporal and not docker and not prompt_eval and not crew and not mcp and not contract'"
 markers = [
     "slow: builds a venv or otherwise takes >10s",
     "temporal: spawns an ephemeral Temporal dev-server via WorkflowEnvironment",

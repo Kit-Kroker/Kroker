@@ -1,16 +1,12 @@
-"""Dump JSON fixtures from the Pydantic models so the TS mapper is tested
-against real shapes (spec 8, contract drift guard).
-
-    python scripts/dump_dashboard_fixtures.py
-
-D3 chose hand-written adaptation over codegen, so nothing structurally
-prevents http.ts drifting from the models. These fixtures make drift break
-a test instead of a page.
+"""Build the fleet snapshot from the Pydantic models, for the project_key
+teaching test (spec 8; 006-B3). The committed fixture this script used to
+write retired in FE-7 (commit 87747164: the legacy v5 mock and its
+committed __fixtures__/ are gone), so the writer is gone with it --
+build() stays importable because the teaching test reads it.
 """
 
 import json
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 from sdlc.channels.inbox import RunInbox
 from sdlc.core.models import (
@@ -24,8 +20,6 @@ from sdlc.dashboard.fleet import FleetSnapshot
 from sdlc.gate import CheckClass, CheckResult
 from sdlc.pending import ClarifyPending, MergeGatePending, StageGatePending, TaskEscalationPending
 
-ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "interfaces" / "dashboard" / "frontend" / "src" / "api" / "__fixtures__"
 AT = datetime(2026, 8, 18, 9, 0, tzinfo=UTC)
 
 # The 18 stage names and the graph_sha below are copied verbatim from the
@@ -81,7 +75,7 @@ _PROJECT_KEY_OMITTED = ("feature-unpriced", "fix-payment-retry", "feature-flag-c
 
 def build() -> dict:
     """Construct the snapshot from the real models and return the parsed
-    JSON object -- exactly what main() writes to fleet-snapshot.json."""
+    JSON object -- the shape the retired fixture carried (FE-7)."""
     snap = FleetSnapshot(
         at=AT + timedelta(hours=2),
         total_open_runs=3,
@@ -300,13 +294,3 @@ def build() -> dict:
         else:
             raise AssertionError(f"{rid}: no run row to omit project_key from")
     return out
-
-
-def main() -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "fleet-snapshot.json").write_text(json.dumps(build(), indent=2) + "\n", encoding="utf-8")
-    print(f"wrote {OUT / 'fleet-snapshot.json'}")
-
-
-if __name__ == "__main__":
-    main()
