@@ -103,7 +103,7 @@ No behaviour changes here. Blocks every story.
   - retry text: test evidence first, failed diagnostics last with their own limit, and none at all when there is no other feedback.
   - See red: `pytest tests/qa/test_qa_report_outcome.py tests/review/test_review_slice_contract.py tests/test_fix_loop_feedback.py -q`
   - After: T010
-- [ ] T012 [US4] [BE] Make T011 pass in `src/sdlc/stages/qa/models.py` (one method renders the evidence), `src/sdlc/stages/qa/step.py` and `src/sdlc/stages/review/step.py`. Extend QA-1.4 in `src/sdlc/stages/qa/qa.md`. Do not edit any `instructions.md`.
+- [x] T012 [US4] [BE] Make T011 pass in `src/sdlc/stages/qa/models.py` (one method renders the evidence), `src/sdlc/stages/qa/step.py` and `src/sdlc/stages/review/step.py`. Extend QA-1.4 in `src/sdlc/stages/qa/qa.md`. Do not edit any `instructions.md`.
   - After: T011
   - Verify: T011's command, then `pytest tests/review tests/code -q`
 

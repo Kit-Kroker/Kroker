@@ -96,7 +96,7 @@ def _tests_text(qa: Any) -> str:
     (no outcome) reads exactly as before 029; "no contract test" is
     named, never shown as a failed or passed run."""
     if qa is None:
-        return "n/a"
+        return "tests_passed=n/a"
     if getattr(qa, "tests_outcome", None) == "no_contract_test":
         return "tests=no_contract_test"
     return f"tests_passed={qa.tests_passed}"

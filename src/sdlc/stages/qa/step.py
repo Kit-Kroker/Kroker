@@ -25,6 +25,27 @@ from .prompts import qa_prompt
 
 DEFAULT_TEST_CMD = "pytest -q --maxfail=25"
 _TEST_OUTPUT_MAX = 1500
+# 029: failed probes ride behind the other feedback, within their own limit.
+_DIAGNOSTICS_MAX = 600
+_DIAGNOSTIC_LINE_MAX = 200
+
+
+def _diagnostics_block(qa_raw: Any) -> str:
+    """The failed probes of an attempt, marked as diagnostics: they did not
+    decide the tests verdict and may be faulty themselves. Empty when none
+    failed."""
+    failed = [c for c in getattr(qa_raw, "commands", None) or [] if c.is_failed_diagnostic]
+    if not failed:
+        return ""
+    lines = ["Diagnostic probes (they did not decide the tests verdict):"]
+    for c in failed:
+        code = "stopped" if c.exit_code is None else f"exit {c.exit_code}"
+        lines.append(f"- diagnostic probe failed: {c.command} ({code})")
+        tail = c.output[-_DIAGNOSTIC_LINE_MAX:].strip()
+        if tail:
+            lines.append("  " + tail)
+    return "\n".join(lines)[:_DIAGNOSTICS_MAX]
+
 
 _LONG_ACT_HEARTBEAT_MINUTES = int(os.environ.get("SDLC_LONG_ACTIVITY_HEARTBEAT_MINUTES", "60"))
 _LONG_ACT_TIMEOUT_HOURS = int(os.environ.get("SDLC_LONG_ACTIVITY_TIMEOUT_HOURS", "4"))
@@ -127,7 +148,13 @@ def _fix_loop_issues(qa: Any, qa_raw: Any, review: Any = None, adversary: Any = 
         if r is not None and getattr(r, "blocking_findings", None)
         for f in r.blocking_findings
     ]
-    return "\n- ".join(list(qa.issues or qa.failing_tests) + deterministic + review_issues)
+    feedback = list(qa.issues or qa.failing_tests) + deterministic + review_issues
+    if not feedback:
+        # A failed probe alone is no instruction: "" is the fix loop's
+        # "no actionable feedback", exactly as before 029.
+        return ""
+    block = _diagnostics_block(qa_raw)
+    return "\n- ".join(feedback) + ("\n" + block if block else "")
 
 
 async def step(
@@ -198,7 +225,9 @@ async def step(
         # fix loop, carried by the retry prompt — never evidence for a
         # clean-context judge, which would then parrot it as its own
         # finding. The report itself (records, rollup) keeps the field.
-        qa_raw.model_dump_json(exclude={"lint"}),
+        # 029: the judges' evidence; today's JSON unless a probe failed or no
+        # contract test ran (plan G4).
+        qa_raw.judge_evidence(),
         stat,
         patch,
     )

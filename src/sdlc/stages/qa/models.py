@@ -22,6 +22,15 @@ CommandKind = Literal["test", "whole", "probe"]
 CommandOutcome = Literal["passed", "failed", "timed_out", "not_run"]
 
 _RUNNER_EXIT_LEN = 20
+_JUDGE_OUTPUT_MAX = 300
+_NO_CONTRACT_NOTE = "No contract test ran. This is not a test failure."
+_DIAGNOSTIC_HEADING = (
+    "Diagnostic probes. They did not decide the tests verdict and may be faulty themselves."
+)
+_DIAGNOSTIC_RULE = (
+    "A failed probe is not by itself an issue. "
+    "Report an issue only when the diff fails a contract assertion; otherwise report none."
+)
 _OUTPUT_MAX = 16_000
 
 
@@ -117,6 +126,34 @@ class QAReport(BaseModel):
         """The one gate-relevant fact of the tests verdict. False for
         "no contract test" by design: that result never fails an attempt."""
         return self.tests_outcome == "failed"
+
+    def judge_evidence(self) -> str:
+        """What the QA judge, the reviewer and the adversary read (029, plan
+        G4). With a contract test and no failed diagnostic it is exactly the
+        stored JSON, as before 029, so no other prompt changes. Otherwise a
+        separate block follows: it says when no contract test ran, lists the
+        failed diagnostics beside the number of probes that passed, and ends
+        with the rule that a failed probe is not by itself an issue."""
+        failed = [c for c in self.commands if c.is_failed_diagnostic]
+        no_test = self.tests_outcome == "no_contract_test"
+        exclude: set[str] = {"lint"}
+        if no_test:
+            exclude.add("tests_passed")
+        text = self.model_dump_json(exclude=exclude)
+        if not failed and not no_test:
+            return text
+        lines = ["", _NO_CONTRACT_NOTE] if no_test else []
+        lines.append(_DIAGNOSTIC_HEADING)
+        for c in failed:
+            code = "stopped" if c.exit_code is None else f"exit {c.exit_code}"
+            lines.append(f"- {c.command} ({code})")
+            tail = c.output[-_JUDGE_OUTPUT_MAX:].strip()
+            if tail:
+                lines.append("  " + tail)
+        passed = sum(1 for c in self.commands if c.kind == "probe" and c.outcome == "passed")
+        lines.append(f"{passed} probe passed." if passed == 1 else f"{passed} probes passed.")
+        lines.append(_DIAGNOSTIC_RULE)
+        return text + "\n" + "\n".join(lines)
 
     @model_validator(mode="after")
     def _outcome_agrees_with_tests_passed(self) -> QAReport:
