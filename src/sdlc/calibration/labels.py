@@ -92,9 +92,11 @@ def _judge_label(summary: RunSummary, gate: str) -> float | None:
     return max(0.0, min(1.0, sum(scores) / len(scores)))
 
 
-# 028 (data-model "Scoring rule"): the gate policies whose decisions are
-# scored. HARD gates are scored too, by a later task; until then only SOFT.
-_SCORED_POLICIES = frozenset({"soft"})
+# 028 (data-model "Scoring rule", row 1): the gate policies whose decisions
+# are scored. A HARD gate gathers evidence before the switch to SOFT (FR-004)
+# and still always asks: the policy never decides one (row 5).
+_SCORED_POLICIES = frozenset({"soft", "hard"})
+_SOFT = "soft"
 
 # Row 4: nobody judged the artifact. "?" is the placeholder for a missing
 # value on a damaged or pre-FR-304 record.
@@ -107,8 +109,8 @@ def calibration_samples_for(
     summary: RunSummary, *, max_fix_attempts: int, benchmarking: bool
 ) -> list[CalibrationSample]:
     """Pure. Every gate decision this run made on a self-reported confidence,
-    scored against what the rest of the run then did -- whoever decided it
-    (028 FR-001).
+    scored against what the rest of the run then did -- whoever decided it,
+    and on SOFT and HARD gates alike (028 FR-001, FR-004).
 
     The first matching row of the scoring rule wins (data-model.md):
       1. a policy that is neither SOFT nor HARD: none. GatePolicy.OFF
@@ -143,6 +145,10 @@ def calibration_samples_for(
         if g.gate not in _DRIFT_GATES and g.gate not in _FIX_ATTEMPT_GATES:
             continue
         if g.decided_by in _NOT_A_DECISION:
+            continue
+        if g.decided_by == _POLICY and g.policy != _SOFT:
+            # Row 5: HARD always asks, so a policy decision on a HARD gate is
+            # not an approval anyone relied on.
             continue
         if g.decided_by == _POLICY and not g.approved:
             continue

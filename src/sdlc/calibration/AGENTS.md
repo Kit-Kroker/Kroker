@@ -27,7 +27,10 @@ because it is never sampled (no ledger row is written for it —
 exist), not because any code knows its name. Keep it that way — a named rule
 is a rule someone can delete.
 
-**A sample is every observed gate decision, whoever decided it (028).**
+**A sample is every observed gate decision, whoever decided it (028).** SOFT
+and HARD gates are both scored (FR-004): a HARD gate gathers evidence before
+the switch to SOFT and still always asks, because the policy never decides one
+(row 5).
 `calibration_samples_for` applies the ordered scoring rule in
 `.specify/specs/028-calibration-cold-start/data-model.md`; the first row that
 matches wins. A person's approval gets the same outcome label as the policy's
