@@ -20,7 +20,7 @@ from ...agents.loader import model_id
 from ...core.context import StageContext
 from ...core.models import PipelineConfig, RoleConfig, RoleUsage
 from .activities import QAInput, run_test_suite
-from .models import QAReport
+from .models import QAReport, _how_it_ended
 from .prompts import qa_prompt
 
 DEFAULT_TEST_CMD = "pytest -q --maxfail=25"
@@ -39,8 +39,6 @@ def _diagnostics_block(qa_raw: Any) -> str:
         return ""
     lines = ["Diagnostic probes (they did not decide the tests verdict):"]
     for c in failed:
-        from .models import _how_it_ended  # noqa: PLC0415 - same slice, narrow import
-
         lines.append(f"- diagnostic probe failed: {c.command} ({_how_it_ended(c)})")
         tail = c.output[-_DIAGNOSTIC_LINE_MAX:].strip()
         if tail:
