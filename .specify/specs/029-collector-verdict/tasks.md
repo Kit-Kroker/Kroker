@@ -98,7 +98,7 @@ No behaviour changes here. Blocks every story.
 
 **Independent test**: the evidence and the retry text for one failed probe.
 
-- [ ] T011 [US4] [BE] Write failing tests in `tests/qa/test_qa_report_outcome.py`, `tests/review/test_review_slice_contract.py` and `tests/test_fix_loop_feedback.py`:
+- [x] T011 [US4] [BE] Write failing tests in `tests/qa/test_qa_report_outcome.py`, `tests/review/test_review_slice_contract.py` and `tests/test_fix_loop_feedback.py`:
   - the three forms of "Evidence for the judges" in `data-model.md`, with the exact rule of G4; the QA judge, reviewer and adversary get the same text. Guard: without a failed diagnostic and with a contract test the evidence is byte for byte today's;
   - retry text: test evidence first, failed diagnostics last with their own limit, and none at all when there is no other feedback.
   - See red: `pytest tests/qa/test_qa_report_outcome.py tests/review/test_review_slice_contract.py tests/test_fix_loop_feedback.py -q`

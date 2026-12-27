@@ -10,6 +10,7 @@ still be stored exactly as before.
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 from temporalio.api.common.v1 import Payload
@@ -299,3 +300,215 @@ def test_report_json_schema_is_unchanged() -> None:
     schema = json.dumps(QAReport.model_json_schema(), indent=2, sort_keys=True)
 
     assert schema == OLD_SCHEMA_JSON
+
+
+# --- 029 T011: the evidence the judges receive (data-model "Evidence for the judges") ---
+
+NO_CONTRACT_TEST_SENTENCE = "No contract test ran. This is not a test failure."
+DIAGNOSTIC_HEADING = (
+    "Diagnostic probes. They did not decide the tests verdict and may be faulty themselves."
+)
+DIAGNOSTIC_RULE = (
+    "A failed probe is not by itself an issue. "
+    "Report an issue only when the diff fails a contract assertion; otherwise report none."
+)
+
+# Today's stored form, pinned literally (the commands are serialised with the report).
+OLD_JUDGE_PASS = (
+    '{"tests_passed":true,"commands":[{"command":"pytest -q","kind":"test",'
+    '"runner_exits":[0],"exit_code":0,"output":"","outcome":"passed"}],'
+    '"failing_tests":[],"issues":[],"stack_mismatch":false,"stopped_early":false,'
+    '"report_ref":null}'
+)
+OLD_JUDGE_FAIL = (
+    '{"tests_passed":false,"commands":[{"command":"pytest -q","kind":"test",'
+    '"runner_exits":[1],"exit_code":1,"output":"1 failed","outcome":"failed"}],'
+    '"failing_tests":["t::a"],"issues":[],"stack_mismatch":false,"stopped_early":false,'
+    '"report_ref":null}'
+)
+
+
+def _cmd(command, kind, outcome, *, exit_code=None, runner_exits=None, output=""):
+    from sdlc.stages.qa.models import CommandResult
+
+    return CommandResult(
+        command=command,
+        kind=kind,
+        outcome=outcome,
+        exit_code=exit_code,
+        runner_exits=runner_exits or [],
+        output=output,
+    )
+
+
+def _json_part(text: str) -> dict:
+    """The JSON object at the start of the evidence text, decoded."""
+    obj, _ = json.JSONDecoder().raw_decode(text[text.index("{") :])
+    return obj
+
+
+def _block(text: str) -> str:
+    """The diagnostic block: from its heading line to the end of the text."""
+    return text[text.index(DIAGNOSTIC_HEADING) :]
+
+
+def _probe_report() -> QAReport:
+    return QAReport(
+        tests_passed=True,
+        commands=[
+            _cmd("pytest tests/unit", "test", "passed", exit_code=0, runner_exits=[0]),
+            _cmd(
+                "pytest tests/api; echo done",
+                "test",
+                "passed",
+                exit_code=1,
+                runner_exits=[0],
+                output="api tail ok",
+            ),
+            _cmd(
+                "python3 -c 'import nope'",
+                "probe",
+                "failed",
+                exit_code=1,
+                output="ModuleNotFoundError: nope",
+            ),
+            _cmd("python3 -c 'print(1)'", "probe", "passed", exit_code=0, output="1"),
+            _cmd("sleep 30", "probe", "timed_out", exit_code=None),
+        ],
+    )
+
+
+def test_guard_passing_contract_test_gives_todays_stored_json():
+    """Guard, passes now: with a passing contract test and no failed diagnostic,
+    today's dump is the pinned text the judges have always received."""
+    report = QAReport(
+        tests_passed=True,
+        commands=[_cmd("pytest -q", "test", "passed", exit_code=0, runner_exits=[0])],
+    )
+
+    assert report.model_dump_json(exclude={"lint"}) == OLD_JUDGE_PASS
+
+
+def test_guard_failing_contract_test_gives_todays_stored_json():
+    """Guard, passes now: a failed contract test is not a diagnostic, so its
+    evidence is still today's text."""
+    report = QAReport(
+        tests_passed=False,
+        failing_tests=["t::a"],
+        commands=[
+            _cmd("pytest -q", "test", "failed", exit_code=1, runner_exits=[1], output="1 failed")
+        ],
+    )
+
+    assert report.model_dump_json(exclude={"lint"}) == OLD_JUDGE_FAIL
+
+
+def test_judge_evidence_is_todays_json_when_the_contract_test_passes():
+    report = QAReport(
+        tests_passed=True,
+        commands=[_cmd("pytest -q", "test", "passed", exit_code=0, runner_exits=[0])],
+    )
+
+    assert report.judge_evidence() == OLD_JUDGE_PASS
+
+
+def test_judge_evidence_is_todays_json_when_the_contract_test_fails():
+    report = QAReport(
+        tests_passed=False,
+        failing_tests=["t::a"],
+        commands=[
+            _cmd("pytest -q", "test", "failed", exit_code=1, runner_exits=[1], output="1 failed")
+        ],
+    )
+
+    assert report.judge_evidence() == OLD_JUDGE_FAIL
+
+
+def test_judge_evidence_with_a_passing_probe_beside_a_passing_test_adds_no_block():
+    """A passing probe is not listed, so the evidence is today's text."""
+    report = QAReport(
+        tests_passed=True,
+        commands=[
+            _cmd("pytest -q", "test", "passed", exit_code=0, runner_exits=[0]),
+            _cmd("python3 -c 'print(1)'", "probe", "passed", exit_code=0, output="1"),
+        ],
+    )
+
+    assert report.judge_evidence() == report.model_dump_json(exclude={"lint"})
+
+
+def test_no_contract_test_says_so_and_leaves_tests_passed_out_of_the_json():
+    report = QAReport(
+        tests_passed=False,
+        tests_outcome="no_contract_test",
+        commands=[_cmd("python3 -c 'print(1)'", "probe", "passed", exit_code=0, output="1")],
+    )
+
+    text = report.judge_evidence()
+
+    assert NO_CONTRACT_TEST_SENTENCE in text
+    assert "tests_passed" not in _json_part(text)
+
+
+def test_failed_diagnostics_block_has_the_heading_probes_count_and_rule():
+    text = _probe_report().judge_evidence()
+    block = _block(text)
+    lines = block.splitlines()
+
+    assert lines[0] == DIAGNOSTIC_HEADING
+    assert lines[-1] == DIAGNOSTIC_RULE
+    assert re.search(r"\b1 probes? passed\.", block)
+
+
+def test_failed_diagnostics_block_lists_the_failed_probe_and_its_output_end():
+    report = QAReport(
+        tests_passed=True,
+        commands=[
+            _cmd(
+                "python3 -c 'import nope'",
+                "probe",
+                "failed",
+                exit_code=1,
+                output="x" * 2000 + "END-OF-OUTPUT",
+            )
+        ],
+    )
+
+    block = _block(report.judge_evidence())
+
+    assert "python3 -c 'import nope'" in block
+    assert "END-OF-OUTPUT" in block
+
+
+def test_a_test_command_that_passed_but_exited_non_zero_is_listed():
+    block = _block(_probe_report().judge_evidence())
+
+    assert "pytest tests/api; echo done" in block
+
+
+def test_a_passing_probe_and_a_passing_test_are_not_listed():
+    block = _block(_probe_report().judge_evidence())
+
+    assert "pytest tests/unit" not in block
+    assert "print(1)" not in block
+
+
+def test_a_timed_out_probe_is_listed_with_its_exit_shown_as_stopped():
+    block = _block(_probe_report().judge_evidence())
+    sleep_line = next(ln for ln in block.splitlines() if "sleep 30" in ln)
+
+    assert "stopped" in sleep_line
+
+
+def test_no_contract_test_with_a_failed_probe_still_gets_the_block():
+    report = QAReport(
+        tests_passed=False,
+        tests_outcome="no_contract_test",
+        commands=[_cmd("python3 -c 'import nope'", "probe", "failed", exit_code=1, output="boom")],
+    )
+
+    text = report.judge_evidence()
+
+    assert NO_CONTRACT_TEST_SENTENCE in text
+    assert DIAGNOSTIC_HEADING in text
+    assert text.splitlines()[-1] == DIAGNOSTIC_RULE
