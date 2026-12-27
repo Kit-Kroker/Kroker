@@ -73,13 +73,13 @@ def _summary(run_id: str, gates, stages=()) -> RunSummary:
 
 
 def _person(
-    gate: str, conf: float, model: str = MODEL, *, approved: bool = True
+    gate: str, conf: float, model: str = MODEL, *, approved: bool = True, policy: str = "soft"
 ) -> GateOutcomeSummary:
-    """A SOFT gate a person decided: decided_by is the person's id, not 'policy'."""
+    """A gate a person decided: decided_by is the person's id, not 'policy'."""
     return GateOutcomeSummary(
         gate=gate,
         round=1,
-        policy="soft",
+        policy=policy,
         decided_by="human",
         approved=approved,
         outcome=GateOutcome.APPROVE if approved else GateOutcome.REJECT,
@@ -396,3 +396,62 @@ async def test_positive_control_twenty_agreeing_person_approved_plans_approve(le
     decision = auto_decision_for("plan", _cfg("plan"), 0.9, v, PASSING)
     assert decision is not None
     assert decision.outcome is GateOutcome.APPROVE
+
+
+# --- SC-004 / US3: a bucket returns to calibrated through new decisions alone. Passes now. ----
+
+
+def _recovering_bucket(db, agreeing: int) -> None:
+    """20 person-approved plans that claimed 0.9 and came out at 0.2, then `agreeing` that
+    claimed 0.9 and came out at 0.9."""
+    _record(db, [_plan_run(i, conf=0.9, drift=0.8) for i in range(MIN_SAMPLES)])
+    _record(db, [_plan_run(MIN_SAMPLES + j, conf=0.9, drift=0.1) for j in range(agreeing)])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("agreeing", "verdict", "n", "approves"),
+    [
+        pytest.param(0, "uncalibrated", 20, False, id="20-disagreeing"),
+        pytest.param(59, "uncalibrated", 79, False, id="59-of-79-agree-still-asks"),
+        pytest.param(60, "calibrated", 80, True, id="60-of-80-agree-approves"),
+    ],
+)
+async def test_sc004_a_bucket_returns_to_calibrated_through_new_decisions_alone(
+    ledger_db, agreeing, verdict, n, approves
+):
+    """The boundary is 75%: 59 of 79 is under it, 60 of 80 is exactly on it."""
+    _recovering_bucket(ledger_db, agreeing)
+    v = await _lookup("plan", PROXY_BUCKET)
+    assert (v.verdict, v.n) == (verdict, n)
+    decision = auto_decision_for("plan", _cfg("plan"), 0.9, v, PASSING)
+    assert (decision is not None) == approves
+    if approves:
+        assert decision.outcome is GateOutcome.APPROVE
+
+
+# --- SC-004 / US4: HARD gates. The guard passes now; the sampling test fails now. ------------
+
+
+def _hard_run(i: int, conf: float = 0.9, drift: float = 0.1) -> RunSummary:
+    """A run whose plan a person approved on a HARD gate."""
+    return _summary(f"hard-{i}", [_person("plan", conf, policy="hard")], [_code(plan_drift=drift)])
+
+
+def test_us4_a_person_approved_hard_plan_gives_one_sample_per_run():
+    """Red now: only SOFT gates are scored. T014 accepts HARD in the policy check."""
+    runs = [_hard_run(i) for i in range(3)]
+    counts = [len(calibration_samples_for(r, max_fix_attempts=2, benchmarking=False)) for r in runs]
+    assert counts == [1, 1, 1]
+
+
+@pytest.mark.asyncio
+async def test_us4_a_hard_gate_with_a_calibrated_bucket_still_asks(ledger_db):
+    """Guard. The bucket is real: 20 agreeing SOFT plans make it calibrated. The HARD gate
+    still asks on that same bucket, and the SOFT gate approves it."""
+    _record(ledger_db, [_plan_run(i) for i in range(MIN_SAMPLES)])
+    v = await _lookup("plan", PROXY_BUCKET)
+    assert (v.verdict, v.n) == ("calibrated", MIN_SAMPLES)
+    hard = PipelineConfig(gates={"plan": GateConfig(policy=GatePolicy.HARD)})
+    assert auto_decision_for("plan", hard, 0.9, v, PASSING) is None
+    assert auto_decision_for("plan", _cfg("plan"), 0.9, v, PASSING) is not None

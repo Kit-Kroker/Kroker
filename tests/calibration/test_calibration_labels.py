@@ -321,23 +321,92 @@ def test_a_timeout_or_missing_decider_is_not_a_sample(decided_by):
     assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
 
 
-def test_a_policy_approval_of_a_hard_gate_is_not_a_sample():
-    """Row 5, guard: HARD gates always ask a person, so a policy decision on one
-    is not evidence about the SOFT policy."""
+@pytest.mark.parametrize("approved", [True, False])
+def test_a_policy_decision_on_a_hard_gate_is_never_a_sample(approved):
+    """Row 5, guard: HARD always asks a person, so a policy decision on one is a
+    record of something that did not happen (or an OFF-like synthetic), approved
+    or not. It is not evidence about the policy."""
     s = _summary(
-        [_decided("plan", "policy", policy="hard")],
+        [_decided("plan", "policy", policy="hard", approved=approved)],
         [_stage("code", "dev", plan_drift=0.25)],
     )
     assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
 
 
-@pytest.mark.parametrize("approved", [True, False])
-def test_a_person_decided_hard_gate_gives_no_sample_until_a_later_task(approved):
-    """HARD approvals and refusals by a person give no sample yet. FR-004 (HARD
-    gates sample) is a later task, so this is a guard, not a claim about the
-    end state."""
+# --- HARD gates (FR-004, US4, T013): a person's decision samples like a SOFT one
+# RED until T014 accepts HARD in row 1. A HARD gate still always asks; the
+# samples are the evidence gathered before the switch to SOFT.
+
+
+def test_a_person_approved_hard_plan_gate_gives_a_drift_labelled_sample():
+    """FR-004 with FR-001: a person's approval of a HARD plan gate is evidence
+    about the proposer's confidence, labelled exactly as a SOFT gate is."""
     s = _summary(
-        [_decided("plan", "human", policy="hard", approved=approved)],
+        [_decided("plan", "human", policy="hard")],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    (sample,) = calibration_samples_for(s, max_fix_attempts=2, benchmarking=False)
+    assert sample.gate == "plan"
+    assert sample.outcome_label == 0.75
+    assert sample.confidence == 0.9
+
+
+def test_a_person_approved_hard_architecture_gate_is_labelled_from_fix_attempts():
+    s = _summary(
+        [_decided("architecture", "human", policy="hard", confidence=0.8)],
+        [_stage("code", "dev", fix_attempts=1)],
+    )
+    (sample,) = calibration_samples_for(s, max_fix_attempts=2, benchmarking=False)
+    assert sample.gate == "architecture"
+    assert sample.outcome_label == 0.5
+
+
+def test_a_person_refused_hard_plan_gate_is_a_zero_sample():
+    """FR-004 with FR-003: a person's refusal of a HARD gate is 0.0, as a
+    refusal of a SOFT gate is."""
+    s = _summary(
+        [_decided("plan", "human", policy="hard", approved=False, outcome=GateOutcome.REJECT)],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    (sample,) = calibration_samples_for(s, max_fix_attempts=2, benchmarking=False)
+    assert sample.outcome_label == 0.0
+
+
+# --- HARD and OFF guards: these stay green after T014 -----------------------
+
+
+@pytest.mark.parametrize("decided_by", ["policy", "human"])
+def test_an_off_gate_gives_nothing_whoever_approved_it(decided_by):
+    """OFF gates decide nothing, so no approval by anyone is evidence. Guard."""
+    s = _summary(
+        [_decided("plan", decided_by, policy="off")],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
+
+
+def test_a_hard_gate_with_no_confidence_gives_nothing():
+    """Row 2, guard on HARD: no confidence, no sample, whoever decided."""
+    s = _summary(
+        [_decided("plan", "human", policy="hard", confidence=None)],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
+
+
+def test_a_hard_gate_with_no_author_gives_nothing():
+    """Row 2, guard on HARD: no author model, no sample."""
+    s = _summary(
+        [_decided("plan", "human", policy="hard", model=None)],
+        [_stage("code", "dev", plan_drift=0.25)],
+    )
+    assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
+
+
+def test_a_timeout_on_a_hard_gate_gives_nothing():
+    """Row 4, guard on HARD: a timeout is not a decision, even when approved."""
+    s = _summary(
+        [_decided("plan", "timeout", policy="hard", approved=True)],
         [_stage("code", "dev", plan_drift=0.25)],
     )
     assert calibration_samples_for(s, max_fix_attempts=2, benchmarking=False) == []
