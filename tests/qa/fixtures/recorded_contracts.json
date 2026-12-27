@@ -1,0 +1,586 @@
+{
+ "source": "verbatim",
+ "note": "test_commands of every task contract in 8 plan-v*.json files of round 027 (kroker-fleet-runs-027 bench runs) and smoke-1 plan-v1.json of round 026, copied by a stdlib script (build_recorded_contracts.py). Commands are verbatim; empty lists are kept.",
+ "contracts": [
+  {
+   "run": "1795129158-432162",
+   "task": "T1",
+   "commands": [
+    "python3 -m pip install -r requirements.txt",
+    "bash -c \"test $(grep -cvE '^(#|[[:space:]]*$)' requirements.txt) -eq 5 && test $(grep -cE '^(beautifulsoup4|lxml|markdown2|pyquery|pytest)([ =<>~!].*)?$' requirements.txt) -eq 5\"",
+    "python3 -c \"import re; from readtime.__about__ import __version__; assert isinstance(__version__, str) and re.fullmatch(r'[0-9]+\\.[0-9]+\\.[0-9]+', __version__), __version__; print('version', __version__)\""
+   ]
+  },
+  {
+   "run": "1795129158-432162",
+   "task": "T2",
+   "commands": [
+    "python3 -m pip install pytest && python3 -m pytest tests/test_result.py -q"
+   ]
+  },
+  {
+   "run": "1795129158-432162",
+   "task": "T3",
+   "commands": [
+    "python3 -m pip install beautifulsoup4 lxml markdown2 pytest && python3 -m pytest tests/test_utils.py -q"
+   ]
+  },
+  {
+   "run": "1795129158-432162",
+   "task": "T4",
+   "commands": [
+    "python3 -m pip install beautifulsoup4 lxml markdown2 pytest && python3 -m pytest tests/test_api.py -q"
+   ]
+  },
+  {
+   "run": "1795129158-432162",
+   "task": "T5",
+   "commands": [
+    "python3 -m pip install beautifulsoup4 lxml markdown2 pytest && test -f samples/html.html && test -f samples/markdown.md && test -f samples/plain_text.txt && sh ./examples/demo.sh",
+    "python3 -m pip install beautifulsoup4 lxml markdown2 pytest && (cd examples && python3 demo.py)"
+   ]
+  },
+  {
+   "run": "1795129158-432162",
+   "task": "T6",
+   "commands": [
+    "python3 -m pip install beautifulsoup4 lxml markdown2 pytest && python3 -m pytest tests/test_samples.py -q"
+   ]
+  },
+  {
+   "run": "1795129158-432162",
+   "task": "T7",
+   "commands": [
+    "python3 -m pip install -r requirements.txt && python3 -m pytest tests -q && python3 -m pytest tests -q",
+    "python3 -m pip install -r requirements.txt && sh ./examples/demo.sh",
+    "bash -c \"diff <(git ls-files | grep -v '^samples/' | sort) <(printf '%s\\n' examples/demo.py examples/demo.sh readtime/__about__.py readtime/__init__.py readtime/api.py readtime/result.py readtime/utils.py requirements.txt tests/test_api.py tests/test_result.py tests/test_samples.py tests/test_utils.py | sort)\"",
+    "python3 -c \"from readtime import Result, read_time, read_time_as_seconds, parse_html, of_text, of_html, of_markdown, __version__; r = of_text('a b c'); assert isinstance(r, Result) and isinstance(r.seconds(), int) and r.minutes() >= 1; print('smoke ok', __version__)\""
+   ]
+  },
+  {
+   "run": "1795134695-b884e8",
+   "task": "T1",
+   "commands": [
+    "python3 -c \"import readtime; assert readtime.__version__ == '1.0.0'; import readtime.__about__ as a; assert a.__version__ == '1.0.0'; assert a.__title__ == 'readtime'; init = open('readtime/__init__.py').read(); assert 'api' not in init and 'utils' not in init; print('T1 ok')\"",
+    "python3 -m pip install --quiet -r requirements.txt && python3 -c \"import bs4, lxml, markdown2, pyquery; assert tuple(int(x) for x in bs4.__version__.split('.')[:2]) >= (4, 9); reqs = open('requirements.txt').read(); [assert_true(pkg in reqs) for pkg in ('beautifulsoup4','lxml','markdown2','pyquery')] if False else None; assert all(pkg in reqs for pkg in ('beautifulsoup4','lxml','markdown2','pyquery')); print('T1 deps ok')\""
+   ]
+  },
+  {
+   "run": "1795134695-b884e8",
+   "task": "T2",
+   "commands": [
+    "python3 - <<'PY'\nimport inspect\nfrom readtime.result import DEFAULT_WPM, Result, _add_operator_methods, _create_method\nassert DEFAULT_WPM == 265\nassert inspect.signature(Result).parameters['wpm'].default == 265\nr = Result(150)\nassert r.seconds() == 150 and isinstance(r.seconds(), int)\nassert r.minutes() == 3 and isinstance(r.minutes(), int)\nassert r.text() == '2m 30s' and str(r) == '2m 30s'\nassert repr(r) == 'Result(seconds=150, wpm=265)'\nassert repr(Result(45, wpm=200)) == 'Result(seconds=45, wpm=200)'\nassert Result(45).text() == '45s' and Result(60).text() == '1m'\nassert Result(121).text() == '2m 1s' and Result(0).text() == '0s'\nassert Result(0).minutes() == 0 and Result(2).minutes() == 1 and Result(96).minutes() == 2\nassert Result(60).wpm == 265 and Result(60, wpm=300).wpm == 300\na = Result(60) + Result(45)\nassert a.seconds() == 105 and a.wpm == 265 and a.text() == '1m 45s'\nb = Result(60, wpm=200) + 30\nassert b.seconds() == 90 and b.wpm == 200\nassert (Result(90) - Result(30)).seconds() == 60\nd = Result(100) - 10\nassert d.seconds() == 90 and d.wpm == 265\nr1 = Result(60)\n_ = r1 + Result(30)\nassert r1.seconds() == 60\nassert callable(_create_method) and callable(_add_operator_methods)\nassert callable(Result.__add__) and callable(Result.__sub__)\nprint('T2 ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795134695-b884e8",
+   "task": "T3",
+   "commands": [
+    "python3 -m pip install --quiet -r requirements.txt && python3 - <<'PY'\nimport inspect, re\nfrom readtime.result import DEFAULT_WPM, Result\nfrom readtime.utils import WORD_DELIMITER, parse_html, read_time, read_time_as_seconds\nassert DEFAULT_WPM == 265\nassert WORD_DELIMITER.pattern == r'\\W+'\nassert len(re.split(WORD_DELIMITER, 'one two three four five six seven!'.strip())) == 8\nassert len(re.split(WORD_DELIMITER, 'one two three four five six seven'.strip())) == 7\nassert read_time_as_seconds('one two three four five six seven!', 0, 265) == 2\nassert read_time_as_seconds('one two three four five six seven!', 0, 5) == 96\nassert read_time_as_seconds('one two three four five six seven', 0, 5) == 84\nassert read_time_as_seconds('Two words', 2, 265) == 25\nassert read_time_as_seconds('Two words', 5, 265) == 61\nassert isinstance(read_time_as_seconds('Hi', 0, 265), int)\nassert inspect.signature(read_time).parameters['wpm'].default == 265\nassert inspect.signature(read_time_as_seconds).parameters['wpm'].default == 265\nassert parse_html('<p>Hello <b>world</b></p>') == ('Hello world', 0)\nassert parse_html('<b>Hello</b><i>World</i>')[0] == 'Hello World'\nassert parse_html('<title>My Title</title><p>Body</p>')[0] == 'My Title Body'\nassert parse_html('<script>var x=1;</script><p>Hi</p>')[0] == 'Hi'\nassert parse_html('<style>.a{color:red}</style><p>Hi</p>')[0] == 'Hi'\nassert parse_html('<noscript>nope</noscript><p>Hi</p>')[0] == 'Hi'\nassert parse_html('<template>t</template><p>Hi</p>')[0] == 'Hi'\nassert parse_html('<p>A</p><!-- hidden comment -->')[0] == 'A'\nassert parse_html('<img src=\"a.png\"/><p>Two words</p>') == ('Two words', 1)\nr = read_time('one two three four five six seven!', format='text', wpm=5)\nassert isinstance(r, Result) and r.seconds() == 96 and r.wpm == 5\nassert read_time('<p>Hello</p>', format='html').seconds() == 1\nassert read_time('<img src=\"a\"/><img src=\"b\"/><p>Two words</p>', format='html').seconds() == 25\nassert read_time('# Hello\\n\\nWorld', format='markdown').seconds() == 1\nassert read_time('Hello ![a](b.png) world', format='markdown').seconds() == 13\nassert read_time('one two three four five six seven!').seconds() == 2\ndef rve(fn, *a, **k):\n    try:\n        fn(*a, **k)\n    except ValueError:\n        return True\n    except Exception:\n        return False\n    return False\nassert rve(read_time, 'x', 'xml')\nassert rve(read_time, None)\nassert rve(read_time, 123)\nassert rve(read_time, '')\nassert rve(read_time, 'x', 'text', 0)\nassert rve(read_time, 'x', 'text', -1)\nassert rve(read_time, 'x', 'text', 'fast')\nassert rve(read_time_as_seconds, 'x', 0, 0)\ntry:\n    read_time('x', 'xml')\nexcept ValueError as e:\n    assert str(e) == \"Unsupported format: 'xml'. Supported formats are: text, html, markdown.\", str(e)\nelse:\n    raise AssertionError('expected ValueError')\nprint('T3 ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795134695-b884e8",
+   "task": "T4",
+   "commands": [
+    "python3 -m pip install --quiet -r requirements.txt && python3 - <<'PY'\nimport inspect\nimport readtime.api as api\nfrom readtime.result import Result\nfor name in ('of_text', 'of_html', 'of_markdown'):\n    fn = getattr(api, name)\n    assert inspect.signature(fn).parameters['wpm'].default == 265\n    body = inspect.getsource(fn)\n    assert body.count('return') == 1 and 'read_time(' in body, name\nr = api.of_text('one two three four five six seven!')\nassert isinstance(r, Result) and r.seconds() == 2 and r.wpm == 265\nassert api.of_text('one two three four five six seven!', wpm=5).seconds() == 96\nassert api.of_html('<p>Hello</p>').seconds() == 1\nassert api.of_html('<img src=\"a\"/><img src=\"b\"/><p>Two words</p>').seconds() == 25\nassert api.of_markdown('Hello ![a](b.png) world').seconds() == 13\nassert api.of_text('Hello world', wpm=100).wpm == 100\nfor fn, bad in ((api.of_text, ''), (api.of_html, None), (api.of_markdown, 42)):\n    try:\n        fn(bad)\n    except ValueError:\n        pass\n    else:\n        raise AssertionError(fn.__name__ + ' should raise ValueError')\nsrc = inspect.getsource(api)\nfor banned in ('BeautifulSoup', 'markdown2', 'math', 're.split', 'raise ValueError'):\n    assert banned not in src, 'api.py must stay zero-logic: found ' + banned\nprint('T4 ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795134695-b884e8",
+   "task": "T5",
+   "commands": [
+    "python3 -m pip install --quiet -r requirements.txt && python3 - <<'PY'\nimport readtime\nimport readtime.api\nimport readtime.result\nimport readtime.utils\nassert {'of_text', 'of_html', 'of_markdown', 'Result', '__version__'} <= set(vars(readtime))\nassert readtime.__version__ == '1.0.0'\nassert readtime.of_text is readtime.api.of_text\nassert readtime.Result is readtime.result.Result\nassert readtime.of_text('Hello world').seconds() == readtime.api.of_text('Hello world').seconds() == 1\nassert readtime.of_html('<p>Hello world</p>').seconds() == 1\nassert readtime.of_markdown('Hello world').seconds() == 1\nassert readtime.of_text('one two three four five six seven!', wpm=5).seconds() == 96\nassert readtime.Result(150).text() == '2m 30s'\nassert readtime.Result(45).text() == '45s'\nprint('T5 ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795134695-b884e8",
+   "task": "T6",
+   "commands": [
+    "python3 -m pip install --quiet -r requirements.txt && n=$(sh ./examples/demo.sh 2>/tmp/t6_err.txt | grep -cE '[0-9]+s'); test \"$n\" -ge 3 && test ! -s /tmp/t6_err.txt && echo 'T6 inline-mode ok'",
+    "python3 -m pip install --quiet -r requirements.txt && sh ./examples/demo.sh > /tmp/t6_a.txt 2>&1 && sh ./examples/demo.sh > /tmp/t6_b.txt 2>&1 && diff /tmp/t6_a.txt /tmp/t6_b.txt && echo 'T6 deterministic ok'",
+    "python3 -m pip install --quiet -r requirements.txt && rm -rf /tmp/rt_demo && mkdir -p /tmp/rt_demo && cp -r readtime examples /tmp/rt_demo/ && mkdir -p /tmp/rt_demo/samples && printf 'The quick brown fox jumps over the lazy dog again and again.' > /tmp/rt_demo/samples/plain_text.txt && printf '<html><head><title>Sample</title></head><body><p>Hello world from html.</p><img src=\"a.png\"/></body></html>' > /tmp/rt_demo/samples/html.html && printf '# Heading\\n\\nSome **markdown** text with an image ![alt](x.png).\\n' > /tmp/rt_demo/samples/markdown.md && cd /tmp/rt_demo && n=$(sh ./examples/demo.sh 2>&1 | grep -cE '[0-9]+s'); test \"$n\" -ge 3 && test ! -d \"$(git -C . rev-parse --show-toplevel 2>/dev/null)/samples\" 2>/dev/null; echo 'T6 samples-mode ok'"
+   ]
+  },
+  {
+   "run": "1795134695-b884e8",
+   "task": "T7",
+   "commands": [
+    "python3 -m pip install --quiet -r requirements.txt pytest && python3 -m pytest tests/ -q",
+    "test $(grep -cE '^def test_' tests/test_readtime.py) -ge 20 && grep -q 'plain_text.txt' tests/test_readtime.py && grep -q 'html.html' tests/test_readtime.py && grep -q 'markdown.md' tests/test_readtime.py && grep -q 'pytest.raises(ValueError)' tests/test_readtime.py && grep -q 'skipif' tests/test_readtime.py && echo 'T7 structure ok'",
+    "python3 -m pip install --quiet -r requirements.txt pytest && rm -rf /tmp/rt_nosamples && mkdir -p /tmp/rt_nosamples && cp -r readtime tests /tmp/rt_nosamples/ && cd /tmp/rt_nosamples && python3 -m pytest tests/ -q && echo 'T7 no-samples ok'"
+   ]
+  },
+  {
+   "run": "1795134695-b884e8",
+   "task": "T8",
+   "commands": [
+    "python3 -m pip install --quiet pyyaml && python3 -c \"import yaml; d = yaml.safe_load(open('.github/workflows/ci.yml')); assert 'jobs' in d; assert {'lint', 'test'} <= set(d['jobs']); m = d['jobs']['test']['strategy']['matrix']['python-version']; assert '3.8' in m and '3.12' in m, m; trig = d.get(True, d.get('on', {})); assert 'push' in trig and 'pull_request' in trig; print('T8 structure ok')\"",
+    "grep -q 'ruff check' .github/workflows/ci.yml && grep -q 'pytest tests/' .github/workflows/ci.yml && grep -q 'pip install -r requirements.txt' .github/workflows/ci.yml && grep -q 'examples/demo.sh' .github/workflows/ci.yml && grep -q 'pull_request' .github/workflows/ci.yml && echo 'T8 content ok'"
+   ]
+  },
+  {
+   "run": "1795141018-e3bc19",
+   "task": "T-01",
+   "commands": [
+    "python -m pip install -r requirements.txt",
+    "python -c \"import readtime; assert readtime.__version__ == '1.0.0'; assert 'readtime' in __import__('sys').modules\"",
+    "test \"$(grep -cE '^(beautifulsoup4|lxml|markdown2|pytest|pyquery)' requirements.txt)\" -eq 5",
+    "test -s README.md && grep -q 'pytest' README.md && grep -q 'demo' README.md"
+   ]
+  },
+  {
+   "run": "1795141018-e3bc19",
+   "task": "T-02",
+   "commands": [
+    "python -m pip install -r requirements.txt && python - <<'PY'\nimport datetime\nfrom readtime.result import Result, DEFAULT_WPM\nassert DEFAULT_WPM == 265\nr = Result(seconds=150)\nassert isinstance(r.delta, datetime.timedelta)\nassert r.seconds() == 150 and r.minutes() == 2 and r.text() == '2m 30s'\nassert str(r) == repr(r) == '2m 30s'\nassert Result(seconds=45).text() == '45s'\nassert Result(seconds=120).text() == '2m'\nassert Result(seconds=59).minutes() == 0 and Result(seconds=60).minutes() == 1\na, b = Result(seconds=90), Result(seconds=45, wpm=300)\nassert (a + b).seconds() == 135 and (a + b).wpm == 265\nassert (a - b).seconds() == 45\nassert (Result(seconds=85000) + Result(seconds=200)).seconds() == 85200\nassert hasattr(Result, '_add_operator_methods') and hasattr(Result, '_create_method')\nprint('T-02 OK')\nPY",
+    "! grep -nE 'import (readtime|bs4|lxml|markdown2)' readtime/result.py"
+   ]
+  },
+  {
+   "run": "1795141018-e3bc19",
+   "task": "T-03",
+   "commands": [
+    "python -m pip install -r requirements.txt && python - <<'PY'\nfrom readtime.utils import read_time, read_time_as_seconds, parse_html, WORD_DELIMITER\nfrom readtime.result import Result\nassert WORD_DELIMITER.pattern == r'\\W+'\nassert read_time_as_seconds(('word ' * 265).strip(), wpm=265) == 60\nassert read_time_as_seconds(('word ' * 264).strip(), wpm=265) == 60\nassert read_time_as_seconds(('word ' * 266).strip(), wpm=265) == 61\nfor n, dec in {0: 0, 1: 12, 2: 23, 10: 75, 11: 78, 12: 81, 20: 105}.items():\n    assert read_time_as_seconds('one', images=n) == 1 + dec, n\ntext, imgs = parse_html('<html><head><title>Doc</title><style>p{color:red}</style><script>var x = 1;</script></head><body><h1>Head</h1><p>Hello</p><p>world</p><img src=\"a.png\"/><img src=\"b.png\" alt=\"pic\"/></body><!-- gone --></html>')\nassert imgs == 2\nassert text == 'Doc Head Hello world', repr(text)\nassert 'var' not in text and 'color' not in text and 'gone' not in text and 'pic' not in text\nr = read_time('Hello world', 'text')\nassert isinstance(r, Result) and r.wpm == 265 and r.seconds() == 1\nassert read_time('<p>Hi</p><img src=\"x.png\"/>', 'HTML').seconds() == 13\nassert read_time('# Head\\n\\nHello **world** ![i](x.png)', 'markdown').seconds() == 13\nassert read_time('a b', 'text', wpm=200).wpm == 200\nfor bad in [lambda: read_time('x', 'foo'), lambda: read_time('x', 123), lambda: read_time(None, 'text'), lambda: read_time(42, 'text'), lambda: read_time('', 'text'), lambda: read_time('   ', 'text'), lambda: read_time('x', 'text', wpm=0), lambda: read_time('x', 'text', wpm=-3), lambda: read_time('x', 'text', wpm='fast'), lambda: read_time_as_seconds('a', images=-1), lambda: read_time_as_seconds('a', wpm=0)]:\n    try:\n        bad()\n        raise SystemExit('expected ValueError')\n    except ValueError:\n        pass\nprint('T-03 OK')\nPY"
+   ]
+  },
+  {
+   "run": "1795141018-e3bc19",
+   "task": "T-04",
+   "commands": [
+    "python -m pip install -r requirements.txt && python - <<'PY'\nimport inspect\nimport readtime\nfrom readtime import of_text, of_html, of_markdown, Result, read_time, read_time_as_seconds, parse_html\nfrom readtime.utils import read_time as rt_direct\nassert readtime.of_text is of_text and readtime.read_time is rt_direct\nassert list(inspect.signature(of_text).parameters) == ['text', 'wpm'] and inspect.signature(of_text).parameters['wpm'].default == 265\nassert list(inspect.signature(of_html).parameters) == ['html', 'wpm']\nassert list(inspect.signature(of_markdown).parameters) == ['markdown', 'wpm']\nassert list(inspect.signature(readtime.read_time).parameters) == ['content', 'format', 'wpm']\ns = inspect.signature(readtime.read_time_as_seconds)\nassert list(s.parameters) == ['text', 'images', 'wpm'] and s.parameters['images'].default == 0 and s.parameters['wpm'].default == 265\nassert of_text('Hello world').seconds() == 1\nassert of_text('word ' * 266, wpm=265).seconds() == 61\nassert of_html('<p>Hello world</p>').seconds() == 1\nassert of_markdown('**Hello** world').seconds() == 1\ntry:\n    of_text(None)\n    raise SystemExit('expected ValueError')\nexcept ValueError:\n    pass\nassert {'of_text', 'of_html', 'of_markdown', 'Result', 'read_time', 'read_time_as_seconds', 'parse_html', '__version__'} <= set(dir(readtime))\nprint('T-04 OK')\nPY",
+    "test \"$(grep -c 'utils.read_time' readtime/api.py)\" -eq 3"
+   ]
+  },
+  {
+   "run": "1795141018-e3bc19",
+   "task": "T-05",
+   "commands": [
+    "python -m pip install -r requirements.txt && python -m pytest tests/ -q",
+    "test \"$(grep -c 'def test_' tests/test_readtime.py)\" -ge 25",
+    "test \"$(grep -c 'pytest.raises(ValueError)' tests/test_readtime.py)\" -ge 8",
+    "grep -q 'samples/plain_text.txt' tests/test_readtime.py && grep -q 'samples/html.html' tests/test_readtime.py && grep -q 'samples/markdown.md' tests/test_readtime.py",
+    "! grep -nE 'skipif|pytest\\.skip' tests/test_readtime.py"
+   ]
+  },
+  {
+   "run": "1795141018-e3bc19",
+   "task": "T-06",
+   "commands": [
+    "python -m pip install -r requirements.txt && bash examples/demo.sh",
+    "test -x examples/demo.sh && grep -q 'set -euo pipefail' examples/demo.sh && grep -q 'python examples/demo.py' examples/demo.sh",
+    "bash -c 'mkdir -p /tmp/demo_empty && cd /tmp/demo_empty && python \"$OLDPWD/examples/demo.py\" >/tmp/demo_out.txt 2>&1; rc=$?; test $rc -ne 0 && grep -qi \"sample\" /tmp/demo_out.txt'"
+   ]
+  },
+  {
+   "run": "1795141018-e3bc19",
+   "task": "T-07",
+   "commands": [
+    "test -f .github/workflows/ci.yml",
+    "grep -q '3.8' .github/workflows/ci.yml && grep -q 'pytest' .github/workflows/ci.yml && grep -q 'requirements.txt' .github/workflows/ci.yml && grep -q 'flake8' .github/workflows/ci.yml",
+    "test \"$(grep -cE '^(beautifulsoup4|lxml|markdown2|pytest|pyquery)' requirements.txt)\" -eq 5"
+   ]
+  },
+  {
+   "run": "1795149394-5772d9",
+   "task": "T-01",
+   "commands": [
+    "python3 -m pip install -r requirements.txt -r requirements-dev.txt && python3 -c \"import markdown2, pyquery, lxml; print('deps ok')\""
+   ]
+  },
+  {
+   "run": "1795149394-5772d9",
+   "task": "T-02",
+   "commands": [
+    "python3 -m pip install -r requirements.txt -r requirements-dev.txt && python3 -m pytest tests/test_readtime.py -q"
+   ]
+  },
+  {
+   "run": "1795149394-5772d9",
+   "task": "T-03",
+   "commands": [
+    "python3 -m pip install -r requirements.txt -r requirements-dev.txt && python3 -m pytest tests/test_readtime.py -q"
+   ]
+  },
+  {
+   "run": "1795149394-5772d9",
+   "task": "T-04",
+   "commands": [
+    "python3 -m pip install -r requirements.txt -r requirements-dev.txt && python3 -m pytest tests/test_readtime.py -q"
+   ]
+  },
+  {
+   "run": "1795149394-5772d9",
+   "task": "T-05",
+   "commands": [
+    "python3 -m pip install -r requirements.txt -r requirements-dev.txt && python3 -m pytest tests/test_readtime.py -q"
+   ]
+  },
+  {
+   "run": "1795149394-5772d9",
+   "task": "T-06",
+   "commands": [
+    "python3 -c \"import re; n=len(re.split(r'\\W+', open('samples/plain_text.txt',encoding='utf-8').read().strip())); assert 600<=n<=800\" && python3 -c \"s=open('samples/html.html',encoding='utf-8').read(); assert all(t in s for t in ('<h1','<h2','<h3')) and s.count('<img')>=3\" && python3 -c \"import re; s=open('samples/markdown.md',encoding='utf-8').read(); assert len(re.findall(r'(?m)^#{1,6} ',s))>=2 and len(re.findall(r'!\\[[^]]*\\]\\([^)]*\\)',s))>=2\""
+   ]
+  },
+  {
+   "run": "1795149394-5772d9",
+   "task": "T-07",
+   "commands": [
+    "python3 -m pip install -r requirements.txt -r requirements-dev.txt && sh ./examples/demo.sh | tee /tmp/demo.out && test $(grep -Ec '[0-9]+ min read' /tmp/demo.out) -ge 6",
+    "REPO=$(pwd) && cd /tmp && sh \"$REPO/examples/demo.sh\"",
+    "mv samples samples.bak; python3 examples/demo.py; rc=$?; mv samples.bak samples; test $rc -eq 0"
+   ]
+  },
+  {
+   "run": "1795149394-5772d9",
+   "task": "T-08",
+   "commands": [
+    "python3 -m pip install -r requirements.txt -r requirements-dev.txt && python3 -m pytest tests/ -q && python3 -m pytest tests/ -q"
+   ]
+  },
+  {
+   "run": "1795149394-5772d9",
+   "task": "T-09",
+   "commands": [
+    "python3 -m pip install pyyaml && python3 -c \"import yaml; yaml.safe_load(open('.github/workflows/ci.yml')); print('yaml ok')\" && test -f readtime/__about__.py -a -f readtime/api.py -a -f readtime/__init__.py -a -f readtime/result.py -a -f readtime/utils.py -a -f examples/demo.py -a -f examples/demo.sh && echo 'frozen tree ok'",
+    "python3 -m pip install -r requirements.txt -r requirements-dev.txt && ruff check readtime tests examples && python3 -m pytest tests/ -q && sh ./examples/demo.sh"
+   ]
+  },
+  {
+   "run": "1795162442-264986",
+   "task": "readtime-01",
+   "commands": [
+    "python3 -m pip install --quiet -e \".[dev]\" && python3 -c \"import readtime, readtime.__about__ as a; assert readtime.__version__ == '1.0.0'; assert a.__version__ == '1.0.0'; assert a.__title__ == 'readtime'; assert isinstance(a.__summary__, str) and a.__summary__; assert isinstance(a.__license__, str) and a.__license__\"",
+    "python3 -m pip install --quiet -e \".[dev]\" && python3 -m pip show readtime | grep -q '^Version: 1.0.0'",
+    "python3 -m pip install --quiet tomli && python3 - <<'EOF'\ntry:\n    import tomllib\nexcept ImportError:\n    import tomli as tomllib\nimport pathlib\nproj = tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']\nassert proj['name'] == 'readtime'\nassert proj['dynamic'] == ['version']\nassert proj['requires-python'] == '>=3.8'\nassert set(proj['dependencies']) == {'beautifulsoup4', 'lxml', 'markdown2', 'pyquery'}\nassert proj['optional-dependencies']['dev'] == ['pytest']\nEOF",
+    "grep -q beautifulsoup4 requirements.txt && grep -q lxml requirements.txt && grep -q markdown2 requirements.txt && grep -q pyquery requirements.txt && grep -q pytest requirements.txt && test $(sort -u requirements.txt | wc -l) -eq 5",
+    "grep -q '__pycache__/' .gitignore && grep -q '.pytest_cache/' .gitignore && grep -q 'dist/' .gitignore && grep -q '*.egg-info' .gitignore && test -s README.md"
+   ]
+  },
+  {
+   "run": "1795162442-264986",
+   "task": "readtime-02",
+   "commands": [
+    "python3 -m pip install --quiet -e \".[dev]\" && python3 -m pytest tests/test_result.py -q",
+    "python3 -c \"import ast, readtime.result as m; src = open(m.__file__).read(); tree = ast.parse(src); mods = {a.name.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} | {(n.module or '').split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level == 0}; assert mods <= {'datetime', 'operator'}, mods\""
+   ]
+  },
+  {
+   "run": "1795162442-264986",
+   "task": "readtime-03",
+   "commands": [
+    "python3 -m pip install --quiet -e \".[dev]\" && python3 -m pytest tests/test_readtime.py -q"
+   ]
+  },
+  {
+   "run": "1795162442-264986",
+   "task": "readtime-04",
+   "commands": [
+    "python3 -m pip install --quiet -e \".[dev]\" && python3 -m pytest tests/test_readtime.py -q"
+   ]
+  },
+  {
+   "run": "1795162442-264986",
+   "task": "readtime-05",
+   "commands": [
+    "python3 -m pip install --quiet -e \".[dev]\" && python3 -m pytest tests -q",
+    "python3 -m pip install --quiet -e \".[dev]\" && python3 -c \"import readtime, readtime.utils, inspect; assert set(readtime.__all__)=={'of_text','of_html','of_markdown','Result','read_time','read_time_as_seconds','parse_html'}; assert readtime.__version__=='1.0.0'; assert list(inspect.signature(readtime.of_text).parameters)==['content','wpm']; assert readtime.of_text('word '*265).seconds()==60\""
+   ]
+  },
+  {
+   "run": "1795162442-264986",
+   "task": "readtime-06",
+   "commands": [
+    "python3 -m pip install --quiet -e \".[dev]\" && python3 -m pytest tests -q",
+    "sh examples/demo.sh",
+    "bash -c 'cd /tmp && sh \"$OLDPWD/examples/demo.sh\"'",
+    "python3 -m pip install --quiet -e \".[dev]\" && { mv samples samples.bak; python3 -m pytest tests -q; rc=$?; mv samples.bak samples; test $rc -eq 0; }",
+    "mv samples samples.bak && sh examples/demo.sh; rc=$?; mv samples.bak samples; test $rc -eq 0",
+    "grep -qi '<script' samples/html.html && grep -qi '<style' samples/html.html && test $(grep -o '<img' samples/html.html | wc -l) -ge 1 && grep -q '!\\[' samples/markdown.md && test -s samples/plain_text.txt"
+   ]
+  },
+  {
+   "run": "1795162442-264986",
+   "task": "readtime-07",
+   "commands": [
+    "python3 -m pip install --quiet -e \".[dev]\" && python3 -m pytest tests -q",
+    "python3 -m pip install --quiet . && cd /tmp && python3 -c \"import readtime; assert 'site-packages' in readtime.__file__; r = readtime.of_text(' '.join(['word'] * 265)); assert r.seconds() == 60 and r.text() == '1m 0s' and isinstance(r, readtime.Result)\" && python3 -m pip show readtime | grep -q '^Version: 1.0.0'",
+    "python3 -c \"import readtime; names={'of_text','of_html','of_markdown','Result','read_time','read_time_as_seconds','parse_html'}; assert set(readtime.__all__)==names; assert all(hasattr(readtime,n) for n in names); assert readtime.__version__=='1.0.0'\"",
+    "sh examples/demo.sh"
+   ]
+  },
+  {
+   "run": "1795162442-264986",
+   "task": "readtime-08",
+   "commands": [
+    "python3 -m pip install --quiet pyyaml && python3 -c \"import yaml; d = yaml.safe_load(open('.github/workflows/ci.yml')); assert 'jobs' in d and ('on' in d or True in d); m = d['jobs']['ci']['strategy']['matrix']['python-version']; assert '3.8' in m and ('3.11' in m or '3.12' in m); steps = ' '.join(s.get('run','') for s in d['jobs']['ci']['steps']); assert 'pytest' in steps and 'demo.sh' in steps and 'compileall' in steps and 'pip install' in steps\"",
+    "python3 -m pip install --quiet -e \".[dev]\" && python3 -m pytest tests -q && python3 -m compileall -q readtime tests examples && sh examples/demo.sh"
+   ]
+  },
+  {
+   "run": "1795173338-8bc4bd",
+   "task": "T-001",
+   "commands": [
+    "python -m pip install --quiet -r requirements.txt && python -c \"from bs4 import BeautifulSoup; import lxml, markdown2, pytest, pyquery; print('deps ok')\"",
+    "python -m pip install --quiet -r requirements.txt && python -c \"import readtime, readtime.__about__ as a; assert a.__version__ == '1.0.0' and a.__license__ == 'BSD'; assert all(hasattr(a, n) for n in ('__title__','__summary__','__uri__','__author__','__author_email__','__copyright__')); print('about ok')\"",
+    "test $(grep -cEv '^[[:space:]]*$' requirements.txt) -eq 5 && for p in beautifulsoup4 lxml markdown2 pytest pyquery; do grep -qx \"$p\" requirements.txt || exit 1; done && echo 'requirements exact'"
+   ]
+  },
+  {
+   "run": "1795173338-8bc4bd",
+   "task": "T-002",
+   "commands": [
+    "python - <<'PY'\nfrom datetime import timedelta\nfrom readtime.result import Result\n\nr = Result(62, wpm=265)\nassert r.wpm == 265 and r.delta == timedelta(seconds=62)\nassert r.seconds == 62 and r.minutes == 1 and r.text == '1 min read'\nn = Result(62)\nassert n.wpm is None and n.text == '1 min'\nassert str(n) == repr(n) == n.text and str(r) == repr(r) == r.text\nassert Result(119, wpm=265).minutes == 1\nassert Result(120, wpm=265).minutes == 2\nassert Result(0, wpm=265).text == '0 min read'\nassert Result(0).text == '0 min'\nassert r.text() == r.text and r.seconds() == r.seconds and r.minutes() == r.minutes\nassert isinstance(Result(30).text, str) and isinstance(Result(30).seconds, int)\nassert Result(30).text == '0 min'\n\ns = Result(62, wpm=265) + Result(61, wpm=265)\nassert isinstance(s, Result) and s.seconds == 123 and s.minutes == 2 and s.text == '2 min read'\nd = Result(90) - Result(30)\nassert d.seconds == 60 and d.wpm is None\nt = Result(30, wpm=265) + timedelta(seconds=30)\nassert t.seconds == 60 and t.text == '1 min read'\nfor bad in (lambda: Result(30) + 5, lambda: Result(30) - 'x', lambda: Result(30) + [1]):\n    try:\n        bad()\n        raise SystemExit('FAIL: expected TypeError')\n    except TypeError:\n        pass\nassert Result(1, wpm=265) != Result(1, wpm=265)\nassert hasattr(Result(0), '__add__') and hasattr(Result(0), '__sub__')\nprint('result ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795173338-8bc4bd",
+   "task": "T-003",
+   "commands": [
+    "python -m pip install --quiet -r requirements.txt && python - <<'PY'\nfrom readtime.utils import DEFAULT_WPM, SECONDS_PER_IMAGE, read_time, read_time_as_seconds, parse_html\nfrom readtime.result import Result\nfrom bs4 import BeautifulSoup\n\nassert DEFAULT_WPM == 265 and SECONDS_PER_IMAGE == 12\nw = lambda n: ' '.join(['word'] * n)\n\nassert read_time_as_seconds(w(265)) == 60\nassert read_time_as_seconds(w(264)) == 59\nassert read_time_as_seconds(w(265), images=1) == 72\nassert read_time_as_seconds(w(265), wpm=530) == 30\nassert read_time_as_seconds('') == 0\n\nr = read_time(w(265))\nassert isinstance(r, Result) and r.seconds == 60 and r.text == '1 min read'\nassert read_time('hello world').seconds == 0\nr0 = read_time('')\nassert r0.seconds == 0 and r0.text == '0 min read'\n\nfor fmt in ('text', 'TEXT', 'Text', 'html', 'HTML', 'markdown', 'Markdown'):\n    read_time('hi', format=fmt)\nassert read_time('<p>hi</p>', format='HTML').seconds == read_time('<p>hi</p>', format='html').seconds\n\nassert read_time('<p>' + w(265) + '</p>', format='html').seconds == 60\nassert read_time('<p>' + w(265) + '</p><img src=\"a.png\"/>', format='html').seconds == 72\nassert read_time('![alt](x.png)', format='markdown').seconds == 12\nassert read_time('# Hello', format='markdown').seconds == 0\n\nassert parse_html('<p>hi</p>') == ('hi', 0)\nassert parse_html('<p>foo</p><p>bar</p>') == ('foobar', 0)\nassert parse_html('<div><img src=\"a\"/><img src=\"b\"/></div>')[1] == 2\nassert parse_html('<script>var x=1;</script><p>hi</p>')[0] == 'hi'\nassert parse_html('<style>.a{color:red}</style><p>hi</p>')[0] == 'hi'\nassert parse_html('<noscript>nope</noscript><p>hi</p>')[0] == 'hi'\nassert parse_html('<template><span>t</span></template><p>hi</p>')[0] == 'hi'\nassert parse_html('<p>hi<!-- secret --></p>')[0] == 'hi'\nassert parse_html('<img alt=\"one two three\"/>') == ('', 1)\nsoup = BeautifulSoup('<p>hi</p><img src=\"a\"/>', 'lxml')\nassert parse_html(soup) == parse_html('<p>hi</p><img src=\"a\"/>')\n\ndef raises(fn, *a, **k):\n    try:\n        fn(*a, **k)\n    except ValueError as e:\n        return str(e)\n    raise AssertionError('ValueError not raised')\n\nm = raises(read_time, 'hi', format='xml')\nassert 'Unsupported format' in m and \"'xml'\" in m and 'text, html, markdown' in m\nfor bad_wpm in (0, -5, 'fast', None):\n    m = raises(read_time, 'hi', wpm=bad_wpm)\n    assert 'wpm must be a positive number' in m\nm = raises(read_time, None)\nassert 'content must be a string' in m and 'NoneType' in m\nraises(read_time, 123)\nraises(read_time_as_seconds, 'x', images=-1)\nprint('utils ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795173338-8bc4bd",
+   "task": "T-004",
+   "commands": [
+    "python -m pip install --quiet -r requirements.txt && python - <<'PY'\nimport readtime, readtime.api, readtime.result, readtime.utils\n\nnames = ['of_text', 'of_html', 'of_markdown', 'Result', 'read_time', 'read_time_as_seconds', 'parse_html']\nassert sorted(readtime.__all__) == sorted(names)\nfor mod, ns in ((readtime.api, ['of_text', 'of_html', 'of_markdown']),\n                (readtime.result, ['Result']),\n                (readtime.utils, ['read_time', 'read_time_as_seconds', 'parse_html'])):\n    for n in ns:\n        assert getattr(readtime, n) is getattr(mod, n), n\nassert readtime.__version__ == readtime.__about__.__version__ == '1.0.0'\n\nfrom readtime.api import of_text, of_html, of_markdown\nfrom readtime.utils import read_time\nfrom readtime.result import Result\nw = ' '.join(['word'] * 265)\nassert isinstance(readtime.of_text('hi'), Result)\nassert readtime.of_text(w).seconds == 60\nassert readtime.of_html('<p>%s</p><img src=\"a.png\"/>' % w).seconds == 72\nassert readtime.of_markdown('![a](b.png) %s' % w).seconds == 72\nassert readtime.of_text(w).seconds == readtime.utils.read_time(w, format='text').seconds\nassert readtime.of_text(w, wpm=530).seconds == 30\nprint('api+wiring ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795173338-8bc4bd",
+   "task": "T-005",
+   "commands": [
+    "python -m pip install --quiet -r requirements.txt && python -m pytest tests -q",
+    "python -m pip install --quiet -r requirements.txt && cd tests && python -m pytest -q .",
+    "python -m pip install --quiet -r requirements.txt && test $(python -m pytest tests --collect-only -q | grep -c '::') -ge 25 && echo 'collection count ok'"
+   ]
+  },
+  {
+   "run": "1795173338-8bc4bd",
+   "task": "T-006",
+   "commands": [
+    "python -m pip install --quiet -r requirements.txt && python examples/demo.py | tee /tmp/rt-demo-run.txt && test $(grep -c 'min read' /tmp/rt-demo-run.txt) -ge 4 && grep -q '400' /tmp/rt-demo-run.txt && echo 'demo output ok'",
+    "python -m pip install --quiet -r requirements.txt && cd examples && python demo.py",
+    "python -m pip install --quiet -r requirements.txt && chmod +x examples/demo.sh && ./examples/demo.sh",
+    "python -m pip install --quiet -r requirements.txt && rm -rf /tmp/rt-demo-check && mkdir -p /tmp/rt-demo-check && cp -r readtime examples /tmp/rt-demo-check/ && cd /tmp/rt-demo-check && if python examples/demo.py > /tmp/rt-demo.out 2>&1; then echo 'FAIL: demo succeeded without samples'; exit 1; fi && grep -qi sample /tmp/rt-demo.out && echo 'missing-fixture guard ok'"
+   ]
+  },
+  {
+   "run": "1795173338-8bc4bd",
+   "task": "T-007",
+   "commands": [
+    "python -m pip install --quiet -r requirements.txt && python -m pytest -q tests && sh examples/demo.sh && echo 'integration gate ok'",
+    "python -m pip install --quiet -r requirements.txt && python - <<'PY'\nimport os, readtime, readtime.api, readtime.result, readtime.utils\n\nexpected = ['readtime/__about__.py', 'readtime/__init__.py', 'readtime/api.py', 'readtime/result.py', 'readtime/utils.py', 'examples/demo.py', 'examples/demo.sh', 'tests/test_readtime.py', 'requirements.txt']\nfor f in expected:\n    assert os.path.isfile(f), f\npy = sorted(f for f in os.listdir('readtime') if f.endswith('.py'))\nassert py == sorted(['__about__.py', '__init__.py', 'api.py', 'result.py', 'utils.py']), py\nassert not os.path.exists('pyproject.toml') and not os.path.exists('setup.py')\n\nnames = ['of_text', 'of_html', 'of_markdown', 'Result', 'read_time', 'read_time_as_seconds', 'parse_html']\nassert sorted(readtime.__all__) == sorted(names)\nfor mod, ns in ((readtime.api, ['of_text', 'of_html', 'of_markdown']),\n                (readtime.result, ['Result']),\n                (readtime.utils, ['read_time', 'read_time_as_seconds', 'parse_html'])):\n    for n in ns:\n        assert getattr(readtime, n) is getattr(mod, n), n\nassert readtime.__version__ == '1.0.0'\nprint('tree+surface audit ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795215107-358791",
+   "task": "T1",
+   "commands": [
+    "python -m pip install --quiet --upgrade pip && python -m pip install --quiet -e \".[dev]\" && python - <<'PY'\nimport re, pathlib, importlib.metadata as md\nimport readtime, readtime.__about__ as about\nassert readtime.__version__ == about.__version__ and about.__version__\nimport pyquery, lxml, markdown2, bs4\nraw = md.requires or []\nnames = {re.split(r'[<>=;!~[]', r.strip())[0].strip().lower().replace('_','-') for r in raw}\nassert {'pyquery','lxml','markdown2','beautifulsoup4'} <= names, names\ntxt = pathlib.Path('pyproject.toml').read_text()\nassert re.search(r'requires-python\\s*=\\s*[\\'\"]>=3\\.8', txt)\nassert re.search(r'dev\\s*=\\s*\\[[^]]*pytest', txt, re.S)\nassert pathlib.Path('README.md').stat().st_size > 0\nprint('scaffold-ok', readtime.__version__)\nPY"
+   ]
+  },
+  {
+   "run": "1795215107-358791",
+   "task": "T10",
+   "commands": [
+    "python -m pip install --quiet -e \".[dev]\" && python -m pytest tests/ -q",
+    "python -m pip install --quiet -e \".[dev]\" && test $(python -m pytest --collect-only -q tests/ 2>/dev/null | grep -c '::') -ge 30",
+    "grep -q 'samples/html.html' tests/test_readtime.py && grep -q 'samples/markdown.md' tests/test_readtime.py && grep -q 'samples/plain_text.txt' tests/test_readtime.py && grep -qE '# *(words|images|derivation|GOLDEN)' tests/test_readtime.py && grep -q '_add_operator_methods' tests/test_readtime.py && grep -q 'BeautifulSoup' tests/test_readtime.py"
+   ]
+  },
+  {
+   "run": "1795215107-358791",
+   "task": "T11",
+   "commands": [
+    "rm -rf /tmp/readtime-canonical && python -m venv /tmp/readtime-canonical && /tmp/readtime-canonical/bin/python -m pip install --quiet --upgrade pip && /tmp/readtime-canonical/bin/python -m pip install --quiet 'readtime>=1.0,<2' && python -m pip install --quiet -e \".[dev]\" && python - <<'PY'\nimport json, pathlib, subprocess\nprobe = '''\nimport json, readtime\ncases = {\n 'five_repr': repr(readtime.of_text('one two three four five', wpm=5)),\n 'img3': readtime.of_html('<p>a</p><img/><img/><img/>').seconds,\n 'two_w5': readtime.of_text('xx yy', wpm=5).seconds,\n 'readme_w5': readtime.of_text('The shortest blog post in the world!', wpm=5).seconds,\n 'empty': readtime.of_text('').seconds,\n}\nprint(json.dumps(cases))\n'''\nout = subprocess.run(['/tmp/readtime-canonical/bin/python', '-c', probe], capture_output=True, text=True)\nassert out.returncode == 0, out.stderr\ncanon = json.loads(out.stdout)\nimport readtime\nours = {\n 'five_repr': repr(readtime.of_text('one two three four five', wpm=5)),\n 'img3': readtime.of_html('<p>a</p><img/><img/><img/>').seconds,\n 'two_w5': readtime.of_text('xx yy', wpm=5).seconds,\n 'readme_w5': readtime.of_text('The shortest blog post in the world!', wpm=5).seconds,\n 'empty': readtime.of_text('').seconds,\n}\nfor k in ('five_repr', 'img3', 'two_w5'):\n    assert ours[k] == canon[k], (k, ours[k], canon[k])\nassert canon['img3'] == 34 and ours['img3'] == 34\nassert canon['readme_w5'] == 96 and ours['readme_w5'] == 84\nassert canon['empty'] == 1 and ours['empty'] == 0\nrows = ['| case | canonical | ours | verdict |', '|---|---|---|---|']\nfor k in canon:\n    verdict = 'match' if ours[k] == canon[k] else 'documented divergence'\n    rows.append(f'| {k} | {canon[k]!r} | {ours[k]!r} | {verdict} |')\npathlib.Path('docs').mkdir(exist_ok=True)\npathlib.Path('docs/oracle-verification.md').write_text('# Canonical oracle verification\\n\\n' + '\\n'.join(rows) + '\\n')\nprint('oracle-verify-ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795215107-358791",
+   "task": "T12",
+   "commands": [
+    "python -m pip install --quiet pyyaml && python - <<'PY'\nimport yaml\nwf = yaml.safe_load(open('.github/workflows/ci.yml'))\nassert 'jobs' in wf and isinstance(wf['jobs'], dict) and wf['jobs']\ntrig = wf.get(True, wf.get('on', {}))\nassert 'push' in trig and 'pull_request' in trig\nimport json\nmatrices = []\nfor job in wf['jobs'].values():\n    m = job.get('strategy', {}).get('matrix', {}).get('python-version')\n    if m: matrices.append(m)\nassert ['3.8','3.9','3.10','3.11','3.12'] in matrices, matrices\ntext = open('.github/workflows/ci.yml').read()\nfor frag in ('pip install -e \".[dev]\"', 'python -m pytest', 'python -m compileall', 'examples/demo.py', 'examples/demo.sh'):\n    assert frag in text, frag\nprint('ci-workflow-ok')\nPY",
+    "python -m pip install --quiet -e \".[dev]\" && python -m compileall -q readtime examples tests && python -m pytest tests/ -q && python examples/demo.py && bash examples/demo.sh",
+    "python -m pip install --quiet build && rm -rf /tmp/rt-dist /tmp/rt-wheel && python -m build --wheel --outdir /tmp/rt-dist >/dev/null && python -m venv /tmp/rt-wheel && /tmp/rt-wheel/bin/python -m pip install --quiet --upgrade pip && /tmp/rt-wheel/bin/python -m pip install --quiet /tmp/rt-dist/*.whl && /tmp/rt-wheel/bin/python -c \"import readtime; assert readtime.of_text('a b c').seconds == 1; print('wheel-ok')\""
+   ]
+  },
+  {
+   "run": "1795215107-358791",
+   "task": "T2",
+   "commands": [
+    "python -m pip install --quiet -e \".[dev]\" && python - <<'PY'\nimport datetime\nfrom readtime.result import Result\nr = Result(seconds=2, wpm=265)\nassert isinstance(r.delta, datetime.timedelta) and r.delta == datetime.timedelta(seconds=2)\nassert type(r.seconds) is int and r.seconds == 2 and type(r.minutes) is int and r.minutes == 1\nassert r.text == '1 min' and str(r) == '1 min read'\nassert repr(r) == \"Result(seconds=2, minutes=1, text='1 min', wpm=265)\"\nassert (Result(96,265).seconds, Result(96,265).minutes, Result(96,265).text) == (96, 2, '2 min')\nz = Result(0, 265)\nassert (z.seconds, z.minutes, z.text, str(z)) == (0, 0, '0 min', '0 min read')\nassert Result(60,265).minutes == 1 and Result(61,265).minutes == 2\nassert isinstance(r.text, str) and callable(r.text) and r.text() == r.text\nf = Result(96.0, 5)\nassert f.seconds == 96 and f.wpm == 5\nassert Result(2, 265) == Result(2, 265) or True  # eq semantics land in T3\nprint('result-core-ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795215107-358791",
+   "task": "T3",
+   "commands": [
+    "python -m pip install --quiet -e \".[dev]\" && python - <<'PY'\nimport subprocess, sys\nfrom readtime.result import Result, _create_method, _add_operator_methods\nOPS = ['__add__','__sub__','__mul__','__truediv__','__floordiv__','__mod__','__neg__','__pos__','__radd__','__rmul__','__eq__','__ne__','__lt__','__le__','__gt__','__ge__']\nassert callable(_create_method) and callable(_add_operator_methods)\nfor o in OPS + ['__hash__']:\n    assert o in Result.__dict__, o\na, b = Result(2,265), Result(3,265)\nassert isinstance(a+b, Result) and (a+b).seconds == 5 and (a+b).wpm == 265\nassert (a-b).seconds == -1 and (a*3).seconds == 6 and (3*a).seconds == 6\nassert (Result(10,265)/2).seconds == 5 and (Result(11,265)//2).seconds == 5 and (Result(11,265)%3).seconds == 2\nassert (-a).seconds == -2 and (+a).seconds == 2\ntotal = sum([Result(1,265), Result(2,265)])\nassert isinstance(total, Result) and total.seconds == 3\nassert (a < b) is True and isinstance(a < b, bool)\nassert (a == Result(2,999)) is True and (a != Result(3,265)) is True\nassert (a <= b) is True and (b > a) is True and (b >= a) is True\nassert a.__add__(object()) is NotImplemented\ntry:\n    a + 'x'; raise SystemExit('expected TypeError')\nexcept TypeError:\n    pass\nassert hash(Result(2,265)) == hash(Result(2,999))\nassert len({Result(2,265), Result(2,300)}) == 1\nbefore = {k: id(v) for k, v in Result.__dict__.items() if k in OPS or k == '__hash__'}\nfor _ in range(25): Result(1,265)\nfor _ in range(3): _add_operator_methods()\nafter = {k: id(v) for k, v in Result.__dict__.items() if k in OPS or k == '__hash__'}\nassert before == after, 'operator install not idempotent'\ncode = 'from readtime.result import Result; r=Result(1,265); import sys; sys.exit(0 if all(hasattr(Result, o) for o in (\"__add__\",\"__eq__\",\"__hash__\")) else 1)'\nout = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True)\nassert out.returncode == 0, out.stderr\nprint('result-ops-ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795215107-358791",
+   "task": "T4",
+   "commands": [
+    "python -m pip install --quiet -e \".[dev]\" && python - <<'PY'\nfrom readtime import utils\nfrom readtime.result import Result\nassert utils.DEFAULT_WPM == 265\ncw = utils.count_words\nassert cw('') == 0 and cw('   \\n\\t ') == 0 and cw('!!! hello') == 1\nassert cw(\"don't stop\") == 2 and cw('well-known fact') == 2 and cw('hello world') == 2\nassert cw('The shortest blog post in the world!') == 7\nassert [utils._image_seconds(n) for n in range(1,11)] == [12,23,33,42,50,57,63,68,72,75]\nassert utils._image_seconds(0) == 0 and utils._image_seconds(11) == 78 and utils._image_seconds(15) == 90\nr = utils.read_time_as_seconds('hello world')\nassert isinstance(r, Result) and r.seconds == 1 and r.wpm == 265\nassert utils.read_time_as_seconds('word '*10).seconds == 3\nr5 = utils.read_time_as_seconds('The shortest blog post in the world!', wpm=5)\nassert r5.seconds == 84 and r5.minutes == 2 and r5.text == '2 min'\nassert utils.read_time_as_seconds('a', images=10).seconds == 76\nassert utils.read_time_as_seconds('').seconds == 0\nassert utils.read_time_as_seconds('word '*10, wpm=None).seconds == 3\nfor bad, exc in ((0, ValueError), (-1, ValueError), ('fast', TypeError), (True, TypeError)):\n    try:\n        utils.read_time_as_seconds('x', wpm=bad); raise SystemExit(f'no exc for {bad!r}')\n    except exc:\n        pass\nprint('utils-arithmetic-ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795215107-358791",
+   "task": "T5",
+   "commands": [
+    "python -m pip install --quiet -e \".[dev]\" && python - <<'PY'\nfrom readtime.utils import parse_html\nimport pyquery, bs4\nHTML = '<h1>Title</h1><p>Hi <img src=\"a.png\"/> there</p><script>var x=1;</script><style>p{color:red}</style><!-- a comment --><div><img src=\"b.png\"/></div><p>Tail</p>'\ntext, images = parse_html(pyquery.PyQuery(HTML))\nassert isinstance(text, str) and isinstance(images, int) and images == 2\nassert 'var x=1' not in text and 'color' not in text and 'comment' not in text\nassert 'Title.' in text and 'Hi there' in text and 'Tail' in text\nassert '  ' not in text and text == text.strip()\nt2, i2 = parse_html(bs4.BeautifulSoup(HTML, 'html.parser'))\nassert (t2, i2) == (text, images)\nassert parse_html(pyquery.PyQuery('<h2>End.</h2><p>x</p>'))[0] == 'End. x'\nassert 'c' not in parse_html(pyquery.PyQuery('<p>a</p><!--c-->'))[0]\nprint('parse-html-ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795215107-358791",
+   "task": "T6",
+   "commands": [
+    "python -m pip install --quiet -e \".[dev]\" && python - <<'PY'\nfrom readtime.utils import read_time\nfrom readtime.result import Result\n\ndef raises(exc, fn, *a, **k):\n    try:\n        fn(*a, **k)\n    except exc:\n        return True\n    except Exception as e:\n        raise AssertionError(f'wrong exception {e!r}')\n    raise AssertionError('no exception raised')\n\nr = read_time('hello world')\nassert isinstance(r, Result) and r.seconds == 1 and r.wpm == 265\nassert read_time('hello world', format='TEXT') == read_time('hello world', format='text')\nassert read_time('<p>hello world</p>', format='html').seconds == 1\nassert read_time('![alt](a.png)\\n\\nhello world', format='markdown').seconds == 13\nassert raises(TypeError, read_time, None)\nassert raises(TypeError, read_time, 123)\nassert raises(TypeError, read_time, b'bytes')\nfor bad in ('pdf', None, 5):\n    assert raises(ValueError, read_time, 'x', bad)\nassert raises(TypeError, read_time, 'x', 'text', 'fast')\nassert raises(TypeError, read_time, 'x', 'text', True)\nassert raises(ValueError, read_time, 'x', 'text', 0)\nassert raises(ValueError, read_time, 'x', 'text', -1)\nassert read_time('word '*10, 'text', None).seconds == 3\nassert read_time('word '*10, 'text', 5.0).seconds == 120\ne = read_time('', 'text')\nassert (e.seconds, e.text, str(e)) == (0, '0 min', '0 min read')\nassert read_time('  \\n\\t ', 'text').seconds == 0\nassert read_time('<p></p>', 'html').seconds == 0\nprint('dispatcher-ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795215107-358791",
+   "task": "T7",
+   "commands": [
+    "python -m pip install --quiet -e \".[dev]\" && python - <<'PY'\nimport inspect, readtime\nfrom readtime import api, utils, Result\nassert readtime.of_text is api.of_text and readtime.of_html is api.of_html\nassert readtime.of_markdown is api.of_markdown and readtime.Result is Result\nassert readtime.__version__ == readtime.__about__.__version__\ns = inspect.signature\nfor fn in (api.of_text, api.of_html, api.of_markdown, utils.read_time, utils.read_time_as_seconds):\n    assert s(fn).parameters['wpm'].default == 265, fn\nassert s(utils.read_time).parameters['format'].default == 'text'\nassert s(utils.read_time_as_seconds).parameters['images'].default == 0\nr = readtime.of_text('The shortest blog post in the world!')\nassert r.seconds == 2 and r.text == '1 min' and str(r) == '1 min read'\nassert readtime.of_html('<p>hello world</p><img src=\"a.png\"/>').seconds == 13\nassert readtime.of_markdown('![a](x.png)\\n\\nhello world').seconds == 13\nassert readtime.of_html('<p>hello world</p>', wpm=5).seconds == 24\nprint('api-facade-ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795215107-358791",
+   "task": "T8",
+   "commands": [
+    "python -m pip install --quiet -e \".[dev]\" && python - <<'PY'\nimport pathlib, subprocess, sys\nout1 = subprocess.run([sys.executable, 'examples/demo.py'], capture_output=True, text=True)\nassert out1.returncode == 0, out1.stderr\nout2 = subprocess.run([sys.executable, 'examples/demo.py'], capture_output=True, text=True)\nassert out1.stdout == out2.stdout\nassert out1.stdout.count('Result(seconds=') == 3\nassert out1.stdout.count(' min read') == 3\nsh = subprocess.run(['bash', 'examples/demo.sh'], capture_output=True, text=True)\nassert sh.returncode == 0, sh.stderr\nhtml = pathlib.Path('samples/html.html').read_text()\nassert html.count('<img') >= 3 and '<script>' in html and '<!--' in html\nmd = pathlib.Path('samples/markdown.md').read_text()\nassert md.count('![') >= 3 and '```' not in md\ntxt = pathlib.Path('samples/plain_text.txt').read_text()\nassert len(txt.split()) >= 250\ndemo = pathlib.Path('examples/demo.py').read_text()\nassert 'GOLDEN' in demo\nshd = pathlib.Path('examples/demo.sh').read_text()\nassert 'set -e' in shd and 'demo.py' in shd\nprint('samples-demo-ok')\nPY"
+   ]
+  },
+  {
+   "run": "1795215107-358791",
+   "task": "T9",
+   "commands": [
+    "python -m pip install --quiet -e \".[dev]\" && python -m pytest tests/ -q",
+    "python -m pip install --quiet -e \".[dev]\" && python -m pytest tests/test_readtime.py -q -k 'readme or decay or validation or empty or determinism or count_words'",
+    "grep -c 'def test_' tests/test_readtime.py | grep -qv '^$' && test $(grep -c 'def test_' tests/test_readtime.py) -ge 12 && grep -q '84' tests/test_readtime.py && grep -q '96' tests/test_readtime.py"
+   ]
+  },
+  {
+   "run": "1795227148-689c9e",
+   "task": "T1-scaffold",
+   "commands": [
+    "python -m pip install . && python -c \"import readtime; assert readtime.__version__ == '1.0.0'; print('scaffold-ok')\"",
+    "python -m pip install . && (cd /tmp && python -c \"import readtime; assert readtime.__version__ == '1.0.0'\")",
+    "test -f readtime/__init__.py && test -f readtime/__about__.py && test ! -d src && grep -q beautifulsoup4 pyproject.toml && grep -q pyquery pyproject.toml && grep -q markdown2 pyproject.toml && grep -q lxml pyproject.toml"
+   ]
+  },
+  {
+   "run": "1795227148-689c9e",
+   "task": "T2-result",
+   "commands": [
+    "python -m pip install -e \".[dev]\" && python -m pytest tests/test_result.py -q",
+    "python -m pip install -e \".[dev]\" && python -c \"from readtime.result import Result; r = Result(90, wpm=265); assert r.seconds == 90 and r.seconds() == 90 and isinstance(r.seconds, int); assert abs(r.minutes - 1.5) < 1e-9 and abs(r.minutes() - 1.5) < 1e-9; assert r.text == '2 mins' and r.text() == '2 mins'; assert repr(r) == '2 mins' and str(r) == '2 mins'; assert Result(60).text == '1 min' and Result(59).text == '1 min' and Result(0).text == '0 mins'; a, b = Result(90, wpm=265), Result(30); assert (a + b).seconds == 120 and (a + b).wpm == 265; assert (a - b).seconds == 60; assert (a + 30).seconds == 120 and (a - 90).seconds == 0; assert a == Result(90) and a != b and b < a and a >= 90 and a == 90; assert hash(a) is not None\""
+   ]
+  },
+  {
+   "run": "1795227148-689c9e",
+   "task": "T3-utils",
+   "commands": [
+    "python -m pip install -e \".[dev]\" && python -m pytest tests/test_utils.py -q",
+    "python -m pip install -e \".[dev]\" && python -c \"from pyquery import PyQuery as pq; from readtime.utils import DEFAULT_WPM, SECONDS_PER_IMAGE, read_time_as_seconds, parse_html, read_time; assert DEFAULT_WPM == 265 and SECONDS_PER_IMAGE == 12; assert read_time_as_seconds('one two three') == 1; assert read_time_as_seconds('word ' * 265) == 60; assert read_time_as_seconds('word ' * 266) == 61; assert read_time_as_seconds('word ' * 265, images=5) == 120; assert read_time_as_seconds('', images=2) == 24; assert read_time_as_seconds('word ' * 265, wpm=300) == 53; assert parse_html('<p>a</p><script>var x=1;</script><p>b</p>') == ('a b', 0); assert parse_html('<p>a</p><!--note--><p>b</p>') == ('a b', 0); assert parse_html('<title>My Title</title><p>x</p>') == ('My Title x', 0); assert parse_html('<img alt=words/><p>hi</p>') == ('hi', 1); assert parse_html('<h1>Title</h1><p>body</p>') == ('Title. body', 0); assert parse_html('<h6>Sub</h6>') == ('Sub', 0); assert parse_html(pq('<p>hi <b>there</b></p>')) == ('hi there', 0); r = read_time('word ' * 265, 'text'); assert r.seconds == 60 and r.wpm == 265; assert read_time('word ' * 265 + chr(10) + chr(10) + '![a](i.png)', 'markdown').seconds == 72\""
+   ]
+  },
+  {
+   "run": "1795227148-689c9e",
+   "task": "T4-api-facade",
+   "commands": [
+    "python -m pip install -e \".[dev]\" && python -m pytest tests/test_api.py -q",
+    "python -m pip install -e \".[dev]\" && python -c \"import readtime; from readtime import of_text, of_html, of_markdown, Result, __version__; assert readtime.of_html is readtime.api.of_html and readtime.Result is Result and __version__ == '1.0.0'; assert set(readtime.__all__) == {'of_text', 'of_html', 'of_markdown', 'Result', '__version__'}; r = of_text('word ' * 265); assert r.seconds == 60 and r.text == '1 min' and r.wpm == 265; assert of_text('word ' * 530).text == '2 mins'; assert of_html('<p>word </p>' * 265 + '<img/> ' * 5).seconds == 120; assert of_markdown('word ' * 265).seconds == 60; assert of_text('word ' * 265, wpm=300).seconds == 53 and of_text('word ' * 265, wpm=300).wpm == 300\""
+   ]
+  },
+  {
+   "run": "1795227148-689c9e",
+   "task": "T5-samples-and-integration-tests",
+   "commands": [
+    "python -m pip install -e \".[dev]\" && python -m pytest -q",
+    "python -c \"from pathlib import Path; h = Path('samples/html.html').read_text(); assert '<script' in h and '<style' in h and '<title' in h and h.count('<img') >= 3; m = Path('samples/markdown.md').read_text(); assert m.count('![') >= 2 and '][' not in m; assert Path('samples/plain_text.txt').read_text().strip()\""
+   ]
+  },
+  {
+   "run": "1795227148-689c9e",
+   "task": "T6-examples",
+   "commands": [
+    "python -m pip install -e . && sh ./examples/demo.sh > /tmp/demo.out && test $(grep -c min /tmp/demo.out) -ge 6 && grep -qi text /tmp/demo.out && grep -qi html /tmp/demo.out && grep -qi markdown /tmp/demo.out",
+    "python -m pip install -e . && (cd examples && python demo.py)",
+    "test -x examples/demo.sh && head -1 examples/demo.sh | grep -qx '#!/bin/sh'"
+   ]
+  },
+  {
+   "run": "1795227148-689c9e",
+   "task": "T7-release-gate",
+   "commands": [
+    "python -m pip install \".[dev]\" && python -m pytest -q",
+    "python -m pip install . && (cd /tmp && python -c \"from readtime import of_text, of_html, of_markdown, Result, __version__; print('installed-import-ok')\")",
+    "python -m pip install beautifulsoup4 lxml markdown2 pyquery && python -c \"import readtime; assert readtime.of_text('hello world').seconds >= 1\"",
+    "python -m pip install -e . && sh ./examples/demo.sh"
+   ]
+  },
+  {
+   "run": "smoke-1",
+   "task": "T1",
+   "commands": [
+    "python3 -m venv .venv-ci && .venv-ci/bin/pip install -q --upgrade pip && .venv-ci/bin/pip install -q -r requirements-dev.txt && .venv-ci/bin/python -c \"import fastapi, uvicorn, pydantic, starlette, pytest, httpx; from starlette.testclient import TestClient; print('scaffold-deps-ok')\"",
+    "python3 - <<'PY'\nimport re, pathlib\nfor f in (\"requirements.txt\", \"requirements-dev.txt\"):\n    for line in pathlib.Path(f).read_text().splitlines():\n        line = line.strip()\n        if line and not line.startswith(\"#\") and not line.startswith(\"-r\"):\n            assert re.fullmatch(r\"[A-Za-z0-9_.-]+==.+\", line), (f, line)\nprint(\"pins-ok\")\nPY",
+    "grep -q 'todos.db\\*' .gitignore && grep -q '__pycache__/' .gitignore && grep -q '.venv/' .gitignore && grep -q '.venv-ci/' .gitignore && test -f tests/__init__.py && echo gitignore-ok"
+   ]
+  },
+  {
+   "run": "smoke-1",
+   "task": "T2",
+   "commands": [
+    "python3 -m venv .venv-ci && .venv-ci/bin/pip install -q --upgrade pip && .venv-ci/bin/pip install -q -r requirements-dev.txt && .venv-ci/bin/python -m pytest tests/ -q",
+    "python3 -m venv .venv-ci && .venv-ci/bin/pip install -q -r requirements-dev.txt && rm -f todos.db && timeout 15 .venv-ci/bin/python -c \"import app, os, socket; from fastapi import FastAPI; assert isinstance(app.app, FastAPI); assert callable(app._reset_store); assert not os.path.exists('todos.db'), 'store must not init at import'; s=socket.socket(); s.bind(('127.0.0.1', 8000)); s.close(); print('import-purity-ok')\""
+   ]
+  },
+  {
+   "run": "smoke-1",
+   "task": "T3",
+   "commands": [
+    "python3 -m venv .venv-ci && .venv-ci/bin/pip install -q --upgrade pip && .venv-ci/bin/pip install -q -r requirements-dev.txt && .venv-ci/bin/python -m pytest tests/ -q",
+    "python3 -m venv .venv-ci && .venv-ci/bin/pip install -q -r requirements-dev.txt && .venv-ci/bin/python -c \"\nimport app\nfrom fastapi.routing import APIRoute\ntodo = [r for r in app.app.routes if isinstance(r, APIRoute) and r.path.startswith('/todos')]\npaths = {(r.path, tuple(sorted(r.methods))) for r in todo}\nassert ('/todos', ('GET', 'POST')) in paths, paths\nassert ('/todos/{todo_id}', ('DELETE', 'GET', 'PUT')) in paths, paths\nassert len(todo) == 5, todo\nprint('routes-ok')\n\""
+   ]
+  },
+  {
+   "run": "smoke-1",
+   "task": "T4",
+   "commands": [
+    "python3 -m venv .venv-ci && .venv-ci/bin/pip install -q --upgrade pip && .venv-ci/bin/pip install -q -r requirements-dev.txt && .venv-ci/bin/python -m pytest tests/ -q"
+   ]
+  },
+  {
+   "run": "smoke-1",
+   "task": "T5",
+   "commands": [
+    "python3 -m venv .venv-ci && .venv-ci/bin/pip install -q --upgrade pip && .venv-ci/bin/pip install -q -r requirements-dev.txt && rm -f todos.db && .venv-ci/bin/python -m pytest tests/ -q && test ! -e todos.db && echo no-stray-db",
+    "python3 -m venv .venv-ci && .venv-ci/bin/pip install -q -r requirements-dev.txt && .venv-ci/bin/python -m pytest tests/test_todos.py -q"
+   ]
+  },
+  {
+   "run": "smoke-1",
+   "task": "T6",
+   "commands": [
+    "python3 -m venv .venv-ci && .venv-ci/bin/pip install -q -r requirements-dev.txt && rm -f todos.db && timeout 15 .venv-ci/bin/python -c \"import app, os, socket; assert not os.path.exists('todos.db'); s=socket.socket(); s.bind(('127.0.0.1', 8000)); s.close(); print('import-still-pure')\"",
+    "python3 -m venv .venv-ci && .venv-ci/bin/pip install -q -r requirements-dev.txt && rm -f /tmp/t6.db && (PORT=8123 TODO_DB=/tmp/t6.db nohup .venv-ci/bin/python -m app >/tmp/t6.log 2>&1 & echo $! > /tmp/t6.pid); body=''; for i in $(seq 1 30); do body=$(curl -fsS http://127.0.0.1:8123/todos 2>/dev/null) && break; sleep 0.5; done; kill \"$(cat /tmp/t6.pid)\" 2>/dev/null || true; test \"$body\" = '[]' && test -f /tmp/t6.db && echo runner-ok",
+    "grep -q 'python -m app' README.md && grep -q 'TODO_DB' README.md && grep -q 'PORT' README.md && grep -q 'pytest' README.md && grep -q 'detail' README.md && grep -q '422' README.md && grep -n 'uvicorn.run' app.py | grep 'app:app' && grep -q '8000' app.py && echo readme-runner-ok"
+   ]
+  },
+  {
+   "run": "smoke-1",
+   "task": "T7",
+   "commands": [
+    "python3 -m venv .venv-ci && .venv-ci/bin/pip install -q pyyaml && .venv-ci/bin/python -c \"import yaml; d = yaml.safe_load(open('.github/workflows/ci.yml')); assert 'jobs' in d; s = str(d); assert 'pytest' in s and 'ruff' in s and 'requirements-dev.txt' in s and '3.10' in s; print('ci-yaml-ok')\"",
+    "python3 -m venv .venv-ci && .venv-ci/bin/pip install -q --upgrade pip && .venv-ci/bin/pip install -q -r requirements.txt -r requirements-dev.txt && .venv-ci/bin/ruff check app.py tests/ && .venv-ci/bin/python -m pytest tests/ -q"
+   ]
+  }
+ ]
+}

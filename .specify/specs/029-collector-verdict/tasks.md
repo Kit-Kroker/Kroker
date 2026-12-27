@@ -26,7 +26,7 @@ description: "Tasks for 029: collector verdict from the contract test (T304 of t
 
 - [x] T001 [P] [BE] Apply the gate 2 rulings to `.specify/specs/029-collector-verdict/spec.md`: FR-001 (G1), FR-002 and FR-007 (G2), FR-004, FR-005 and SC-002 (G3), FR-009 (G4), FR-006 (G6 and G9), FR-011 (G10), and three evidence rows (G7). Add a "Gate 2" section with one row per ruling. Update the `Status` line and leave the Gate 1 section as it is.
   - Verify: in `spec.md`, `## Gate 2` exists with ten rows (`grep -cE '^\| \*?\*?G(10|[1-9])\b' .specify/specs/029-collector-verdict/spec.md` prints 10), `broke a route rule` is gone, and FR-001, 002, 004, 005, 006, 007, 009 and 011 each name their ruling (`grep -cE '^- \*\*FR-0(01|02|04|05|06|07|09|11)\*\*.*ruling G' .specify/specs/029-collector-verdict/spec.md` prints 8).
-- [ ] T002 [P] [BE] Create the fixtures in `tests/qa/fixtures/`. Every entry has a `source`: `verbatim` with the run and task it came from, or `reconstructed` with the record it follows.
+- [x] T002 [P] [BE] Create the fixtures in `tests/qa/fixtures/`. Every entry has a `source`: `verbatim` with the run and task it came from, or `reconstructed` with the record it follows.
   - `recorded_contracts.json`: the `test_commands` of all 72 contracts, copied by a script from `/home/maksim/work/kroker-fleet-runs-027/pipeline/bench-*/*/artifacts/plan-v*.json` and `/home/maksim/work/Kroker/docs/evidence/r026/evidence/case-smoke-1-pipeline/*/artifacts/plan-v1.json` (both read-only). Commands only, no local paths.
   - `recorded_shapes.json`: shape 1 verbatim; shapes 2 to 5 reconstructed from the source card, shape 5 with unittest; the leaked directory (027 `8bc4bd` T-005), the hidden failure (027 `5772d9` T-07) and the failed probe beside passing tests (027 `264986` readtime-07) verbatim.
   - Verify: the first file holds 72 contracts and 148 commands, and `grep -c /home/ tests/qa/fixtures/*.json` prints 0 for both.
@@ -35,11 +35,11 @@ description: "Tasks for 029: collector verdict from the contract test (T304 of t
 
 No behaviour changes here. Blocks every story.
 
-- [ ] T003 [P] [BE] Write tests in `tests/qa/test_qa_report_outcome.py` for the report and input rules in `data-model.md`:
+- [ ] T00- [x] T003 [P] [BE] Write tests in `tests/qa/test_qa_report_outcome.py` for the report and input rules in `data-model.md`:
   - must fail now: an old report derives `passed` or `failed`, never `no_contract_test`; `tests_failed` for all three outcomes; the validator refuses a contradiction; an old `QAInput` payload loads through `sdlc.converter` with empty `commands`;
   - must pass now and stay green: with empty new fields the stored JSON is byte for byte the old form, and the model's JSON schema is unchanged. Pin both as literal text.
   - See red: `pytest tests/qa/test_qa_report_outcome.py -q`
-- [ ] T004 [BE] Make T003 pass in `src/sdlc/stages/qa/models.py` (`CommandResult`, `tests_outcome`, `commands`, `tests_failed`; both fields hidden with `SkipJsonSchema` and left out of the stored form while empty) and `src/sdlc/stages/qa/activities.py` (`QAInput.commands`). For now `run_test_suite` joins `commands` with `&&`, so that later tests fail because of the old rule and not because of a missing field.
+- [ ] T00- [x] T004 [BE] Make T003 pass in `src/sdlc/stages/qa/models.py` (`CommandResult`, `tests_outcome`, `commands`, `tests_failed`; both fields hidden with `SkipJsonSchema` and left out of the stored form while empty) and `src/sdlc/stages/qa/activities.py` (`QAInput.commands`). For now `run_test_suite` joins `commands` with `&&`, so that later tests fail because of the old rule and not because of a missing field.
   - After: T003
   - Verify: `pytest tests/qa -q`
 - [ ] T005 [P] [BE] Write failing tests in `tests/test_toolchain_runners.py`:
