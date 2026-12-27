@@ -77,7 +77,8 @@ async def plan_check_node(nc: NodeContext, act: Activation, cfg: PipelineConfig)
     # reads the pass-through there, and the run keeps its exact old shape.
     plan_ref = act.inputs["plan"]
     assert isinstance(plan_ref, str)  # multiplicity "one": a single payload ref
-    prep_producer = nc.payload(plan_ref).producer.rpartition("#")[0]
+    received = nc.payload(plan_ref)
+    prep_producer = received.producer.rpartition("#")[0]
     prep = nc.carry(prep_producer).get("prep")
     if prep is not None:
         carry["prep"] = prep
@@ -88,7 +89,12 @@ async def plan_check_node(nc: NodeContext, act: Activation, cfg: PipelineConfig)
     # exactly as before -- the in-flight command stream is unchanged.
     if nc.host._plan_version is not None:
         await nc.host._board_sync_tasks(cfg, nc.host._plan_version, plan.tasks)
-    return NodeResult(port="ok", payload=plan)
+    # 028 FR-009: this node sits between the planner and the gate, so the
+    # gate reads the author off THIS result. Passing it on keeps the plan
+    # gate's samples in the planner's own bucket; without it every model
+    # shared one authorless bucket. No author in, none out -- a default
+    # here would pool authorless plans into one model's record.
+    return NodeResult(port="ok", payload=plan, author_model=received.author_model)
 
 
 async def seed_spec_node(nc: NodeContext, act: Activation, cfg: PipelineConfig) -> NodeResult:
