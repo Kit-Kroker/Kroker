@@ -30,7 +30,7 @@ description: "Tasks for 030-memory-benefit: the SC-4 instrument, the storage fix
 
 ## Phase 1: Setup
 
-- [ ] T001 [BE] Apply the gate 2 rulings to `.specify/specs/030-memory-benefit/spec.md`: the measurement plan (G3, G5, G6, G7), the power paragraph (G4), FR-013 (G8), a new group "Functional Requirements: the storage fix" with G1 and G2, and "Out of scope", which still lists the retention fix. Add a "Gate 2" table that names what each ruling changed.
+- [x] T001 [BE] Apply the gate 2 rulings to `.specify/specs/030-memory-benefit/spec.md`: the measurement plan (G3, G5, G6, G7), the power paragraph (G4), FR-013 (G8), a new group "Functional Requirements: the storage fix" with G1 and G2, and "Out of scope", which still lists the retention fix. Add a "Gate 2" table that names what each ruling changed.
   - Verify: `grep -q '^## Gate 2' S && grep -q 'the storage fix$' S && [ $(grep -cE '^\| \**G[1-9]\** ' S) -eq 9 ] && ! grep -q '^- The retention fix itself' S`, with `S` = `.specify/specs/030-memory-benefit/spec.md`. The reviewer also reads the measurement plan against G3 to G7
 
 ---
