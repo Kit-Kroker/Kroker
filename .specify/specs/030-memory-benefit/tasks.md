@@ -39,7 +39,7 @@ description: "Tasks for 030-memory-benefit: the SC-4 instrument, the storage fix
 
 **Goal**: the report shows the series. **Independent test**: quickstart step 2 shows 6, 6, 7, 9, 8 and 8, 10.
 
-- [ ] T002 [US1] [BE] Before any code changes, print the report for the stored round 027 runs with quickstart step 2 and keep the output as the baseline for SC-004. Then write failing tests in `tests/test_benchmark_sc4_series.py`:
+- [x] T002 [US1] [BE] Before any code changes, print the report for the stored round 027 runs with quickstart step 2 and keep the output as the baseline for SC-004. Then write failing tests in `tests/test_benchmark_sc4_series.py`:
   - the seven counts of round 027, in start order, with positions counted per side
   - a run with no questions and a passed clarify stage gives 0
   - all four rows of the "Is a run measured?" table, including a failed clarify stage without questions
