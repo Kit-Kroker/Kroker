@@ -1,260 +1,417 @@
 <script setup lang="ts">
-// v5 Design (018 T063, S9/S15): the shared Observe canvas in edit mode.
-// The palette is built from the served catalog grouped by canonical_stage
-// (FR-046), planned types render dashed and unplaceable (V9), connections
-// with unequal payloads are refused at drop time (FR-047, in the store),
-// the inspector edits edges and shows read-only knobs, and the validation
-// panel carries the backend validator's categories with V2/V3 copy. "Run
-// this version" starts only the saved, unchanged shipped default (R-15).
-// The YAML pane is retired with S15: no text surface exists here.
-import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import StateNote from '../../shared/StateNote.vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import GraphCanvas from '@kroker/ui/components/graph_canvas/GraphCanvas.vue'
-import type { PortRef } from '@kroker/ui/components/graph_canvas/types'
-import GraphInspector from './GraphInspector.vue'
-import { api } from '../../api/client'
-import { useCatalogStore } from '../../shared/catalog.store'
-import { useGraphEditorStore } from './graphEditor.store'
+import NodePalette from '@kroker/ui/components/node_palette/NodePalette.vue'
+import type { Point } from '@kroker/ui/components/graph_canvas/types'
+import { controlPlane } from '../../api/clients'
+import type { components } from '../../api/generated/control-plane/schema'
+import { useAuthStore } from '../../app/auth.store'
 import { useUiStore } from '../../app/ui.store'
-import { payloadRefusal } from './graphEdits'
-import { nodeKeys, toCanvas } from '../../shared/graphCanvas.adapter'
+import DesignEdgeEditor from './DesignEdgeEditor.vue'
+import DesignInspector from './DesignInspector.vue'
+import DesignToolbar from './DesignToolbar.vue'
+import {
+  catalogInfo,
+  edgeKeys,
+  graphCounts,
+  inspectorPorts,
+  toDesignCanvas,
+} from './graphEditor.adapter'
+import {
+  addNode,
+  canConnect,
+  connect,
+  contentOf,
+  nextId,
+  refusal,
+  removeEdge,
+  removeNode,
+  setMax,
+  type GraphDocument,
+  type PortRef,
+} from './graphEdits'
+import ValidationPanel from './ValidationPanel.vue'
 
-const props = defineProps<{ sha?: string }>()
+type GraphCatalog = components['schemas']['GraphCatalog']
+type GraphValidation = components['schemas']['GraphValidation']
+
+const props = defineProps<{ sha: string }>()
 const route = useRoute()
-const catalog = useCatalogStore()
-const editor = useGraphEditorStore()
+const router = useRouter()
+const auth = useAuthStore()
 const ui = useUiStore()
 
-// V9: the planned node types (feedback A-4), a presentation-only read.
-const planned = ref<Set<string>>(new Set())
-// R-15: the shipped default's sha the run rule compares against.
-const defaultSha = ref<string | null>(null)
+const catalog = ref<GraphCatalog | null>(null)
+const doc = shallowRef<GraphDocument | null>(null)
+const saved = ref('')
+const validation = ref<GraphValidation | null>(null)
+const selected = ref<string | null>(null)
+const notice = ref<string | null>(null)
+const saving = ref(false)
+const failed = ref(false)
+/** Where the nodes stand. The layout is outside the content address: never saved, never undone. */
+const positions = ref<Record<string, Point>>({})
+const undoStack = shallowRef<GraphDocument[]>([])
+const redoStack = shallowRef<GraphDocument[]>([])
+
+// An agent drafts like anyone, but saves nothing (rule 15).
+const canSave = computed(() => !auth.isAgentPrincipal)
+const fromFactory = computed(() => route.query.from === 'factory')
+const dirty = computed(() => !!doc.value && contentOf(doc.value) !== saved.value)
+const failedChecks = computed(() =>
+  validation.value ? validation.value.checks.filter((c) => !c.passed).length : null,
+)
+const canvas = computed(() =>
+  doc.value ? toDesignCanvas(doc.value, positions.value) : { nodes: [], edges: [] },
+)
+
+const stepsWhere = (planned: boolean) =>
+  (catalog.value?.stages ?? []).map((group) => ({
+    title: group.title ?? group.stage,
+    items: group.steps
+      .filter((step) => (group.stage === 'planned' || step.shipped === false) === planned)
+      .map((step) => ({ key: step.key, right: step.who })),
+  }))
+const groups = computed(() => stepsWhere(false).filter((g) => g.items.length > 0))
+const planned = computed(() => stepsWhere(true).flatMap((g) => g.items))
+
+const selectedNode = computed(() => doc.value?.nodes.find((n) => n.id === selected.value) ?? null)
+const selectedEdge = computed(() => {
+  const d = doc.value
+  if (!d || !selected.value) return null
+  const index = edgeKeys(d).indexOf(selected.value)
+  if (index < 0) return null
+  return {
+    index,
+    edge: d.edges[index],
+    backward: canvas.value.edges.find((e) => e.key === selected.value)?.backward ?? false,
+  }
+})
+
+let validationRun = 0
+async function runValidation(): Promise<void> {
+  if (!doc.value) return
+  const run = ++validationRun
+  // The answer for the last document says nothing about this one.
+  validation.value = null
+  try {
+    const res = await controlPlane.POST('/graphs/validate', { body: doc.value })
+    if (run === validationRun && res.data) validation.value = res.data
+  } catch {
+    if (run === validationRun) notice.value = 'Could not validate the draft.'
+  }
+}
+
+/** Shows a document after an edit, an undo or a redo. */
+function show(next: GraphDocument): void {
+  doc.value = next
+  if (selected.value && !selectedNode.value && !selectedEdge.value) selected.value = null
+  void runValidation()
+}
+
+function commitEdit(next: GraphDocument): void {
+  if (!doc.value || next === doc.value) return
+  undoStack.value = [...undoStack.value, doc.value]
+  redoStack.value = []
+  notice.value = null
+  show(next)
+}
+
+function undo(): void {
+  const prev = undoStack.value[undoStack.value.length - 1]
+  if (!prev || !doc.value) return
+  undoStack.value = undoStack.value.slice(0, -1)
+  redoStack.value = [...redoStack.value, doc.value]
+  show(prev)
+}
+
+function redo(): void {
+  const next = redoStack.value[redoStack.value.length - 1]
+  if (!next || !doc.value) return
+  redoStack.value = redoStack.value.slice(0, -1)
+  undoStack.value = [...undoStack.value, doc.value]
+  show(next)
+}
+
+function add(key: string, at?: Point): void {
+  if (!doc.value) return
+  if (planned.value.some((step) => step.key === key)) {
+    notice.value = `Cannot place "${key}": planned step is not shipped yet.`
+    return
+  }
+  // A drop carries whatever was dragged: only a catalog step adds a node.
+  if (!groups.value.some((g) => g.items.some((step) => step.key === key))) return
+  const id = nextId(doc.value, key)
+  if (at) positions.value = { ...positions.value, [id]: at }
+  commitEdit(addNode(doc.value, id))
+  selected.value = id
+}
+
+function onMove({ key, x, y }: { key: string; x: number; y: number }): void {
+  positions.value = { ...positions.value, [key]: { x, y } }
+}
+
+const connectable = (from: PortRef, to: PortRef): boolean =>
+  !!doc.value && canConnect(doc.value, from, to)
+
+function onConnect({ from, to }: { from: PortRef; to: PortRef }): void {
+  if (doc.value && canConnect(doc.value, from, to)) commitEdit(connect(doc.value, from, to))
+}
+
+/** What each OUT port of the selected node may be connected to. */
+const connectTargets = computed(() => {
+  const draft = doc.value
+  const node = selectedNode.value
+  if (!draft || !node) return {}
+  const inputs = draft.nodes.flatMap((n) =>
+    inspectorPorts(draft, n.id)
+      .filter((p) => p.direction === 'in')
+      .map((p) => ({ node: n.id, port: p.name })),
+  )
+  return Object.fromEntries(
+    inspectorPorts(draft, node.id)
+      .filter((p) => p.direction === 'out')
+      .map((out) => [
+        out.name,
+        inputs
+          .filter((to) => canConnect(draft, { node: node.id, port: out.name }, to))
+          .map((to) => `${to.node}/${to.port}`),
+      ]),
+  )
+})
+
+function onPickTarget({
+  node,
+  port,
+  target,
+}: {
+  node: string
+  port: string
+  target: string
+}): void {
+  const at = target.indexOf('/')
+  onConnect({ from: { node, port }, to: { node: target.slice(0, at), port: target.slice(at + 1) } })
+}
+
+function onRefused({ from, to }: { from: PortRef; to: PortRef }): void {
+  if (doc.value) notice.value = refusal(doc.value, from, to)
+}
+
+function onRemove({ kind, key }: { kind: 'node' | 'edge'; key: string }): void {
+  if (!doc.value) return
+  if (kind === 'node') commitEdit(removeNode(doc.value, key))
+  else {
+    const index = edgeKeys(doc.value).indexOf(key)
+    if (index >= 0) commitEdit(removeEdge(doc.value, index))
+  }
+}
+
+function onSetMax(max: number | null): void {
+  if (doc.value && selectedEdge.value) {
+    commitEdit(setMax(doc.value, selectedEdge.value.index, max))
+  }
+}
+
+async function saveVersion(): Promise<void> {
+  const draft = doc.value
+  if (!draft || !canSave.value || saving.value) return
+  saving.value = true
+  notice.value = null
+  try {
+    const key =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `save-${Date.now()}`
+    const res = await controlPlane.POST('/graphs', {
+      params: { header: { 'Idempotency-Key': key } },
+      body: { document: draft },
+    })
+    if (res.error || !res.data) {
+      notice.value = res.error?.detail ?? 'Save failed.'
+      return
+    }
+    saved.value = contentOf(res.data)
+    // An edit made while the save was in flight stays, unsaved, on the screen.
+    if (doc.value === draft) show(res.data)
+    ui.toast('Graph version saved', 'done')
+  } finally {
+    saving.value = false
+  }
+}
+
+function onKeydown(ev: KeyboardEvent): void {
+  if (!(ev.metaKey || ev.ctrlKey) || ev.key.toLowerCase() !== 'z') return
+  if (document.activeElement?.closest('input, textarea, select')) return
+  ev.preventDefault()
+  if (ev.shiftKey) redo()
+  else undo()
+}
+
+onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
 onMounted(async () => {
-  await catalog.load()
-  void api.getPlannedTypes().then((list) => { planned.value = new Set(list) }).catch(() => {})
-  void api
-    .getShippedGraphs()
-    .then((s) => { defaultSha.value = s.graphs.find((g) => g.name === 'default')?.sha ?? null })
-    .catch(() => {})
-  const from = route.query.from
-  if (typeof from === 'string' && from.startsWith('run:') && catalog.can('run_graph')) {
-    await editor.openRunCopy(from.slice(4))
-  } else if (props.sha && catalog.can('load')) {
-    await editor.loadSha(props.sha)
-  }
-})
-
-const model = computed(() =>
-  editor.working
-    ? toCanvas(editor.working, {
-        typeOf: catalog.typeOf,
-        issues: editor.validation?.issues,
-        backEdges: editor.validation?.back_edges,
-      })
-    : null,
-)
-
-// FR-046: the palette from the catalog, grouped by canonical_stage in the
-// served order — only stages that carry types.
-const paletteGroups = computed(() => {
-  const stages = catalog.catalog?.canonical_stages ?? []
-  const groups: { title: string; types: string[] }[] = []
-  for (const stage of stages) {
-    const types = catalog.nodeTypes.filter((t) => t.canonical_stage === stage).map((t) => t.type)
-    if (types.length) groups.push({ title: stage, types })
-  }
-  return groups
-})
-const plannedTypes = computed(() => [...planned.value].filter((t) => !catalog.typeOf(t)))
-
-// V9: a planned type refuses placement — and the store's addNode refuses
-// anything the catalog does not serve.
-function onDropType(d: { type: string; x: number; y: number }) {
-  if (planned.value.has(d.type)) return
-  editor.addNode(d.type, d.x, d.y)
-}
-
-// FR-047/CONSOLE-42: the canvas's fence rejects a mismatched drop; Design
-// says why, with the same reason the store's own refusal would give.
-function onConnectRefused(r: { from: { node: string; port: string }; to: { node: string; port: string } }) {
-  const reason = editor.working
-    ? payloadRefusal(editor.working, (t) => catalog.typeOf(t), r.from.node, r.from.port, r.to.node, r.to.port)
-    : null
-  editor.notice = reason ?? `connection refused: the catalog does not allow ${r.from.node}.${r.from.port} → ${r.to.node}.${r.to.port}`
-}
-
-function typeOfKey(key: string): string | undefined {
-  const g = editor.working
-  if (!g) return undefined
-  const i = nodeKeys(g).indexOf(key)
-  return i < 0 ? undefined : g.nodes[i].type
-}
-function connectable(from: PortRef, to: PortRef): boolean {
-  const s = typeOfKey(from.node)
-  const t = typeOfKey(to.node)
-  return !!s && !!t && catalog.connectable(s, from.port, t, to.port)
-}
-
-// V3: an edgeless non-terminal out-port becomes a completion sink; the
-// panel warns before the drop ever creates one.
-const edgelessOutPorts = computed(() => {
-  if (!editor.working) return []
-  const wired = new Set(editor.working.edges.map((e) => `${e.source}.${e.source_port}`))
-  const out: string[] = []
-  for (const n of editor.working.nodes) {
-    const t = catalog.typeOf(n.type)
-    if (!t) continue
-    for (const p of t.ports) {
-      if (p.direction === 'out' && !wired.has(`${n.id}.${p.name}`)) out.push(`${n.id}.${p.name}`)
+  document.addEventListener('keydown', onKeydown)
+  try {
+    const [catRes, docRes] = await Promise.all([
+      controlPlane.GET('/graphs/catalog'),
+      controlPlane.GET('/graphs/{sha}', { params: { path: { sha: props.sha } } }),
+    ])
+    if (catRes.data) catalog.value = catRes.data
+    if (docRes.error || !docRes.data) {
+      failed.value = true
+      return
     }
+    saved.value = contentOf(docRes.data)
+    doc.value = docRes.data
+    await runValidation()
+  } catch {
+    failed.value = true
   }
-  return out
-})
-
-// R-15: enabled only for the saved, unchanged shipped default.
-const canRun = computed(
-  () => defaultSha.value !== null && editor.savedSha === defaultSha.value && editor.sha === editor.savedSha,
-)
-const runReason = computed(() => {
-  if (canRun.value) return null
-  if (editor.savedSha === null) return 'this graph has not been saved'
-  if (editor.sha !== editor.savedSha) return 'the working copy has unsaved changes'
-  return 'only the shipped default can be started from Design'
 })
 </script>
 
 <template>
-  <main data-testid="design-view" data-screen-label="Design" class="view">
-    <aside class="palette" data-testid="design-palette">
-      <section v-for="g in paletteGroups" :key="g.title" class="group">
-        <h4 class="group-title" data-testid="palette-group-title">{{ g.title }}</h4>
-        <button
-          v-for="t in g.types"
-          :key="t"
-          class="type"
-          data-testid="palette-type"
-          :disabled="editor.canvasLocked"
-          @click="editor.addNode(t, 40, 40)"
-        >{{ t }}</button>
-      </section>
-      <section v-if="plannedTypes.length" class="group" aria-label="planned">
-        <button
-          v-for="t in plannedTypes"
-          :key="t"
-          class="type planned"
-          data-testid="palette-type"
-          :title="'planned node type — it cannot be placed yet'"
-          disabled
-        >{{ t }} · unmapped</button>
-      </section>
-    </aside>
+  <main class="design-view" data-testid="design-view">
+    <StateNote kind="error" v-if="failed" data-testid="design-error"
+      >Graph could not be loaded.</StateNote
+    >
+    <StateNote kind="loading" v-else-if="!doc" data-testid="design-loading">loading…</StateNote>
 
-    <section class="center">
-      <header class="toolbar">
-        <button class="btn" data-testid="design-undo" :disabled="!editor.canUndo" @click="editor.undo()">undo</button>
-        <button class="btn" data-testid="design-redo" :disabled="!editor.canRedo" @click="editor.redo()">redo</button>
-        <button class="btn" data-testid="design-tidy" :disabled="editor.canvasLocked" @click="editor.tidy()">tidy</button>
-        <span class="state" data-testid="design-state" :data-state="editor.state">{{ editor.state }}</span>
-        <span v-if="editor.sha" class="sha" data-testid="design-sha">{{ editor.sha.slice(0, 12) }}</span>
-        <span v-if="editor.validation && !editor.runnable" class="badge" data-testid="not-runnable">not runnable · {{ editor.errorCount }}</span>
-        <span v-if="editor.notice" class="notice" data-testid="design-notice">{{ editor.notice }}</span>
-        <span class="spacer" />
-        <!-- R-15 (T065): the enabled button opens the existing start form —
-             sending no graph field; the run always starts on the shipped
-             default. -->
-        <button
-          class="btn run"
-          data-testid="run-this-version"
-          :disabled="!canRun"
-          @click="ui.openStart()"
-        >Run this version</button>
-        <span v-if="runReason" class="reason" data-testid="run-reason">{{ runReason }}</span>
-        <button
-          class="btn save"
-          data-testid="design-save"
-          :disabled="!catalog.can('save') || editor.state !== 'graph_loaded'"
-          @click="editor.save()"
-        >save</button>
-      </header>
-
-      <div class="canvas-wrap">
-        <p v-if="editor.state === 'empty'" class="banner">open a graph from the catalog, or drop a node type.</p>
-        <GraphCanvas
-          v-if="model && editor.state === 'graph_loaded'"
-          :nodes="model.nodes"
-          :edges="model.edges"
-          :editable="!editor.canvasLocked"
-          :connectable="connectable"
-          :selected-key="editor.selection"
-          :tidy-request="editor.tidyRequest"
-          @connect="(c) => editor.connect(c.from.node, c.from.port, c.to.node, c.to.port)"
-          @connect-refused="onConnectRefused"
-          @move="(m) => editor.move(m.key, m.x, m.y)"
-          @remove="(r) => editor.remove(r.kind, r.key)"
-          @select="editor.select"
-          @drop-type="onDropType"
-          @layout-failed="(msg) => (editor.notice = `layout failed: ${msg}`)"
-        />
+    <template v-else>
+      <div class="palette" data-testid="design-palette">
+        <NodePalette :groups="groups" :planned="planned" @pick="add($event)" />
       </div>
 
-      <!-- FR-048: the validation panel, matching the backend validator's
-           categories. V2: terminal copy; V3: the completion-sink warning. -->
-      <section class="validation" data-testid="validation-panel">
-        <h3 class="panel-title">validation</h3>
-        <ul class="categories">
-          <li>gate shape</li>
-          <li>required inputs</li>
-          <li>reachability</li>
-          <li>bounded cycles</li>
-          <li>terminal reach — a run ends only rejected, failed or escalated</li>
-        </ul>
-        <p v-if="edgelessOutPorts.length" class="warn" data-testid="completion-sink-warning">
-          completion sink: {{ edgelessOutPorts.slice(0, 3).join(', ') }}{{ edgelessOutPorts.length > 3 ? '…' : '' }}
-          — an edgeless non-terminal out-port becomes a completion point
-        </p>
-        <p v-if="editor.validation" class="issues" data-testid="validation-issues">
-          {{ editor.validation.issues.length }} issue(s), {{ editor.errorCount }} error(s)
-        </p>
+      <section class="main">
+        <DesignToolbar
+          :sha="doc.sha"
+          :dirty="dirty"
+          :failed="failedChecks"
+          :can-save="canSave"
+          :can-undo="undoStack.length > 0"
+          :can-redo="redoStack.length > 0"
+          :from-factory="fromFactory"
+          @undo="undo"
+          @redo="redo"
+          @show-validation="selected = null"
+          @save="saveVersion"
+          @run="router.push('/work')"
+        />
+        <p v-if="notice" class="notice" role="status" data-testid="design-notice">{{ notice }}</p>
+        <div class="canvas" data-testid="design-canvas">
+          <GraphCanvas
+            :nodes="canvas.nodes"
+            :edges="canvas.edges"
+            :connectable="connectable"
+            :selected-key="selected"
+            editable
+            controls
+            grid
+            @select="selected = $event"
+            @connect="onConnect"
+            @connect-refused="onRefused"
+            @remove="onRemove"
+            @move="onMove"
+            @drop-type="add($event.type, { x: $event.x, y: $event.y })"
+          />
+        </div>
       </section>
-    </section>
 
-    <GraphInspector />
+      <aside class="aside" data-testid="design-aside">
+        <div v-if="selectedEdge" class="edge">
+          <DesignEdgeEditor
+            :from="selectedEdge.edge.from"
+            :to="selectedEdge.edge.to"
+            :max="selectedEdge.edge.max_traversals ?? null"
+            :backward="selectedEdge.backward"
+            @set-max="onSetMax"
+            @remove="onRemove({ kind: 'edge', key: selected ?? '' })"
+          />
+        </div>
+
+        <DesignInspector
+          v-else-if="selectedNode"
+          :node="selectedNode"
+          :ports="inspectorPorts(doc, selectedNode.id)"
+          :info="catalogInfo(catalog, selectedNode.id)"
+          :connect-targets="connectTargets"
+          @connect="onPickTarget"
+          @remove="onRemove({ kind: 'node', key: selectedNode.id })"
+        />
+
+        <ValidationPanel v-else :checks="validation?.checks ?? null" :counts="graphCounts(doc)" />
+      </aside>
+    </template>
   </main>
 </template>
 
 <style scoped>
-.view { flex: 1; display: flex; min-height: 0; }
-.palette { width: 180px; overflow: auto; border-right: 1px solid var(--line); padding: 8px; }
-.group { margin-bottom: 10px; }
-.group-title { margin: 0 0 4px; color: var(--ink-muted); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
-.type {
-  display: block; width: 100%; text-align: left; margin-bottom: 2px;
-  background: var(--ground-2); color: var(--ink-secondary);
-  border: 1px solid var(--line); border-radius: 4px;
-  padding: 2px 8px; font-family: var(--font-mono); font-size: 11px; cursor: pointer;
+/* v14 §5.3: palette | canvas | aside, filling the shell's main area (P:231). */
+.design-view {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  color: var(--ink-primary);
 }
-.type:hover:not(:disabled) { color: var(--ink-primary); border-color: var(--line-strong); }
-.type.planned {
-  border-style: dashed; color: var(--ink-muted); cursor: not-allowed;
-  text-decoration: line-through 1px var(--ink-whisper);
+.palette {
+  flex: none;
+  width: 264px;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+  background: var(--ground-shell);
 }
-.center { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.toolbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--ground-0); font-size: 12px; }
-.btn { background: var(--ground-3); color: var(--ink-tertiary); border: 1px solid var(--line); border-radius: 4px; padding: 2px 10px; font-family: var(--font-mono); font-size: 11px; cursor: pointer; }
-.btn:disabled { color: var(--ink-whisper); cursor: not-allowed; }
-.btn.run:not(:disabled) { border-color: var(--status-done); color: var(--status-done); }
-.state, .sha { color: var(--ink-muted); font-family: var(--font-mono); font-size: 11px; }
-.badge { color: var(--status-failed); font-family: var(--font-mono); font-size: 11px; }
-.notice { color: var(--status-blocked); font-size: 11px; }
-.reason { color: var(--ink-muted); font-size: 11px; }
-.spacer { flex: 1; }
-.canvas-wrap { flex: 1; position: relative; min-height: 120px; }
-.banner { margin: 0; padding: 8px 12px; color: var(--ink-muted); font-size: 12px; }
-.validation { border-top: 1px solid var(--line); padding: 8px 12px; background: var(--ground-0); }
-.panel-title { margin: 0 0 4px; font-size: 11px; font-family: var(--font-mono); color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.08em; }
-.categories { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.categories li { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-secondary); }
-.warn { margin: 6px 0 0; color: var(--status-blocked); font-size: 11px; }
-.issues { margin: 4px 0 0; color: var(--ink-muted); font-family: var(--font-mono); font-size: 10.5px; }
+.main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.canvas {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.notice {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 64px;
+  z-index: 10;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--status-waiting);
+  border-radius: var(--radius-md);
+  background: var(--ground-shell);
+  font-size: var(--text-12-5);
+}
+.aside {
+  flex: none;
+  width: 372px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+  background: var(--ground-shell);
+}
+.edge {
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px 24px;
+}
+
+/* NFR-P7-13, D3: narrow windows. */
+@media (max-width: 1279px) {
+  .palette {
+    width: 230px;
+  }
+
+  .aside {
+    width: 340px;
+  }
+}
 </style>

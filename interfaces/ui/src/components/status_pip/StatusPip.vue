@@ -8,9 +8,9 @@ defineProps<{ kind: string; pulsing?: boolean }>()
 
 <style scoped>
 .cmp-status-pip {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-round);
   display: inline-block;
 }
 .cmp-status-pip.is-pulsing {

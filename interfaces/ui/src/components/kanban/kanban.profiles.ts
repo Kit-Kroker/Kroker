@@ -17,7 +17,13 @@ export default defineProfiles({
             status: 'in_progress',
             count: 2,
             cards: [
-              { id: 'task:T07#1', title: 'Fix the retry loop', tag: 'T07', tagKind: 'in_progress', meta: 'fix attempts: 3' },
+              {
+                id: 'task:T07#1',
+                title: 'Fix the retry loop',
+                tag: 'T07',
+                tagKind: 'in_progress',
+                meta: 'fix attempts: 3',
+              },
               { id: 'task:T09#1', tag: 'T09', tagKind: 'in_progress', meta: 'fix attempts: 1' },
             ],
           },
@@ -26,7 +32,9 @@ export default defineProfiles({
             title: 'Blocked',
             status: 'blocked',
             count: 1,
-            cards: [{ id: 'task:T12#1', title: 'Rate limit', tag: 'T12', tagKind: 'blocked', meta: 'r2' }],
+            cards: [
+              { id: 'task:T12#1', title: 'Rate limit', tag: 'T12', tagKind: 'blocked', meta: 'r2' },
+            ],
           },
           { id: 'done', title: 'Done', status: 'done', count: 0, cards: [] },
         ],
@@ -43,7 +51,15 @@ export default defineProfiles({
             title: 'Quarantined',
             status: 'quarantined',
             count: 1,
-            cards: [{ id: 'task:T15#1', title: 'Tests fail on retry', tag: 'T15', tagKind: 'quarantined', meta: 'r1' }],
+            cards: [
+              {
+                id: 'task:T15#1',
+                title: 'Tests fail on retry',
+                tag: 'T15',
+                tagKind: 'quarantined',
+                meta: 'r1',
+              },
+            ],
           },
           {
             id: 'failed',
@@ -51,6 +67,56 @@ export default defineProfiles({
             status: 'failed',
             count: 1,
             cards: [{ id: 'task:T16#1', tag: 'T16', tagKind: 'failed', meta: 'fix attempts: 2' }],
+          },
+        ],
+      },
+    },
+    {
+      // 027 T1701: the shape the Work board gives it — a stage line under
+      // each header, a need-you count, a waiting card, an empty column's text.
+      name: 'stage-board',
+      summary: 'A stage board: stage lines, a need-you count, a waiting card, an empty column.',
+      props: {
+        columns: [
+          {
+            id: 'swarms',
+            title: 'Swarms',
+            status: 'swarms',
+            count: 1,
+            stages: 'goal · claims · evidence',
+            cards: [
+              {
+                id: 'run_swarm_01',
+                title: 'Sweep the retry guard',
+                meta: 'criteria 2/3 · 1 agents · claims 1/2',
+              },
+            ],
+          },
+          {
+            id: 'building',
+            title: 'Building',
+            status: 'building',
+            count: 2,
+            stages: 'code',
+            needYou: 1,
+            cards: [
+              {
+                id: 'run_wait_01',
+                title: 'Repair the export hook',
+                meta: 'waiting on you',
+                waiting: true,
+              },
+              { id: 'run_code_01', title: 'Guard the nightly retry', meta: 'running' },
+            ],
+          },
+          {
+            id: 'reviewing',
+            title: 'Reviewing',
+            status: 'reviewing',
+            count: 0,
+            stages: 'analyze · quality_gate · deploy',
+            emptyText: 'Nothing here',
+            cards: [],
           },
         ],
       },

@@ -49,13 +49,15 @@ const mountHeader = (props: Record<string, unknown> = {}) =>
   })
 
 describe('AppHeader (v5 rebuild, 018 T009 RED)', () => {
-  it('renders primary then secondary items in order with their labels', () => {  // clause: APP_HEADER-1
+  it('renders primary then secondary items in order with their labels', () => {
+    // clause: APP_HEADER-1
     const w = mountHeader()
     const labels = w.findAll('[data-testid="nav-item"]').map((a) => a.text())
     expect(labels).toEqual(['Fleet', 'Inbox', 'Graphs', 'Compare', 'Interfaces'])
   })
 
-  it('does not render items marked available: false', () => {  // clause: APP_HEADER-1
+  it('does not render items marked available: false', () => {
+    // clause: APP_HEADER-1
     const w = mountHeader({
       secondary: [
         nav({ id: 'graphs', label: 'Graphs', to: '/graphs' }),
@@ -67,7 +69,8 @@ describe('AppHeader (v5 rebuild, 018 T009 RED)', () => {
     expect(w.text()).not.toContain('Compare')
   })
 
-  it('renders the badge only when it is greater than zero, never a 0', () => {  // clause: APP_HEADER-1.1
+  it('renders the badge only when it is greater than zero, never a 0', () => {
+    // clause: APP_HEADER-1.1
     const withBadge = mountHeader({ badge: 2 })
     expect(withBadge.find('[data-testid="inbox-count"]').exists()).toBe(true)
     expect(withBadge.find('[data-testid="inbox-count"]').text()).toBe('2')
@@ -76,7 +79,8 @@ describe('AppHeader (v5 rebuild, 018 T009 RED)', () => {
     expect(zero.find('[data-testid="inbox-count"]').exists()).toBe(false)
   })
 
-  it('renders the run switch only when given, with the Observe and Design segment only when mode is set', () => {  // clause: APP_HEADER-3
+  it('renders the run switch only when given, with the Observe and Design segment only when mode is set', () => {
+    // clause: APP_HEADER-3
     const without = mountHeader({ runSwitch: undefined })
     expect(without.find('[data-testid="run-switch"]').exists()).toBe(false)
 
@@ -94,7 +98,8 @@ describe('AppHeader (v5 rebuild, 018 T009 RED)', () => {
     expect(withMode.text()).toContain('Design')
   })
 
-  it('emits search and menu from the Search and the ⋯ buttons', async () => {  // clause: APP_HEADER-3
+  it('emits search and menu from the Search and the ⋯ buttons', async () => {
+    // clause: APP_HEADER-3
     const w = mountHeader()
     await w.find('[data-testid="header-search"]').trigger('click')
     expect(w.emitted('search')).toHaveLength(1)
@@ -102,14 +107,16 @@ describe('AppHeader (v5 rebuild, 018 T009 RED)', () => {
     expect(w.emitted('menu')).toHaveLength(1)
   })
 
-  it('has no stats element and no Start button', () => {  // clause: APP_HEADER-1
+  it('has no stats element and no Start button', () => {
+    // clause: APP_HEADER-1
     const w = mountHeader()
     expect(w.find('.stats').exists()).toBe(false)
     expect(w.find('[data-testid="stats"]').exists()).toBe(false)
     expect(w.find('[data-testid="start-btn"]').exists()).toBe(false)
   })
 
-  it('marks the active run-switch tab with the stable tab-active class', () => {  // clause: APP_HEADER-2
+  it('marks the active run-switch tab with the stable tab-active class', () => {
+    // clause: APP_HEADER-2
     const w = mountHeader({ runSwitch: { ...RUN_SWITCH, mode: 'observe' } })
     const active = w.findAll('[data-testid="run-switch"] .tab-active')
     expect(active).toHaveLength(1)
@@ -118,7 +125,8 @@ describe('AppHeader (v5 rebuild, 018 T009 RED)', () => {
 })
 
 describe('AppHeader (chaos, 018 T009 RED)', () => {
-  it('renders a NavItem own badge next to its label and omits 0/undefined badges', () => {  // clause: APP_HEADER-1.1
+  it('renders a NavItem own badge next to its label and omits 0/undefined badges', () => {
+    // clause: APP_HEADER-1.1
     const w = mountHeader({
       primary: [
         nav({ id: 'fleet', label: 'Fleet', to: '/', badge: 3 }),
@@ -133,7 +141,8 @@ describe('AppHeader (chaos, 018 T009 RED)', () => {
     expect(texts.some((t) => t.includes('Inbox') && /\d/.test(t))).toBe(false)
   })
 
-  it('renders zero .tab-active elements when no run-switch tab is active', () => {  // clause: APP_HEADER-2
+  it('renders zero .tab-active elements when no run-switch tab is active', () => {
+    // clause: APP_HEADER-2
     const tabs = RUN_SWITCH.tabs.map(({ active: _active, ...rest }) => rest)
     const w = mountHeader({ runSwitch: { tabs, active: 'no-such-run' } })
     // The switch itself must exist — otherwise the zero-count is vacuous.
@@ -141,7 +150,8 @@ describe('AppHeader (chaos, 018 T009 RED)', () => {
     expect(w.findAll('[data-testid="run-switch"] .tab-active')).toHaveLength(0)
   })
 
-  it('keeps the header skeleton (search/menu buttons) when every list is empty', () => {  // clause: APP_HEADER-3
+  it('keeps the header skeleton (search/menu buttons) when every list is empty', () => {
+    // clause: APP_HEADER-3
     const w = mountHeader({ primary: [], secondary: [], badge: 0 })
     expect(w.find('[data-testid="header-search"]').exists()).toBe(true)
     expect(w.find('[data-testid="header-menu"]').exists()).toBe(true)

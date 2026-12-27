@@ -6,7 +6,8 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
-test('one column header per column in wire order, one row per arm', async ({ page }) => {  // clause: HEATMAP-1
+test('one column header per column in wire order, one row per arm', async ({ page }) => {
+  // clause: HEATMAP-1
   const board = page.locator(at('rework'))
   const cols = board.locator('[data-testid="heat-column"]')
   await expect(cols).toHaveCount(7)
@@ -15,7 +16,8 @@ test('one column header per column in wire order, one row per arm', async ({ pag
   await expect(board.locator('[data-testid="heat-row"]')).toHaveCount(2)
 })
 
-test('a value cell shows its number; a blank cell is empty', async ({ page }) => {  // clause: HEATMAP-3
+test('a value cell shows its number; a blank cell is empty', async ({ page }) => {
+  // clause: HEATMAP-3
   const cells = page.locator(`${at('rework')} [data-testid="heat-cell"]`)
   await expect(cells.nth(0)).toContainText('0.12')
   // glm-5.3's architecture column is blank.
@@ -23,7 +25,8 @@ test('a value cell shows its number; a blank cell is empty', async ({ page }) =>
   await expect(row1.locator('[data-testid="heat-cell"]').nth(3)).toHaveText('')
 })
 
-test('low n carries the muted class and the scale rides token steps', async ({ page }) => {  // clause: HEATMAP-4
+test('low n carries the muted class and the scale rides token steps', async ({ page }) => {
+  // clause: HEATMAP-4
   const row1 = page.locator(`${at('rework')} [data-testid="heat-row"]`).first()
   await expect(row1.locator('[data-testid="heat-cell"]').nth(2)).toHaveClass(/low-n/)
   await expect(row1.locator('[data-testid="heat-cell"]').nth(4)).not.toHaveClass(/low-n/)

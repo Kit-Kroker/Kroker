@@ -24,6 +24,8 @@ const emit = defineEmits<{
       :key="item.id"
       data-testid="toggle-item"
       type="button"
+      role="menuitemcheckbox"
+      :aria-checked="item.on"
       class="item"
       :class="{ 'item-on': item.on }"
       @click="emit('toggle', item.id)"
@@ -40,11 +42,11 @@ const emit = defineEmits<{
 <style scoped>
 .menu {
   min-width: 220px;
-  background: var(--ground-5);
+  background: var(--ground-raised);
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-10);
   box-shadow: var(--shadow-overlay);
-  padding: 4px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
 }
@@ -56,13 +58,13 @@ const emit = defineEmits<{
   background: none;
   border: none;
   text-align: left;
-  padding: 8px 10px;
-  border-radius: 5px;
+  padding: 7px 8px;
+  border-radius: var(--radius-7);
   cursor: pointer;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
 }
 .item:hover {
-  background: var(--ground-raised);
+  background: var(--ground-canvas);
 }
 .texts {
   display: flex;
@@ -70,15 +72,15 @@ const emit = defineEmits<{
   gap: 2px;
 }
 .label {
-  font-size: 12px;
+  font-size: var(--text-md);
   color: var(--ink-primary);
 }
 .desc {
-  font-size: 10.5px;
-  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
 }
 .check {
-  font-size: 12px;
-  color: var(--status-done);
+  font-size: var(--text-sm);
+  color: var(--ink-primary);
 }
 </style>

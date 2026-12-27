@@ -15,5 +15,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "showcase", "vite-env.d.ts"]
+  "include": ["src", "showcase", "fidelity", "vite-env.d.ts"]
 }

@@ -1,121 +1,159 @@
-// v5 Compare view (018 T071 RED): arms × graphs with SC and $/case, the
-// description line, the rework heatmap, and the unavailable empty state.
-// CompareView.vue, the mapCompare export and the mock's getCompare are all
-// absent -- that is the RED. Wire shapes per data-model §2.4; the concrete
-// example is the recorded fixture ../api/__fixtures__/read/compare.json.
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { http, HttpResponse } from 'msw'
+import { useMswServer } from '../../api/msw.node'
+import Heatmap from '@kroker/ui/components/heatmap/Heatmap.vue'
 import CompareView from './CompareView.vue'
-import fixture from '../../api/__fixtures__/read/compare.json'
-import { mapCompare } from '../../api/http-read'
-import { createMockApi } from '../../api/mock/index'
+import { CANONICAL_STAGES } from './compare.adapter'
 
-const api = vi.hoisted(() => ({
-  getCompare: vi.fn(),
-}))
-vi.mock('../../api/client', () => ({ api }))
+// T1902 RED: the Compare screen (v14 §5.4; FR-FAC-021, FR-X-018;
+// P:2177-2230). The arms are a grid of rows — arm over version, the SC
+// composite with its bar, cost absent — the rework section carries the
+// source note and the ui Heatmap with 18 blank stage columns, and the
+// contract's edges below it.
 
-const RouterLinkStub = { props: ['to'], template: '<a data-testid="stub-link"><slot /></a>' }
-
-const DEFAULT_SHA = 'a021c25b8f7e012faaf9f4de9664d8cc5b11a977c1b878e20d50cfec78b23c38'
-const SEEDED_SHA = 'c1bbef2d33379ca4252d8971ed4b65934dd54e7d4c306a887698df0f0520c5ab'
-const DESCRIPTION =
-  'SC weights quality 0.6 · cost 0.2 · speed 0.2, judge anthropic:claude-sonnet-5'
+const server = useMswServer()
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  vi.resetAllMocks()
 })
 
-const mountView = async (wire: unknown = fixture) => {
-  api.getCompare.mockResolvedValue(wire)
-  const w = mount(CompareView, { global: { stubs: { RouterLink: RouterLinkStub } } })
-  await flushPromises()
-  return w
-}
+describe('CompareView', () => {
+  it('the head reads the screen and the composite formula with the weights', async () => {
+    const w = mount(CompareView)
+    await flushPromises()
 
-describe('CompareView (v5, 018 T071 RED)', () => {
-  it('renders one row per arm with its name and note, and SC and $/case per graph', async () => {
-    const withNote = {
-      ...(fixture as object),
-      arms: (fixture as { arms: Array<Record<string, unknown>> }).arms.map((a, i) => ({
-        ...a,
-        note: i === 0 ? 'recovered arm label' : a['note'],
-      })),
-    }
-    const w = await mountView(withNote)
+    expect(w.find('[data-testid="compare-view"]').exists()).toBe(true)
+    expect(w.get('h1').text()).toBe('Compare')
+    const desc = w.get('[data-testid="cmp-desc"]').text()
+    expect(desc).toContain(
+      'The benchmark varies the arm and the graph on the same cases. SC composite = 0.6 quality + 0.2 cost + 0.2 speed (benchmarks/config.yaml).',
+    )
+    expect(desc).toContain('0.6')
+    expect(desc).toContain('0.2')
+  })
+
+  it('the arms are a grid: arm over version, the SC bar, cost unmeasured, the best marked', async () => {
+    const w = mount(CompareView)
+    await flushPromises()
+
+    const table = w.get('[data-testid="cmp-arms-table"]')
+    expect(table.text()).toContain('Arm')
+    expect(table.text()).toContain('SC')
+    expect(table.text()).toContain('$/case')
+    expect(table.element.tagName).not.toBe('TABLE')
+
     const rows = w.findAll('[data-testid="cmp-row"]')
     expect(rows).toHaveLength(2)
-    expect(rows[0].text()).toContain('glm-5.2')
-    expect(rows[0].text()).toContain('recovered arm label')
-    expect(rows[1].text()).toContain('glm-5.3')
-    for (const row of rows) {
-      expect(row.text()).toContain('1.0') // SC per graph
-    }
-    expect(rows[1].text()).toContain('1.5') // $/case, default graph
-    expect(rows[1].text()).toContain('2.0') // $/case, seeded graph
+    expect(rows[0].attributes('data-key')).toBe('standard:ver_1c4b9e0a2d7f53a6')
+    expect(rows[0].attributes('data-best')).toBe('true')
+    expect(rows[0].text()).toContain('standard')
+    expect(rows[0].text()).toContain('ver_1c4b9e0a2d7f53a6')
+    expect(rows[0].get('[data-testid="cmp-sc"]').text()).toContain('0.87')
+    // the scored cell carries its 4px bar; the cost cell stays unmeasured
+    expect(rows[0].get('[data-testid="cmp-sc"]').element.firstElementChild).not.toBeNull()
+    expect(rows[0].get('[data-testid="cmp-cost"]').text()).toBe('not measured')
+
+    expect(rows[1].attributes('data-best')).toBe('false')
+    expect(rows[1].get('[data-testid="cmp-sc"]').text()).toContain('0.81')
   })
 
-  it('a null cost per case reads not measured, never $0.00', async () => {
-    const w = await mountView()
-    const glm52 = w.findAll('[data-testid="cmp-row"]')[0]
-    expect(glm52.text()).toContain('not measured')
-    expect(glm52.text()).not.toContain('$0.00')
+  it('an arm the composite does not name is not measured, with no bar and no best', async () => {
+    server.use(
+      http.get('*/api/v1/compare', () =>
+        HttpResponse.json({
+          arms: [{ graph: 'standard', version: 'ver_z' }],
+          weights: { quality: 0.6, cost: 0.2, speed: 0.2 },
+          rework_heatmap: [],
+        }),
+      ),
+    )
+    const w = mount(CompareView)
+    await flushPromises()
+    const row = w.get('[data-testid="cmp-row"]')
+    expect(row.attributes('data-best')).toBe('false')
+    const sc = row.get('[data-testid="cmp-sc"]')
+    expect(sc.text()).toBe('not measured')
+    expect(sc.element.firstElementChild).toBeNull()
   })
 
-  it('the description line comes from the wire', async () => {
-    const w = await mountView()
-    expect(w.find('[data-testid="cmp-desc"]').text()).toBe(DESCRIPTION)
-  })
+  it('the rework section cites its source, blanks the heat, and lists the edges', async () => {
+    const w = mount(CompareView)
+    await flushPromises()
 
-  it('the heatmap columns render in wire order', async () => {
-    const w = await mountView()
-    const heat = w.find('[data-testid="cmp-heat"]')
+    expect(w.text()).toContain('Rework by canonical_stage')
+    expect(w.text()).toContain('benchmarks/heatmap.py · E-36 · attribution E-77')
+    expect(w.text()).toContain(
+      'Share of cases with FAIL, ESCALATED or REVISED on that stage. A revise round counts as rework.',
+    )
+    expect(w.get('[data-testid="cmp-heat-note"]').text()).toBe(
+      'Per-stage shares are not in the compare read yet. The rework edges it records are listed below.',
+    )
+
+    const heat = w.findComponent(Heatmap)
     expect(heat.exists()).toBe(true)
-    expect(heat.findAll('[data-testid="heat-column"]').map((h) => h.text())).toEqual(['code'])
+    expect(heat.props('columns')).toEqual(CANONICAL_STAGES)
+    const heatRows = heat.props('rows') as Array<{
+      name: string
+      cells: Array<{ state: string }>
+    }>
+    expect(heatRows.map((r) => r.name)).toEqual([
+      'standard · ver_1c4b9e0a2d7f53a6',
+      'standard · draft',
+    ])
+    expect(heatRows[0].cells).toHaveLength(18)
+    expect(heatRows[0].cells.every((c) => c.state === 'blank')).toBe(true)
+
+    const edges = w.findAll('[data-testid="cmp-edge"]')
+    expect(edges).toHaveLength(2)
+    expect(edges[0].text()).toContain('plan')
+    expect(edges[0].text()).toContain('→')
+    expect(edges[0].text()).toContain('plan-check')
+    expect(edges[0].text()).toContain('2 reworks')
+    expect(edges[1].text()).toContain('1 rework')
+    expect(edges[1].text()).not.toContain('1 reworks')
   })
 
-  it('an unavailable root renders the empty state naming the root', async () => {
-    const w = await mountView({ ...fixture, available: false, root: 'D:/srv/runs' })
-    const empty = w.find('[data-testid="cmp-empty"]')
-    expect(empty.exists()).toBe(true)
-    expect(empty.text()).toContain('D:/srv/runs')
-    expect(w.find('[data-testid="cmp-row"]').exists()).toBe(false)
+  it('no rework edges show the empty line', async () => {
+    server.use(
+      http.get('*/api/v1/compare', () =>
+        HttpResponse.json({
+          arms: [{ graph: 'standard', version: 'ver_a' }],
+          weights: { quality: 0.6, cost: 0.2, speed: 0.2 },
+          composite: { ver_a: 0.5 },
+          rework_heatmap: [],
+        }),
+      ),
+    )
+    const w = mount(CompareView)
+    await flushPromises()
+    expect(w.get('[data-testid="cmp-heat-empty"]').text()).toBe('No rework edges recorded.')
   })
-})
 
-describe('mapCompare (018 T071 RED)', () => {
-  it('maps the recorded fixture to camelCase with nulls and order intact', () => {
-    const compare = mapCompare(fixture as never)
-    expect(compare.available).toBe(true)
-    expect(compare.graphs).toEqual([DEFAULT_SHA, SEEDED_SHA])
-    expect(compare.arms.map((a: { name: string }) => a.name)).toEqual(['glm-5.2', 'glm-5.3'])
-    const glm52 = compare.arms[0] as Record<string, unknown>
-    expect(glm52['harness']).toBe('opencode')
-    expect(glm52['model']).toBe('zai-coding-plan/glm-5.2')
-    expect(glm52['note']).toBeNull()
-    const cells = glm52['cells'] as Array<Record<string, unknown>>
-    expect(cells.map((c) => c['graph'])).toEqual([DEFAULT_SHA, SEEDED_SHA])
-    expect(cells[0]!['sc']).toBe(1.0)
-    expect(cells[0]!['costPerCase']).toBeNull()
-    expect(cells[1]!['costPerCase']).toBe(1.0)
-    expect(compare.heatColumns).toEqual(['code'])
-    expect(compare.heatRows).toHaveLength(2)
-    expect(compare.heatRows[0]!.cells[0]).toMatchObject({ state: 'low_n', value: 0.0, n: 2 })
+  it('no arms measured yet', async () => {
+    server.use(
+      http.get('*/api/v1/compare', () =>
+        HttpResponse.json({
+          arms: [],
+          weights: { quality: 0.6, cost: 0.2, speed: 0.2 },
+          rework_heatmap: [],
+        }),
+      ),
+    )
+    const w = mount(CompareView)
+    await flushPromises()
+    expect(w.get('[data-testid="cmp-empty"]').text()).toBe('No arms measured yet.')
   })
-})
 
-describe('the compare mock (018 T071 RED)', () => {
-  it('replays the fixture: two arms, one null cost per case, the description and the heat column', async () => {
-    const mock = createMockApi({ simulateLive: false })
-    const compare = await mock.getCompare()
-    expect(compare.available).toBe(true)
-    expect(compare.arms.map((a: { name: string }) => a.name)).toEqual(['glm-5.2', 'glm-5.3'])
-    const glm52 = compare.arms[0] as Record<string, unknown>
-    const cells = glm52['cells'] as Array<Record<string, unknown>>
-    expect(cells[0]!['costPerCase']).toBeNull()
-    expect(compare.description).toBe(DESCRIPTION)
-    expect(compare.heatColumns).toEqual(['code'])
+  it('a failed compare read says so', async () => {
+    server.use(
+      http.get('*/api/v1/compare', () => HttpResponse.json({ detail: 'down' }, { status: 500 })),
+    )
+    const w = mount(CompareView)
+    await flushPromises()
+    expect(w.get('[data-testid="cmp-error"]').text()).toBe(
+      'compare read failed — retry in a moment',
+    )
   })
 })

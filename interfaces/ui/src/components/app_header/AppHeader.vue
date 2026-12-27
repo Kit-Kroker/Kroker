@@ -32,13 +32,12 @@ const emit = defineEmits<{
 
 <template>
   <header class="cmp-app-header hdr">
-    <div class="brand">
-      <span class="kmark">K</span><span class="name">Kroker</span>
-    </div>
+    <div class="brand"><span class="kmark">K</span><span class="name">Kroker</span></div>
     <nav class="nav">
       <template v-for="item in primary" :key="item.id">
         <RouterLink v-if="item.available" :to="item.to" class="tab" data-testid="nav-item">
-          {{ item.label }}<span v-if="item.badge && item.badge > 0" class="nbadge">{{ item.badge }}</span>
+          {{ item.label
+          }}<span v-if="item.badge && item.badge > 0" class="nbadge">{{ item.badge }}</span>
         </RouterLink>
       </template>
     </nav>
@@ -49,7 +48,8 @@ const emit = defineEmits<{
         :to="t.to"
         class="rtab"
         :class="{ 'tab-active': t.active }"
-      >{{ t.label }}</RouterLink>
+        >{{ t.label }}</RouterLink
+      >
       <span v-if="runSwitch.mode" class="modes">
         <span class="mode" :class="{ 'mode-on': runSwitch.mode === 'observe' }">Observe</span>
         <span class="mode" :class="{ 'mode-on': runSwitch.mode === 'design' }">Design</span>
@@ -58,12 +58,15 @@ const emit = defineEmits<{
     <nav class="nav nav-secondary">
       <template v-for="item in secondary" :key="item.id">
         <RouterLink v-if="item.available" :to="item.to" class="tab" data-testid="nav-item">
-          {{ item.label }}<span v-if="item.badge && item.badge > 0" class="nbadge">{{ item.badge }}</span>
+          {{ item.label
+          }}<span v-if="item.badge && item.badge > 0" class="nbadge">{{ item.badge }}</span>
         </RouterLink>
       </template>
     </nav>
     <div class="spacer" />
-    <span v-if="badge !== undefined && badge > 0" data-testid="inbox-count" class="badge">{{ badge }}</span>
+    <span v-if="badge !== undefined && badge > 0" data-testid="inbox-count" class="badge">{{
+      badge
+    }}</span>
     <button data-testid="header-search" class="ctl" @click="emit('search')">Search ⌘K</button>
     <button data-testid="header-menu" class="ctl menu" @click="emit('menu')">⋯</button>
   </header>

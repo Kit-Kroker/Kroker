@@ -1,141 +1,109 @@
-import { describe, it, expect, vi } from 'vitest'
-import {
-  addNode, connect, edgeEditCandidate, freshId, idOfKey, moveNode, nodeEditCandidate, removeElement, withoutEmptyLabel,
-} from './graphEdits'
-import type { GraphWire } from '../../api/graph-types'
+import { describe, expect, it } from 'vitest'
+import type { components } from '../../api/generated/control-plane/schema'
+import { canConnect, connect, nextId, removeEdge, removeNode, setMax } from './graphEdits'
 
-const e = (source: string, source_port: string, target: string, target_port: string) => ({ source, source_port, target, target_port })
-const G = (): GraphWire => ({
-  schema_version: 1,
-  nodes: [{ id: 'intake', type: 'intake' }, { id: 'architect', type: 'architect' }, { id: 'arch2', type: 'architect' }],
-  edges: [e('intake', 'ok', 'architect', 'requirements'), e('architect', 'spec', 'arch2', 'requirements')],
+// T1805 RED: the design editor's pure edits (v14 §5.3; FR-FAC-020). Every
+// function answers a new document and touches nothing in place; the view
+// re-validates (POST /graphs/validate) and stacks the undo around them.
+
+type GraphDocument = components['schemas']['GraphDocument']
+
+const port = (direction: 'in' | 'out', name: string, payload: string) => ({
+  direction,
+  name,
+  payload,
 })
 
-describe('add', () => {
-  it('uses default_id then the smallest free suffix', () => {
-    const g = G()
-    expect(freshId(g, 'plan')).toBe('plan')
-    expect(freshId(g, 'intake')).toBe('intake_2')
-    g.nodes.push({ id: 'intake_2', type: 'intake' })
-    expect(freshId(g, 'intake')).toBe('intake_3')
-  })
-  it('adds a positioned node and selects it, never mutating the input', () => {
-    const g = G()
-    const r = addNode(g, 'gate.plan', 'gate_plan', 10, 20)
-    expect(r.ok && r.graph.nodes.at(-1)).toEqual({ id: 'gate_plan', type: 'gate.plan', position: { x: 10, y: 20 } })
-    expect(r.ok && r.select).toBe('gate_plan')
-    expect(g.nodes).toHaveLength(3)
-  })
-})
+const doc = (overrides: Partial<GraphDocument> = {}): GraphDocument =>
+  ({
+    sha: 'sha256:d51a',
+    nodes: [
+      { id: 'n1', type: 'trigger', ports: [port('out', 'out', 'user')] },
+      {
+        id: 'n2',
+        type: 'gate',
+        ports: [port('in', 'in', 'user'), port('out', 'out', 'user')],
+      },
+      { id: 'n3', type: 'terminal', ports: [port('in', 'in', 'data')] },
+    ],
+    edges: [],
+    ...overrides,
+  }) as GraphDocument
 
-describe('M4 non-finite positions', () => {
-  it('keeps the previous value for a non-finite move', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const g = G()
-    g.nodes[0].position = { x: 1, y: 2 }
-    const r = moveNode(g, 'intake', NaN, 5)
-    expect(r.ok && r.graph.nodes[0].position).toEqual({ x: 1, y: 2 })
-    expect(warn).toHaveBeenCalled()
-    expect(addNode(g, 'plan', 'plan', Infinity, 0).ok && (addNode(g, 'plan', 'plan', Infinity, 0) as { graph: GraphWire }).graph.nodes.at(-1)!.position).toBeUndefined()
-    warn.mockRestore()
-  })
-  it('ignores a move for an unknown key', () => {
-    const g = G()
-    expect(moveNode(g, 'ghost', 1, 1)).toEqual({ ok: true, graph: g })
-  })
-})
+const OUT_N1 = { node: 'n1', port: 'out' }
+const OUT_N2 = { node: 'n2', port: 'out' }
+const IN_N2 = { node: 'n2', port: 'in' }
+const IN_N3 = { node: 'n3', port: 'in' }
 
-describe('M1 connect', () => {
-  it('adds a new edge by domain id and selects it', () => {
-    const r = connect(G(), 'arch2', 'spec', 'architect', 'guidance')
-    expect(r.ok && r.graph.edges.at(-1)).toEqual(e('arch2', 'spec', 'architect', 'guidance'))
-    expect(r.ok && r.select).toBe('arch2.spec>architect.guidance')
-  })
-  it('selects the existing edge instead of adding a duplicate tuple', () => {
-    const g = G()
-    const r = connect(g, 'intake', 'ok', 'architect', 'requirements')
-    expect(r.ok && r.graph).toBe(g)
-    expect(r.ok && r.select).toBe('intake.ok>architect.requirements')
-  })
-  it('does not guard a self-loop: topology is validate’s', () => {
-    const r = connect(G(), 'architect', 'spec', 'architect', 'guidance')
-    expect(r.ok && r.graph.edges).toHaveLength(3)
-  })
-  it('resolves a duplicate canvas key to its domain id', () => {
-    const g: GraphWire = { schema_version: 1, nodes: [{ id: 'a', type: 'intake' }, { id: 'a', type: 'intake' }], edges: [] }
-    expect(idOfKey(g, 'a~2')).toBe('a')
-  })
-})
-
-describe('remove', () => {
-  it('removes one of two duplicate edges by key', () => {
-    const g = G()
-    g.edges.push(e('intake', 'ok', 'architect', 'requirements'))
-    const r = removeElement(g, 'edge', 'intake.ok>architect.requirements#2')
-    expect(r.ok && r.graph.edges.filter((x) => x.source === 'intake')).toHaveLength(1)
-  })
-  it('removes a node and its incident edges', () => {
-    const r = removeElement(G(), 'node', 'architect')
-    expect(r.ok && r.graph.nodes.map((n) => n.id)).toEqual(['intake', 'arch2'])
-    expect(r.ok && r.graph.edges).toEqual([])
-  })
-  it('keeps edges when another node still carries the removed id', () => {
-    const g = G()
-    g.nodes.push({ id: 'architect', type: 'architect' })
-    const r = removeElement(g, 'node', 'architect~2')
-    expect(r.ok && r.graph.edges).toHaveLength(2)
-  })
-})
-
-describe('inspector candidates', () => {
-  it('cascades a rename to every incident edge in place', () => {
-    const r = nodeEditCandidate(G(), 'architect', { id: 'designer', type: 'architect' })
-    expect(r.ok && r.graph.edges).toEqual([e('intake', 'ok', 'designer', 'requirements'), e('designer', 'spec', 'arch2', 'requirements')])
-    expect(r.ok && r.select).toBe('designer')
-  })
-  it('M2: refuses a rename onto an id another node uses, worded as a mechanic', () => {
-    const r = nodeEditCandidate(G(), 'arch2', { id: 'architect', type: 'architect' })
-    expect(r).toEqual({ ok: false, field: 'id', message: "'architect' is already used by another node, so renaming would merge their edges" })
-  })
-  it('M3: renames a duplicated id without rewriting edges, with a notice', () => {
-    const g = G()
-    g.nodes.push({ id: 'architect', type: 'architect' })
-    const r = nodeEditCandidate(g, 'architect~2', { id: 'reviewer', type: 'architect' })
-    expect(r.ok && r.graph.edges).toEqual(g.edges)
-    expect(r.ok && r.notice).toBe("edges stay with 'architect': the id was ambiguous")
-  })
-  it('renaming to its own id is a plain edit', () => {
-    const r = nodeEditCandidate(G(), 'intake', { id: 'intake', type: 'intake', label: 'Start' })
-    expect(r.ok && r.graph.nodes[0]).toEqual({ id: 'intake', type: 'intake', label: 'Start' })
-  })
-  it('edits an edge by key and drops an emptied label', () => {
-    const r = edgeEditCandidate(G(), 'intake.ok>architect.requirements', { ...e('intake', 'ok', 'architect', 'requirements'), max_traversals: 2 })
-    expect(r.ok && r.graph.edges[0].max_traversals).toBe(2)
-    expect(withoutEmptyLabel({ id: 'a', label: '' })).toEqual({ id: 'a' })
-    expect(withoutEmptyLabel({ id: 'a', label: 'x' })).toEqual({ id: 'a', label: 'x' })
+describe('graphEdits', () => {
+  it('canConnect is true only for an out-port into an in-port of the same payload with no edge yet', () => {
+    expect(canConnect(doc(), OUT_N1, IN_N2)).toBe(true)
+    // payload names differ
+    expect(canConnect(doc(), OUT_N2, IN_N3)).toBe(false)
+    // the source has no such out-port
+    expect(canConnect(doc(), { node: 'n1', port: 'approve' }, IN_N2)).toBe(false)
+    // the target has no such in-port
+    expect(canConnect(doc(), OUT_N1, { node: 'n1', port: 'in' })).toBe(false)
+    // an in-port is not a source
+    expect(canConnect(doc(), { node: 'n2', port: 'in' }, IN_N3)).toBe(false)
+    // the wire's edges carry no ports: one edge from -> to, ever
+    expect(canConnect(connect(doc(), OUT_N1, IN_N2), OUT_N1, IN_N2)).toBe(false)
   })
 
-  // --- chaos: contract corners the happy paths above leave open ----------
-
-  it('connect and remove with unknown keys are silent no-ops', () => {  // M-guard family
-    const g = G()
-    const c = connect(g, 'ghost', 'ok', 'architect', 'requirements')
-    expect(c.ok && c.graph).toBe(g)
-    expect(c.ok && c.select).toBeUndefined()
-    const ge = G()
-    ge.edges.push(e('intake', 'ok', 'architect', 'requirements'))
-    const r = removeElement(ge, 'edge', 'intake.ok>architect.requirements#9')
-    expect(r.ok && r.graph.edges).toHaveLength(3)
-    const rn = removeElement(ge, 'node', 'ghost')
-    expect(rn.ok && rn.graph).toBe(ge)
+  it('connect adds the edge without a max and leaves the given doc alone', () => {
+    const before = doc()
+    const next = connect(before, OUT_N1, IN_N2)
+    expect(next.edges).toEqual([{ from: 'n1', to: 'n2' }])
+    expect('max_traversals' in next.edges[0]).toBe(false)
+    expect(before.edges).toHaveLength(0)
+    expect(next.nodes.map((n) => n.id)).toEqual(['n1', 'n2', 'n3'])
   })
 
-  it('editing an element that is no longer on the canvas fails with a mechanic message', () => {
-    expect(nodeEditCandidate(G(), 'ghost', { id: 'x', type: 'intake' })).toEqual({
-      ok: false, field: '', message: 'the node is no longer on the canvas',
+  it('removeNode drops the node and every edge touching it', () => {
+    const d = doc({
+      edges: [
+        { from: 'n1', to: 'n2' },
+        { from: 'n2', to: 'n3' },
+        { from: 'n1', to: 'n3' },
+      ],
     })
-    expect(edgeEditCandidate(G(), 'ghost', e('a', 'b', 'c', 'd'))).toEqual({
-      ok: false, field: '', message: 'the edge is no longer on the canvas',
+    const next = removeNode(d, 'n2')
+    expect(next.nodes.map((n) => n.id)).toEqual(['n1', 'n3'])
+    expect(next.edges).toEqual([{ from: 'n1', to: 'n3' }])
+    expect(d.edges).toHaveLength(3)
+  })
+
+  it('removeEdge drops only the edge at the index', () => {
+    const d = doc({
+      edges: [
+        { from: 'n1', to: 'n2' },
+        { from: 'n1', to: 'n3' },
+      ],
     })
+    expect(removeEdge(d, 0).edges).toEqual([{ from: 'n1', to: 'n3' }])
+    expect(removeEdge(d, 1).edges).toEqual([{ from: 'n1', to: 'n2' }])
+    expect(d.edges).toHaveLength(2)
+  })
+
+  it('setMax bounds the count to 1..9 and null removes it', () => {
+    const d = doc({ edges: [{ from: 'n1', to: 'n2', max_traversals: 3 }] })
+    expect(setMax(d, 0, 7).edges[0].max_traversals).toBe(7)
+    expect(setMax(d, 0, 9).edges[0].max_traversals).toBe(9)
+    expect(setMax(d, 0, 1).edges[0].max_traversals).toBe(1)
+    expect('max_traversals' in setMax(d, 0, null).edges[0]).toBe(false)
+    // outside 1..9, or at an index with no edge, the doc does not change
+    expect(setMax(d, 0, 0).edges[0].max_traversals).toBe(3)
+    expect(setMax(d, 0, 10).edges[0].max_traversals).toBe(3)
+    expect(setMax(d, 5, 2).edges[0].max_traversals).toBe(3)
+    expect(d.edges[0].max_traversals).toBe(3)
+  })
+
+  it('nextId keeps counting from the node count and never collides', () => {
+    expect(nextId(doc(), 'intake')).toBe('intake_4')
+    const crowded = doc({
+      nodes: [doc().nodes[0], { id: 'intake_3', type: 'gate', ports: [] }],
+    })
+    expect(nextId(crowded, 'intake')).toBe('intake_4')
+    expect(nextId(crowded, 'review')).toBe('review_3')
   })
 })

@@ -1,155 +1,109 @@
-// Pure edit operations on a working copy (E-76 spec §8.2-§8.3). Each returns
-// a NEW graph; none decides legality. The edit-mechanics register (M1-M4) is
-// the complete set of guards: each protects the editor's own addressing or
-// reversibility, removes no expressiveness (text apply still reaches every
-// graph), and reports nothing as a validation result.
-import type { EdgeWire, GraphWire, NodeWire, PortWire } from '../../api/graph-types'
-import { edgeKeys, nodeKeys } from '../../shared/graphCanvas.adapter'
+// The design editor's edits on the wire's graph document (v14 §5.3;
+// FR-FAC-020). Pure: every function answers a new document.
 
-const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x))
+import type { components } from '../../api/generated/control-plane/schema'
 
-export type EditResult =
-  | { ok: true; graph: GraphWire; select?: string | null; notice?: string }
-  | { ok: false; field: string; message: string }
+export type GraphDocument = components['schemas']['GraphDocument']
+type GraphNode = GraphDocument['nodes'][number]
+type Port = NonNullable<GraphNode['ports']>[number]
 
-/** A fresh id: the catalog's Python-computed default_id, then _2, _3... (smallest free). */
-export function freshId(graph: GraphWire, defaultId: string): string {
-  const used = new Set(graph.nodes.map((n) => n.id))
-  if (!used.has(defaultId)) return defaultId
-  let n = 2
-  while (used.has(`${defaultId}_${n}`)) n++
-  return `${defaultId}_${n}`
+export interface PortRef {
+  node: string
+  port: string
 }
 
-// M4: a non-finite coordinate serializes as JSON null and fails NodePosition.
-const finite = (x: number, y: number) => Number.isFinite(x) && Number.isFinite(y)
+/** The revise bound a person can set. */
+export const MAX_TRAVERSALS = 9
 
-export function addNode(graph: GraphWire, type: string, defaultId: string, x: number, y: number): EditResult {
-  const g = clone(graph)
-  const id = freshId(g, defaultId)
-  const node: NodeWire = { id, type }
-  if (finite(x, y)) node.position = { x, y }
-  g.nodes.push(node)
-  return { ok: true, graph: g, select: id }
+const portOf = (doc: GraphDocument, ref: PortRef, direction: 'in' | 'out'): Port | undefined =>
+  doc.nodes
+    .find((n) => n.id === ref.node)
+    ?.ports?.find((p) => p.direction === direction && p.name === ref.port)
+
+/** The wire's edges name no ports, so a pair of nodes holds one edge. */
+const joined = (doc: GraphDocument, from: string, to: string): boolean =>
+  doc.edges.some((e) => e.from === from && e.to === to)
+
+export function canConnect(doc: GraphDocument, from: PortRef, to: PortRef): boolean {
+  const out = portOf(doc, from, 'out')
+  const into = portOf(doc, to, 'in')
+  return !!out && !!into && out.payload === into.payload && !joined(doc, from.node, to.node)
 }
 
-export function moveNode(graph: GraphWire, key: string, x: number, y: number): EditResult {
-  const index = nodeKeys(graph).indexOf(key)
-  if (index < 0 || !finite(x, y)) {
-    if (!finite(x, y)) console.warn(`graph editor: dropped non-finite position for ${key}`)
-    return { ok: true, graph }  // M4 / unknown key: keep the previous value
+/** Why a drop was refused, in the words the canvas shows. */
+export function refusal(doc: GraphDocument, from: PortRef, to: PortRef): string {
+  const out = portOf(doc, from, 'out')
+  const into = portOf(doc, to, 'in')
+  if (out && into && out.payload !== into.payload) {
+    return `Port connection refused: payload "${out.payload}" does not match "${into.payload}".`
   }
-  const g = clone(graph)
-  g.nodes[index].position = { x, y }
-  return { ok: true, graph: g }
-}
-
-/** Canvas key -> domain id (a duplicate key `id~2` names domain id `id`). */
-export function idOfKey(graph: GraphWire, key: string): string | null {
-  const index = nodeKeys(graph).indexOf(key)
-  return index < 0 ? null : graph.nodes[index].id
-}
-
-export function connect(graph: GraphWire, fromKey: string, fromPort: string, toKey: string, toPort: string): EditResult {
-  const source = idOfKey(graph, fromKey)
-  const target = idOfKey(graph, toKey)
-  if (source === null || target === null) return { ok: true, graph }
-  const edge: EdgeWire = { source, source_port: fromPort, target, target_port: toPort }
-  // M1: the 4-tuple IS edge identity; a second bare copy is unaddressable on
-  // the canvas, so connecting onto an existing tuple selects it instead.
-  const existing = graph.edges.findIndex(
-    (e) => e.source === source && e.source_port === fromPort && e.target === target && e.target_port === toPort,
-  )
-  if (existing >= 0) return { ok: true, graph, select: edgeKeys(graph)[existing] }
-  const g = clone(graph)
-  g.edges.push(edge)
-  return { ok: true, graph: g, select: edgeKeys(g)[g.edges.length - 1] }
-}
-
-export function removeElement(graph: GraphWire, kind: 'node' | 'edge', key: string): EditResult {
-  const g = clone(graph)
-  if (kind === 'edge') {
-    // By canvas key (4-tuple + occurrence), never by tuple: deleting one of
-    // two duplicate edges deletes one.
-    const index = edgeKeys(graph).indexOf(key)
-    if (index >= 0) g.edges.splice(index, 1)
-    return { ok: true, graph: g, select: null }
+  if (joined(doc, from.node, to.node)) {
+    return 'Port connection refused: these nodes are already connected.'
   }
-  const index = nodeKeys(graph).indexOf(key)
-  if (index < 0) return { ok: true, graph }
-  const [removed] = g.nodes.splice(index, 1)
-  // Incident edges go with the node -- unless another node still carries the
-  // id, in which case those edges cannot be attributed to the deleted copy.
-  if (!g.nodes.some((n) => n.id === removed.id)) {
-    g.edges = g.edges.filter((e) => e.source !== removed.id && e.target !== removed.id)
-  }
-  return { ok: true, graph: g, select: null }
+  return 'Port connection refused: a connection runs from an out-port to an in-port.'
+}
+
+export function connect(doc: GraphDocument, from: PortRef, to: PortRef): GraphDocument {
+  return { ...doc, edges: [...doc.edges, { from: from.node, to: to.node }] }
+}
+
+/** The next free `<key>_<n>`, counting from the node count. */
+export function nextId(doc: GraphDocument, key: string): string {
+  const taken = new Set(doc.nodes.map((n) => n.id))
+  let n = doc.nodes.length + 1
+  while (taken.has(`${key}_${n}`)) n += 1
+  return `${key}_${n}`
 }
 
 /**
- * The inspector's candidate graph for a node edit (spec §8.3). A rename
- * rewrites every incident edge endpoint in place, no reordering -- except:
- * M2 refuses a rename onto an id another node uses (the cascade would merge
- * edge sets irreversibly); M3 renames a node whose own id is duplicated
- * WITHOUT touching edges (they cannot be attributed to one copy).
+ * Today's added node, kept as it was: the catalog names a step but no node
+ * type or ports, so a step arrives as a gate with placeholder `user` ports.
  */
-export function nodeEditCandidate(graph: GraphWire, key: string, next: NodeWire): EditResult {
-  const index = nodeKeys(graph).indexOf(key)
-  if (index < 0) return { ok: false, field: '', message: 'the node is no longer on the canvas' }
-  const old = graph.nodes[index]
-  const g = clone(graph)
-  g.nodes[index] = clone(next)
-  if (next.id === old.id) return { ok: true, graph: g }
-  const others = graph.nodes.filter((_, i) => i !== index)
-  if (others.some((n) => n.id === next.id)) {
-    return { ok: false, field: 'id', message: `'${next.id}' is already used by another node, so renaming would merge their edges` }
+export function addNode(doc: GraphDocument, id: string): GraphDocument {
+  const node: GraphNode = {
+    id,
+    type: 'gate',
+    ports: [
+      { direction: 'in', name: 'in', payload: 'user' },
+      { direction: 'out', name: 'out', payload: 'user' },
+    ],
   }
-  if (others.some((n) => n.id === old.id)) {
-    return { ok: true, graph: g, select: next.id, notice: `edges stay with '${old.id}': the id was ambiguous` }
-  }
-  for (const e of g.edges) {
-    if (e.source === old.id) e.source = next.id
-    if (e.target === old.id) e.target = next.id
-  }
-  return { ok: true, graph: g, select: next.id }
+  return { ...doc, nodes: [...doc.nodes, node] }
 }
 
-export function edgeEditCandidate(graph: GraphWire, key: string, next: EdgeWire): EditResult {
-  const index = edgeKeys(graph).indexOf(key)
-  if (index < 0) return { ok: false, field: '', message: 'the edge is no longer on the canvas' }
-  const g = clone(graph)
-  g.edges[index] = clone(next)
-  return { ok: true, graph: g }
+export function removeNode(doc: GraphDocument, id: string): GraphDocument {
+  return {
+    ...doc,
+    nodes: doc.nodes.filter((n) => n.id !== id),
+    edges: doc.edges.filter((e) => e.from !== id && e.to !== id),
+  }
 }
 
-/** Clearing a label removes the field; never writes ''. */
-export function withoutEmptyLabel<T extends { label?: string }>(element: T): T {
-  if (element.label !== '') return element
-  const { label: _label, ...rest } = element
-  return rest as T
+export function removeEdge(doc: GraphDocument, index: number): GraphDocument {
+  return { ...doc, edges: doc.edges.filter((_, i) => i !== index) }
 }
 
-/** FR-047 (018 T063): the payload-equality refusal reason for a candidate
- * connection, or null when the payloads match (or a port is not catalogued
- * — not ours to refuse). Pure; reused by the store's connect and Design's
- * refused-drop notice so both say exactly the same thing. */
-export function payloadRefusal(
-  graph: GraphWire,
-  typeOf: (type: string) => { ports: PortWire[] } | undefined,
-  fromKey: string,
-  fromPort: string,
-  toKey: string,
-  toPort: string,
-): string | null {
-  const fromNode = graph.nodes[nodeKeys(graph).indexOf(fromKey)]
-  const toNode = graph.nodes[nodeKeys(graph).indexOf(toKey)]
-  if (!fromNode || !toNode) return null
-  const out = typeOf(fromNode.type)?.ports.find((p) => p.name === fromPort && p.direction === 'out')
-  const inn = typeOf(toNode.type)?.ports.find((p) => p.name === toPort && p.direction === 'in')
-  if (!out || !inn) return null
-  if (out.payload === inn.payload) return null
-  return (
-    `connection refused: ${fromNode.id}.${fromPort} carries ${out.payload}, ` +
-    `${toNode.id}.${toPort} expects ${inn.payload} — payloads must be exactly equal`
-  )
+/** Sets an edge's bound within 1..9; null removes it. Anything else changes nothing. */
+export function setMax(doc: GraphDocument, index: number, max: number | null): GraphDocument {
+  if (!doc.edges[index] || (max !== null && (max < 1 || max > MAX_TRAVERSALS))) return doc
+  return {
+    ...doc,
+    edges: doc.edges.map((edge, i) => {
+      if (i !== index) return edge
+      const { from, to } = edge
+      return max === null ? { from, to } : { from, to, max_traversals: max }
+    }),
+  }
+}
+
+/** The part of a document its content address covers, for a dirty check. */
+export function contentOf(doc: GraphDocument): string {
+  return JSON.stringify([
+    doc.nodes.map((n) => [
+      n.id,
+      n.type,
+      (n.ports ?? []).map((p) => [p.direction, p.name, p.payload]),
+    ]),
+    doc.edges.map((e) => [e.from, e.to, e.max_traversals ?? null]),
+  ])
 }

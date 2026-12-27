@@ -6,7 +6,8 @@ const row = (page: import('@playwright/test').Page, p: string) =>
 const ground = (page: import('@playwright/test').Page, p: string) =>
   row(page, p).evaluate((el) => getComputedStyle(el).backgroundColor)
 
-test('only failing checks have a ground, and absolute differs from advisory', async ({ page }) => {  // clause: CHECK_ROW-2
+test('only failing checks have a ground, and absolute differs from advisory', async ({ page }) => {
+  // clause: CHECK_ROW-2
   await page.goto('/')
   // The ground rides on .is-failing classes (018 R-10: no colour literal).
   const passingClass = await row(page, 'passing').evaluate((el) => el.className)
@@ -19,8 +20,12 @@ test('only failing checks have a ground, and absolute differs from advisory', as
   expect(abs).not.toBe(adv)
 })
 
-test('marks are labelled', async ({ page }) => {  // clause: CHECK_ROW-3
+test('marks are labelled', async ({ page }) => {
+  // clause: CHECK_ROW-3
   await page.goto('/')
   await expect(page.locator(`${at('passing')} .mark`)).toHaveAttribute('aria-label', 'passed')
-  await expect(page.locator(`${at('absolute-failing')} .mark`)).toHaveAttribute('aria-label', 'failed')
+  await expect(page.locator(`${at('absolute-failing')} .mark`)).toHaveAttribute(
+    'aria-label',
+    'failed',
+  )
 })

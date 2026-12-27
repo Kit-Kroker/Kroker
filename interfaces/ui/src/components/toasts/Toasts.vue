@@ -20,6 +20,7 @@ defineProps<{
       data-testid="toast"
       class="toast"
       :class="t.kind ? `cmp-toast-${t.kind}` : undefined"
+      :role="t.kind === 'failed' ? 'alert' : 'status'"
     >
       {{ t.msg }}
     </div>
@@ -29,33 +30,36 @@ defineProps<{
 <style scoped>
 .stack {
   position: fixed;
-  /* 018 v5 (TOASTS-2): the stack sits bottom-centre, not bottom-right. */
+  /* TOASTS-2: bottom-centre, above every overlay. */
   left: 50%;
-  bottom: 18px;
+  bottom: 52px;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  z-index: 60;
+  align-items: center;
+  gap: var(--space-2);
+  z-index: 80;
+  width: max-content;
+  max-width: calc(100vw - 32px);
   pointer-events: none;
 }
 .toast {
-  background: var(--ground-5);
-  border: 1px solid var(--line-strong);
-  border-left: 3px solid var(--status-done);
-  border-radius: 5px;
-  padding: 10px 14px;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--ink-tertiary);
+  box-sizing: border-box;
+  max-width: 900px;
+  padding: 10px var(--space-4);
+  border-radius: var(--radius-9);
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  font-weight: 500;
   box-shadow: var(--shadow-overlay);
   animation: fc-toast 0.18s ease-out;
 }
-/* 018 R-10: kinds map to status tokens; done is the .toast default. */
-.cmp-toast-running { border-left-color: var(--status-running); }
-.cmp-toast-waiting { border-left-color: var(--status-waiting); }
-.cmp-toast-failed { border-left-color: var(--status-failed); }
-.cmp-toast-idle { border-left-color: var(--status-idle); }
+/* v14 has two looks: confirmation and failure. */
+.cmp-toast-failed {
+  background: var(--status-failed);
+}
 @keyframes fc-toast {
   from {
     transform: translateY(8px);

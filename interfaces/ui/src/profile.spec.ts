@@ -11,7 +11,9 @@ describe('profiles', () => {
   it('rejects a duplicate profile name', () => {
     expect(() =>
       defineProfiles({
-        component: 'x', group: 'G', target: Stub,
+        component: 'x',
+        group: 'G',
+        target: Stub,
         profiles: [
           { name: 'a', summary: 's', props: {} },
           { name: 'a', summary: 's', props: {} },

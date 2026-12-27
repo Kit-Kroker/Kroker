@@ -3,7 +3,7 @@
 import dagre from '@dagrejs/dagre'
 import type { CanvasEdge, CanvasNode, Point } from './types'
 
-export const NODE_WIDTH = 190
+export const NODE_WIDTH = 172
 const HEADER = 44
 const PORT_ROW = 18
 
@@ -66,12 +66,20 @@ export function layoutGraph(
 export function gridPositions(nodes: readonly CanvasNode[]): Record<string, Point> {
   const cols = Math.max(1, Math.ceil(Math.sqrt(nodes.length)))
   return Object.fromEntries(
-    nodes.map((n, i) => [n.key, { x: (i % cols) * (NODE_WIDTH + 60), y: Math.floor(i / cols) * 140 }]),
+    nodes.map((n, i) => [
+      n.key,
+      { x: (i % cols) * (NODE_WIDTH + 60), y: Math.floor(i / cols) * 140 },
+    ]),
   )
 }
 
 /** A downward arc for a backward edge (GRAPH_CANVAS-2). */
-export function backwardPath(sx: number, sy: number, tx: number, ty: number): [string, number, number] {
+export function backwardPath(
+  sx: number,
+  sy: number,
+  tx: number,
+  ty: number,
+): [string, number, number] {
   const dip = Math.max(80, Math.abs(sx - tx) * 0.25)
   const bottom = Math.max(sy, ty) + dip
   const path = `M ${sx},${sy} C ${sx + 60},${bottom} ${tx - 60},${bottom} ${tx},${ty}`

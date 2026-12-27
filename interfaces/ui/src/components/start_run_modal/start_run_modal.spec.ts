@@ -3,7 +3,8 @@ import { mount } from '@vue/test-utils'
 import StartRunModal from './StartRunModal.vue'
 
 describe('StartRunModal', () => {
-  it('emits submit with the supplied shape when valid', async () => {  // clause: START_RUN_MODAL-1
+  it('emits submit with the supplied shape when valid', async () => {
+    // clause: START_RUN_MODAL-1
     const w = mount(StartRunModal, {
       props: {
         open: true,
@@ -19,7 +20,8 @@ describe('StartRunModal', () => {
     ])
   })
 
-  it('disables submit when title is empty', async () => {  // clause: START_RUN_MODAL-1.1
+  it('disables submit when title is empty', async () => {
+    // clause: START_RUN_MODAL-1.1
     const w = mount(StartRunModal, {
       props: {
         open: true,
@@ -32,7 +34,8 @@ describe('StartRunModal', () => {
     expect(w.emitted('submit')).toBeUndefined()
   })
 
-  it('leaves open state to caller and emits close on cancel or backdrop click', async () => {  // clause: START_RUN_MODAL-2
+  it('leaves open state to caller and emits close on cancel or backdrop click', async () => {
+    // clause: START_RUN_MODAL-2
     const w = mount(StartRunModal, {
       props: { open: true },
     })
@@ -48,7 +51,8 @@ describe('StartRunModal', () => {
     expect(w.find('[data-testid="modal-card"]').exists()).toBe(true)
   })
 
-  it('a budget that is not a number greater than 0 blocks the submit with a message', async () => {  // clause: START_RUN_MODAL-3
+  it('a budget that is not a number greater than 0 blocks the submit with a message', async () => {
+    // clause: START_RUN_MODAL-3
     // 011 T014 (RED): the two server messages, reused inline — zero is its
     // own case (omit the field), everything else non-numeric/non-positive
     // shares the greater-than message.
@@ -72,7 +76,8 @@ describe('StartRunModal', () => {
     }
   })
 
-  it('a valid budget rides the payload and shows no error', async () => {  // clause: START_RUN_MODAL-3
+  it('a valid budget rides the payload and shows no error', async () => {
+    // clause: START_RUN_MODAL-3
     const w = mount(StartRunModal, {
       props: { open: true, initialTitle: 'Add payments', initialBudget: '5' },
     })

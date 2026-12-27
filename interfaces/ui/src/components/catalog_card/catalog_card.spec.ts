@@ -26,18 +26,22 @@ const mountCard = (over: Record<string, unknown> = {}) =>
   mount(CatalogCard, { props: { ...PROPS, ...over } })
 
 describe('CatalogCard', () => {
-  it('renders kicker, name, the sha in mono, description and when', () => {  // clause: CATALOG_CARD-1
+  it('renders kicker, name, the sha in mono, description and when', () => {
+    // clause: CATALOG_CARD-1
     const w = mountCard()
     expect(w.find('[data-testid="catalog-kicker"]').text()).toBe('shipped graph')
     expect(w.find('[data-testid="catalog-name"]').text()).toBe('default')
     const sha = w.find('[data-testid="catalog-sha"]')
     expect(sha.text()).toContain('a021c25b')
     expect(sha.classes().join(' ')).toContain('mono')
-    expect(w.find('[data-testid="catalog-description"]').text()).toBe('The pre-code pipeline as shipped.')
+    expect(w.find('[data-testid="catalog-description"]').text()).toBe(
+      'The pre-code pipeline as shipped.',
+    )
     expect(w.find('[data-testid="catalog-when"]').text()).toBe('2026-09-20')
   })
 
-  it('a null description or when renders not measured, never the string null', () => {  // clause: CATALOG_CARD-1
+  it('a null description or when renders not measured, never the string null', () => {
+    // clause: CATALOG_CARD-1
     const w = mountCard({ description: null, when: null })
     expect(w.find('[data-testid="catalog-description"]').text()).toBe('not measured')
     expect(w.find('[data-testid="catalog-when"]').text()).toBe('not measured')
@@ -45,7 +49,8 @@ describe('CatalogCard', () => {
     expect(w.text()).not.toContain('undefined')
   })
 
-  it('renders one count chip per entry with its label and number', () => {  // clause: CATALOG_CARD-2
+  it('renders one count chip per entry with its label and number', () => {
+    // clause: CATALOG_CARD-2
     const w = mountCard()
     const chips = w.findAll('[data-testid="catalog-count"]')
     expect(chips).toHaveLength(3)
@@ -61,7 +66,8 @@ describe('CatalogCard', () => {
     expect(zeroed.find('[data-testid="catalog-count"]').text()).toContain('0')
   })
 
-  it('the action button emits act on click', async () => {  // clause: CATALOG_CARD-3
+  it('the action button emits act on click', async () => {
+    // clause: CATALOG_CARD-3
     const w = mountCard()
     const button = w.find('[data-testid="catalog-action"]')
     expect(button.text()).toBe('Open in Design')

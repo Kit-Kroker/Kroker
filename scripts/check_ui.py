@@ -55,6 +55,14 @@ STEPS: tuple[tuple[str, list[str]], ...] = (
             str(Path(__file__).resolve().parents[1] / "scripts" / "check_raw_colours.py"),
         ],
     ),
+    # 027 T1101: every var(--x) must resolve; ratcheted by the baseline file.
+    (
+        "css-tokens",
+        [
+            sys.executable,
+            str(Path(__file__).resolve().parents[1] / "scripts" / "check_css_tokens.py"),
+        ],
+    ),
     ("typecheck-ui", ["npm", "run", "typecheck", "--workspace", UI]),
     ("build-dashboard", ["npm", "run", "build", "--workspace", DASH]),
     # @kroker/ui's vite root is showcase/ (vite.config.ts): this build is what
@@ -75,7 +83,16 @@ STEPS: tuple[tuple[str, list[str]], ...] = (
     ),
     (
         "playwright-browser",
-        ["npm", "exec", "--", "playwright", "install", "--with-deps", "chromium"],
+        [
+            "npm",
+            "exec",
+            "--",
+            "playwright",
+            "install",
+            "--with-deps",
+            "chromium",
+            "firefox",
+        ],
     ),
     # Populates dist-ds/ (gitignored, spec C Task 12/13's DesignSync payload)
     # before vitest-ui runs: build-ds-bundle.spec.ts asserts against those
@@ -86,6 +103,8 @@ STEPS: tuple[tuple[str, list[str]], ...] = (
         ["npm", "run", "test", "--workspace", UI, "--", f"--testTimeout={VITEST_TEST_TIMEOUT_MS}"],
     ),
     ("playwright", ["npm", "run", "test:pw", "--workspace", UI]),
+    # 027 T1109: v14 fidelity specs, in Chromium and Firefox.
+    ("fidelity", ["npm", "run", "test:fidelity", "--workspace", UI]),
 )
 
 

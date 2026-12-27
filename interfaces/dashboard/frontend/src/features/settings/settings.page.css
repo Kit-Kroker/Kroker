@@ -1,0 +1,125 @@
+/* The row and button chrome of the settings project pages (v14 §13.1). */
+.s-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--ground-shell);
+}
+
+.s-row {
+  display: grid;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 14px;
+}
+
+.s-btn {
+  padding: 5px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-6);
+  background: none;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.s-btn:disabled {
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.s-input {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-6);
+  background: var(--ground-raised);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.s-note {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.s-error {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--status-failed);
+}
+
+/* The access matrices (v14 §13.1). */
+.m-row {
+  display: grid;
+  grid-template-columns: 150px repeat(var(--cols, 6), minmax(0, 1fr));
+  gap: 6px;
+  align-items: center;
+}
+
+.m-head {
+  padding-bottom: 8px;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.m-list {
+  max-width: 1000px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.m-role {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+.m-cell {
+  min-width: 0;
+  height: 32px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-7);
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.m-cell:disabled {
+  cursor: default;
+}
+
+.s-btn-primary {
+  border-color: var(--ink-primary);
+  background: var(--ink-primary);
+  color: var(--ink-inverse);
+  font-weight: 600;
+}
+
+.s-btn-primary:disabled {
+  border-color: var(--line-strong);
+  background: none;
+}
+
+.s-title {
+  margin: 0 0 10px;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.s-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+}

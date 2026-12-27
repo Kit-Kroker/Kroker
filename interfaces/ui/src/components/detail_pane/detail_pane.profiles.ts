@@ -21,6 +21,10 @@ export default defineProfiles({
         ],
       },
     },
-    { name: 'title-only', summary: 'No fields: the grid is absent.', props: { title: 'Select a decision.' } },
+    {
+      name: 'title-only',
+      summary: 'No fields: the grid is absent.',
+      props: { title: 'Select a decision.' },
+    },
   ],
 })

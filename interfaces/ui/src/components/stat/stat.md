@@ -10,13 +10,22 @@ cost and quality belong to `benchmarks/` and are not restated here.
 ## Requirements
 
 ### STAT-1
+
 A Stat renders its label and its value, the value in the mono family. [FR-1400]
 
 ### STAT-2
+
 A pip renders before the label only when `pip` is given, as a Status Pip of that kind. [FR-1400]
 
 ### STAT-3
+
 A `null`, `undefined` or empty value renders an em dash; `0` renders "0". [FR-1400]
+
+### STAT-4
+
+A `size` prop selects `md` (default, unchanged) or `lg`, carrying the stable
+class `cmp-stat-lg` (P:1880-1882): the `lg` label renders 13px in
+`--ink-secondary` and the value monospace 30px/600. [FR-1400]
 
 ## Failure modes
 

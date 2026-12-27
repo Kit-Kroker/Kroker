@@ -1,115 +1,147 @@
-// v5 Interfaces view (018 T078 RED): the harness matrix screen. The view
-// renders the library CheckMatrix with the mapped wire; the mapper
-// (mapInterfaces) and the mock's getInterfaces are separate describes.
-// InterfacesView.vue and both are absent -- that is the RED. The concrete
-// wire is the recorded fixture ../api/__fixtures__/read/interfaces.json
-// (already camelCase; the cell state keeps its wire spelling 'not_measured').
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { http, HttpResponse } from 'msw'
+import { useMswServer } from '../../api/msw.node'
+import CheckMatrix from '@kroker/ui/components/check_matrix/CheckMatrix.vue'
 import InterfacesView from './InterfacesView.vue'
-import fixture from '../../api/__fixtures__/read/interfaces.json'
-import { mapInterfaces } from '../../api/http-read'
-import { createMockApi } from '../../api/mock/index'
 
-const api = vi.hoisted(() => ({
-  getInterfaces: vi.fn(),
-}))
-vi.mock('../../api/client', () => ({ api }))
+// T1902 RED: the Interfaces screen (v14 §5.4; FR-HRN-001, FR-X-018;
+// P:2231-2246). The lede names the developer slot; the superseded notice
+// links to Factory → Harnesses; the ui CheckMatrix reads GET /harnesses
+// with the lead 'Harness'; the graph interfaces list below; the two reads
+// fail independently.
 
-const cellOf = (harness: string, key: string) => {
-  const columns = fixture.columns.map((c) => c.key)
-  const row = fixture.rows.find((r) => r.harness === harness)!
-  return { ...row.cells[columns.indexOf(key)], harness }
-}
+const server = useMswServer()
 
 beforeEach(() => {
-  vi.resetAllMocks()
-  api.getInterfaces.mockResolvedValue(fixture)
+  setActivePinia(createPinia())
 })
 
-describe('InterfacesView (v5, 018 T078 RED)', () => {
-  it('renders the matrix with five rows, one per harness', async () => {
-    const w = mount(InterfacesView)
+const RouterLinkStub = {
+  props: ['to'],
+  template: '<a :href="to" data-testid="if-harnesses-link"><slot /></a>',
+}
+
+const HARNESS_OK = {
+  items: [
+    {
+      id: 'har_claude',
+      name: 'Claude Code',
+      detail: { version: '2.1.218', pinned: true, rule_layers: ['native rules', 'hook rules'] },
+      limits_access: true,
+      asks_a_person: true,
+      session_visible: true,
+      counts_cost: true,
+      status: 'installed',
+      used_by: [],
+      benchmark: { adapter: true, verified_case: true },
+    },
+    {
+      id: 'har_pyai',
+      name: 'pyai',
+      detail: { version: '0.3.0', pinned: false, rule_layers: ['native rules'] },
+      limits_access: true,
+      asks_a_person: true,
+      session_visible: true,
+      counts_cost: true,
+      status: 'registry',
+      used_by: [],
+      benchmark: { adapter: false, verified_case: false },
+    },
+    {
+      id: 'har_cursor',
+      name: 'Cursor',
+      detail: { version: '0.48.5', pinned: false, rule_layers: [] },
+      limits_access: false,
+      asks_a_person: false,
+      session_visible: true,
+      counts_cost: false,
+      status: 'Refused under strict containment',
+      used_by: [],
+      benchmark: { adapter: true, verified_case: true },
+    },
+  ],
+  next_cursor: null,
+}
+
+describe('InterfacesView', () => {
+  it('the head, the lede and the superseded notice carry the harnesses link', async () => {
+    const w = mount(InterfacesView, { global: { stubs: { RouterLink: RouterLinkStub } } })
     await flushPromises()
+
     expect(w.find('[data-testid="if-view"]').exists()).toBe(true)
-    const rows = w.findAll('[data-testid="matrix-row"]')
-    expect(rows).toHaveLength(5)
-    const harnesses = ['claude_code', 'opencode', 'cursor', 'crew', 'pyai']
-    harnesses.forEach((h, i) => expect(rows[i].text()).toContain(h))
-  })
-
-  it('renders the not measured cells as the wire spells them', async () => {
-    const w = mount(InterfacesView)
-    await flushPromises()
-    const cells = w.findAll('[data-testid="matrix-cell"]')
-    // Every row carries the three unmeasured columns; claude_code's whole
-    // tail after layers/strict is not_measured.
-    const claude = w.findAll('[data-testid="matrix-row"]')[0].findAll('[data-testid="matrix-cell"]')
-    expect(claude[2].attributes('data-state')).toBe('not_measured')
-    expect(claude[5].attributes('data-state')).toBe('not_measured')
-    expect(cells.length).toBe(30) // 5 rows x 6 columns
-  })
-
-  it('the family cell is filled on exactly one row (the registry dev harness)', async () => {
-    const w = mount(InterfacesView)
-    await flushPromises()
-    const rows = w.findAll('[data-testid="matrix-row"]')
-    const familyStates = rows.map(
-      (r) => r.findAll('[data-testid="matrix-cell"]')[2].attributes('data-state'),
+    expect(w.get('h1').text()).toBe('Interfaces')
+    expect(w.find('[data-testid="if-view"]').text()).toContain(
+      'Who can fill the developer slot (PipelineConfig.roles.dev), and what Kroker controls on each harness in the catalog.',
     )
-    expect(familyStates.filter((s) => s === 'yes')).toEqual(['yes']) // opencode only
-    // Three measured rows read not_measured; the planned pyai row's cell
-    // is planned - a planned row measures nothing (T074 semantics).
-    expect(familyStates.filter((s) => s === 'not_measured')).toHaveLength(3)
-    expect(familyStates[4]).toBe('planned')
-  })
-
-  it('renders the two facts with their severities, who and text', async () => {
-    const w = mount(InterfacesView)
-    await flushPromises()
-    const facts = w.findAll('[data-testid="matrix-fact"]')
-    expect(facts).toHaveLength(2)
-    expect(facts[0].attributes('data-severity')).toBe('warn')
-    expect(facts[0].text()).toContain('opencode')
-    expect(facts[0].text()).toContain('rules_unenforceable')
-    expect(facts[1].attributes('data-severity')).toBe('error')
-    expect(facts[1].text()).toContain('cursor')
-    expect(facts[1].text()).toContain('nothing to enforce')
-  })
-})
-
-describe('mapInterfaces (018 T078 RED)', () => {
-  it('mirrors the wire into the InterfaceMatrix type, spelling kept', () => {
-    const matrix = mapInterfaces(fixture as never)
-    expect(matrix.columns.map((c: { key: string }) => c.key)).toEqual([
-      'layers', 'strict', 'family', 'installed', 'checkpoint', 'session',
-    ])
-    expect(matrix.rows.map((r: { harness: string }) => r.harness)).toEqual([
-      'claude_code', 'opencode', 'cursor', 'crew', 'pyai',
-    ])
-    const opencode = matrix.rows[1] as Record<string, unknown>
-    expect(opencode['planned']).toBe(false)
-    const cells = opencode['cells'] as Array<Record<string, unknown>>
-    expect(cells[1]).toMatchObject({ state: 'partial' })
-    expect(String(cells[1]!['text'])).toContain('refuses')
-    expect(cells[5]!['state']).toBe('not_measured') // the wire spelling survives
-    const pyai = matrix.rows[4] as Record<string, unknown>
-    expect(pyai['planned']).toBe(true)
-    expect(matrix.facts).toEqual(fixture.facts)
-  })
-})
-
-describe('the interfaces mock (018 T078 RED)', () => {
-  it('replays the fixture: five rows, one family fill, two facts', async () => {
-    const mock = createMockApi({ simulateLive: false })
-    const matrix = await mock.getInterfaces()
-    expect(matrix.rows).toHaveLength(5)
-    const familyIdx = matrix.columns.findIndex((c: { key: string }) => c.key === 'family')
-    const familyStates = matrix.rows.map(
-      (r: { cells: Array<{ state: string }> }) => r.cells[familyIdx]!.state,
+    const notice = w.get('[data-testid="if-superseded-notice"]')
+    expect(notice.text()).toContain(
+      'Superseded by harnesses: Factory → Harnesses installs and pins them.',
     )
-    expect(familyStates.filter((s) => s === 'yes')).toHaveLength(1)
-    expect(matrix.facts).toHaveLength(2)
-    expect(cellOf('opencode', 'strict').state).toBe('partial') // fixture sanity
+    const link = notice.get('[data-testid="if-harnesses-link"]')
+    expect(link.attributes('href')).toContain('/factory?tab=harnesses')
+  })
+
+  it('the matrix reads the harness catalog with the lead Harness', async () => {
+    server.use(http.get('*/api/v1/harnesses', () => HttpResponse.json(HARNESS_OK)))
+    const w = mount(InterfacesView, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+
+    const matrix = w.findComponent(CheckMatrix)
+    expect(matrix.exists()).toBe(true)
+    expect(matrix.props('lead')).toBe('Harness')
+    expect(matrix.props('columns')).toHaveLength(6)
+    const rows = matrix.props('rows') as Array<{ harness: string; planned: boolean }>
+    expect(rows.map((r) => r.harness)).toEqual(['Claude Code', 'pyai', 'Cursor'])
+    expect(rows[1].planned).toBe(true)
+    expect(matrix.props('facts')).toEqual([
+      { who: 'Cursor', severity: 'error', text: 'Refused under strict containment' },
+    ])
+  })
+
+  it('the two reads fail independently', async () => {
+    server.use(
+      http.get('*/api/v1/harnesses', () => HttpResponse.json({ detail: 'down' }, { status: 500 })),
+    )
+    const w = mount(InterfacesView, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+    expect(w.get('[data-testid="if-harness-error"]').text()).toBe(
+      'The harness catalog could not be loaded.',
+    )
+    // the interfaces read still landed
+    expect(w.findAll('[data-testid="if-row"]')).toHaveLength(1)
+    w.unmount()
+
+    server.use(
+      http.get('*/api/v1/harnesses', () => HttpResponse.json(HARNESS_OK)),
+      http.get('*/api/v1/interfaces', () => HttpResponse.json({ detail: 'down' }, { status: 500 })),
+    )
+    const second = mount(InterfacesView, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+    expect(second.get('[data-testid="if-error"]').text()).toBe(
+      'interfaces read failed — retry in a moment',
+    )
+    // the matrix still rendered
+    expect(second.findComponent(CheckMatrix).exists()).toBe(true)
+    second.unmount()
+  })
+
+  it('an empty harness catalog says so', async () => {
+    server.use(
+      http.get('*/api/v1/harnesses', () => HttpResponse.json({ items: [], next_cursor: null })),
+    )
+    const w = mount(InterfacesView, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+    expect(w.get('[data-testid="if-harness-empty"]').text()).toBe('No harnesses in the catalog.')
+  })
+
+  it('the graph interfaces list name and kind', async () => {
+    const w = mount(InterfacesView, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    await flushPromises()
+    const rows = w.findAll('[data-testid="if-row"]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].text()).toContain('graph-events')
+    expect(rows[0].text()).toContain('websocket')
   })
 })

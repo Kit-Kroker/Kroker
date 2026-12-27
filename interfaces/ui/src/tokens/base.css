@@ -1,0 +1,55 @@
+/* Base styles shared by the console and the showcase, v14 P:17-27 and P:31. */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--ground-canvas);
+}
+body {
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+}
+* {
+  box-sizing: border-box;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: var(--radius-5);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+a {
+  color: var(--ink-secondary);
+  text-decoration: none;
+}
+a:hover {
+  color: var(--ink-primary);
+}
+button,
+input,
+textarea {
+  font-family: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--ink-secondary);
+  outline-offset: 2px;
+}
+@keyframes k5-dash {
+  to {
+    stroke-dashoffset: -26;
+  }
+}
+@keyframes k5-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}

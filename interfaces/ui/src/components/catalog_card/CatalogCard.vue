@@ -23,48 +23,111 @@ defineEmits<{ act: [] }>()
 
 <template>
   <article class="cmp-catalog-card">
-    <p class="kicker" data-testid="catalog-kicker">{{ kicker }}</p>
-    <h3 class="name" data-testid="catalog-name">{{ name }}</h3>
-    <p class="sha mono" data-testid="catalog-sha" :title="sha">{{ sha.slice(0, 12) }}…</p>
+    <header class="head">
+      <p class="kicker" data-testid="catalog-kicker">{{ kicker }}</p>
+      <p class="sha mono" data-testid="catalog-sha" :title="sha">{{ sha.slice(0, 12) }}…</p>
+    </header>
+    <h3 class="name">
+      <code class="mono" data-testid="catalog-name">{{ name }}</code>
+    </h3>
     <p class="description" data-testid="catalog-description">
       {{ description ?? 'not measured' }}
     </p>
-    <p class="when" data-testid="catalog-when">{{ when ?? 'not measured' }}</p>
-    <div class="counts">
+    <p class="when mono" data-testid="catalog-when">{{ when ?? 'not measured' }}</p>
+    <footer class="foot">
       <span v-for="c in counts" :key="c.label" class="count" data-testid="catalog-count">
         <span class="n">{{ c.n }}</span> {{ c.label }}
       </span>
-    </div>
-    <button type="button" class="action" data-testid="catalog-action" @click="$emit('act')">
-      {{ action.label }}
-    </button>
+      <button type="button" class="action" data-testid="catalog-action" @click="$emit('act')">
+        {{ action.label }}
+      </button>
+    </footer>
   </article>
 </template>
 
 <style scoped>
 .cmp-catalog-card {
-  display: flex; flex-direction: column; gap: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 18px 20px;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 12px 14px;
-  background: var(--ground-1);
-  min-width: 220px;
+  border-radius: var(--radius-lg);
+  background: var(--ground-shell);
 }
-.kicker { margin: 0; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em; color: var(--ink-muted); }
-.name { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink-primary); }
-.mono { font-family: var(--font-mono); }
-.sha { margin: 0; font-size: 10.5px; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; }
-.description { margin: 0; font-size: 12px; color: var(--ink-secondary); }
-.when { margin: 0; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-muted); }
-.counts { display: flex; gap: 12px; margin-top: 2px; }
-.count { font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); }
-.count .n { color: var(--ink-primary); }
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.kicker {
+  margin: 0;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.mono {
+  font-family: var(--font-mono);
+}
+.sha {
+  margin: 0;
+  font-size: var(--text-11-5);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.name {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+.name code {
+  font-size: inherit;
+}
+.description {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+.when {
+  margin: 4px 0 0;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.count .n {
+  color: var(--ink-primary);
+}
 .action {
-  align-self: flex-start; margin-top: 6px;
-  border: 1px solid var(--line-strong); border-radius: 6px;
-  background: var(--ground-raised); color: var(--ink-primary);
-  font-family: var(--font-mono); font-size: 11.5px;
-  padding: 4px 10px; cursor: pointer;
+  margin-left: auto;
+  padding: 5px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-6);
+  background: none;
+  color: var(--ink-primary);
+  font-size: var(--text-sm);
+  cursor: pointer;
 }
-.action:hover { border-color: var(--link); color: var(--link); }
+.action:hover {
+  border-color: var(--ink-muted);
+}
+.action:focus-visible {
+  outline: 2px solid var(--ink-secondary);
+  outline-offset: 2px;
+}
 </style>

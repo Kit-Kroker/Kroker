@@ -1,23 +1,28 @@
 <script setup lang="ts">
-// 018 T072 (S10, FR-052): the v5 Compare screen. Arms × graphs with SC
-// and $/case, the description line from the wire, and the rework heatmap
-// on the library component. An unavailable root renders the empty state
-// naming the root - never invented rows.
-import { onMounted, ref } from 'vue'
-import { api } from '../../api/client'
-import { mapCompare } from '../../api/http-read'
-import type { Compare } from '../../api/read-types'
-import { Heatmap } from '@kroker/ui'
+import StateNote from '../../shared/StateNote.vue'
+import { PageHeader } from '@kroker/ui'
+import { computed, onMounted, ref } from 'vue'
+import Heatmap from '@kroker/ui/components/heatmap/Heatmap.vue'
+import { controlPlane } from '../../api/clients'
+import type { components } from '../../api/generated/control-plane/schema'
+import { CANONICAL_STAGES, armRows, heatRows } from './compare.adapter'
 
-const compare = ref<Compare | null>(null)
+type CompareViewData = components['schemas']['CompareView']
+
+const compare = ref<CompareViewData | null>(null)
 const failed = ref(false)
 
-const short = (sha: string) => sha.slice(0, 12)
+const arms = computed(() => (compare.value ? armRows(compare.value) : []))
+const heat = computed(() => (compare.value ? heatRows(compare.value) : []))
 
 onMounted(async () => {
   try {
-    // Idempotent map: raw wire or an already-mapped shape both land.
-    compare.value = mapCompare((await api.getCompare()) as never)
+    const { data, error } = await controlPlane.GET('/compare')
+    if (error || !data) {
+      failed.value = true
+      return
+    }
+    compare.value = data
   } catch {
     failed.value = true
   }
@@ -25,67 +30,219 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="cmp page">
-    <header class="head">
-      <h1>Compare</h1>
-      <p v-if="compare?.description" data-testid="cmp-desc" class="desc">{{ compare.description }}</p>
-    </header>
+  <main class="view" data-testid="compare-view">
+    <PageHeader title="Compare" />
+    <StateNote kind="error" v-if="failed" data-testid="cmp-error">
+      compare read failed — retry in a moment
+    </StateNote>
+    <StateNote kind="loading" v-else-if="!compare" data-testid="cmp-loading">loading…</StateNote>
+    <template v-else>
+      <p class="lede" data-testid="cmp-desc">
+        The benchmark varies the arm and the graph on the same cases. SC composite =
+        {{ compare.weights.quality }} quality + {{ compare.weights.cost }} cost +
+        {{ compare.weights.speed }} speed (benchmarks/config.yaml).
+      </p>
+      <StateNote kind="empty" v-if="arms.length === 0" data-testid="cmp-empty">
+        No arms measured yet.
+      </StateNote>
+      <div class="content">
+        <div v-if="arms.length > 0" data-testid="cmp-arms-table">
+          <div class="arm-grid arm-head">
+            <span>Arm</span>
+            <span class="mono">SC</span>
+            <span class="mono">$/case</span>
+          </div>
+          <div class="arm-list">
+            <div
+              v-for="arm in arms"
+              :key="arm.key"
+              class="arm-grid arm-row"
+              data-testid="cmp-row"
+              :data-key="arm.key"
+              :data-best="arm.best"
+            >
+              <span class="arm">
+                <span class="arm-name">{{ arm.graph }}</span>
+                <span class="arm-note">{{ arm.version }}</span>
+              </span>
+              <span v-if="arm.sc !== null" class="value" data-testid="cmp-sc">
+                {{ arm.sc.toFixed(2) }}
+                <span class="bar"><span class="fill" :style="{ width: `${arm.pct}%` }" /></span>
+              </span>
+              <span v-else class="value none" data-testid="cmp-sc">not measured</span>
+              <span class="value none" data-testid="cmp-cost">not measured</span>
+            </div>
+          </div>
+        </div>
 
-    <div v-if="failed" class="empty">compare read failed — retry in a moment</div>
-
-    <div
-      v-else-if="compare && !compare.available"
-      data-testid="cmp-empty"
-      class="empty"
-    >
-      No benchmark runs under {{ compare.root }}. Run the benchmarks and come back.
-    </div>
-
-    <template v-else-if="compare">
-      <table class="arms">
-        <thead>
-          <tr>
-            <th>arm</th>
-            <th v-for="g in compare.graphs" :key="g">{{ short(g) }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="arm in compare.arms" :key="arm.name" data-testid="cmp-row">
-            <td class="arm">
-              <span class="name">{{ arm.name }}</span>
-              <span class="note">{{ arm.note ?? `${arm.harness} × ${arm.model}` }}</span>
-            </td>
-            <td v-for="cell in arm.cells" :key="cell.graph" class="cell">
-              <span class="sc">SC {{ cell.sc === null ? 'not measured' : cell.sc.toFixed(1) }}</span>
-              <span class="cost">{{ cell.costPerCase === null ? 'not measured' : `$${cell.costPerCase.toFixed(2)}/case` }}</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <h2 class="sub">Rework by canonical stage</h2>
-      <div data-testid="cmp-heat" class="heat">
-        <Heatmap :columns="compare.heatColumns" :rows="compare.heatRows" />
+        <div class="section-head">
+          <h2>Rework by canonical_stage</h2>
+          <span class="source">benchmarks/heatmap.py · E-36 · attribution E-77</span>
+        </div>
+        <p class="section-note">
+          Share of cases with FAIL, ESCALATED or REVISED on that stage. A revise round counts as
+          rework.
+        </p>
+        <template v-if="arms.length > 0">
+          <p class="section-note muted" data-testid="cmp-heat-note">
+            Per-stage shares are not in the compare read yet. The rework edges it records are listed
+            below.
+          </p>
+          <div data-testid="cmp-heat">
+            <Heatmap :columns="CANONICAL_STAGES" :rows="heat" />
+          </div>
+        </template>
+        <ul v-if="compare.rework_heatmap.length > 0" class="edges">
+          <li
+            v-for="edge in compare.rework_heatmap"
+            :key="`${edge.from}:${edge.to}`"
+            data-testid="cmp-edge"
+          >
+            <span class="pair">{{ edge.from }} → {{ edge.to }}</span>
+            <span class="count">{{ edge.reworks }} rework{{ edge.reworks === 1 ? '' : 's' }}</span>
+          </li>
+        </ul>
+        <StateNote kind="empty" v-else data-testid="cmp-heat-empty"
+          >No rework edges recorded.</StateNote
+        >
       </div>
     </template>
-  </section>
+  </main>
 </template>
 
 <style scoped>
-.cmp { display: flex; flex-direction: column; gap: 16px; }
-.head h1 { font: 600 15px/1.2 var(--font-sans); color: var(--ink-primary); margin: 0; }
-.desc { font: 12px/1.4 var(--font-mono); color: var(--ink-muted); margin: 4px 0 0; }
-.empty { color: var(--ink-muted); font: 12.5px/1.5 var(--font-sans); }
-.arms { width: 100%; border-collapse: collapse; font: 12px/1.4 var(--font-mono); }
-.arms th {
-  text-align: left; color: var(--ink-muted); font-weight: 500; font-size: 10.5px;
-  letter-spacing: 0.04em; padding: 4px 10px; border-bottom: 1px solid var(--line);
+.view {
+  height: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 28px 36px 40px;
 }
-.arm { padding: 8px 10px 8px 0; }
-.name { display: block; color: var(--ink-primary); }
-.note { display: block; color: var(--ink-muted); font-size: 10.5px; }
-.cell { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.sc { display: block; }
-.cost { display: block; color: var(--ink-muted); }
-.sub { font: 500 12px/1.2 var(--font-sans); color: var(--ink-secondary); margin: 8px 0 0; }
+.lede {
+  max-width: 980px;
+  margin: 6px 0 22px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+.muted {
+  font-size: var(--text-md);
+  color: var(--ink-muted);
+}
+.content {
+  max-width: 1400px;
+}
+.arm-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  border: 1px solid transparent;
+}
+.arm-head {
+  padding: 0 16px var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.mono {
+  font-family: var(--font-mono);
+}
+.arm-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.arm-row {
+  align-items: center;
+  padding: 12px 16px;
+  border-color: var(--line);
+  border-radius: var(--radius-9);
+  background: var(--ground-shell);
+}
+.arm-row[data-best='true'] {
+  border-color: var(--line-strong);
+}
+.arm {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.arm-name {
+  font: 500 var(--text-md) / 1.4 var(--font-mono);
+  color: var(--ink-primary);
+}
+.arm-note {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+.value {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font: 600 14px/1.3 var(--font-mono);
+  color: var(--ink-primary);
+}
+.value.none {
+  font-weight: 400;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ground-raised);
+  overflow: hidden;
+}
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--status-running);
+}
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+h2 {
+  margin: 34px 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+.source {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.section-note {
+  margin: 0 0 14px;
+  font-size: var(--text-md);
+  color: var(--ink-secondary);
+}
+.section-note.muted {
+  color: var(--ink-muted);
+}
+.edges {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 480px;
+}
+.edges li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-9);
+  background: var(--ground-shell);
+  font: var(--text-sm) / 1.4 var(--font-mono);
+  color: var(--ink-primary);
+}
+.count {
+  color: var(--ink-secondary);
+}
 </style>

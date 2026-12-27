@@ -25,13 +25,15 @@ const mountHeatmap = (over: Record<string, unknown> = {}) =>
   mount(Heatmap, { props: { columns: COLUMNS, rows: [ROW], ...over } })
 
 describe('Heatmap', () => {
-  it('renders one column header per column, in wire order', () => {  // clause: HEATMAP-1
+  it('renders one column header per column, in wire order', () => {
+    // clause: HEATMAP-1
     const w = mountHeatmap()
     const headers = w.findAll('[data-testid="heat-column"]').map((h) => h.text())
     expect(headers).toEqual(COLUMNS)
   })
 
-  it('renders one row per entry with its name and one cell per column', () => {  // clause: HEATMAP-2
+  it('renders one row per entry with its name and one cell per column', () => {
+    // clause: HEATMAP-2
     const w = mountHeatmap()
     const rows = w.findAll('[data-testid="heat-row"]')
     expect(rows).toHaveLength(1)
@@ -39,7 +41,8 @@ describe('Heatmap', () => {
     expect(w.findAll('[data-testid="heat-cell"]')).toHaveLength(4)
   })
 
-  it('a value cell shows its value; a blank cell renders empty with no number', () => {  // clause: HEATMAP-3
+  it('a value cell shows its value; a blank cell renders empty with no number', () => {
+    // clause: HEATMAP-3
     const w = mountHeatmap()
     const cells = w.findAll('[data-testid="heat-cell"]')
     expect(cells[0].text()).toContain('0.42')
@@ -49,14 +52,16 @@ describe('Heatmap', () => {
     expect(cells[2].text()).not.toContain('0')
   })
 
-  it('a low_n cell carries its muted treatment as a stable class', () => {  // clause: HEATMAP-4
+  it('a low_n cell carries its muted treatment as a stable class', () => {
+    // clause: HEATMAP-4
     const w = mountHeatmap()
     const cells = w.findAll('[data-testid="heat-cell"]')
     expect(cells[1].classes().join(' ')).toContain('low-n')
     expect(cells[0].classes().join(' ')).not.toContain('low-n')
   })
 
-  it('colour comes from a token scale: a var-based background or scale class, never a literal', () => {  // clause: HEATMAP-5
+  it('colour comes from a token scale: a var-based background or scale class, never a literal', () => {
+    // clause: HEATMAP-5
     const w = mountHeatmap()
     const value = w.findAll('[data-testid="heat-cell"]')[0]
     const style = (value.element as HTMLElement).getAttribute('style') ?? ''
@@ -68,9 +73,21 @@ describe('Heatmap', () => {
     expect(tokenScaled).toBe(true)
   })
 
-  it('an empty columns and rows array renders no header, row or cell, without throwing', () => {  // clause: HEATMAP-1
+  it('an empty columns and rows array renders no header, row or cell, without throwing', () => {
+    // clause: HEATMAP-1
     const w = mountHeatmap({ columns: [], rows: [] })
     expect(w.findAll('[data-testid="heat-column"]')).toHaveLength(0)
     expect(w.findAll('[data-testid="heat-cell"]')).toHaveLength(0)
+  })
+
+  it('a cell titles itself with its column: a blank reads not measured, a value reads its n', () => {
+    // clause: HEATMAP-3
+    const w = mountHeatmap()
+    const cells = w.findAll('[data-testid="heat-cell"]')
+    // the fixture's columns: intake, clarify, code, merge
+    expect(cells[0].attributes('title')).toBe('intake · n=12')
+    expect(cells[1].attributes('title')).toBe('clarify · low n · n=3')
+    expect(cells[2].attributes('title')).toBe('code · not measured')
+    expect(cells[3].attributes('title')).toBe('merge · n=8')
   })
 })

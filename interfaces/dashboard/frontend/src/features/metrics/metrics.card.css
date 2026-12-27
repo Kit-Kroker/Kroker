@@ -1,0 +1,30 @@
+/* The frame every metrics card shares. */
+.card {
+  position: relative;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--ground-shell);
+}
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+.card-title {
+  margin: 0;
+  font-size: var(--text-16);
+  font-weight: 600;
+}
+.hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.error {
+  margin: 10px 0 0;
+  font-size: var(--text-sm);
+  color: var(--status-failed);
+}

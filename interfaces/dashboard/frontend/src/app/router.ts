@@ -1,73 +1,62 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import FleetView from '../features/fleet/FleetView.vue'
-import InboxView from '../features/inbox/InboxView.vue'
-import RunPage from './RunPage.vue'
-import BoardTab from '../features/board/BoardTab.vue'
+import P7InboxView from '../features/inbox/P7InboxView.vue'
+import HomeView from '../features/home/HomeView.vue'
+import WorkView from '../features/work/WorkView.vue'
+import ChatView from '../features/chat/ChatView.vue'
+import P7RunView from '../features/run/P7RunView.vue'
+import ArtifactsView from '../features/artifacts/ArtifactsView.vue'
+import BrainView from '../features/brain/BrainView.vue'
+import FactoryPage from './FactoryPage.vue'
 import GraphsView from '../features/graphs/GraphsView.vue'
 import DesignView from '../features/graphs/DesignView.vue'
 import CompareView from '../features/compare/CompareView.vue'
 import InterfacesView from '../features/interfaces/InterfacesView.vue'
-import { api } from '../api/client'
+import SettingsView from '../features/settings/SettingsView.vue'
+import LabView from '../features/lab/LabView.vue'
+import AutomationsPage from './AutomationsPage.vue'
+import MetricsView from '../features/metrics/MetricsView.vue'
+import SignInView from './SignInView.vue'
 
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    { path: '/', name: 'fleet', component: FleetView },
-    { path: '/inbox', name: 'inbox', component: InboxView },
-    // 018 T072 (S10): /compare is the v5 benchmark view (arms × graphs +
-    // the rework heatmap).
-    { path: '/compare', name: 'compare', component: CompareView },
-    // 018 T079 (S12): /interfaces is the harness containment matrix.
-    { path: '/interfaces', name: 'interfaces', component: InterfacesView },
+    { path: '/', name: 'home-root', component: HomeView },
+    { path: '/home', name: 'home', component: HomeView },
+    { path: '/inbox', name: 'inbox', component: P7InboxView },
+    { path: '/work', name: 'work', component: WorkView },
+    { path: '/chat/:id?', name: 'chat', component: ChatView },
     {
       path: '/runs/:id',
       name: 'run',
-      // R-13: the route component is the composition-only RunPage, which
-      // fills RunView's #board slot with the board tab.
-      component: RunPage,
-      // R-4: the active tab travels as ?tab= and the rail section as ?rail=;
-      // delivered as props only when the query carries a string. Replace,
-      // never push, on switches.
+      component: P7RunView,
       props: (r) => ({
         id: r.params.id as string,
         ...(typeof r.query.tab === 'string' ? { tab: r.query.tab } : {}),
         ...(typeof r.query.rail === 'string' ? { rail: r.query.rail } : {}),
       }),
     },
-    // 018 T061 (S8): /graphs is the v5 catalog (cards + the PipelineConfig
-    // panel). 018 T063: the query forms redirect onto the Design route —
-    // ?sha=X lands on /graphs/X; ?from=run:ID resolves the run's pinned
-    // sha first, so Design opens with the run copy loaded at its sha.
+    { path: '/artifacts', name: 'artifacts', component: ArtifactsView },
+    { path: '/brain', name: 'brain', component: BrainView },
+    { path: '/factory', name: 'factory', component: FactoryPage },
+    { path: '/lab', name: 'lab', component: LabView },
+    { path: '/automations', name: 'automations', component: AutomationsPage },
+    { path: '/metrics', name: 'metrics', component: MetricsView },
+    { path: '/compare', name: 'compare', component: CompareView },
+    { path: '/interfaces', name: 'interfaces', component: InterfacesView },
     {
       path: '/graphs',
       name: 'graphs',
       component: GraphsView,
-      async beforeEnter(to) {
+      beforeEnter(to) {
         const sha = to.query.sha
-        if (typeof sha === 'string' && sha) return { path: `/graphs/${sha}`, replace: true }
-        const from = to.query.from
-        if (typeof from === 'string' && from.startsWith('run:')) {
-          try {
-            const res = await api.getRunGraph(from.slice(4))
-            if (res.kind === 'graph' && res.sha) {
-              return { path: `/graphs/${res.sha}`, query: { from }, replace: true }
-            }
-          } catch {
-            /* fall through to the catalog */
-          }
+        if (typeof sha === 'string' && sha) {
+          return { path: `/graphs/${sha}`, replace: true }
         }
         return true
       },
     },
-    // 018 T063 (S9): Design on the shared canvas.
     { path: '/graphs/:sha', name: 'design', component: DesignView, props: true },
-    {
-      // 018 T054 (S7): the full Agent Board. BoardTab with its back link;
-      // the run's row supplies the project key (BoardTab resolves it).
-      path: '/runs/:id/board',
-      name: 'run-board',
-      component: BoardTab,
-      props: (r) => ({ runId: r.params.id as string, back: true }),
-    },
+    { path: '/settings/:section?', name: 'settings', component: SettingsView },
+    { path: '/signin', name: 'signin', component: SignInView },
   ],
 })

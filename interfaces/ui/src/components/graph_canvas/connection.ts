@@ -15,7 +15,10 @@ export const handleId = (side: 'in' | 'out', port: string) => `${side}:${port}`
 const portOf = (handle: string | null | undefined) => (handle ?? '').replace(/^(in|out):/, '')
 
 export function toPortRefs(c: HandleConnection): { from: PortRef; to: PortRef } {
-  return { from: { node: c.source, port: portOf(c.sourceHandle) }, to: { node: c.target, port: portOf(c.targetHandle) } }
+  return {
+    from: { node: c.source, port: portOf(c.sourceHandle) },
+    to: { node: c.target, port: portOf(c.targetHandle) },
+  }
 }
 
 export function acceptConnection(
