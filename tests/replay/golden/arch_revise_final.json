@@ -57,9 +57,10 @@
   "child:DeploymentWorkflow",
   "activity:export_run_artifacts",
   "activity:apply_session_retention",
+  "activity:record_calibration_samples",
   "activity:cleanup_run_worktrees"
  ],
- "source_commit": "8c2b2ac0f7bd91080000770c0faea98cb36a4b07",
+ "source_commit": "c80b2a6e905f9abe1c11297254fb07df21f8503d",
  "trace": [
   [
    "stage",
