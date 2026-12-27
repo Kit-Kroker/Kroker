@@ -42,14 +42,14 @@ No behaviour changes here. Blocks every story.
 - [x] T004 [BE] Make T003 pass in `src/sdlc/stages/qa/models.py` (`CommandResult`, `tests_outcome`, `commands`, `tests_failed`; both fields hidden with `SkipJsonSchema` and left out of the stored form while empty) and `src/sdlc/stages/qa/activities.py` (`QAInput.commands`). For now `run_test_suite` joins `commands` with `&&`, so that later tests fail because of the old rule and not because of a missing field.
   - After: T003
   - Verify: `pytest tests/qa -q`
-- [ ] T005 [P] [BE] Write failing tests in `tests/test_toolchain_runners.py`:
+- [x] T005 [P] [BE] Write failing tests in `tests/test_toolchain_runners.py`:
   - one case per form in "Kinds of command" of `data-model.md`, including every form the advisor (finding A) and the skeptic (L1, items 1 and 4) listed; Windows paths with backslashes give `whole`;
   - over `recorded_contracts.json`: 35 contracts with a `test` command, 37 without, and no `whole` command;
   - inserting the recorder changes nothing else in the text, for all 148 commands;
   - the recorder logs start and exit, returns the same code, reports a missing program as 127, ignores a `subprocess.py` in the working folder, and passes the environment on; `go`, `tox` and `nox` run as stand-in programs.
   - See red: `pytest tests/test_toolchain_runners.py -q`
   - After: T002
-- [ ] T006 [BE] Make T005 pass with `src/sdlc/toolchain/runners.py` (pure, no I/O) and `src/sdlc/toolchain/record_exit.py` (standard library only, run by path with `python -I`).
+- [x] T006 [BE] Make T005 pass with `src/sdlc/toolchain/runners.py` (pure, no I/O) and `src/sdlc/toolchain/record_exit.py` (standard library only, run by path with `python -I`).
   - After: T005
   - Verify: `pytest tests/test_toolchain_runners.py -q`
 
