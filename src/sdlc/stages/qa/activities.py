@@ -48,10 +48,6 @@ _log = logging.getLogger(__name__)
 class QAInput:
     worktree: str
     test_cmd: str = "pytest -q --maxfail=25"
-    # 029: the contract's commands in order. Empty means: treat `test_cmd`
-    # as one command (an older workflow sends no `commands`; `test_cmd`
-    # then still holds the joined line, so it runs as before).
-    commands: list[str] = field(default_factory=list)
     timeout_s: int = 600
     # 026 FR-010 (research R4): per-task lint inputs. lint_base is the
     # task's branch_point; None = no per-task lint (legacy call sites, the
@@ -62,6 +58,10 @@ class QAInput:
     lint_base: str | None = None
     lint_key: str = ""
     lint_report_only: list[str] = field(default_factory=list)
+    # 029: the contract's commands in order. Empty means: treat `test_cmd`
+    # as one command (an older workflow sends no `commands`; `test_cmd`
+    # then still holds the joined line, so it runs as before).
+    commands: list[str] = field(default_factory=list)
 
 
 @dataclass

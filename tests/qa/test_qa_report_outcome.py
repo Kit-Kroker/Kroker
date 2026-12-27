@@ -16,7 +16,7 @@ from temporalio.api.common.v1 import Payload
 
 from sdlc.converter import sdlc_data_converter
 from sdlc.stages.qa.activities import QAInput
-from sdlc.stages.qa.models import QAReport
+from sdlc.stages.qa.models import CommandResult, QAReport
 
 # Stored form today: qa/step.py dumps the report with exclude={"lint"}.
 OLD_STORED_PASS = (
@@ -277,6 +277,21 @@ def test_empty_new_fields_keep_the_stored_json_byte_for_byte() -> None:
         stopped_early=True,
     )
     assert failed.model_dump_json(exclude={"lint"}) == OLD_STORED_FAIL
+
+
+def test_recorded_outcome_round_trips_under_its_stored_name() -> None:
+    """A report with an outcome stores it as `tests_outcome` and loads back."""
+    stored = QAReport(
+        tests_outcome="no_contract_test",
+        tests_passed=False,
+        commands=[CommandResult(command="pytest", kind="test", outcome="passed", exit_code=0)],
+    ).model_dump_json(exclude={"lint"})
+
+    assert '"tests_outcome":"no_contract_test"' in stored
+    loaded = QAReport.model_validate_json(stored)
+    assert loaded.tests_outcome == "no_contract_test"
+    assert loaded.tests_failed is False
+    assert loaded.commands[0].kind == "test"
 
 
 def test_report_json_schema_is_unchanged() -> None:

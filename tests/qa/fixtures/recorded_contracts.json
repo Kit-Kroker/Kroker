@@ -1,8 +1,9 @@
 {
  "source": "verbatim",
- "note": "test_commands of every task contract in 8 plan-v*.json files of round 027 (kroker-fleet-runs-027 bench runs) and smoke-1 plan-v1.json of round 026, copied by a stdlib script (build_recorded_contracts.py). Commands are verbatim; empty lists are kept.",
+ "note": "test_commands of every task contract in 8 plan-v*.json files of round 027 (kroker-fleet-runs-027 bench runs) and the smoke-1 plan-v1.json of round 026, copied by a stdlib script (kept with the feature's verification notes, not in the repository). Commands are verbatim; empty lists are kept.",
  "contracts": [
   {
+   "source": "verbatim",
    "run": "1795129158-432162",
    "task": "T1",
    "commands": [
@@ -12,6 +13,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795129158-432162",
    "task": "T2",
    "commands": [
@@ -19,6 +21,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795129158-432162",
    "task": "T3",
    "commands": [
@@ -26,6 +29,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795129158-432162",
    "task": "T4",
    "commands": [
@@ -33,6 +37,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795129158-432162",
    "task": "T5",
    "commands": [
@@ -41,6 +46,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795129158-432162",
    "task": "T6",
    "commands": [
@@ -48,6 +54,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795129158-432162",
    "task": "T7",
    "commands": [
@@ -58,6 +65,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795134695-b884e8",
    "task": "T1",
    "commands": [
@@ -66,6 +74,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795134695-b884e8",
    "task": "T2",
    "commands": [
@@ -73,6 +82,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795134695-b884e8",
    "task": "T3",
    "commands": [
@@ -80,6 +90,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795134695-b884e8",
    "task": "T4",
    "commands": [
@@ -87,6 +98,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795134695-b884e8",
    "task": "T5",
    "commands": [
@@ -94,6 +106,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795134695-b884e8",
    "task": "T6",
    "commands": [
@@ -103,6 +116,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795134695-b884e8",
    "task": "T7",
    "commands": [
@@ -112,6 +126,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795134695-b884e8",
    "task": "T8",
    "commands": [
@@ -120,6 +135,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795141018-e3bc19",
    "task": "T-01",
    "commands": [
@@ -130,6 +146,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795141018-e3bc19",
    "task": "T-02",
    "commands": [
@@ -138,6 +155,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795141018-e3bc19",
    "task": "T-03",
    "commands": [
@@ -145,6 +163,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795141018-e3bc19",
    "task": "T-04",
    "commands": [
@@ -153,6 +172,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795141018-e3bc19",
    "task": "T-05",
    "commands": [
@@ -164,6 +184,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795141018-e3bc19",
    "task": "T-06",
    "commands": [
@@ -173,6 +194,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795141018-e3bc19",
    "task": "T-07",
    "commands": [
@@ -182,6 +204,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795149394-5772d9",
    "task": "T-01",
    "commands": [
@@ -189,6 +212,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795149394-5772d9",
    "task": "T-02",
    "commands": [
@@ -196,6 +220,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795149394-5772d9",
    "task": "T-03",
    "commands": [
@@ -203,6 +228,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795149394-5772d9",
    "task": "T-04",
    "commands": [
@@ -210,6 +236,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795149394-5772d9",
    "task": "T-05",
    "commands": [
@@ -217,6 +244,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795149394-5772d9",
    "task": "T-06",
    "commands": [
@@ -224,6 +252,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795149394-5772d9",
    "task": "T-07",
    "commands": [
@@ -233,6 +262,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795149394-5772d9",
    "task": "T-08",
    "commands": [
@@ -240,6 +270,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795149394-5772d9",
    "task": "T-09",
    "commands": [
@@ -248,6 +279,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795162442-264986",
    "task": "readtime-01",
    "commands": [
@@ -259,6 +291,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795162442-264986",
    "task": "readtime-02",
    "commands": [
@@ -267,6 +300,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795162442-264986",
    "task": "readtime-03",
    "commands": [
@@ -274,6 +308,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795162442-264986",
    "task": "readtime-04",
    "commands": [
@@ -281,6 +316,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795162442-264986",
    "task": "readtime-05",
    "commands": [
@@ -289,6 +325,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795162442-264986",
    "task": "readtime-06",
    "commands": [
@@ -301,6 +338,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795162442-264986",
    "task": "readtime-07",
    "commands": [
@@ -311,6 +349,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795162442-264986",
    "task": "readtime-08",
    "commands": [
@@ -319,6 +358,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795173338-8bc4bd",
    "task": "T-001",
    "commands": [
@@ -328,6 +368,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795173338-8bc4bd",
    "task": "T-002",
    "commands": [
@@ -335,6 +376,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795173338-8bc4bd",
    "task": "T-003",
    "commands": [
@@ -342,6 +384,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795173338-8bc4bd",
    "task": "T-004",
    "commands": [
@@ -349,6 +392,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795173338-8bc4bd",
    "task": "T-005",
    "commands": [
@@ -358,6 +402,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795173338-8bc4bd",
    "task": "T-006",
    "commands": [
@@ -368,6 +413,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795173338-8bc4bd",
    "task": "T-007",
    "commands": [
@@ -376,6 +422,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795215107-358791",
    "task": "T1",
    "commands": [
@@ -383,6 +430,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795215107-358791",
    "task": "T10",
    "commands": [
@@ -392,6 +440,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795215107-358791",
    "task": "T11",
    "commands": [
@@ -399,6 +448,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795215107-358791",
    "task": "T12",
    "commands": [
@@ -408,6 +458,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795215107-358791",
    "task": "T2",
    "commands": [
@@ -415,6 +466,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795215107-358791",
    "task": "T3",
    "commands": [
@@ -422,6 +474,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795215107-358791",
    "task": "T4",
    "commands": [
@@ -429,6 +482,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795215107-358791",
    "task": "T5",
    "commands": [
@@ -436,6 +490,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795215107-358791",
    "task": "T6",
    "commands": [
@@ -443,6 +498,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795215107-358791",
    "task": "T7",
    "commands": [
@@ -450,6 +506,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795215107-358791",
    "task": "T8",
    "commands": [
@@ -457,6 +514,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795215107-358791",
    "task": "T9",
    "commands": [
@@ -466,6 +524,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795227148-689c9e",
    "task": "T1-scaffold",
    "commands": [
@@ -475,6 +534,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795227148-689c9e",
    "task": "T2-result",
    "commands": [
@@ -483,6 +543,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795227148-689c9e",
    "task": "T3-utils",
    "commands": [
@@ -491,6 +552,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795227148-689c9e",
    "task": "T4-api-facade",
    "commands": [
@@ -499,6 +561,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795227148-689c9e",
    "task": "T5-samples-and-integration-tests",
    "commands": [
@@ -507,6 +570,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795227148-689c9e",
    "task": "T6-examples",
    "commands": [
@@ -516,6 +580,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "1795227148-689c9e",
    "task": "T7-release-gate",
    "commands": [
@@ -526,6 +591,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "smoke-1",
    "task": "T1",
    "commands": [
@@ -535,6 +601,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "smoke-1",
    "task": "T2",
    "commands": [
@@ -543,6 +610,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "smoke-1",
    "task": "T3",
    "commands": [
@@ -551,6 +619,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "smoke-1",
    "task": "T4",
    "commands": [
@@ -558,6 +627,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "smoke-1",
    "task": "T5",
    "commands": [
@@ -566,6 +636,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "smoke-1",
    "task": "T6",
    "commands": [
@@ -575,6 +646,7 @@
    ]
   },
   {
+   "source": "verbatim",
    "run": "smoke-1",
    "task": "T7",
    "commands": [

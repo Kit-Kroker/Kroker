@@ -35,11 +35,11 @@ description: "Tasks for 029: collector verdict from the contract test (T304 of t
 
 No behaviour changes here. Blocks every story.
 
-- [ ] T00- [x] T003 [P] [BE] Write tests in `tests/qa/test_qa_report_outcome.py` for the report and input rules in `data-model.md`:
+- [x] T003 [P] [BE] Write tests in `tests/qa/test_qa_report_outcome.py` for the report and input rules in `data-model.md`:
   - must fail now: an old report derives `passed` or `failed`, never `no_contract_test`; `tests_failed` for all three outcomes; the validator refuses a contradiction; an old `QAInput` payload loads through `sdlc.converter` with empty `commands`;
   - must pass now and stay green: with empty new fields the stored JSON is byte for byte the old form, and the model's JSON schema is unchanged. Pin both as literal text.
   - See red: `pytest tests/qa/test_qa_report_outcome.py -q`
-- [ ] T00- [x] T004 [BE] Make T003 pass in `src/sdlc/stages/qa/models.py` (`CommandResult`, `tests_outcome`, `commands`, `tests_failed`; both fields hidden with `SkipJsonSchema` and left out of the stored form while empty) and `src/sdlc/stages/qa/activities.py` (`QAInput.commands`). For now `run_test_suite` joins `commands` with `&&`, so that later tests fail because of the old rule and not because of a missing field.
+- [x] T004 [BE] Make T003 pass in `src/sdlc/stages/qa/models.py` (`CommandResult`, `tests_outcome`, `commands`, `tests_failed`; both fields hidden with `SkipJsonSchema` and left out of the stored form while empty) and `src/sdlc/stages/qa/activities.py` (`QAInput.commands`). For now `run_test_suite` joins `commands` with `&&`, so that later tests fail because of the old rule and not because of a missing field.
   - After: T003
   - Verify: `pytest tests/qa -q`
 - [ ] T005 [P] [BE] Write failing tests in `tests/test_toolchain_runners.py`:

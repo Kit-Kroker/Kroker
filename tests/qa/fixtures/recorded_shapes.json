@@ -38,13 +38,13 @@
    "id": 3,
    "where": "readtime T-07",
    "source": "reconstructed",
-   "record": "follows 027 run 1795149394-5772d9 T-07: install, then pytest (16 passed), then a demo probe; the card records tests_passed=false over '16 passed'",
+   "record": "follows the source card, occurrence 3: tests_passed=false over an embedded log showing '16 passed in 0.13s'; the run itself was not found. The commands follow 027 run 1795149394-5772d9 T-07, whose demo probe counts the lines of the demo output; the count is raised here so that the probe fails beside passing tests",
    "what_failed": "verdict false beside 16 passed",
    "contract_test": "passed",
    "expected_outcome": "passed",
    "commands": [
     "python3 -m pip install -r requirements.txt -r requirements-dev.txt && python3 -m pytest tests -q",
-    "python3 -m pip install -r requirements.txt -r requirements-dev.txt && test $(python3 -m pytest tests --collect-only -q | grep -c '::') -ge 40"
+    "python3 -m pip install -r requirements.txt -r requirements-dev.txt && sh ./examples/demo.sh | tee /tmp/demo.out && test $(grep -Ec '[0-9]+ min read' /tmp/demo.out) -ge 17"
    ]
   },
   {
