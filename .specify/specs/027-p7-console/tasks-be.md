@@ -232,7 +232,7 @@ complete while one host is lost, and an agent inside a sandbox can reach nothing
   - Files: `src/sdlc/secrets/{__init__,backend,cli}.py`, `src/sdlc/cli.py`, `tests/platform/test_secrets_backend.py`
   - After: T118
   - Verify: `pytest tests/platform/test_secrets_backend.py -q && pytest -m docker tests/platform/test_secrets_backend.py -q`
-- [ ] T214 [P] [BE] [US1] **Ingest client** in the engine: `lookups_*` and `hints_*` calls with the data-plane token, retries and timeouts, on `sdlc.contracts` models only (`sdlc` may not import `kroker_api`). `published_*` joins it in T511, after T424 has changed that body. Tested against the examples stub of the frozen document.
+- [x] T214 [P] [BE] [US1] **Ingest client** in the engine: `lookups_*` and `hints_*` calls with the data-plane token, retries and timeouts, on `sdlc.contracts` models only (`sdlc` may not import `kroker_api`). `published_*` joins it in T511, after T424 has changed that body. Tested against the examples stub of the frozen document.
   - Files: `src/sdlc/ingest/{__init__,client}.py`, `tests/platform/test_ingest_client.py`
   - After: T118
   - Verify: `pytest tests/platform/test_ingest_client.py -q && lint-imports`
