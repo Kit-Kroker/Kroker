@@ -1,12 +1,12 @@
 # Architecture — Agentic SDLC Factory
 
-| | |
-|---|---|
-| Status | Draft v1.0 |
-| Date | 2026-07-02 |
+|              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status       | Draft v1.0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Date         | 2026-07-02                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Last amended | 2026-11-15 — §7's banner and the component table updated: Execute and Report are built (023b); ops actions stay proposal-only; rollback and deploy liveness deferred past P4. 2026-10-11 — direction set by the agent architecture plan: target blocks in §§1–6, 8–11, 13; ADR-2/6/9/12 amended; ADR-22…24 added; §9 and §14 corrected to the one queue `main` runs. 2026-09-01 — the crew, a multi-agent code stage (§§2, 3, 4; E-88); §14 regenerated from `main`; §7 marked P4/unbuilt |
-| Direction | `docs/reports/Kroker Agent Architecture & Implementation Plan.md` (2026-10-04, revised 2026-10-11 with scaling, SDK portability and run UI) is the priority document. Where this file and the plan disagree, the plan wins and this file moves toward it |
-| Related | `PRD.md`, `SDLC-spec-v2.md`, `ROADMAP.md`, `BENCHMARK.md` — contracts in `src/sdlc/models.py` are the source of truth |
+| Direction    | `docs/reports/Kroker Agent Architecture & Implementation Plan.md` (2026-10-04, revised 2026-10-11 with scaling, SDK portability and run UI) is the priority document. Where this file and the plan disagree, the plan wins and this file moves toward it                                                                                                                                                                                                                                  |
+| Related      | `PRD.md`, `SDLC-spec-v2.md`, `ROADMAP.md`, `BENCHMARK.md` — contracts in `src/sdlc/models.py` are the source of truth                                                                                                                                                                                                                                                                                                                                                                     |
 
 > **Reading target blocks.** A paragraph opening with **Target (plan, not
 > built)** states where the architecture is going, in the plan's terms and
@@ -74,20 +74,20 @@ through its validated diff artifact.
 
 ## 2. Component responsibilities
 
-| Component | Owns | Never does |
-|---|---|---|
-| Temporal server | run state, event history, timers, signals, schedules, visibility | business logic |
-| GraphWorkflow (the legacy FeatureWorkflow was deleted in round 020) | stage sequencing, gate waits, fix-loop bounds, budget counters | I/O, subprocesses, memory, nondeterminism |
+| Component                                                                          | Owns                                                                                                                                                                                                              | Never does                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Temporal server                                                                    | run state, event history, timers, signals, schedules, visibility                                                                                                                                                  | business logic                                                                                                                                                                                                  |
+| GraphWorkflow (the legacy FeatureWorkflow was deleted in round 020)                | stage sequencing, gate waits, fix-loop bounds, budget counters                                                                                                                                                    | I/O, subprocesses, memory, nondeterminism                                                                                                                                                                       |
 | MaintenanceWorkflow **(023a loop + gate, 023b execute/report — built 2026-11-15)** | DAPER cycle (baseline → detect → plan → confidence gate → execute → report/verify → retain), nudge coalescing, history roll-over, the schedule kicker (`MaintenanceKickWorkflow`); ops actions stay proposal-only | direct code patches by the LOOP's own process (children write in sandboxed worktrees; a dirty verification rejects the child's merge gate); CI/quarantined-task/error-budget Detect inputs (not built — see §7) |
-| Proposer agents | typed artifact proposals (Requirements … RepairPlan) | tool calls, file access. *Target (plan, not built):* owns typed evidence gathered with read-only repo tools; never writes, never runs unlisted commands, never computes its own verdict |
-| Harness runner activity | `claude -p` / `opencode run` execution, heartbeats, checkpoint commits, cost capture | leaving the worktree; choosing its own permissions |
-| CrewTaskWorkflow (E-88) | the code stage's round loop when a task runs as a crew: turn order, the four brakes, per-round checkpoints, its own `tool_approval` / `crew_question` gates | subprocesses and file I/O (every turn is an activity); writing repository files through any role but the lead |
-| Support activities | Hindsight retain/recall/reflect, worktree/PR ops, test/lint/coverage runs, notifications | decision-making |
-| Deterministic stages | constitution, quality gate, summary/export | LLM calls |
-| Hindsight | world facts, experiences, mental models per bank | overriding validators or contracts |
-| Artifact store | specs, diffs, reports, recall snapshots (claim-check) | — |
-| Agent board | project-level artifact versions + lineage, task status lifecycle, append-only change log | deciding anything; being the source of truth for what a run did |
-| Operator surfaces | rendering queries, sending signals | owning state (no interface DB) |
+| Proposer agents                                                                    | typed artifact proposals (Requirements … RepairPlan)                                                                                                                                                              | tool calls, file access. _Target (plan, not built):_ owns typed evidence gathered with read-only repo tools; never writes, never runs unlisted commands, never computes its own verdict                         |
+| Harness runner activity                                                            | `claude -p` / `opencode run` execution, heartbeats, checkpoint commits, cost capture                                                                                                                              | leaving the worktree; choosing its own permissions                                                                                                                                                              |
+| CrewTaskWorkflow (E-88)                                                            | the code stage's round loop when a task runs as a crew: turn order, the four brakes, per-round checkpoints, its own `tool_approval` / `crew_question` gates                                                       | subprocesses and file I/O (every turn is an activity); writing repository files through any role but the lead                                                                                                   |
+| Support activities                                                                 | Hindsight retain/recall/reflect, worktree/PR ops, test/lint/coverage runs, notifications                                                                                                                          | decision-making                                                                                                                                                                                                 |
+| Deterministic stages                                                               | constitution, quality gate, summary/export                                                                                                                                                                        | LLM calls                                                                                                                                                                                                       |
+| Hindsight                                                                          | world facts, experiences, mental models per bank                                                                                                                                                                  | overriding validators or contracts                                                                                                                                                                              |
+| Artifact store                                                                     | specs, diffs, reports, recall snapshots (claim-check)                                                                                                                                                             | —                                                                                                                                                                                                               |
+| Agent board                                                                        | project-level artifact versions + lineage, task status lifecycle, append-only change log                                                                                                                          | deciding anything; being the source of truth for what a run did                                                                                                                                                 |
+| Operator surfaces                                                                  | rendering queries, sending signals                                                                                                                                                                                | owning state (no interface DB)                                                                                                                                                                                  |
 
 ## 3. Pipeline architecture
 
@@ -104,9 +104,10 @@ flowchart LR
     J --> K[analyze] --> L{merge gate} --> M[PR + deploy] --> N{deploy gate}
     N --> O[retro + reflect]
 ```
-*context runs only in brownfield mode (Cartographer → `CodebaseMap`; the
+
+_context runs only in brownfield mode (Cartographer → `CodebaseMap`; the
 Architect then produces a delta: added/modified/removed against real
-modules). Greenfield skips it and the Architect owns stack + file tree.*
+modules). Greenfield skips it and the Architect owns stack + file tree._
 
 **Per-task loop (creator/verifier discipline):** at planning time, each
 task's acceptance criteria are compiled into a frozen **Validation
@@ -120,7 +121,7 @@ detected stack, from that command's own exit). Probes are diagnostics that never
 decide it, and a contract without a test gives a third outcome, "no contract
 test", which `tests_failed` does not count as a failure. Tests and probes have
 separate time budgets (029; `src/sdlc/stages/qa/qa.md`). Validators (Reviewer, QA
-analyst) are *clean-context*: they receive task + contract + materialized
+analyst) are _clean-context_: they receive task + contract + materialized
 diff + test output, never the worker's session or self-reported narrative.
 On failure the same harness session resumes with the issues (bounded,
 default 2 review / 3 QA repairs) — but sessions carry a **resume bound and
@@ -183,8 +184,8 @@ subsequent tasks and the merge stage.
 
 **One session or a crew (E-88):** a task's implementation is by default one
 harness session driven by an activity. It may instead run as a **crew** — a
-`CrewTaskWorkflow` child holding a round loop, where a round is *lead turn →
-critic turn → read the round's files → decide*. The round machine lives in
+`CrewTaskWorkflow` child holding a round loop, where a round is _lead turn →
+critic turn → read the round's files → decide_. The round machine lives in
 workflow code and every turn is an activity, so a lost worker costs one round
 rather than a task: each round ends in a checkpoint commit. `HarnessKind.CREW`
 is a **composition mode, not a CLI** — each role still names one of the real
@@ -200,23 +201,23 @@ module/file overlap and overlapping tasks serialize regardless. Read-only
 work (review, analysis) always parallelizes freely.
 
 **Integration by running branch (ADR-14):** worktrees isolate but do not
-compose — a dependent task must *see* its predecessors' code, not just a
+compose — a dependent task must _see_ its predecessors' code, not just a
 prose handoff. So each run holds one `sdlc/<run_id>/integration` branch,
 created from `base` at run start, that accumulates completed task work. A
-task branches from the *current integration head* (in wave mode, the head
+task branches from the _current integration head_ (in wave mode, the head
 frozen at wave start); on clean-context QA pass, an activity merges the task
 branch back into integration. The merge-gate PR is `integration → base` —
 resolving the parallel-branch/one-PR question (was OQ-2) as continuous
 integration onto a run branch. Validator diffs anchor to the branch point,
 not `base`, so a dependent task's diff shows only its own change. A wave-mode
-merge conflict is a *falsified `overlaps` declaration* — now detectable →
+merge conflict is a _falsified `overlaps` declaration_ — now detectable →
 serialize the loser or escalate. Integration fixes visibility, **not**
 divergence; divergence remains serial-by-default's job.
 
 **Incremental re-runs — auditability vs memoization (ADR-5):** two things
-the specs used to conflate. *Auditability* is the invariant: persisted
+the specs used to conflate. _Auditability_ is the invariant: persisted
 artifacts, RecallSnapshots, and Temporal history reconstruct every run.
-*Memoization* is a best-effort dev-loop optimization — re-running a fixed
+_Memoization_ is a best-effort dev-loop optimization — re-running a fixed
 idea after a prompt/config edit skips unchanged **upstream** stages (its ROI
 is bounded: the expensive code stage is usually downstream of the edit and
 re-runs anyway). Temporal gives none of this for free, so a `memoization`
@@ -239,13 +240,13 @@ and remove the need for Hindsight point-in-time reads, is follow-up work
 
 Agent classes map to Temporal constructs (this is a rule, not a convention):
 
-| Class | Construct | Ours |
-|---|---|---|
-| Automation (one LLM call) | activity via the TemporalDurability capability | Product, Clarifier, Architect, Planner, Reviewer, Analyst, QA analyst, MergeVerdict, detector, repair planner |
-| Long-running (tools, iteration) | heartbeating activity | Developer / Resolver harness runs; optional Reviewer *deep-review* tier |
-| Conversational | external client ↔ workflow signals/queries | operators via MCP/dashboard |
-| Proactive | workflow (timer loop / Schedule) | nightly reflect; MaintenanceWorkflow **(P4, unbuilt)** |
-| Routing | deterministic workflow branch | intake (greenfield / brownfield / repair) |
+| Class                           | Construct                                      | Ours                                                                                                          |
+| ------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Automation (one LLM call)       | activity via the TemporalDurability capability | Product, Clarifier, Architect, Planner, Reviewer, Analyst, QA analyst, MergeVerdict, detector, repair planner |
+| Long-running (tools, iteration) | heartbeating activity                          | Developer / Resolver harness runs; optional Reviewer _deep-review_ tier                                       |
+| Conversational                  | external client ↔ workflow signals/queries     | operators via MCP/dashboard                                                                                   |
+| Proactive                       | workflow (timer loop / Schedule)               | nightly reflect; MaintenanceWorkflow **(P4, unbuilt)**                                                        |
+| Routing                         | deterministic workflow branch                  | intake (greenfield / brownfield / repair)                                                                     |
 
 Agents are configuration (`config/agents.yaml`): role → kind
 (proposer|harness), model, prompt file, memory policy (banks, filters,
@@ -261,14 +262,14 @@ harness or model family.
 is built by `make_agent(role_spec, output_type, tools, validators)` from the
 same parts, so a new role is configuration plus a prompt.
 
-| Part | What it is |
-|---|---|
-| `RoleSpec` (in `agent.yaml`) | model id and family, thinking budget, max tokens, step and tool-call budget, retries, task queue, SDK |
-| `RepoReadTools(root, commit)` | `read_file`, `grep`, `list_dir`, `git_show`, `find_tests` — read-only, commit-pinned, truncated with paging |
-| `SandboxTools` | `run_command`, `run_single_test` in an isolated worktree, budgeted and allowlisted |
-| Evidence schemas | `AssertionEvidence`, `Finding`, `Coverage` — evidence fields before status fields *(built, FR-205: `sdlc.validators.evidence`; first consumer since FR-301: `sdlc.validators.verdicts` — `plan_valid`)* |
-| Verdict functions | pure, unit-tested: `review_verdict`, `plan_verdict`, `task_verdict` |
-| `ModelRouter` + family check | resolves role to model; start-up fails when a judge shares dev's model (ADR-6) |
+| Part                          | What it is                                                                                                                                                                                              |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RoleSpec` (in `agent.yaml`)  | model id and family, thinking budget, max tokens, step and tool-call budget, retries, task queue, SDK                                                                                                   |
+| `RepoReadTools(root, commit)` | `read_file`, `grep`, `list_dir`, `git_show`, `find_tests` — read-only, commit-pinned, truncated with paging                                                                                             |
+| `SandboxTools`                | `run_command`, `run_single_test` in an isolated worktree, budgeted and allowlisted                                                                                                                      |
+| Evidence schemas              | `AssertionEvidence`, `Finding`, `Coverage` — evidence fields before status fields _(built, FR-205: `sdlc.validators.evidence`; first consumer since FR-301: `sdlc.validators.verdicts` — `plan_valid`)_ |
+| Verdict functions             | pure, unit-tested: `review_verdict`, `plan_verdict`, `task_verdict`                                                                                                                                     |
+| `ModelRouter` + family check  | resolves role to model; start-up fails when a judge shares dev's model (ADR-6)                                                                                                                          |
 
 **Built (FR-205):** the validators library exists as `src/sdlc/validators/` —
 pure checks over the proposal alone (`ids_unique`, `deps_resolve`/`dag_acyclic`,
@@ -278,7 +279,7 @@ tree-reading `paths_exist` activity; `quote_in_file` and
 clarify's evidence-path discard are the first consumers.
 
 The class table above changes with it: architect, planner, QA, reviewer
-lenses, clarify probes and analyst move from *one LLM call* to a bounded
+lenses, clarify probes and analyst move from _one LLM call_ to a bounded
 tool loop inside one activity; critics, handoff and the release summary stay
 single calls. When a role's step budget is spent its tools are removed, so
 it must return its structured output. Read-only roles never get a shell;
@@ -296,24 +297,24 @@ smallest toolset that lets it check its own claims, and the runtime — not
 the prompt — enforces its limits. A baseline attaches to every role through
 `make_agent`: tracing, thinking at the role's effort, tool-output limits,
 spend limits; a start-of-run check of the ADR-6 family rule; tool removal
-once the step budget is spent; tool errors sorted into *retry* (transient)
-or *failed result* (definitive, the model adapts), anything else aborting.
+once the step budget is spent; tool errors sorted into _retry_ (transient)
+or _failed result_ (definitive, the model adapts), anything else aborting.
 
-| Role | Tools | Enforced beyond baseline |
-|---|---|---|
-| clarify probes | read-only repo | every `evidence` path exists |
-| architect | read-only repo, `git_show`, `research` | delta valid against the git tree; every requirement covered; each decision lists alternatives |
-| critics | none | family differs from dev (ADR-6) and from the role it critiques |
-| planner decompose | read-only repo, `find_tests` | DAG acyclic, ids unique, coverage, size thresholds |
-| contract compile | read-only, manifests only | each command references an existing script; dry-run is an orchestrator activity, not a tool |
-| test harness | write in sandbox | writes outside test paths cancelled; network and `git push` denied |
-| dev harness | write in sandbox | frozen tests and CI config read-only, edits cancelled with a reason; hand-off refused unless contract commands exit 0 |
-| QA | read-only repo, `run_single_test` | call cap; test names must come from the diff or test output |
-| reviewer lenses | read-only repo, `git_show`; no shell | finding's quote must be at `path:line` |
-| deep_review | none; its input is the scrubbed transcript | runs on orchestrator signals only |
-| analyst | read-only on the integration branch | every criterion in the trace matrix or flagged `unverifiable` |
-| research | search, numbered-fragment fetch, prompt-injection screening | every cited fragment was fetched |
-| handoff, release summary | none | — |
+| Role                     | Tools                                                       | Enforced beyond baseline                                                                                              |
+| ------------------------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| clarify probes           | read-only repo                                              | every `evidence` path exists                                                                                          |
+| architect                | read-only repo, `git_show`, `research`                      | delta valid against the git tree; every requirement covered; each decision lists alternatives                         |
+| critics                  | none                                                        | family differs from dev (ADR-6) and from the role it critiques                                                        |
+| planner decompose        | read-only repo, `find_tests`                                | DAG acyclic, ids unique, coverage, size thresholds                                                                    |
+| contract compile         | read-only, manifests only                                   | each command references an existing script; dry-run is an orchestrator activity, not a tool                           |
+| test harness             | write in sandbox                                            | writes outside test paths cancelled; network and `git push` denied                                                    |
+| dev harness              | write in sandbox                                            | frozen tests and CI config read-only, edits cancelled with a reason; hand-off refused unless contract commands exit 0 |
+| QA                       | read-only repo, `run_single_test`                           | call cap; test names must come from the diff or test output                                                           |
+| reviewer lenses          | read-only repo, `git_show`; no shell                        | finding's quote must be at `path:line`                                                                                |
+| deep_review              | none; its input is the scrubbed transcript                  | runs on orchestrator signals only                                                                                     |
+| analyst                  | read-only on the integration branch                         | every criterion in the trace matrix or flagged `unverifiable`                                                         |
+| research                 | search, numbered-fragment fetch, prompt-injection screening | every cited fragment was fetched                                                                                      |
+| handoff, release summary | none                                                        | —                                                                                                                     |
 
 File-tool roots bound file tools only, never a shell, so any role that runs
 commands lives in a sandbox workspace.
@@ -353,7 +354,7 @@ rule: history payloads stay small by reference, and agent reasoning stays
 sharp by scope. High-volume exploration (the Cartographer walking a large
 repo) uses programmatic access — tools that filter and extract — rather
 than streaming the corpus through the context window.
-*Target (plan, not built):* "no agent sees another stage's raw transcript"
+_Target (plan, not built):_ "no agent sees another stage's raw transcript"
 holds unchanged; what changes is that a role may read the repository at
 the task's commit through its read-only tools instead of receiving a
 pre-built extract. Reading code is evidence gathering, not context
@@ -363,21 +364,21 @@ the repo so each question can cite the path that raised it.
 **Model tiering per role:** capability-matched, configured per agent, cost
 attributed per role per run (SC-7 feeds tiering decisions):
 
-| Role | Capability need | Tier |
-|---|---|---|
-| Architect, Planner, repair planner | strategic reasoning | frontier reasoning model |
-| Developer, Resolver | code fluency + tools | code-optimized (harness-native) |
-| Reviewer, QA analyst | adversarial instruction-following | **different model family than the developer's authoring model** |
-| Clarifier, detector, Cartographer triage | narrow classification/extraction | small fast model |
+| Role                                     | Capability need                   | Tier                                                            |
+| ---------------------------------------- | --------------------------------- | --------------------------------------------------------------- |
+| Architect, Planner, repair planner       | strategic reasoning               | frontier reasoning model                                        |
+| Developer, Resolver                      | code fluency + tools              | code-optimized (harness-native)                                 |
+| Reviewer, QA analyst                     | adversarial instruction-following | **different model family than the developer's authoring model** |
+| Clarifier, detector, Cartographer triage | narrow classification/extraction  | small fast model                                                |
 
 **Target (plan, not built) — tiers by where an error multiplies:**
 
-| Tier | Roles | Family rule | Thinking |
-|---|---|---|---|
-| Strong judge | reviewer lenses, architect critic, plan critic | must differ from dev | on |
-| Strong planner | architect, planner decompose | any; prefer strong | on |
-| Worker | dev and test harness, QA, contract compile, clarify probes | any | off or low |
-| Cheap | handoff, release summary, analyst gap-filling, research fetch/cite | any | off |
+| Tier           | Roles                                                              | Family rule          | Thinking   |
+| -------------- | ------------------------------------------------------------------ | -------------------- | ---------- |
+| Strong judge   | reviewer lenses, architect critic, plan critic                     | must differ from dev | on         |
+| Strong planner | architect, planner decompose                                       | any; prefer strong   | on         |
+| Worker         | dev and test harness, QA, contract compile, clarify probes         | any                  | off or low |
+| Cheap          | handoff, release summary, analyst gap-filling, research fetch/cite | any                  | off        |
 
 With budget for one upgrade, the reviewer moves to a different strong family
 first, then the planner. A model swap is measured separately from a prompt
@@ -394,7 +395,7 @@ result JSON) make the ADR-13 context ceiling measurable rather than a blind
 resume count. `session_ref: ArtifactRef{kind: harness_session}` is a
 claim-checked, scrubbed **canonical `HarnessSession`** (normalised transcript
 — tool-calls, file reads/writes, commands + exit status, model turns);
-captured on every run (ADR-16), it is what makes *how* a diff was reached
+captured on every run (ADR-16), it is what makes _how_ a diff was reached
 measurable, not just the diff. `session_digest: SessionDigest` travels
 **inline** (not claim-checked — it is small and bounded) carrying the §4.3
 waste aggregates + decision-skeleton, computed pre-truncation so it exists
@@ -408,14 +409,15 @@ config, not prompts.
 
 **Reviewer is a clean-context proposer by default (ADR-6/ADR-12):** it emits
 a typed `ReviewReport` from orchestrator-assembled inputs (materialized diff
-+ frozen contract + test output + scoped `CodebaseMap` extracts) and holds no
-tools, repo, or worker session — so it *cannot* wander or be polluted. The
-doer has tools; the judge does not. A harness **deep-review** tier is
-configurable per project/task for high-risk work; when enabled, the
-harness-inequality clause re-applies to that path.
+
+- frozen contract + test output + scoped `CodebaseMap` extracts) and holds no
+  tools, repo, or worker session — so it _cannot_ wander or be polluted. The
+  doer has tools; the judge does not. A harness **deep-review** tier is
+  configurable per project/task for high-risk work; when enabled, the
+  harness-inequality clause re-applies to that path.
 
 **Target (plan, not built) — read access, not reasoning access:** clean
-context comes to mean *no view of the developer's session or narrative*.
+context comes to mean _no view of the developer's session or narrative_.
 Judges gain read-only access to the worktree at the task's commit, so they
 check a claim instead of guessing at it; they still hold no write tool and
 no shell. `deep_review` runs only on orchestrator signals (test edits, many
@@ -450,7 +452,7 @@ containment hook's confinement root. The shipped `no-out-of-worktree-write`
 rule does the work unchanged. Its honest limit: that rule is hook-layer, so a
 non-lead role on a harness with no hook layer is not confined by it and, under
 `containment_strict`, refuses — which makes containment a statement about a
-crew's *composition*.
+crew's _composition_.
 
 **Round files are untrusted input.** Roles communicate through
 `.workspace/orchestration/<layout>/round-N/`: `notes-v1` (the lead's
@@ -502,7 +504,7 @@ Mechanics: entering a gate publishes an entry to the `pending_decisions`
 query, fires a notify activity (Slack/email with deep links, retried), and
 parks on `wait_condition`. Gate identity is `(gate_name, round)` so each
 revision round is its own wait. Signals (`submit_gate_decision`,
-`answer_question`) are idempotent — first decision *per round* wins — so
+`answer_question`) are idempotent — first decision _per round_ wins — so
 multiple surfaces cannot conflict and re-review is still possible. Durable timers drive reminders, fallback-approver
 escalation, and timeout policy (soft clarifications may auto-accept the
 suggested answer; everything else times out to rejection/inaction). Every
@@ -510,7 +512,7 @@ decision records decider, identity, comments, timestamp in history, and is
 retained to memory as learning signal.
 
 Escalation is not a separate mechanism: fix-loop exhaustion, budget
-exhaustion, and repair approvals all *enter a hard gate* using the same
+exhaustion, and repair approvals all _enter a hard gate_ using the same
 contract, which is why they all appear in the same inbox on every surface.
 
 **Target (plan, not built):** a soft gate clears on code-computed checks —
@@ -525,14 +527,15 @@ Hindsight, self-hosted (Postgres). Banks: `org` (cross-project) and
 `project:<repo>`; per-agent views via metadata filters
 (`{kind, agent, stage, run_id, task_id}`), not bank sprawl.
 
-| Moment | Op | Content |
-|---|---|---|
-| before each agent stage | recall → `RecallSnapshot` | per agent's configured banks/filters; scrubbed, hashed (`memory/query_hash.py`), persisted to `<run_id>/recall/<hash>.json` (`sdlc.artifacts.read.read_recall_snapshot` reads it back verified), prompt-injected |
-| stage success | retain | artifact summary (store holds the artifact) |
-| fix-loop end | retain `kind=gotcha` | what failed, what fixed it |
-| every gate decision | retain `kind=gate_feedback` | human approve/reject + comments |
-| retro | reflect | consolidate run → mental models |
-| nightly Schedule | reflect (org) | cross-project consolidation |
+| Moment                               | Op                          | Content                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------ | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| before each agent stage              | recall → `RecallSnapshot`   | per agent's configured banks/filters; scrubbed, hashed (`memory/query_hash.py`), persisted to `<run_id>/recall/<hash>.json` (`sdlc.artifacts.read.read_recall_snapshot` reads it back verified), prompt-injected; the clarifier (030) filters `kind=clarification` + `repo=<key>` and keeps 40 newest first when the run names a repository, `kind=stage_summary` (10, as before) when it does not |
+| stage success                        | retain                      | artifact summary (store holds the artifact)                                                                                                                                                                                                                                                                                                                                                        |
+| each answered clarify question (030) | retain `kind=clarification` | the question and the person's answer as one item, tagged with the repo key, sent together in question order behind `030-clarify-answers`; nothing stored for gate-off suggestions (G1)                                                                                                                                                                                                             |
+| fix-loop end                         | retain `kind=gotcha`        | what failed, what fixed it                                                                                                                                                                                                                                                                                                                                                                         |
+| every gate decision                  | retain `kind=gate_feedback` | human approve/reject + comments                                                                                                                                                                                                                                                                                                                                                                    |
+| retro                                | reflect                     | consolidate run → mental models                                                                                                                                                                                                                                                                                                                                                                    |
+| nightly Schedule                     | reflect (org)               | cross-project consolidation                                                                                                                                                                                                                                                                                                                                                                        |
 
 Guardrails: memory is advisory context — validators and contracts always
 outrank it (hard rules live in code via "failures become validators";
@@ -544,19 +547,19 @@ the SOFT gate reads before it approves on its own.
 
 **Target (plan, not built):**
 
-- *Within a run.* One typed run context (requirements, clarify answers,
+- _Within a run._ One typed run context (requirements, clarify answers,
   decisions, stack, repo conventions) reaches every stage, and a stage's
   input contract is checked in code, so a missing input fails the run
   instead of dropping silently. The per-task ledger (§3) is the fix loop's
   short-term memory. Long tool loops compact old tool results.
-- *Across runs.* Dev, QA and reviewer recall `gotcha` and `gate_feedback`
+- _Across runs._ Dev, QA and reviewer recall `gotcha` and `gate_feedback`
   filtered by the task's modules and stack, still logged as a snapshot
   under the run's watermark. Only verified lessons are retained: each
   memory carries its outcome and source run, and `reflect` drops lessons
   from tasks that later failed. A gotcha recurring in two or more projects
   is promoted to the `org` bank; feedback that recurs becomes a validator
   or a prompt-gate veto; items never cited after N recalls expire.
-- *Measured first.* The benchmark runs with memory off and on before
+- _Measured first._ The benchmark runs with memory off and on before
   anything relies on it, and a degraded recall fails loudly there.
 
 ## 7. Maintenance loop (DAPER)
@@ -575,7 +578,7 @@ the SOFT gate reads before it approves on its own.
 > and the schedule kicker (`MaintenanceKickWorkflow`, E-14). Ops actions are
 > **proposal-only, never executed** (the 023a GATE 2 ruling stands); **rollback
 > and deploy liveness are deferred past P4**. **Deliberate narrowing of
-> Detect**: CI, quarantined tasks and error budgets are *not* built — Detect
+> Detect**: CI, quarantined tasks and error budgets are _not_ built — Detect
 > today is the triage signals (build probe, secrets, packages…). The section's
 > Execute/Report paragraphs below are now landed (023b); read them as "is".
 > FR-501 and FR-503 are closed (2026-11-19, both halves re-verified green);
@@ -592,9 +595,9 @@ tasks, error budgets — then agent triage with a confidence floor) →
 **Analyze** → **Plan** (`RepairPlan{confidence, actions[]}`) → confidence
 gate (below threshold: notify + hard gate; timeout = inaction) →
 **Execute** — `code_fix` actions start brownfield GraphWorkflow children
-(repairs go *through* the factory, never around it); ops actions
+(repairs go _through_ the factory, never around it); ops actions
 (rollback/restart/scale) run directly under risk classes → **Report**,
-which is *re-verification*, not summary: detection re-runs on the repaired
+which is _re-verification_, not summary: detection re-runs on the repaired
 scope and only a clean re-detect closes the incident; unresolved issues
 reopen (bounded) or escalate. The full incident experience (symptom → root
 cause → fix → verified outcome) is retained to memory. `continue_as_new`
@@ -602,7 +605,7 @@ bounds history.
 
 ## 8. Interfaces
 
-*Operator* surfaces are stateless shells over three Temporal primitives —
+_Operator_ surfaces are stateless shells over three Temporal primitives —
 queries (`status`, `stages`, `pending_decisions`), signals, visibility lists.
 The **agent board API** (E-78, ADR-21) and the **dashboard backend** (E-10) are
 the two deliberate exceptions: the board serves durable cross-run state that no
@@ -618,13 +621,13 @@ poller costs `N_runs`. Operator surfaces still own no durable state.
   (fastapi-request-pipeline). Serves an SSE stream (`/api/events`) from a
   shared lazy poller (E-10); no client polling.
 - **MCP server**: `list_runs, run_detail, decision_inbox, answer_question,
-  decide_gate, start_feature` — any MCP client becomes an operator surface.
+decide_gate, start_feature` — any MCP client becomes an operator surface.
 - **CLI**: same operations for scripting.
 - **Agent board API** (FastAPI, `sdlc/board/api.py`): the machine-facing
   surface. Reads — projects, artifact versions with lineage and content, tasks
   filtered by status, the event log, board counters. Writes — exactly two
   routes (`POST …/claim`, `PATCH …/{task_id}`), both requiring `If-Match:
-  <row_version>`, both **observational**: they move the live view, never
+<row_version>`, both **observational**: they move the live view, never
   `authoritative_status`. Serves agents first; the dashboard is a secondary
   consumer.
 - **Temporal Web UI**: admin/debug (full history, retries) — linked, not
@@ -686,13 +689,13 @@ backup surface = Temporal DB + Hindsight Postgres + object store.
 activities go to the queue named in its `RoleSpec`; workflow code barely
 changes.
 
-| Pool (task queue) | Runs | Scales by |
-|---|---|---|
-| `kroker-orchestrator` | workflows only | small, 1–2 replicas |
-| `kroker-llm` | tool-less role calls: critics, release summary, handoff | provider rate limits |
-| `kroker-repo-read` | roles with read-only tools | horizontally; needs a clone or the task sandbox |
-| `kroker-sandbox` | dev and test harness, contract dry-run, `run_single_test` | heavy hosts or a remote sandbox; strict activity concurrency |
-| `kroker-memory` | recall, retain, reflect | small, beside Hindsight |
+| Pool (task queue)     | Runs                                                      | Scales by                                                    |
+| --------------------- | --------------------------------------------------------- | ------------------------------------------------------------ |
+| `kroker-orchestrator` | workflows only                                            | small, 1–2 replicas                                          |
+| `kroker-llm`          | tool-less role calls: critics, release summary, handoff   | provider rate limits                                         |
+| `kroker-repo-read`    | roles with read-only tools                                | horizontally; needs a clone or the task sandbox              |
+| `kroker-sandbox`      | dev and test harness, contract dry-run, `run_single_test` | heavy hosts or a remote sandbox; strict activity concurrency |
+| `kroker-memory`       | recall, retain, reflect                                   | small, beside Hindsight                                      |
 
 A task's worktree lives on one host, so its activities follow it through a
 worker-specific queue and the worktree is recreated elsewhere on worker
@@ -724,7 +727,7 @@ resumes from its last checkpoint instead of starting over (§11).
   model API + git remote.
 - **Target (plan, not built) — criteria-based tool approval.** This extends
   the containment policy (ADR-17) rather than standing beside it: a rule
-  gains a third action, *evaluate*, between allow and escalate. A rule
+  gains a third action, _evaluate_, between allow and escalate. A rule
   names a criteria set (`read_only`, `irreversible`, …) and the rules
   behind a name are configuration an operator can change per project. A
   call is then allowed by static allow-list, by an evaluator judging its
@@ -742,11 +745,11 @@ resumes from its last checkpoint instead of starting over (§11).
 - Budgets per run (steps, wall-clock, cost) — exhaustion escalates.
 - **`DeterministicQualityGate` decides on typed evidence; `MergeVerdict`
   (LLM) only advises the soft merge path and only on an already-passing
-  build.** Checks are classed *absolute* (lint, no critical security finding,
-  build/integration integrity — never overridable) or *advisory* (coverage,
+  build.** Checks are classed _absolute_ (lint, no critical security finding,
+  build/integration integrity — never overridable) or _advisory_ (coverage,
   traceability completeness, non-critical severity — human-overridable with
   recorded justification, retained as calibration). SC-5: **zero deploys past
-  a failed absolute check; zero *unattended* deploys past any failed check.**
+  a failed absolute check; zero _unattended_ deploys past any failed check.**
   No agent, memory, or soft-gate policy overrides any check.
 - Full audit: Temporal history + artifact store reconstruct every decision;
   exported to `events.jsonl` / `report.html`.
@@ -792,22 +795,22 @@ resumes from its last checkpoint instead of starting over (§11).
 
 ## 11. Failure modes
 
-| Failure | Behavior |
-|---|---|
-| Worker crash mid-harness-run | heartbeat timeout → retry on another worker from last checkpoint commit |
-| LLM/API outage | activity retry policies with backoff; run parks, no state lost |
-| Human absent at gate | reminder timer → fallback approver → timeout policy |
-| Fix loops exhausted | escalation gate (accept/retry-with-guidance/quarantine) |
-| Quarantined task | dependents blocked, run fails cleanly with state preserved |
-| Payload > limits | claim-check refs for artifacts; proposer model requests over 1 MiB fail non-retryably before they are scheduled (`agents/payload_guard.py`) |
-| Hindsight down, or snapshot persistence fails | recall never raises: it degrades to an item-free, distinctly hashed snapshot (`degraded` / `persist_failed` flagged on the `memory_recalled` trace event, FR-006/008); retains retry in background — pipeline never blocks on memory |
-| History growth (maintenance/long runs) | continue-as-new |
-| Prompt edited mid-fleet | memoization hash invalidates only affected stages |
-| Role step budget spent *(target)* | tools removed; the role must return structured output; a missing or invalid output fails the step like any validator exhaustion |
-| Output validator retries exhausted *(target)* | step fails non-retryably with the last validation error recorded; the stage's gate or the task gate escalates |
-| Worker holding a task worktree lost *(target)* | worker-specific queue times out; the worktree is recreated on another sandbox worker. The task resumes from its last checkpoint commit only if the task branch is reachable from shared storage; otherwise it restarts from the integration head |
-| Correctness samples disagree *(target)* | no verdict is computed; the task enters a hard gate with both finding sets |
-| Judge or evaluator shares the developer's model *(target)* | at start-up the worker refuses to boot; a per-run override that would cause it is refused at submission. No run starts with a judge on the developer's weights |
+| Failure                                                    | Behavior                                                                                                                                                                                                                                         |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Worker crash mid-harness-run                               | heartbeat timeout → retry on another worker from last checkpoint commit                                                                                                                                                                          |
+| LLM/API outage                                             | activity retry policies with backoff; run parks, no state lost                                                                                                                                                                                   |
+| Human absent at gate                                       | reminder timer → fallback approver → timeout policy                                                                                                                                                                                              |
+| Fix loops exhausted                                        | escalation gate (accept/retry-with-guidance/quarantine)                                                                                                                                                                                          |
+| Quarantined task                                           | dependents blocked, run fails cleanly with state preserved                                                                                                                                                                                       |
+| Payload > limits                                           | claim-check refs for artifacts; proposer model requests over 1 MiB fail non-retryably before they are scheduled (`agents/payload_guard.py`)                                                                                                      |
+| Hindsight down, or snapshot persistence fails              | recall never raises: it degrades to an item-free, distinctly hashed snapshot (`degraded` / `persist_failed` flagged on the `memory_recalled` trace event, FR-006/008); retains retry in background — pipeline never blocks on memory             |
+| History growth (maintenance/long runs)                     | continue-as-new                                                                                                                                                                                                                                  |
+| Prompt edited mid-fleet                                    | memoization hash invalidates only affected stages                                                                                                                                                                                                |
+| Role step budget spent _(target)_                          | tools removed; the role must return structured output; a missing or invalid output fails the step like any validator exhaustion                                                                                                                  |
+| Output validator retries exhausted _(target)_              | step fails non-retryably with the last validation error recorded; the stage's gate or the task gate escalates                                                                                                                                    |
+| Worker holding a task worktree lost _(target)_             | worker-specific queue times out; the worktree is recreated on another sandbox worker. The task resumes from its last checkpoint commit only if the task branch is reachable from shared storage; otherwise it restarts from the integration head |
+| Correctness samples disagree _(target)_                    | no verdict is computed; the task enters a hard gate with both finding sets                                                                                                                                                                       |
+| Judge or evaluator shares the developer's model _(target)_ | at start-up the worker refuses to boot; a per-run override that would cause it is refused at submission. No run starts with a judge on the developer's weights                                                                                   |
 
 ## 12. Architecture decision records
 
@@ -819,24 +822,24 @@ ADR-12 carry the agent architecture plan's decisions.
 
 ## 13. Technology summary
 
-| Concern | Choice | Notes |
-|---|---|---|
-| Orchestration | Temporal (OSS or Cloud) | Python SDK, pydantic data converter |
-| Agent runtime | Pydantic AI + `pydantic-ai-slim[temporal]` | `TemporalDurability` capability (003). *Target:* Pydantic AI Harness (0.x, version pinned) for read-only file tools, shell allowlists, output limits and spend limits, behind the `RoleRunner` port |
-| Coding harnesses | Claude Code (`claude -p`), OpenCode (`opencode run`) | adapter protocol; `--attach` to warm opencode serve |
-| Memory | Hindsight (vectorize-io) + Postgres | banks + metadata filters |
-| Artifacts | Local claim-check store (`LocalFileStore`) + git. *Target:* S3-compatible object store behind the same `ArtifactStore` protocol, plus Temporal `ExternalStorage` on every client and worker | claim-check |
-| Observability | `RunEvent` trace + Temporal history, exported to `events.jsonl` / `report.html`; pydantic-ai instrumentation through Logfire when a token is present (`observability/logfire_setup.py`). *Target:* per-role model, tool, approval and usage events in one schema | one schema across SDK adapters (ADR-23) |
-| Agent board | SQLite (WAL, `BEGIN IMMEDIATE`) for the mutable graph; claim-check store for bodies | stdlib, no new infra; Postgres is a second backend behind `BoardStore` at the same threshold `server start-dev` must go |
-| Dashboard API | FastAPI + fastapi-request-pipeline | API-key auth, rate limit |
-| Chat surface | MCP (FastMCP server) | Claude/goose/IDE clients |
-| Spec conventions | Spec Kit / OpenSpec formats | consumed, not reimplemented |
-| Prompt evals / observability | git-versioned prompts + golden-artifact regression suite; external platform (e.g., Braintrust) optional later | seam = prompt loader; traces from Temporal history |
+| Concern                      | Choice                                                                                                                                                                                                                                                           | Notes                                                                                                                                                                                               |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Orchestration                | Temporal (OSS or Cloud)                                                                                                                                                                                                                                          | Python SDK, pydantic data converter                                                                                                                                                                 |
+| Agent runtime                | Pydantic AI + `pydantic-ai-slim[temporal]`                                                                                                                                                                                                                       | `TemporalDurability` capability (003). _Target:_ Pydantic AI Harness (0.x, version pinned) for read-only file tools, shell allowlists, output limits and spend limits, behind the `RoleRunner` port |
+| Coding harnesses             | Claude Code (`claude -p`), OpenCode (`opencode run`)                                                                                                                                                                                                             | adapter protocol; `--attach` to warm opencode serve                                                                                                                                                 |
+| Memory                       | Hindsight (vectorize-io) + Postgres                                                                                                                                                                                                                              | banks + metadata filters                                                                                                                                                                            |
+| Artifacts                    | Local claim-check store (`LocalFileStore`) + git. _Target:_ S3-compatible object store behind the same `ArtifactStore` protocol, plus Temporal `ExternalStorage` on every client and worker                                                                      | claim-check                                                                                                                                                                                         |
+| Observability                | `RunEvent` trace + Temporal history, exported to `events.jsonl` / `report.html`; pydantic-ai instrumentation through Logfire when a token is present (`observability/logfire_setup.py`). _Target:_ per-role model, tool, approval and usage events in one schema | one schema across SDK adapters (ADR-23)                                                                                                                                                             |
+| Agent board                  | SQLite (WAL, `BEGIN IMMEDIATE`) for the mutable graph; claim-check store for bodies                                                                                                                                                                              | stdlib, no new infra; Postgres is a second backend behind `BoardStore` at the same threshold `server start-dev` must go                                                                             |
+| Dashboard API                | FastAPI + fastapi-request-pipeline                                                                                                                                                                                                                               | API-key auth, rate limit                                                                                                                                                                            |
+| Chat surface                 | MCP (FastMCP server)                                                                                                                                                                                                                                             | Claude/goose/IDE clients                                                                                                                                                                            |
+| Spec conventions             | Spec Kit / OpenSpec formats                                                                                                                                                                                                                                      | consumed, not reimplemented                                                                                                                                                                         |
+| Prompt evals / observability | git-versioned prompts + golden-artifact regression suite; external platform (e.g., Braintrust) optional later                                                                                                                                                    | seam = prompt loader; traces from Temporal history                                                                                                                                                  |
 
 ## 14. Repository layout
 
 **Regenerated from `main` 2026-09-01.** The previous version of this section
-was a *design* tree that had drifted from the repository it claimed to
+was a _design_ tree that had drifted from the repository it claimed to
 describe: it named `src/factory/` (the package is `src/sdlc/`), `models/` and
 `activities/` as packages (both are single modules), `workflows/factory.py`
 (it was `feature.py`, deleted in round 020), `harness/claude_code.py` (it is `adapters.py`), and a

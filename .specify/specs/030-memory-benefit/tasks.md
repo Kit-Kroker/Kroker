@@ -99,7 +99,7 @@ This phase shares no files with phases 2 and 3 and can run beside them. T008 to 
   - See red: `pytest tests/clarify/test_clarify_answers.py -q`
 - [x] T011 [BE] Make T010 pass in `src/sdlc/stages/clarify/answers.py` (new, pure) and `src/sdlc/stages/clarify/step.py`: store after `ctx.record`, together, in question order, behind `030-clarify-answers`. The clarify entry in `tests/replay/test_graph_golden.py` is red from here until T012; no other test may be.
   - After: T009, T010
-- [ ] T012 [BE] Update the documents and the one pinned key in the same change:
+- [x] T012 [BE] Update the documents and the one pinned key in the same change:
   - `src/sdlc/stages/clarify/clarify.md`: one clause for storing and one for recall, saying what "a person's answer" means. Correct the text that says the workflow does all retaining
   - `src/sdlc/stages/clarify/AGENTS.md`: the invariant that the step finishes at `ctx.record`, and the marker as a wire name that is never renamed
   - the comment at the end of `clarify/step.py`, and the recall and retain rows of `ARCHITECTURE.md`

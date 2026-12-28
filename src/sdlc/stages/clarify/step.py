@@ -405,6 +405,8 @@ async def step(
         when=_ended,
     )
 
-    # Note: _board_publish and retain run in _pipeline after return because
-    # _board_publish sits between record and retain in the replay invariant sequence.
+    # Note: _board_publish and the stage-artifact retain run in _pipeline after return because
+    # _board_publish sits between record and retain in the replay invariant sequence. The
+    # 030 answer store above (store_answers) is the step's own tail: it lands AFTER record,
+    # before the return, behind the 030-clarify-answers marker.
     return reqs
