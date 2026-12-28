@@ -173,7 +173,7 @@ async def step(
     # C7 + 028: score this run's observed gate decisions against what actually happened,
     # so the next run's confidence has something behind it (RETRO-1.6). The marker is
     # taken only when there are samples to write.
-    # Best-effort on purpose: a ledger outage must never change a run's outcome (RETRO-1.4).
+    # Best-effort on purpose: a ledger outage must never change a run's outcome (RETRO-1.5).
     try:
         samples = calibration_samples_for(
             summary,

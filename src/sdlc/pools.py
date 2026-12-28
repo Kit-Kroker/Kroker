@@ -362,7 +362,6 @@ STORE_ACTIVITIES: frozenset[str] = frozenset(
         "scan_tests_inventory",
         # the calibration ledger
         "calibration_verdict",
-        "record_calibration_samples",
         # the artifact store (patches, sessions, retention deletes, run exports)
         "apply_session_retention",
         "export_run_artifacts",
@@ -381,11 +380,13 @@ STORE_ACTIVITIES: frozenset[str] = frozenset(
         "retain",
     }
 )
-"""The 38 activity names whose schedule touches the board, ledger, artifact or memory store
+"""The 37 activity names whose schedule touches the board, ledger, artifact or memory store
 (``docs/data-model/queues.md``, the store-holding rows of ``kroker-light`` and
 ``kroker-memory``, plus the harness-class ``get_task_diff``, which claim-checks git's diff
 into the artifact store). Not in the set: git/worktree and layout-file reads (``FS_ACT``'s
-users), checkpoint commits (``GIT_ACT``), control-plane lookups and pure compute."""
+users), checkpoint commits (``GIT_ACT``), control-plane lookups and pure compute. Nor
+``record_calibration_samples``, a ledger write that gets one attempt (028 R4): it is not
+idempotent, so a retry after a lost reply would store a batch twice."""
 
 
 def _store_retry() -> Any:

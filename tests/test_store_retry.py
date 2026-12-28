@@ -140,7 +140,6 @@ STORE_CITATIONS: dict[str, str] = {
     "scan_tests_inventory": "scan memo cache (queues.md:174)",
     # calibration ledger
     "calibration_verdict": "calibration ledger read: CalibrationLedger (queues.md:101)",
-    "record_calibration_samples": "calibration ledger write: CalibrationLedger (queues.md:151)",
     # artifact store
     "load_diff": "artifact store read of a stored patch (queues.md:129)",
     "load_session": "artifact store read of a stored session (queues.md:132)",
@@ -283,11 +282,20 @@ def test_every_named_store_activity_is_a_queues_row_of_a_store_class_and_cited_s
         assert row.klass in STORE_CLASSES, f"{name} is {row.klass}, not a store-holding class"
 
 
+# Store writes that must NOT take O1's budget, each with its reason.
+NOT_RETRIED: dict[str, str] = {
+    # 028 R4: the ledger append is a bare INSERT with no unique key. A retry after a lost
+    # reply stores the batch twice and reaches the calibration trust floor early. Its one
+    # attempt is pinned by tests/calibration/test_retro_calibration_samples.py.
+    "record_calibration_samples": "not idempotent",
+}
+
+
 def test_every_store_row_is_in_the_set_so_no_store_activity_skips_the_policy() -> None:
     rows = queue_rows()
     missing: list[str] = []
     for name, row in sorted(rows.items()):
-        if name in STORE_ACTIVITIES or row.klass not in STORE_CLASSES:
+        if name in STORE_ACTIVITIES or name in NOT_RETRIED or row.klass not in STORE_CLASSES:
             continue
         if row.klass == "kroker-memory" or STORE_TOKENS.search(_body_text(row)):
             missing.append(f"{name} ({row.klass}, {row.defined_in[0][0]}:{row.defined_in[0][1]})")
