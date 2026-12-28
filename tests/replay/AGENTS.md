@@ -13,7 +13,12 @@ projections (`golden/`), and the tests that capture and replay them.
    agree (SG-1). No hand-edited fixture, ever. Exception: the byte-identical
    copies under `tests/replay/fixtures/pre028/` are frozen pre-028 anchors,
    made once by `cp` in 028 T002, never edited, and not written by any
-   capture test.
+   capture test. Likewise `tests/replay/fixtures/pre030/` is a frozen
+   pre-030 anchor — one history with memory on, a repository set and its
+   clarify question answered, written once by
+   `tests/replay/test_pre030_replay.py` behind
+   `SDLC_CAPTURE_MEMORY_ANSWERS=1` (030 T007), never edited and never
+   re-recorded after the storage fix lands.
 2. **Intentional golden changes re-baseline from GraphWorkflow** with the
    projection diff attached to the review. Since 020 T018 every fixture
    carries GraphWorkflow provenance; a re-capture that changes anything
