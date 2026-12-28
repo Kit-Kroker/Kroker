@@ -105,7 +105,7 @@ This phase shares no files with phases 2 and 3 and can run beside them. T008 to 
   - the comment at the end of `clarify/step.py`, and the recall and retain rows of `ARCHITECTURE.md`
   - `tests/replay/test_graph_golden.py`: the clarify entry of `MEMO_PARITY_KEYS` only, with the reason beside it. If any other key moves, stop and report
   - After: T011
-- [ ] T013 [BE] Write `tests/graph_workflow/test_clarify_answers_e2e.py` (marker `temporal`, fake memory, scripted clarifier): the answer from run 1 is in run 2's clarify prompt; a run on another repository does not get it; a run with the clarify gate off adds nothing. Show that it can fail by removing the store call once.
+- [x] T013 [BE] Write `tests/graph_workflow/test_clarify_answers_e2e.py` (marker `temporal`, fake memory, scripted clarifier): the answer from run 1 is in run 2's clarify prompt; a run on another repository does not get it; a run with the clarify gate off adds nothing. Show that it can fail by removing the store call once.
   - After: T011
 - [ ] T014 [BE] Run the close-out checks of the storage fix and add them to `verification.md`. Run these at the same time, each with its own `--basetemp`:
   - quickstart step 3
