@@ -19,7 +19,7 @@ interaction is exactly:
    raise time) count as ONE interaction when at least one was answered by
    a human, deciding on the batch's latest answer.
 
-*Engaged time* runs from raised to decided, **capped at 10 minutes per
+_Engaged time_ runs from raised to decided, **capped at 10 minutes per
 interaction** (`ENGAGEMENT_CAP_S = 600`, owner ruling Q1): the system sees
 raise and decide, not when reading started, and the cap bounds that error
 in the only direction that matters — overnight waits. Uncapped **wait**
@@ -51,6 +51,40 @@ No new events, signals or workflow code (FR-009):
   benchmark records by run id and flags a mixed set or any summary no
   record vouches for.
 
+## The questions-per-run series (SC-4, 030)
+
+The rollup also shows, per group of runs, how many questions the
+clarifier asked. Runs group by **case, arm and clarifier model**; inside
+a group every run is one series entry: its position within its own
+memory side (by start time), whether memory was switched on, and the
+number of questions asked — answered or not. A run counts only if it
+reached clarify: no questions with a **passed** clarify stage counts as
+0; a run that ended before clarify finished, or left no summary, is
+named as not measured with the reason and is never counted as 0.
+
+Beside each series sits the **on/off comparison**: run count, mean and
+median on each side, and the difference in means as **off minus on**,
+so a positive number means fewer questions with memory. The n/a floor
+of 5 applies to a side's mean, median and the difference; the counts
+always show. When there is no difference the report says which of
+these holds: no memory-off runs, no memory-on runs, fewer than 5 runs
+on a side, or the case is unknown and the group is not compared.
+
+What the report **cannot** see, and does not claim:
+
+- Whether **recall worked**. "Memory on" is the run's setting; the
+  summary does not record whether the clarifier received anything from
+  the store, so the first memory-on run usually recalls nothing and is
+  still included.
+- A **changed memory store** between runs (a new container or volume),
+  which the summary does not record either.
+- The clarifier's **fan-out mode** and its question limit: the count
+  stops at the limit when the mode is on, and the summary does not say
+  whether it was.
+
+Fewer questions with memory is therefore an observation, not proof of
+fewer repeated questions; SC-4's repeat share is measured separately.
+
 ## Pre-flight checklist (B.2)
 
 Run 1 does not start until every line is evidenced (round 025 records it
@@ -62,7 +96,7 @@ in `preflight.md`):
    either fails it is replaced by a lice repeat, and the fleet report
    says so).
 2. The pools overlay up (`docker compose -f docker-compose.yml -f
-   docker-compose.pools.yml`), harness cap ≥ intended concurrency
+docker-compose.pools.yml`), harness cap ≥ intended concurrency
    ([worker pools](worker-pools.md)), `doctor` green.
 3. A passing **smoke stamp** for the exact fleet commit — paid, unscored,
    announced, both arms, Anthropic-judged (the stamp cannot be judge-free).
@@ -156,7 +190,7 @@ SDLC_RUNS_ROOT=<the dedicated dir> uv run python -m sdlc.cli benchmark score --a
 (`$SDLC_RUNS_ROOT/pipeline`); explicit `SDLC_BENCHMARKS_ROOT` /
 `SDLC_EXPORT_ROOT` still win, and the defaults (`runs/benchmarks`,
 `./runs/pipeline`) are unchanged. **Named behavior change (026):** a host
-that exports only `SDLC_RUNS_ROOT` now sees its exports *and* their
+that exports only `SDLC_RUNS_ROOT` now sees its exports _and_ their
 readers move to `$SDLC_RUNS_ROOT/pipeline` together — before 026 the
 export root ignored the runs root entirely, which is why a fleet scored
 from its own directory read zero summaries. Workers are unaffected (the
@@ -185,7 +219,7 @@ line.
 
 **The SC-1 rows (026).** The headline **SC-1** is the PRD rule: the run
 reached the merge gate (`deployed:` / `merged-not-deployed:` /
-`rejected:merge`) with no *unplanned* escalation and no steering.
+`rejected:merge`) with no _unplanned_ escalation and no steering.
 Planned gates form a static allowlist, `STAGE_GATES` (research, clarify,
 architecture, plan, merge, deploy). An attendant who approves a
 configured HARD stage gate does not count against the run. Any other

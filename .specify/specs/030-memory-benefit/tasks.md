@@ -65,7 +65,7 @@ description: "Tasks for 030-memory-benefit: the SC-4 instrument, the storage fix
   - Markdown, HTML and JSON each show the series, the comparison, the unmeasured runs with reasons and the fixed text. Markdown stays ASCII, and HTML escapes run ids
   - the `SC-4` note names the new series and still says "not literal repeat detection"
   - See red: `pytest tests/test_benchmark_sc4_series.py -q`
-- [ ] T005 [US2] [BE] Make T004 pass in `src/sdlc/benchmarks/sc_rollup.py` and `src/sdlc/benchmarks/sc_render.py`. Describe the series and the comparison in `docs/operations/fleet-runs.md`, including what they cannot see: whether recall worked, a changed memory store, and the clarifier's fan-out mode.
+- [x] T005 [US2] [BE] Make T004 pass in `src/sdlc/benchmarks/sc_rollup.py` and `src/sdlc/benchmarks/sc_render.py`. Describe the series and the comparison in `docs/operations/fleet-runs.md`, including what they cannot see: whether recall worked, a changed memory store, and the clarifier's fan-out mode.
   - Verify: `pytest tests/test_benchmark_sc4_series.py tests/test_benchmark_sc_rollup.py -q`
 - [ ] T006 [US1] [US2] [BE] Run quickstart step 2 again and compare it with the T002 baseline: only the new sections and the `SC-4` note may differ. Start `.specify/specs/030-memory-benefit/verification.md` with both outputs, the failing-first results, and SC-001 to SC-005.
 

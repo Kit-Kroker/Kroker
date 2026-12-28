@@ -174,6 +174,18 @@ class SCRollup(BaseModel):
     # the series cannot count. Defaults keep stored reports loadable.
     question_groups: list[QuestionGroup] = Field(default_factory=list)
     questions_unmeasured: list[UnmeasuredRun] = Field(default_factory=list)
+    # 030 (FR-006): the fixed text that rides beside the comparison in
+    # every format; a field so the JSON dump carries it too.
+    questions_note: str = ""
+
+
+# 030 (FR-006): the fixed text beside the comparison, defined once so the
+# three renderers and the JSON dump say the same thing.
+QUESTIONS_NOTE = (
+    '"on" means memory was switched on; the first memory-on run usually has '
+    "nothing to recall and is included; fewer questions is not proof of fewer "
+    "repeated questions."
+)
 
 
 def _rate(n_hits: int, n: int) -> float | None:
@@ -220,6 +232,7 @@ def build_sc_rollup(
         sc4_series=_sc4_series(ordered),
         question_groups=question_groups,
         questions_unmeasured=questions_unmeasured,
+        questions_note=QUESTIONS_NOTE,
         pre012_records=sum(1 for r in data if is_pre012(r)),
         summary_runs=len(summaries),
         selection_runs=selection_runs,
@@ -476,7 +489,8 @@ def _sc4(summaries: list[RunSummary]) -> SCRate:
         note="PROXY: measures questions memory could not answer, which is the "
         "intent of the criterion, but it is not literal repeat detection "
         "-- ClarificationOutcome.question_id is not established as stable "
-        "across runs",
+        "across runs; the questions-per-run series and its on/off "
+        "companion in this report show how many questions each run asked",
     )
 
 
