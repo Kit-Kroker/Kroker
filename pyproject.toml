@@ -50,6 +50,9 @@ dependencies = [
     # 027 T105: the connection pools of the data stores (sdlc/storage/postgres.py), one per
     # database role. A separate distribution from psycopg; pinned exactly like it.
     "psycopg-pool==3.3.4",
+    # 027 T213: envelope encryption of the secrets in the data store
+    # (sdlc/secrets/backend.py). Pinned exactly; the lock already carried it transitively.
+    "cryptography==49.0.0",
     # 027 T206: the `script` tier (sdlc/sandbox/script.py) runs agent-written Python in Monty, a
     # Python subset implemented in Rust: no filesystem, network or environment unless handed in.
     # It was already here through pydantic-ai-harness[codemode]; pinned exactly and named as a

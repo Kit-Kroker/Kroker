@@ -1192,6 +1192,7 @@ source = { editable = "." }
 dependencies = [
     { name = "ast-grep-py" },
     { name = "boto3" },
+    { name = "cryptography" },
     { name = "defusedxml" },
     { name = "fastapi" },
     { name = "genai-prices" },
@@ -1241,6 +1242,7 @@ logfire = [
 requires-dist = [
     { name = "ast-grep-py", specifier = "==0.50.0" },
     { name = "boto3", specifier = "==1.44.23" },
+    { name = "cryptography", specifier = "==49.0.0" },
     { name = "datamodel-code-generator", marker = "extra == 'dev'", specifier = "==0.102.0" },
     { name = "defusedxml", specifier = ">=0.7" },
     { name = "fastapi", specifier = ">=0.141.1" },

@@ -49,6 +49,7 @@ from .core.models import (
 from .dashboard.fleet import FleetCapacityExceeded, guard_fleet_capacity
 from .fairness import project_key_of_repo, start_run
 from .naming import slug
+from .secrets.cli import add_secrets_parser, run_secrets
 from .temporal_tls import tls_from_env
 
 # The worker and the workflows are imported inside main(), after `doctor` has
@@ -131,6 +132,7 @@ def _needs_temporal_client(args) -> bool:
         or args.cmd == "gates-list"
         or args.cmd == "calibration"
         or args.cmd == "decisions"
+        or args.cmd == "secrets"
     )
     return not local_only
 
@@ -266,6 +268,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     add_decision_parsers(sub)
+    add_secrets_parser(sub)
 
     st = sub.add_parser("status")
     st.add_argument("--id", required=True)
@@ -502,6 +505,9 @@ async def main() -> None:
         from .doctor.cli import run_doctor
 
         raise SystemExit(await run_doctor(args))
+
+    if args.cmd == "secrets":  # the data store alone: no model key, no Temporal
+        raise SystemExit(run_secrets(args))
 
     if args.cmd == "calibration":
         # Dispatched beside doctor, before the worker import below builds

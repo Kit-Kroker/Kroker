@@ -228,7 +228,7 @@ complete while one host is lost, and an agent inside a sandbox can reach nothing
   - Files: `src/sdlc/stages/merge/activities.py`, `src/sdlc/workflows/tidyup.py`, `src/sdlc/triage/signals/build_probe.py`, `Dockerfile`, `tests/platform/test_p5_clone_defects.py`
   - After: T205, T220
   - Verify: `pytest -m "temporal or not temporal" tests/platform/test_p5_clone_defects.py tests/test_tidyup_workflow.py tests/test_open_pull_request.py -q`
-- [ ] T213 [P] [BE] [US3] **`SecretsBackend`** (FR-PLT-040): envelope encryption with the install's key, names `company/<name>` and `project/<id>/<name>`, rotation, and the admin command `sdlc secrets set` that reads the value from stdin. Only logins in the `kroker_secrets` role can read the table.
+- [x] T213 [P] [BE] [US3] **`SecretsBackend`** (FR-PLT-040): envelope encryption with the install's key, names `company/<name>` and `project/<id>/<name>`, rotation, and the admin command `sdlc secrets set` that reads the value from stdin. Only logins in the `kroker_secrets` role can read the table.
   - Files: `src/sdlc/secrets/{__init__,backend,cli}.py`, `src/sdlc/cli.py`, `tests/platform/test_secrets_backend.py`
   - After: T118
   - Verify: `pytest tests/platform/test_secrets_backend.py -q && pytest -m docker tests/platform/test_secrets_backend.py -q`
