@@ -58,7 +58,7 @@ description: "Tasks for 030-memory-benefit: the SC-4 instrument, the storage fix
 
 **Goal**: one comparison per group, in all three formats. **Independent test**: round 027 shows both counts, and the difference reads "n/a".
 
-- [ ] T004 [US2] [BE] Write failing tests in `tests/test_benchmark_sc4_series.py`:
+- [x] T004 [US2] [BE] Write failing tests in `tests/test_benchmark_sc4_series.py`:
   - five against five: both means, both medians, and the difference as off minus on
   - five against two: counts shown, difference `None`; four against five the same
   - only one side; unknown case; each gives its own text from data-model §1
