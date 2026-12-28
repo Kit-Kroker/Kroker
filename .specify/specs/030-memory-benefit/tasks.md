@@ -121,7 +121,7 @@ This phase shares no files with phases 2 and 3 and can run beside them. T008 to 
 
 **Goal**: T306. **Independent test**: `verification.md` states one of the three outcomes with its limits.
 
-- [ ] T015 [US3] [BE] Prepare the round without cost, in `/home/maksim/work/kroker-fleet-runs-030-evidence/tooling/`. Test every tool on stored round 027 data:
+- [x] T015 [US3] [BE] Prepare the round without cost, in `/home/maksim/work/kroker-fleet-runs-030-evidence/tooling/`. Test every tool on stored round 027 data:
   - the attendant: one answer per subject, checked against `benchmarks/cases/deveval-readtime/case.yaml` and tested on the 54 stored questions; REJECT at architecture; everything logged
   - the check after each run (research R8)
   - the blinded export: random order, neutral ids, no run, time or side; the subject list; kappa; the strict and broad repeat shares
