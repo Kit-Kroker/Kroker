@@ -67,7 +67,7 @@ description: "Tasks for 030-memory-benefit: the SC-4 instrument, the storage fix
   - See red: `pytest tests/test_benchmark_sc4_series.py -q`
 - [x] T005 [US2] [BE] Make T004 pass in `src/sdlc/benchmarks/sc_rollup.py` and `src/sdlc/benchmarks/sc_render.py`. Describe the series and the comparison in `docs/operations/fleet-runs.md`, including what they cannot see: whether recall worked, a changed memory store, and the clarifier's fan-out mode.
   - Verify: `pytest tests/test_benchmark_sc4_series.py tests/test_benchmark_sc_rollup.py -q`
-- [ ] T006 [US1] [US2] [BE] Run quickstart step 2 again and compare it with the T002 baseline: only the new sections and the `SC-4` note may differ. Start `.specify/specs/030-memory-benefit/verification.md` with both outputs, the failing-first results, and SC-001 to SC-005.
+- [x] T006 [US1] [US2] [BE] Run quickstart step 2 again and compare it with the T002 baseline: only the new sections and the `SC-4` note may differ. Start `.specify/specs/030-memory-benefit/verification.md` with both outputs, the failing-first results, and SC-001 to SC-005.
 
 **Checkpoint**: T305 can be integrated. It does not depend on the storage fix.
 
@@ -79,7 +79,7 @@ description: "Tasks for 030-memory-benefit: the SC-4 instrument, the storage fix
 
 This phase shares no files with phases 2 and 3 and can run beside them. T008 to T012 land as one change, because writing without reading has no benefit.
 
-- [ ] T007 [BE] **Before any code of this phase changes**: record one history with the fake memory backend on, a repository set, and the clarify questions answered, run to its end. Follow the pattern of `research_retain.py` and `test_research_retain_replay.py`: the scenario goes into `tests/replay/memory_answers.py` (new) and **not** into the shared `SCENARIOS` list, because every entry there needs a golden file that the fix would change. `tests/replay/test_pre030_replay.py` (new) holds both the capture, behind its own switch `SDLC_CAPTURE_MEMORY_ANSWERS`, and the replay test. The capture records twice, compares, and writes only `tests/replay/fixtures/pre030/`, which is never re-recorded. A pin test shows that the history holds an answered question and the summary's retain. Also name the new frozen folder and its writer in rule 1 of `tests/replay/AGENTS.md`. It must pass now.
+- [x] T007 [BE] **Before any code of this phase changes**: record one history with the fake memory backend on, a repository set, and the clarify questions answered, run to its end. Follow the pattern of `research_retain.py` and `test_research_retain_replay.py`: the scenario goes into `tests/replay/memory_answers.py` (new) and **not** into the shared `SCENARIOS` list, because every entry there needs a golden file that the fix would change. `tests/replay/test_pre030_replay.py` (new) holds both the capture, behind its own switch `SDLC_CAPTURE_MEMORY_ANSWERS`, and the replay test. The capture records twice, compares, and writes only `tests/replay/fixtures/pre030/`, which is never re-recorded. A pin test shows that the history holds an answered question and the summary's retain. Also name the new frozen folder and its writer in rule 1 of `tests/replay/AGENTS.md`. It must pass now.
   - Verify: `pytest tests/replay/test_pre030_replay.py -m "temporal or not temporal" -q`
 - [ ] T008 [P] [BE] Write failing tests for the memory package:
   - `tests/test_memory_repo_key.py`: user and password removed; `.git`, trailing `/` and host case do not matter; two paths give two keys; empty or missing gives none; the key is 12 hex characters
