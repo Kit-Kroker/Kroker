@@ -10,6 +10,7 @@ from .models import (
     MemoryKind,
     RecallSnapshot,
     RetainItem,
+    recall_rule,
 )
 from .protocol import Memory
 from .query_hash import recall_query_hash
@@ -56,10 +57,15 @@ class FakeMemory(Memory):
             and all(e.metadata.get(k) == v for k, v in filters.items() if k != "kind")
             and ("kind" not in filters or e.kind.value == filters["kind"])
         ]
+        # 030 data-model §3: the kind's rule decides the cut and the order;
+        # the default keeps the last ten in insertion order, as always.
+        rule = recall_rule(filters.get("kind"))
+        if rule.newest_first:
+            items = list(reversed(matches))[: rule.keep]
+        else:
+            items = matches[-rule.keep :]
         query_hash = recall_query_hash(bank, query, filters, str(cutoff))
-        return RecallSnapshot(
-            query_hash=query_hash, bank=bank, watermark=str(cutoff), items=matches[-10:]
-        )
+        return RecallSnapshot(query_hash=query_hash, bank=bank, watermark=str(cutoff), items=items)
 
     async def reflect(self, bank: str) -> None:
         return None

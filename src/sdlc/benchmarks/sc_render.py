@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from .sc_rollup import MIN_RUNS
 
 if TYPE_CHECKING:  # annotations only: no runtime import cycle
-    from .sc_rollup import SCRollup
+    from .sc_rollup import QuestionGroup, QuestionPoint, SCRollup
 
 
 def render_sc_rollup_json(r: SCRollup) -> str:
@@ -41,6 +41,88 @@ def _sc2_companions_line(r: SCRollup) -> str:
         f"{e.zero_runs} zero-interaction runs (measured); "
         f"gate policy mix: {r.policy_mix or 'none'}."
     )
+
+
+# ------------------------------------------------ 030 questions series
+#
+# FR-008: the series and the comparison appear in all three formats. The
+# rules and the reader texts are 030 data-model section 1. The JSON dump
+# carries the series, the comparison and the note as model fields; only
+# the two markup renderers need code here.
+
+
+# "What a reader sees when there is no difference" (data-model §1), in
+# the order the cases are checked.
+_NO_OFF = "no memory-off runs"
+_NO_ON = "no memory-on runs"
+_NA_SIDE = "n/a: fewer than 5 runs on a side"
+_NOT_COMPARED = "case unknown, not compared"
+
+_QUESTIONS_HEADER = "Questions per run, grouped by case, arm and clarifier model:"
+
+
+def _difference_text(g: QuestionGroup) -> str:
+    """The comparison's tail: the signed difference, or the one reader
+    text that says why there is none."""
+    if g.case_id == "unknown":
+        return _NOT_COMPARED
+    if g.on.n == 0:
+        return _NO_ON
+    if g.off.n == 0:
+        return _NO_OFF
+    if g.on.mean is None or g.off.mean is None:
+        return _NA_SIDE
+    return f"{g.difference:+.2f} (off minus on; positive = fewer questions with memory)"
+
+
+def _comparison_line(g: QuestionGroup) -> str:
+    """Counts are always shown (FR-005); mean/median follow the floor."""
+    return (
+        f"comparison: on: n={g.on.n} mean {_fmt(g.on.mean)} median {_fmt(g.on.median)}; "
+        f"off: n={g.off.n} mean {_fmt(g.off.mean)} median {_fmt(g.off.median)}; "
+        f"difference {_difference_text(g)}"
+    )
+
+
+def _point_line(p: QuestionPoint) -> str:
+    """FR-001: run, position, memory flag and question count, one line."""
+    return (
+        f"- {'on' if p.memory_enabled else 'off'}#{p.position} {p.run_id}: {p.questions} questions"
+    )
+
+
+def _questions_section_markdown(r: SCRollup) -> list[str]:
+    if not r.question_groups and not r.questions_unmeasured:
+        return []
+    out = ["", _QUESTIONS_HEADER, ""]
+    for g in r.question_groups:
+        out.append(f"group {g.case_id} / {g.arm} / {g.clarify_model}:")
+        out += [_point_line(p) for p in g.points]
+        out.append(_comparison_line(g))
+    out += [f"not measured: {u.run_id}: {u.reason}" for u in r.questions_unmeasured]
+    out += ["", r.questions_note]
+    return out
+
+
+def _questions_section_html(r: SCRollup) -> str:
+    if not r.question_groups and not r.questions_unmeasured:
+        return ""
+    parts = [f"<h2>{escape(_QUESTIONS_HEADER)}</h2>"]
+    for g in r.question_groups:
+        items = "".join(f"<li>{escape(_point_line(p)[2:])}</li>" for p in g.points)
+        parts.append(
+            f"<div><b>group {escape(g.case_id)} / {escape(g.arm)} / "
+            f"{escape(g.clarify_model)}</b><ul>{items}</ul>"
+            f"<p>{escape(_comparison_line(g))}</p></div>"
+        )
+    if r.questions_unmeasured:
+        un = "".join(
+            f"<li>not measured: {escape(u.run_id)}: {escape(u.reason)}</li>"
+            for u in r.questions_unmeasured
+        )
+        parts.append(f"<ul>{un}</ul>")
+    parts.append(f"<p>{escape(r.questions_note)}</p>")
+    return "".join(parts)
 
 
 def render_sc_rollup_markdown(r: SCRollup) -> str:
@@ -69,6 +151,7 @@ def render_sc_rollup_markdown(r: SCRollup) -> str:
     if r.sc4_series:
         lines += ["", "SC-4 series (human-answered fraction, by run order):", ""]
         lines += [f"- {p.index}: {p.run_id} {p.human_rate:.2f}" for p in r.sc4_series]
+    lines += _questions_section_markdown(r)
     lines += ["", "Definitions:", ""]
     lines += [f"- **{x.criterion}**: {x.note}" for x in r.rates if x.note]
     # 025 (FR-013/015): the SC-2 companions and the evidence tier ride the
@@ -127,5 +210,5 @@ run displaying 100% would be quoted as a result.</p>
 <table><tr><th>criterion</th><th>measure</th><th>rate</th><th>n</th>
 <th>target</th><th></th></tr>{rows}</table>
 <p>{escape(_sc2_companions_line(r))}</p>
-{tier}{commit_html}<h2>Definitions</h2><ul>{notes}</ul>{untrusted}
+{_questions_section_html(r)}{tier}{commit_html}<h2>Definitions</h2><ul>{notes}</ul>{untrusted}
 </body></html>"""

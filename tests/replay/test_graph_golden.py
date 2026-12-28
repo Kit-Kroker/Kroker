@@ -37,7 +37,12 @@ MEMO_PARITY_KEYS: list[tuple] = [
         '{"title":"Hello service","description":"Add /hello","mode":"greenfield","repo_url":"/fake/repo","base_branch":"main","constraints":[]}',  # noqa: E501
         "26db68a05e6b307a9f372378694db871b374584fd653af10d7d055953f6e8cc9",
         "zai:glm-5.3",
-        "wm-e74|309700822ce49bc670694d7c8212d859d1e33c805626b4f7077e559fd278124d",
+        # 030: the key moved ONCE, with the storage fix - the clarifier's
+        # recall now filters by kind and repository (data-model section 3),
+        # and the snapshot hash joins the memo key (CLARIFY-1.6). Runs with
+        # memory off keep the old key; cached clarify results with memory on
+        # are computed once more. No other entry moved (verified 030 T012).
+        "wm-e74|4625d9106326ac7f165112a9ea76f1abd1e02ccfa968e21cae86f6c9fc53a105",
     ),
     (
         "architect",

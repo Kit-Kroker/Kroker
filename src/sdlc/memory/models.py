@@ -5,6 +5,7 @@ Owned by the horizontal memory package.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import StrEnum
 
 from pydantic import (
@@ -28,6 +29,9 @@ class MemoryKind(StrEnum):
     # terminal incident is retained as an experience.
     INCIDENT_LESSON = "incident_lesson"
     INCIDENT_EXPERIENCE = "incident_experience"
+    # 030 G1: one item per clarify question a person answered, tagged with
+    # the run's repository so a later run on the same repository recalls it.
+    CLARIFICATION = "clarification"
 
 
 class RecallSnapshot(BaseModel):
@@ -68,3 +72,36 @@ class RetainItem(BaseModel):
     bank: str
     text: str
     metadata: dict[str, str] = Field(default_factory=dict)
+
+
+# ------------------------------------------------ 030 per-kind recall
+#
+# 030 data-model section 3: "The limit, order and types depend on the
+# filter's kind and are defined once in memory/models.py. Every other
+# recall is unchanged." Both backends read their behavior from here, so
+# the fake and Hindsight cannot drift apart.
+
+
+@dataclass(frozen=True)
+class RecallRule:
+    """How one kind's recall is cut, ordered and (for Hindsight) filtered
+    by fact type. The defaults are today's rule for every kind the
+    storage fix does not touch."""
+
+    keep: int = 10
+    newest_first: bool = False
+    types: tuple[str, ...] = ()
+
+
+_RECALL_RULES: dict[str, RecallRule] = {
+    # G2/R4: 40 keeps about eight runs of answers inside the 4096-token
+    # request; newest first so the latest answers survive the cut; Hindsight
+    # is asked for facts and experiences only - observations repeat the
+    # facts they derive from.
+    MemoryKind.CLARIFICATION: RecallRule(keep=40, newest_first=True, types=("world", "experience")),
+}
+
+
+def recall_rule(kind: str | None) -> RecallRule:
+    """The rule for the filter's kind, or today's default for any other."""
+    return _RECALL_RULES.get(kind or "", RecallRule())

@@ -27,6 +27,7 @@ from .hindsight_api import (
 from .models import (
     RecallSnapshot,
     RetainItem,
+    recall_rule,
 )
 from .protocol import Memory
 from .query_hash import recall_query_hash
@@ -75,8 +76,10 @@ def _bank_id(bank: str) -> str:
 # cannot filter on metadata at query time, so anything absent here is
 # unfilterable -- see _filter_tags in recall. run_id/task_id/source_url stay
 # out deliberately: unbounded cardinality, and URLs do not belong in a tag
-# namespace.
-TAG_PROMOTED_KEYS: tuple[str, ...] = ("stage", "gate")
+# namespace. 030 G1/R3: `repo` joins them - the repository key, not the raw
+# address (memory/repo_key.py), so no credential or URL rides a tag; the
+# unbounded-cardinality objection does not apply to a 12-hex hash.
+TAG_PROMOTED_KEYS: tuple[str, ...] = ("stage", "gate", "repo")
 
 
 def _tags(item: RetainItem) -> list[str]:
@@ -217,10 +220,16 @@ class HindsightMemory(Memory):
         self, bank: str, query: str, filters: dict[str, str], watermark: str | None
     ) -> RecallSnapshot:
         await self.ensure_bank(bank)
+        rule = recall_rule(filters.get("kind"))
         payload: dict[str, object] = {
             "query": query,
             RECALL_LIMIT_FIELD: RECALL_TOKEN_BUDGET,
         }
+        if rule.types:
+            # 030 data-model §3: the kind's fact types (clarification asks
+            # for world and experience only). The field is in the vendored
+            # schema (RecallRequest.types); other kinds send no types key.
+            payload["types"] = list(rule.types)
         tags = _filter_tags(filters)
         if tags:
             # all_strict: every tag must match AND untagged memories are
@@ -232,7 +241,13 @@ class HindsightMemory(Memory):
         resp = await self._client.post(self._path(RECALL_PATH, bank), json=payload)
         resp.raise_for_status()
         results = resp.json().get("results", [])
-        kept = [r["text"] for r in results if _within_watermark(r, watermark)][:RECALL_KEEP]
+        if rule.newest_first:
+            # 030 data-model §3: newest first by mentioned_at, sorted BEFORE
+            # the cut - otherwise the watermark slice would keep the wrong
+            # (oldest) end. Results without a stamp sort last and are then
+            # dropped by the watermark check when pinned.
+            results = sorted(results, key=lambda r: r.get("mentioned_at") or "", reverse=True)
+        kept = [r["text"] for r in results if _within_watermark(r, watermark)][: rule.keep]
         return RecallSnapshot(
             query_hash=recall_query_hash(bank, query, filters, watermark),
             bank=bank,
