@@ -13,8 +13,8 @@ after T003/T005. The two outputs are reproduced in full below.
   memory on 6, 6, 7, 9, 8 (positions on#1 to on#5), memory off 8, 10
   (off#1, off#2). No new run was needed.
 - **SC-002** PASS - the comparison reads `on: n=5 mean 7.20 median
-  7.00; off: n=2 mean n/a median n/a; difference n/a: fewer than 5
-  runs on a side`.
+7.00; off: n=2 mean n/a median n/a; difference n/a: fewer than 5
+runs on a side`.
 - **SC-003** PASS - all seven scored runs appear in the series; none is
   unmeasured; the quarantined fourth attempt stays outside the scored
   selection exactly as before.
@@ -29,9 +29,9 @@ after T003/T005. The two outputs are reproduced in full below.
 ### The failing-first record
 
 - T002 (RED before T003): `pytest
-  tests/test_benchmark_sc4_series.py -q` - **19 failed, 1 passed**.
+tests/test_benchmark_sc4_series.py -q` - **19 failed, 1 passed**.
   The failures were `AttributeError: 'SCRollup' object has no attribute
-  'question_groups'` (and `questions_unmeasured`); the passing test is
+'question_groups'` (and `questions_unmeasured`); the passing test is
   the guard: a stored SCRollup JSON without the new fields still loads.
 - T004 (RED before T005): same command - **32 failed, 31 passed**.
   The 32 failures were the rendering assertions (the renderers did not
@@ -206,54 +206,54 @@ Run as the task orders - at the same time, each session with its own
 `--basetemp`:
 
 - **Quickstart step 3** - the storage fix's suites: `pytest
-  tests/clarify tests/test_memory_fake.py tests/test_memory_repo_key.py
-  tests/test_hindsight_recall.py tests/test_hindsight_retain.py
-  tests/test_hindsight_contract_harness.py -q` **206 passed**; the
+tests/clarify tests/test_memory_fake.py tests/test_memory_repo_key.py
+tests/test_hindsight_recall.py tests/test_hindsight_retain.py
+tests/test_hindsight_contract_harness.py -q` **206 passed**; the
   two-run e2e `pytest tests/graph_workflow/test_clarify_answers_e2e.py
-  -m temporal -q` **4 passed**.
+-m temporal -q` **4 passed**.
 - **Quickstart step 4** - replay and the wire fixture: `pytest
-  tests/replay tests/durability/test_wire_neutrality.py -m "temporal or
-  not temporal" -q` **225 passed, 22 skipped** - the frozen pre030
+tests/replay tests/durability/test_wire_neutrality.py -m "temporal or
+not temporal" -q` **225 passed, 22 skipped** - the frozen pre030
   anchor replays on the fixed source. The drift check `git diff --stat
-  bc08a55a -- tests/replay/histories tests/replay/golden
-  tests/replay/fixtures tests/durability/fixtures` lists exactly ONE
+bc08a55a -- tests/replay/histories tests/replay/golden
+tests/replay/fixtures tests/durability/fixtures` lists exactly ONE
   file, the one T007 added:
   `tests/replay/fixtures/pre030/memory_answers_greenfield.json | 1 +`.
   No recorded history, golden or durability fixture changed.
 - **Fast tier** `pytest -q`, compared with bc08a55a. At HEAD exactly
   ONE test fails: `tests/platform/test_migrate.py::
-  test_h09_logins_sh_is_an_executable_posix_script_with_no_literal_password`
+test_h09_logins_sh_is_an_executable_posix_script_with_no_literal_password`
   - it asserts the checked-out mode of `deploy/postgres/logins.sh` is
-  0o755 while this host's umask 0002 checks executable files out as
-  0o775. The same single test fails at bc08a55a (run directly on a
-  fresh worktree of that commit: same assertion, 509 != 493), so the
-  failure is pre-existing and environmental, not the feature's. Full
-  failure-set diff HEAD against bc08a55a: **zero new failures**; the
-  base run carried 135 additional reds, all in `tests/contracts/`
-  (Node-driven Redocly/codegen tests erroring under that run's load and
-  fresh worktree), all green at HEAD. Nothing of the feature's own is
-  red.
+    0o755 while this host's umask 0002 checks executable files out as
+    0o775. The same single test fails at bc08a55a (run directly on a
+    fresh worktree of that commit: same assertion, 509 != 493), so the
+    failure is pre-existing and environmental, not the feature's. Full
+    failure-set diff HEAD against bc08a55a: **zero new failures**; the
+    base run carried 135 additional reds, all in `tests/contracts/`
+    (Node-driven Redocly/codegen tests erroring under that run's load and
+    fresh worktree), all green at HEAD. Nothing of the feature's own is
+    red.
 
 ## The frozen protocol (T016, 2026-12-28)
 
 Fixed before the first paid run; the plan (FR-011) does not change once
 it starts.
 
-| Item | Frozen value |
-| --- | --- |
-| Commit | `b6a7a30a57959f7151c59b20ae743e96283a7224` (branch `030-memory-benefit`, clean tree checked by hand before run 1 — `--skip-smoke` skips the automatic check) |
-| Models | Round 027's configuration unchanged: arm `zai-coding-plan-glm-5.3`; clarifier `zai:glm-5.3`; no rubric, so no judge is paid |
-| Gate policy | `hard` on every stage gate (R8: a SOFT gate could approve itself and run into paid coding) |
-| Question limit / fan-out | Clarify fan-out mode OFF (its default) and its question limit out of play with it (G5's edge case); the run asks freely up to the clarifier's own cap |
-| Cached stage results | Reuse OFF (`memoization_enabled=False`), so no run inherits another run's clarify |
-| Memory store | A SECOND Hindsight container (image `kroker/hindsight:r027`, id `sha256:34ffcd7ab1e06e132362f6835853e09e151da85bd8ea7501fdc98c71a604870e`, `pull_policy: never`): one new volume for the two trials, ANOTHER new volume for the round itself, own port, workers restarted at the switch (they cache which banks exist). The shared r027 container and its volume are neither used nor deleted. The compose override pattern is `kroker-fleet-runs-027-evidence/tooling/hindsight-pin.yml`; the memory on/off switch rides an override for the two workers, applied only when no run is open |
-| Worker image | Built from the frozen commit's checkout (`docker compose build worker`), then pinned BY ID for the whole round and never pulled; the id recorded in the round log before run 1 (the clean-tree rule: the image runs the checkout's code) |
-| Runs dir | A new runs directory under `/home/maksim/work/kroker-fleet-runs-030-evidence/runs/` (`KROKER_RUNS_BIND`); `SDLC_BOARD_DB` unset so the calibration ledger lands in the round's own `board.sqlite3` and cannot damage feature 028's gate calibration |
-| Order | Two trial runs first (own store); then the round of 20 in its own empty store: ON 3, OFF 5, ON 5, OFF 5, ON 2 — memory-on runs strictly one after another, four switches, workers restarted at each switch only when no run is open |
-| Answers | One fixed answer per subject (`subjects.py`, checksummed below), the same in every run; a question outside the map gets the clarifier's suggestion, logged; REJECT at architecture ends every run (the summary still writes) |
-| Check after each run | `check_run.py` (R8): no extraction pending, the failed count not grown, every answer in the store by metadata; from run 2 on, recall returned answers. A miss STOPS the round for the owner |
-| Stops | The infrastructure rules of `docs/operations/fleet-runs.md`; crossing the ceiling; a missing answer; two memory-on runs after the first recalling nothing; no run repeated to improve a result |
-| Blinding | The two readers label ALL 20 runs' questions, blinded (G5); export by `blind_export.py`, agreement by `analyze.py`; SC-4 counts only on the broad share at run 10 |
+| Item                     | Frozen value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Commit                   | `b6a7a30a57959f7151c59b20ae743e96283a7224` (branch `030-memory-benefit`, clean tree checked by hand before run 1 — `--skip-smoke` skips the automatic check)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Models                   | **Amended 2026-12-28, owner ruling before run 1**: the clarifier is `zai-coding-plan-glm-5.3` (the arm's identifier), replacing the `zai:glm-5.3` this row first froze; the mechanism is the per-run override `cfg.roles["clarify"].model`, applied in the round's fleet config and worker compose override (`round-config.md` in the tooling). Everything else is round 027's configuration unchanged: arm `zai-coding-plan-glm-5.3`; no rubric, so no judge is paid. Pricing caveat: R027's ~$0.55-per-run estimate was measured with the old clarifier identifier, so the per-run cost may differ — the $15 ceiling (trials included) stays the hard stop regardless, and the cost is re-measured on this round's own runs |
+| Gate policy              | `hard` on every stage gate (R8: a SOFT gate could approve itself and run into paid coding)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Question limit / fan-out | Clarify fan-out mode OFF (its default) and its question limit out of play with it (G5's edge case); the run asks freely up to the clarifier's own cap                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Cached stage results     | Reuse OFF (`memoization_enabled=False`), so no run inherits another run's clarify                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Memory store             | A SECOND Hindsight container (image `kroker/hindsight:r027`, id `sha256:34ffcd7ab1e06e132362f6835853e09e151da85bd8ea7501fdc98c71a604870e`, `pull_policy: never`): one new volume for the two trials, ANOTHER new volume for the round itself, own port, workers restarted at the switch (they cache which banks exist). The shared r027 container and its volume are neither used nor deleted. The compose override pattern is `kroker-fleet-runs-027-evidence/tooling/hindsight-pin.yml`; the memory on/off switch rides an override for the two workers, applied only when no run is open                                                                                                                                   |
+| Worker image             | Built from the frozen commit's checkout (`docker compose build worker`), then pinned BY ID for the whole round and never pulled; the id recorded in the round log before run 1 (the clean-tree rule: the image runs the checkout's code)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Runs dir                 | A new runs directory under `/home/maksim/work/kroker-fleet-runs-030-evidence/runs/` (`KROKER_RUNS_BIND`); `SDLC_BOARD_DB` unset so the calibration ledger lands in the round's own `board.sqlite3` and cannot damage feature 028's gate calibration                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Order                    | Two trial runs first (own store); then the round of 20 in its own empty store: ON 3, OFF 5, ON 5, OFF 5, ON 2 — memory-on runs strictly one after another, four switches, workers restarted at each switch only when no run is open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Answers                  | One fixed answer per subject (`subjects.py`, checksummed below), the same in every run; a question outside the map gets the clarifier's suggestion, logged; REJECT at architecture ends every run (the summary still writes)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Check after each run     | `check_run.py` (R8): no extraction pending, the failed count not grown, every answer in the store by metadata; from run 2 on, recall returned answers. A miss STOPS the round for the owner                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Stops                    | The infrastructure rules of `docs/operations/fleet-runs.md`; crossing the ceiling; a missing answer; two memory-on runs after the first recalling nothing; no run repeated to improve a result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Blinding                 | The two readers label ALL 20 runs' questions, blinded (G5); export by `blind_export.py`, agreement by `analyze.py`; SC-4 counts only on the broad share at run 10                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 Tool checksums (sha256, at `/home/maksim/work/kroker-fleet-runs-030-evidence/tooling/`):
 
@@ -265,6 +265,17 @@ c495afd28c386938dabd53e3b847988719e59565689ea5baf70949e4900e52b0  blind_export.p
 c7a66114292624f9923533cd0255cf824992bbf9c21721785119cf55d7305c06  analyze.py
 ```
 
+## Paid round on hold (2026-12-28)
+
+The owner stopped the paid round before any run started: **no trial was
+launched, no model tokens were spent, $0 of the $15 ceiling used**.
+Reason: the zai-coding-plan weekly/monthly limit is exhausted (resets
+2027-01-02). T306 and the frozen tasks T017-T020 stay captured in
+tasks.md, un-ticked; the frozen protocol above (including the clarifier
+amendment to `zai-coding-plan-glm-5.3`) stands unchanged for whenever
+the round is resumed. No queue, worker or Hindsight container for 030
+was started.
+
 ## The spending request (T016, awaiting the owner)
 
 - **What**: feature 030's paid measurement — TWO trial runs, then a
@@ -273,8 +284,11 @@ c7a66114292624f9923533cd0255cf824992bbf9c21721785119cf55d7305c06  analyze.py
   architecture gate. 22 runs in all.
 - **Cost ceiling**: $15 including the two trials (about $0.55 per run
   from round 027's prices; about $12 expected; $2.90 headroom for a
-  lost run and variation). Hindsight's own model cost is Hindsight's,
-  not Kroker's, and is not counted.
+  lost run and variation). Pricing caveat (owner ruling, 2026-12-28):
+  that estimate was measured with the old clarifier identifier
+  (`zai:glm-5.3`); the amended clarifier may price differently and the
+  $15 ceiling stays the hard stop regardless. Hindsight's own model
+  cost is Hindsight's, not Kroker's, and is not counted.
 - **Time**: about 8 hours one after another (15 to 30 minutes per run,
   plus the switches).
 - **Smoke**: none — the trial replaces it, so the fleet runs with
