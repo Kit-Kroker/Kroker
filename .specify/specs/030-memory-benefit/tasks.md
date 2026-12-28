@@ -87,7 +87,7 @@ This phase shares no files with phases 2 and 3 and can run beside them. T008 to 
   - `tests/test_hindsight_recall.py`: the filter becomes tags including `repo:`; `types` is sent for this kind only; newest first by `mentioned_at`, sorted before the cut; 40 kept. The existing test for ten stays unchanged
   - `tests/test_hindsight_retain.py`: `repo` becomes a tag; `question_id` and `run_id` do not
   - See red: `pytest tests/test_memory_repo_key.py tests/test_memory_fake.py tests/test_hindsight_recall.py tests/test_hindsight_retain.py -q`
-- [ ] T009 [BE] Make T008 pass in `src/sdlc/memory/repo_key.py` (new, pure), `src/sdlc/memory/models.py` (the kind, and one place for limit, order and types), `src/sdlc/memory/fake.py` and `src/sdlc/memory/hindsight_client.py`. Check the request against the vendored API schema with `tests/test_hindsight_contract_harness.py`.
+- [x] T009 [BE] Make T008 pass in `src/sdlc/memory/repo_key.py` (new, pure), `src/sdlc/memory/models.py` (the kind, and one place for limit, order and types), `src/sdlc/memory/fake.py` and `src/sdlc/memory/hindsight_client.py`. Check the request against the vendored API schema with `tests/test_hindsight_contract_harness.py`.
   - After: T007, T008
 - [ ] T010 [P] [BE] Write failing tests in `tests/clarify/test_clarify_answers.py`:
   - one item per answered question, in question order, with the text and metadata of data-model §2
