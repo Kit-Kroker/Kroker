@@ -89,7 +89,7 @@ This phase shares no files with phases 2 and 3 and can run beside them. T008 to 
   - See red: `pytest tests/test_memory_repo_key.py tests/test_memory_fake.py tests/test_hindsight_recall.py tests/test_hindsight_retain.py -q`
 - [x] T009 [BE] Make T008 pass in `src/sdlc/memory/repo_key.py` (new, pure), `src/sdlc/memory/models.py` (the kind, and one place for limit, order and types), `src/sdlc/memory/fake.py` and `src/sdlc/memory/hindsight_client.py`. Check the request against the vendored API schema with `tests/test_hindsight_contract_harness.py`.
   - After: T007, T008
-- [ ] T010 [P] [BE] Write failing tests in `tests/clarify/test_clarify_answers.py`:
+- [x] T010 [P] [BE] Write failing tests in `tests/clarify/test_clarify_answers.py`:
   - one item per answered question, in question order, with the text and metadata of data-model §2
   - nothing is stored when: memory is off, the gate is off, no answer came, the answer is empty, or the run has no repository. In each case the marker is not asked for
   - a history without the marker stores nothing
