@@ -97,7 +97,7 @@ This phase shares no files with phases 2 and 3 and can run beside them. T008 to 
   - the recall filters with and without a repository, exactly as in data-model §3
   - guard, green now and later: with memory off, the clarify prompt is byte-identical to today's
   - See red: `pytest tests/clarify/test_clarify_answers.py -q`
-- [ ] T011 [BE] Make T010 pass in `src/sdlc/stages/clarify/answers.py` (new, pure) and `src/sdlc/stages/clarify/step.py`: store after `ctx.record`, together, in question order, behind `030-clarify-answers`. The clarify entry in `tests/replay/test_graph_golden.py` is red from here until T012; no other test may be.
+- [x] T011 [BE] Make T010 pass in `src/sdlc/stages/clarify/answers.py` (new, pure) and `src/sdlc/stages/clarify/step.py`: store after `ctx.record`, together, in question order, behind `030-clarify-answers`. The clarify entry in `tests/replay/test_graph_golden.py` is red from here until T012; no other test may be.
   - After: T009, T010
 - [ ] T012 [BE] Update the documents and the one pinned key in the same change:
   - `src/sdlc/stages/clarify/clarify.md`: one clause for storing and one for recall, saying what "a person's answer" means. Correct the text that says the workflow does all retaining

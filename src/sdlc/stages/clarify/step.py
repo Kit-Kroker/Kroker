@@ -37,6 +37,7 @@ with workflow.unsafe.imports_passed_through():
         ProjectMode,
         RoleUsage,
     )
+    from ...memory.repo_key import repo_key
     from ...observability.trace import RunEventKind
     from ...validators import path_like_tokens
     from ...validators.activities import paths_exist
@@ -44,6 +45,8 @@ with workflow.unsafe.imports_passed_through():
     from ..constitution.prompts import render_constitution
     from ..requirements.models import Requirements
     from ..requirements.prompts import render_requirements
+    from .answers import CLARIFY_ANSWERS_PATCH as CLARIFY_ANSWERS_PATCH  # re-export: wire name
+    from .answers import store_answers
     from .merge import merge_clarification
     from .models import ClarifiedRequirements, ProbeResult
     from .prompts import (
@@ -57,6 +60,10 @@ with workflow.unsafe.imports_passed_through():
 
 # 023/FR-205: a wire name recorded in histories -- never renamed after deploy.
 CLARIFY_EVIDENCE_PATCH = "023-clarify-evidence-paths"
+
+# 030 R5: the clarify-answers storage marker rides the same namespace via
+# the import above (answers.CLARIFY_ANSWERS_PATCH), so this slice's wire
+# names live in one place. Both are never renamed.
 
 
 def _evidence_paths_enabled() -> bool:
@@ -173,6 +180,13 @@ def _now() -> datetime:
         return datetime.now(UTC)
 
 
+def _workflow_id() -> str:
+    try:
+        return workflow.info().workflow_id
+    except Exception:
+        return "direct-execution"
+
+
 async def step(
     ctx: StageContext,
     *,
@@ -189,14 +203,31 @@ async def step(
     probe_agent: Any,
     clarify_model: str = "",
     repo_path: str | None = None,
+    run_id: str = "",
 ) -> ClarifiedRequirements:
     ctx.stage("clarifying", "clarify")
     _started = _now()
+    # 030 data-model section 3: the recall asks for this kind and this
+    # repository when the run names one - up to 40 stored answers, newest
+    # first (the per-kind rule lives in memory.models). Without a
+    # repository it asks for today's summaries only, so the tag
+    # `stage:clarify` alone can never leak another project's answers (R3).
+    # With memory off the recall returns nothing either way and the prompt
+    # is byte-identical to before; the filter change needs no patch marker
+    # (Temporal does not compare an activity's input on replay, R5) but it
+    # moves the clarify memo key when memory is on - pinned in
+    # tests/replay/test_graph_golden.py.
+    _repo = repo_key(idea.repo_url)
+    _filters = (
+        {"stage": "clarify", "kind": "clarification", "repo": _repo}
+        if _repo
+        else {"stage": "clarify", "kind": "stage_summary"}
+    )
     snapshot = await ctx.recall(
         cfg,
         cfg.memory.project_bank,
         query=f"clarify:{idea.title}",
-        filters={"stage": "clarify"},
+        filters=_filters,
     )
 
     if not clarify_model:
@@ -318,6 +349,10 @@ async def step(
                     question_id=q.id,
                     answered_by=answered,
                 )
+            # G1: the gate never asked, so `answers` stays empty and nothing
+            # is stored - the clarifier's own suggestion must not come back
+            # as a decision.
+            answers = {}
         else:
             answers = await ctx.ask_and_wait(
                 reqs.open_questions,
@@ -326,6 +361,8 @@ async def step(
             )
             for q in reqs.open_questions:
                 q.answer = answers.get(q.id)
+    else:
+        answers = {}
 
     _ended = _now()
     _quality = await ctx.judge(
@@ -349,6 +386,23 @@ async def step(
             model=clarify_model,
             spend=clarify_spend,
         ),
+    )
+
+    # 030 G1/G2: store what a person answered, together, in question order,
+    # AFTER the stage has recorded itself (the replay invariant's tail: the
+    # step's proposals are done, the store is its last word). Behind the
+    # 030-clarify-answers marker, so every history recorded before 030
+    # replays unchanged (research R5).
+    await store_answers(
+        ctx,
+        cfg=cfg,
+        idea=idea,
+        questions=reqs.open_questions,
+        answers=answers,
+        # The caller's run_id wins; like the ten stages before it, the
+        # workflow id (== facts.run_id, graph.py:172) is the fallback.
+        run_id=run_id or _workflow_id(),
+        when=_ended,
     )
 
     # Note: _board_publish and retain run in _pipeline after return because
