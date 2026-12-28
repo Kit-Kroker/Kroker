@@ -199,3 +199,37 @@ Evidence tier: weak evidence (SOFT: no gate asked a human unless it escalated).
 
 
 ```
+
+## The storage fix's close-out checks (T014, 2026-12-28)
+
+Run as the task orders - at the same time, each session with its own
+`--basetemp`:
+
+- **Quickstart step 3** - the storage fix's suites: `pytest
+  tests/clarify tests/test_memory_fake.py tests/test_memory_repo_key.py
+  tests/test_hindsight_recall.py tests/test_hindsight_retain.py
+  tests/test_hindsight_contract_harness.py -q` **206 passed**; the
+  two-run e2e `pytest tests/graph_workflow/test_clarify_answers_e2e.py
+  -m temporal -q` **4 passed**.
+- **Quickstart step 4** - replay and the wire fixture: `pytest
+  tests/replay tests/durability/test_wire_neutrality.py -m "temporal or
+  not temporal" -q` **225 passed, 22 skipped** - the frozen pre030
+  anchor replays on the fixed source. The drift check `git diff --stat
+  bc08a55a -- tests/replay/histories tests/replay/golden
+  tests/replay/fixtures tests/durability/fixtures` lists exactly ONE
+  file, the one T007 added:
+  `tests/replay/fixtures/pre030/memory_answers_greenfield.json | 1 +`.
+  No recorded history, golden or durability fixture changed.
+- **Fast tier** `pytest -q`, compared with bc08a55a. At HEAD exactly
+  ONE test fails: `tests/platform/test_migrate.py::
+  test_h09_logins_sh_is_an_executable_posix_script_with_no_literal_password`
+  - it asserts the checked-out mode of `deploy/postgres/logins.sh` is
+  0o755 while this host's umask 0002 checks executable files out as
+  0o775. The same single test fails at bc08a55a (run directly on a
+  fresh worktree of that commit: same assertion, 509 != 493), so the
+  failure is pre-existing and environmental, not the feature's. Full
+  failure-set diff HEAD against bc08a55a: **zero new failures**; the
+  base run carried 135 additional reds, all in `tests/contracts/`
+  (Node-driven Redocly/codegen tests erroring under that run's load and
+  fresh worktree), all green at HEAD. Nothing of the feature's own is
+  red.
