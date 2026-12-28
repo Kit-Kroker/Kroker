@@ -81,7 +81,7 @@ This phase shares no files with phases 2 and 3 and can run beside them. T008 to 
 
 - [x] T007 [BE] **Before any code of this phase changes**: record one history with the fake memory backend on, a repository set, and the clarify questions answered, run to its end. Follow the pattern of `research_retain.py` and `test_research_retain_replay.py`: the scenario goes into `tests/replay/memory_answers.py` (new) and **not** into the shared `SCENARIOS` list, because every entry there needs a golden file that the fix would change. `tests/replay/test_pre030_replay.py` (new) holds both the capture, behind its own switch `SDLC_CAPTURE_MEMORY_ANSWERS`, and the replay test. The capture records twice, compares, and writes only `tests/replay/fixtures/pre030/`, which is never re-recorded. A pin test shows that the history holds an answered question and the summary's retain. Also name the new frozen folder and its writer in rule 1 of `tests/replay/AGENTS.md`. It must pass now.
   - Verify: `pytest tests/replay/test_pre030_replay.py -m "temporal or not temporal" -q`
-- [ ] T008 [P] [BE] Write failing tests for the memory package:
+- [x] T008 [P] [BE] Write failing tests for the memory package:
   - `tests/test_memory_repo_key.py`: user and password removed; `.git`, trailing `/` and host case do not matter; two paths give two keys; empty or missing gives none; the key is 12 hex characters
   - `tests/test_memory_fake.py`: for `clarification`, 40 items, newest first; ten and today's order for every other kind; another repository's answer is not returned
   - `tests/test_hindsight_recall.py`: the filter becomes tags including `repo:`; `types` is sent for this kind only; newest first by `mentioned_at`, sorted before the cut; 40 kept. The existing test for ten stays unchanged

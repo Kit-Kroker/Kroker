@@ -138,3 +138,66 @@ async def test_current_watermark_is_an_iso_timestamp_and_makes_no_request():
     wm = await mem.current_watermark("project:default")
     assert datetime.fromisoformat(wm.replace("Z", "+00:00")).tzinfo is not None
     assert transport.requests == []
+
+
+# ============================================================================
+# 030 T008 (RED): the stored clarify answer. data-model.md section 2 is
+# authoritative: `repo` joins the promoted tags; `run_id` and `question_id`
+# stay metadata only.
+# ============================================================================
+
+
+@pytest.mark.asyncio
+async def test_repo_metadata_becomes_a_tag_beside_stage_and_kind():
+    transport = _transport()
+    item = _item(
+        kind=MemoryKind.STAGE_SUMMARY,
+        metadata={"stage": "clarify", "repo": "abc123ab12", "run_id": "run-1"},
+    )
+    await _client(transport).retain(item)
+    tags = _sent(transport)["items"][0]["tags"]
+    assert "repo:abc123ab12" in tags
+    assert "stage:clarify" in tags
+    assert "kind:stage_summary" in tags
+
+
+@pytest.mark.asyncio
+async def test_clarification_kind_is_accepted_and_tagged():
+    # RED: 'clarification' is not a MemoryKind yet, so RetainItem rejects it.
+    transport = _transport()
+    await _client(transport).retain(
+        _item(kind="clarification", metadata={"stage": "clarify", "repo": "abc123ab12"})
+    )
+    assert "kind:clarification" in _sent(transport)["items"][0]["tags"]
+
+
+@pytest.mark.asyncio
+async def test_question_id_and_run_id_stay_metadata_not_tags():
+    """Guard, green now and later: the two ids are never promoted, so they
+    sit in metadata and never become tags."""
+    transport = _transport()
+    await _client(transport).retain(
+        _item(metadata={"stage": "clarify", "question_id": "q-1", "run_id": "run-1"})
+    )
+    item = _sent(transport)["items"][0]
+    assert item["metadata"]["question_id"] == "q-1"
+    assert item["metadata"]["run_id"] == "run-1"
+    assert not any(t.startswith(("question_id:", "run_id:")) for t in item["tags"])
+
+
+@pytest.mark.asyncio
+async def test_clarify_answer_tags_are_exactly_kind_stage_and_repo():
+    transport = _transport()
+    await _client(transport).retain(
+        _item(
+            kind=MemoryKind.STAGE_SUMMARY,
+            metadata={
+                "stage": "clarify",
+                "repo": "abc123ab12",
+                "question_id": "q-1",
+                "run_id": "run-1",
+            },
+        )
+    )
+    tags = _sent(transport)["items"][0]["tags"]
+    assert sorted(tags) == sorted(["kind:stage_summary", "stage:clarify", "repo:abc123ab12"])
