@@ -432,7 +432,10 @@ def boot(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     for name in ("validate_registry", "load_registry", "validate_crew_clis",
                  "check_harness_versions", "graph_boot_problems"):
         monkeypatch.setattr(worker, name, stub(name))
-    monkeypatch.setattr(worker, "_build_workers", lambda *_a, **_k: [])
+    async def serve_nothing(*_a: Any, **_k: Any) -> None:
+        return None
+
+    monkeypatch.setattr(worker, "_serve_process", serve_nothing)
     monkeypatch.setattr(worker, "worktree_janitor", janitor)
     for mod_name, name, label in ((LOG, "configure_logging", "logging"),
                                   (TRACE, "configure_tracing", "tracing")):
@@ -864,7 +867,7 @@ def test_b_metrics_bind_refuses_malformed_and_busy(monkeypatch: pytest.MonkeyPat
 
 @pytest.mark.parametrize(("var", "val"), [
     ("KROKER_LIGHT_QUEUE", "bad q"), ("KROKER_WORKER_POOL", "bogus"),
-    ("KROKER_WORKER_POOL", "harness"), ("KROKER_HARNESS_CAP", "0"), ("graph", "unhealthy")])
+    ("KROKER_WORKER_PROCESS", "bogus"), ("KROKER_HARNESS_CAP", "0"), ("graph", "unhealthy")])
 def test_b_no_socket(boot: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, var: str, val: str
 ) -> None:
     worker, t, bind = _mod("sdlc.worker"), _mod(TRACE), _free_bind()

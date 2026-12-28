@@ -23,6 +23,7 @@ from ...core.models import (
     DeployConfig,
 )
 from ...deploy.adapters import resolve
+from ...harness.base import heartbeat_while
 from ...process import kill_process_tree
 from .models import (
     DeployPlan,
@@ -76,14 +77,17 @@ async def _run(cmd: str, cwd: str, env: dict[str, str], timeout_s: int) -> tuple
         stderr=asyncio.subprocess.STDOUT,
         start_new_session=True,  # C6: whole tree killable as a group
     )
-    try:
-        out_b, _ = await asyncio.wait_for(proc.communicate(), timeout_s)
-    except TimeoutError:
-        await asyncio.shield(kill_process_tree(proc))
-        return 124, f"timed out after {timeout_s}s"
-    except asyncio.CancelledError:
-        await asyncio.shield(kill_process_tree(proc))
-        raise
+    # O2: beat while the deploy subprocess runs, so the 30 s heartbeat bound
+    # measures a dead worker, not a long build.
+    async with heartbeat_while(_safe_heartbeat):
+        try:
+            out_b, _ = await asyncio.wait_for(proc.communicate(), timeout_s)
+        except TimeoutError:
+            await asyncio.shield(kill_process_tree(proc))
+            return 124, f"timed out after {timeout_s}s"
+        except asyncio.CancelledError:
+            await asyncio.shield(kill_process_tree(proc))
+            raise
     return proc.returncode or 0, out_b.decode(errors="replace")[-4000:]
 
 

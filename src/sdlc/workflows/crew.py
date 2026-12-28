@@ -91,8 +91,9 @@ class CrewTaskInput(BaseModel):
     containment_policy_path: str | None = None
     containment_strict: bool = False
     repair: bool = False  # C2: forwarded to every turn in this attempt
-    # 024 R1: routing value, omitted from payloads when None (exclude_if).
-    # Copied verbatim by graph → crew at the CrewTaskInput construction.
+    # The two queue fields, kept as a wire contract (027 T220): omitted from payloads when
+    # None (exclude_if), and copied by nobody — graph → crew constructs this input without
+    # them; an activity goes to its own class (pools.on_class).
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(
         default=None, exclude_if=lambda v: v is None
     )
@@ -140,7 +141,6 @@ class CrewTaskWorkflow(GateHost):
 
     @workflow.run
     async def run(self, inp: CrewTaskInput) -> CrewRunResult:
-        self._set_light_queue(inp.light_queue)
         parent = workflow.info().parent
         self._parent_run_id = parent.workflow_id if parent else None
         deadline = workflow.now() + timedelta(seconds=inp.wall_clock_s)
@@ -160,7 +160,7 @@ class CrewTaskWorkflow(GateHost):
         await workflow.execute_activity(
             prepare_crew,
             PrepareCrewInput(worktree=inp.worktree, layout=inp.layout, brief=inp.prompt),
-            **pools.on_harness(FS_ACT, inp.harness_queue),
+            **pools.on_class(FS_ACT, prepare_crew),
         )
 
         for rnd in range(1, inp.rounds_max + 1):
@@ -204,8 +204,8 @@ class CrewTaskWorkflow(GateHost):
                         grants=grants,
                         repair=inp.repair,
                     ),
-                    **pools.on_harness(
-                        _turn_act(min(inp.turn_timeout_s, int(remaining))), inp.harness_queue
+                    **pools.on_class(
+                        _turn_act(min(inp.turn_timeout_s, int(remaining))), run_crew_turn
                     ),
                 )
 
@@ -352,7 +352,7 @@ class CrewTaskWorkflow(GateHost):
                             containment_strict=inp.containment_strict,
                             repair=inp.repair,
                         ),
-                        **pools.on_harness(_turn_act(budget_s), inp.harness_queue),
+                        **pools.on_class(_turn_act(budget_s), run_crew_turn),
                     )
                 except ActivityError as e:
                     # A critic that fails does NOT fail the round: the lead's
@@ -372,7 +372,7 @@ class CrewTaskWorkflow(GateHost):
                 commit_sha = await workflow.execute_activity(
                     checkpoint_round,
                     CheckpointInput(worktree=inp.worktree, round=rnd, exit_code=out.run.exit_code),
-                    **pools.on_harness(GIT_ACT, inp.harness_queue),
+                    **pools.on_class(GIT_ACT, checkpoint_round),
                 )
                 break
 
@@ -385,7 +385,7 @@ class CrewTaskWorkflow(GateHost):
                     round=rnd,
                     deliverable_path=inp.deliverable_path,
                 ),
-                **pools.on_harness(FS_ACT, inp.harness_queue),
+                **pools.on_class(FS_ACT, read_round),
             )
             record.deliverable_path = reading.deliverable_path
             record.note_summary = reading.note_summary
@@ -398,7 +398,7 @@ class CrewTaskWorkflow(GateHost):
             commit_sha = await workflow.execute_activity(
                 checkpoint_round,
                 CheckpointInput(worktree=inp.worktree, round=rnd, exit_code=out.run.exit_code),
-                **pools.on_harness(GIT_ACT, inp.harness_queue),
+                **pools.on_class(GIT_ACT, checkpoint_round),
             )
 
             if reading.question:

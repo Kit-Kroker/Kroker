@@ -109,7 +109,9 @@ class RunHost:
 
     async def _retro(self, cfg: PipelineConfig, idea: IdeaBrief, result: str) -> None:
         """Stage 14 (E-32). Best-effort: any failure is swallowed so the run's
-        return string is never changed."""
+        return string is never changed — except a lost run export (O3, T225), which
+        fails the run through the path the graph already keeps for it (E-75 F3: the
+        result string is only set once retro has returned)."""
         try:
             # The gate's own sum over its bag (sorted for determinism-lint
             # parity with the graph modules; a sum is order-insensitive).
@@ -143,6 +145,10 @@ class RunHost:
                 session_refs=self._session_refs,  # type: ignore[attr-defined]
                 trace=self._trace,  # type: ignore[attr-defined]
             )
+        except retro.RunExportLost:
+            # O3 (T225): the one retro failure that takes the existing failure path —
+            # a run is never `deployed` with its export missing (D3b).
+            raise
         except Exception:
             # Retro must never change the run outcome (best-effort stage).
             pass

@@ -1,78 +1,88 @@
-"""Static call-site guard: every harness activity call is routed (024 T024; R3/R4 layer 1).
+"""Static call-site guard: every activity call is routed on its class (024 T024; 027 T220;
+R3/R4 layer 1).
 
-Walks the AST of every ``src/sdlc/**/*.py`` and classifies each activity
-scheduling call by the activity it names (a function ``Name`` resolved through
-the registered activities, or a string ``Constant``).
+Walks the AST of every ``src/sdlc/**/*.py`` and classifies each activity scheduling call by the
+activity it names (a function ``Name`` resolved through the registered activities, or a string
+``Constant``). The engine is ``tests/pools_call_walk.py``; this module holds the rows.
 
-A *site* is a direct ``workflow.execute_activity`` / ``workflow.start_activity``
-call, or a call to a **forwarding function**: any function or method one of
-whose positional parameters is passed on, as the activity, to a scheduler or to
-another forwarding function. Forwarders are found across the whole tree by
-fixpoint (``merge/step.py:_exec_activity``, ``triage.py:_one`` ->
-``fanout.py:run_or_degrade`` -> the scheduler). Callees match by bare name or
-by method name (``self._one``); method calls do not count ``self``.
+A *site* is a direct ``workflow.execute_activity`` / ``workflow.start_activity`` call, or a call
+to a **forwarding function**: any function or method one of whose positional parameters is passed
+on, as the activity, to a scheduler or to another forwarding function. Forwarders are found across
+the whole tree at once, by fixpoint, and keyed by the module they are defined in and their
+original name — a call is resolved through its module's own definitions, then its imports under
+the name they import, then a module by name (``stages/merge/step.py:_exec_activity``;
+``triage.py:_one`` -> ``fanout.py:run_or_degrade`` -> the scheduler, called from
+``assessment.py`` and ``scanning.py`` too). A bare name is not enough: ``triage.py``'s ``_one``
+and a nested coroutine of the same name in ``graph_dispatch.py`` are different functions. Method
+calls do not count ``self``.
 
 Rules (all offenders are listed ``file:line`` in one assertion message):
 
-1. A harness-class activity site routes through ``on_harness``: a call to
-   ``<anything>.on_harness(...)`` among its arguments, as a ``**`` splat or as a
-   value passed on to a forwarder (call sites use ``pools.on_harness``). A harness
-   site never routes through ``on_light``.
-1b. (T112) A light-class activity site routes through ``on_light`` the same way, and
-   never through ``on_harness``.
-2. A core-class activity site has no ``task_queue=`` keyword, no ``on_harness`` call
-   and no ``on_light`` call.
-3. Nothing aliases ``workflow.execute_activity`` / ``workflow.start_activity``
-   (any use other than calling it), so the walk cannot be dodged.
-4. No ``workflow.execute_local_activity`` call names a harness or light activity.
-5. (T112) Every dynamic scan fan-out (``run_or_degrade(SCAN_ACTIVITIES[...], ...)`` in
-   ``workflows/scanning.py``) passes ``pools.on_light(...)`` as its options, and every
-   scan activity is a light activity.
+1. Every site that names a registered activity routes through ``pools.on_class(...)``: a call to
+   it among the site's arguments, as a ``**`` splat or as a value passed on to a forwarder. The
+   class is the activity's own, so one helper serves every site.
+2. The helper names the same activity expression as the site does: a site may not route one
+   activity as another.
+3. A site carries no hand-written ``task_queue=`` keyword; nothing aliases
+   ``workflow.execute_activity`` / ``workflow.start_activity`` (any use other than calling it, a
+   ``getattr`` of it, an import of it by bare name); ``workflow`` itself is never loaded as a
+   value, nor imported under another name, nor reached through a plain ``import`` of its module
+   (``import temporalio.workflow as tw``), nor by reflection (``workflow.__dict__``,
+   ``import_module("temporalio.workflow")``). (A model's field named ``workflow`` is a target,
+   not a load.) This is the list of shapes the walk refuses; it is not a proof that the
+   scheduler cannot be reached some other way.
+4. No ``workflow.execute_local_activity`` call names a registered activity.
+5. Every scheduler or forwarder call is a site, and a site whose activity the walk cannot read —
+   a local alias, a choice, a splat, a parameter no caller gives as a forwarder, any other
+   expression — is an offender. Three shapes are allowed without a name, each counted: a
+   forwarder's own body (it reads its activity parameter in a scheduler call); a chain link (it
+   hands the parameter to another forwarder); and a dynamic site bound by its own row, by name
+   (``DYNAMIC_SITES``: the scan fan-out's ``SCAN_ACTIVITIES[...]``). Rule 3 holds at each of
+   them, and rule 2 wherever one carries a router. And a forwarder passes its callers' options
+   on: a router a caller hands it lands in a parameter its hops hand on as options
+   (``**kwargs``; ``run_or_degrade``'s ``opts``, which ``triage._one`` gives it by position;
+   never the activity parameter itself), and a hop carries either a router of its own or every
+   such parameter.
+6. Every dynamic scan fan-out (``run_or_degrade(SCAN_ACTIVITIES[...], ...)`` in
+   ``workflows/scanning.py``) passes ``pools.on_class(...)`` naming the same expression as its
+   options, and every scan activity is a light activity.
+7. Every ``pools.on_class(...)`` call — and every forwarder's name but a plain binding the walk
+   follows — in a module sits at a site: a router or a forwarder handed to anything else — a
+   forwarder that stopped scheduling, a wrapper, ``partial``, a list — is an offender.
+
+The start paths (024 T029, R6, static layer) resolve no queue and check no poller: a run starts
+on the orchestrator queue, and every activity goes to its class. Their census is held here.
+
+That nothing reads a run's queue fields is ``tests/test_queue_fields_unread.py``.
 """
 
 from __future__ import annotations
 
 import ast
 from collections import Counter
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-SRC = Path(__file__).resolve().parent.parent / "src" / "sdlc"
-SCHEDULERS = {"execute_activity", "start_activity"}
+from tests.pools_call_walk import (  # noqa: E402 -- the engine is a helper module
+    DYNAMIC_SITES,
+    ROUTER,
+    SRC,
+    _callee_name,
+    _contexts,
+    _forwarders,
+    _functions,
+    _is_workflow_attr,
+    _parameter_index,
+    _parameters,
+    _passes_its_activity_on,
+    _router_activity,
+    _walk_offenders,
+)
 
-Classes = tuple[dict[str, str], frozenset[str], frozenset[str], set[str]]
+FIELDS = ("harness_queue", "light_queue")
 
-
-def _is_workflow_attr(node: ast.AST, names: set[str]) -> bool:
-    return (
-        isinstance(node, ast.Attribute)
-        and node.attr in names
-        and isinstance(node.value, ast.Name)
-        and node.value.id == "workflow"
-    )
-
-
-def _is_on_call(node: ast.AST, attr: str) -> bool:
-    return (
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr == attr
-    )
-
-
-def _routed_to(call: ast.Call, attr: str) -> bool:
-    values = [*call.args, *(k.value for k in call.keywords)]
-    return any(_is_on_call(v, attr) for v in values)
-
-
-def _callee_name(call: ast.Call) -> str | None:
-    if isinstance(call.func, ast.Name):
-        return call.func.id
-    if isinstance(call.func, ast.Attribute):
-        return call.func.attr
-    return None
+Classes = tuple[dict[str, str], set[str]]
 
 
 def _parse_tree() -> dict[str, ast.Module]:
@@ -83,49 +93,9 @@ def _parse_tree() -> dict[str, ast.Module]:
     }
 
 
-def _forwarders(trees: dict[str, ast.Module]) -> dict[str, set[int]]:
-    """name -> call-site argument indices that carry the activity (whole-tree fixpoint)."""
-    fns: list[ast.FunctionDef | ast.AsyncFunctionDef] = [
-        n
-        for t in trees.values()
-        for n in ast.walk(t)
-        if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)
-    ]
-    found: dict[str, set[int]] = {}
-    changed = True
-    while changed:
-        changed = False
-        for fn in fns:
-            params = [a.arg for a in fn.args.posonlyargs + fn.args.args]
-            shift = 1 if params[:1] in (["self"], ["cls"]) else 0
-            for call in ast.walk(fn):
-                if not isinstance(call, ast.Call):
-                    continue
-                if _is_workflow_attr(call.func, SCHEDULERS):
-                    indices = {0}
-                else:
-                    name = _callee_name(call)
-                    indices = found.get(name, set()) if name else set()
-                for i in indices:
-                    if i >= len(call.args) or isinstance(call.args[i], ast.Starred):
-                        continue
-                    arg = call.args[i]
-                    if isinstance(arg, ast.Name) and arg.id in params:
-                        idx = params.index(arg.id) - shift
-                        if idx >= 0 and idx not in found.setdefault(fn.name, set()):
-                            found[fn.name].add(idx)
-                            changed = True
-    return found
-
-
 @pytest.fixture(scope="module")
 def classes() -> Classes:
-    """(function name -> activity name, harness names, light names, every registered name).
-
-    The light set is read with ``getattr`` so the harness rules still run before T112 lands
-    (the empty set is then refused in the test body, not by an import error).
-    """
-    from sdlc import pools
+    """(function name -> activity name, every registered name)."""
     from sdlc.worker import get_worker_activities
 
     by_func: dict[str, str] = {}
@@ -133,115 +103,575 @@ def classes() -> Classes:
         defn: Any = act.__temporal_activity_definition  # type: ignore[attr-defined]
         by_func[act.__name__] = defn.name
         by_func.setdefault(defn.name, defn.name)
-    light = frozenset(getattr(pools, "LIGHT_ACTIVITIES", frozenset()))
-    return by_func, pools.HARNESS_ACTIVITIES, light, set(by_func.values())
+    return by_func, set(by_func.values())
 
 
-def _resolve(arg: ast.expr, by_func: dict[str, str], aliases: dict[str, str]) -> str | None:
-    if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
-        return arg.value
-    if isinstance(arg, ast.Name):
-        return by_func.get(aliases.get(arg.id, arg.id))
-    return None
-
-
-def test_harness_sites_routed(classes: Classes) -> None:
-    by_func, harness, light, registered = classes
-    assert light, "LIGHT_ACTIVITIES is empty or missing: no light sites can be checked"
-    assert not light & harness, f"light and harness share {sorted(light & harness)}"
+def test_every_site_routes_on_its_activity_s_class(classes: Classes) -> None:
+    by_func, registered = classes
+    assert registered, "no activity is registered: nothing can be checked"
     trees = _parse_tree()
-    forwarders = _forwarders(trees)
-    offenders: list[tuple[str, str]] = []
-    sites = 0
-
-    for rel, tree in trees.items():
-        aliases = {
-            a.asname: a.name
-            for n in ast.walk(tree)
-            if isinstance(n, ast.ImportFrom)
-            for a in n.names
-            if a.asname
-        }
-
-        # Rule 3: workflow.execute_activity / start_activity only ever appear as a call target.
-        call_targets = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
-        for n in ast.walk(tree):
-            if isinstance(n, ast.Attribute) and _is_workflow_attr(n, SCHEDULERS):
-                if id(n) not in call_targets:
-                    offenders.append(
-                        (rel, f"{rel}:{n.lineno}: rule 3: scheduler used other than as a call")
-                    )
-            if (
-                isinstance(n, ast.ImportFrom)
-                and (n.module or "").endswith("workflow")
-                and any(a.name in SCHEDULERS for a in n.names)
-            ):
-                offenders.append(
-                    (rel, f"{rel}:{n.lineno}: rule 3: scheduler imported by bare name")
-                )
-
-        for n in ast.walk(tree):
-            if not isinstance(n, ast.Call):
-                continue
-            if _is_workflow_attr(n.func, {"execute_local_activity"}):
-                nm = _resolve(n.args[0], by_func, aliases) if n.args else None
-                if nm in harness | light:
-                    offenders.append(
-                        (rel, f"{rel}:{n.lineno}: rule 4: local activity {nm!r} is harness/light")
-                    )
-                continue
-            if _is_workflow_attr(n.func, SCHEDULERS):
-                indices = {0}
-            else:
-                callee = _callee_name(n)
-                indices = forwarders.get(callee, set()) if callee else set()
-            for i in sorted(indices):
-                if i >= len(n.args):
-                    continue
-                name = _resolve(n.args[i], by_func, aliases)
-                if name is None or name not in registered:
-                    continue  # indirect (a parameter) or not a registered activity
-                sites += 1
-                to_harness = _routed_to(n, "on_harness")
-                to_light = _routed_to(n, "on_light")
-                if name in harness and (not to_harness or to_light):
-                    offenders.append(
-                        (rel, f"{rel}:{n.lineno}: rule 1: harness {name!r} not routed")
-                    )
-                elif name in light and (not to_light or to_harness):
-                    offenders.append((rel, f"{rel}:{n.lineno}: rule 1b: light {name!r} not routed"))
-                elif name not in harness | light and (
-                    to_harness or to_light or any(k.arg == "task_queue" for k in n.keywords)
-                ):
-                    offenders.append(
-                        (rel, f"{rel}:{n.lineno}: rule 2: core {name!r} must stay unrouted")
-                    )
+    offenders, sites, links = _walk_offenders(trees, by_func, registered)
 
     assert sites, "the walk found no activity call sites at all; the test is broken"
-    census = Counter(rel for rel, _ in offenders)
+    # The fixpoint and the walk agree on what a forwarder is: every function the fixpoint names
+    # has a hop the walk reads (its body, or the link that hands the parameter on), and the walk
+    # counted at least one hop per forwarder and one per dynamic site. What these pins do not
+    # notice is a function that stopped scheduling its activity: it is no forwarder then, and
+    # drops out without a word. A router still handed to one is refused by rule 7, and the row
+    # for that is below (`test_a_router_outside_every_site_the_walk_read_is_refused`).
+    forwarders = _forwarders(trees)
+    context = _contexts(trees)
+    definitions = [
+        (fn, context[rel])
+        for rel, tree in trees.items()
+        for fn in _functions(tree)
+        if any(
+            _parameter_index(fn, p) in forwarders.get((rel, fn.name), set())
+            for p in _parameters(fn)
+        )
+    ]
+    kinds = Counter(_passes_its_activity_on(fn, ctx, forwarders) for fn, ctx in definitions)
+    assert set(kinds) <= {"body", "chain"} and kinds["body"], kinds
+    assert links >= len(definitions) + len(DYNAMIC_SITES), (links, kinds, len(definitions))
+    print(
+        f"\nthe walk read {sites} sites; {len(definitions)} forwarders "
+        f"({dict(kinds)}); dynamic sites {len(DYNAMIC_SITES)}"
+    )
+    print(
+        "forwarders: "
+        + "; ".join(
+            f"{ctx.rel}:{fn.name} {_passes_its_activity_on(fn, ctx, forwarders)}"
+            for fn, ctx in sorted(definitions, key=lambda d: (d[1].rel, d[0].name))
+        )
+    )
+
+    census = Counter(o.rsplit(":", 2)[0] for o in offenders)
     summary = "\n".join(f"  {c:2d} {f}" for f, c in sorted(census.items()))
-    listing = "\n".join(msg for _, msg in sorted(offenders))
+    listing = "\n".join(sorted(offenders))
     assert not offenders, (
         f"{len(offenders)} offending site(s) over {sites} resolved sites.\n"
         f"per file:\n{summary}\n{listing}"
     )
 
 
+# ------------------------------------------------- rule 3: the shapes the walk refuses
+
+
+_SYNTH = {"run_lint": "run_lint", "cache_get": "cache_get", "retain": "retain"}
+
+
+def _synth(src: str) -> list[str]:
+    return _walk_offenders({"<module>": ast.parse(src)}, _SYNTH, set(_SYNTH))[0]
+
+
+def test_the_walk_accepts_a_site_routed_on_its_own_activity() -> None:
+    routed = (
+        "async def f():\n"
+        "    await workflow.execute_activity(run_lint, x, **pools.on_class(OPTS, run_lint))\n"
+    )
+    positional = (  # the tree's shape: options by name, handed on by position (triage._one)
+        "def _one(kind, act, arg, opts):\n"
+        "    return workflow.execute_activity(act, arg, **opts)\n"
+        "async def f():\n"
+        "    await _one('secrets', cache_get, sig, pools.on_class(OPTS, cache_get))\n"
+    )
+    assert _synth(routed) == []
+    assert _synth(positional) == []
+
+
+@pytest.mark.parametrize(
+    ("src", "rule"),
+    [
+        pytest.param(
+            "async def f():\n    await workflow.execute_activity(run_lint, x, **OPTS)\n",
+            "rule 1",
+            id="1-unrouted",
+        ),
+        pytest.param(
+            "async def f():\n"
+            "    await workflow.execute_activity(run_lint, x, task_queue='kroker-sandbox')\n",
+            "rule 1",
+            id="1-hand-written-queue-is-not-the-helper",
+        ),
+        pytest.param(
+            "async def f():\n"
+            "    await workflow.execute_activity(run_lint, x, **pools.on_class(OPTS, cache_get))\n",
+            "rule 2",
+            id="2-routed-as-another-activity",
+        ),
+        pytest.param(
+            "async def f():\n"
+            "    await workflow.execute_activity(run_lint, x, "
+            "**pools.on_class(OPTS, run_lint), task_queue='q')\n",
+            "rule 3",
+            id="3-hand-written-beside-the-helper",
+        ),
+        pytest.param(
+            "async def f():\n"
+            "    await workflow.execute_activity(run_lint, x, **other.on_class(OPTS, run_lint))\n",
+            "rule 1",
+            id="1-not-the-pools-helper",
+        ),
+        pytest.param(
+            "async def f():\n    await workflow.execute_local_activity(retain)\n",
+            "rule 4",
+            id="4-local-activity-with-a-class",
+        ),
+        pytest.param(
+            "async def f():\n    g = getattr(workflow, 'execute_activity')\n",
+            "rule 3",
+            id="3-scheduler-by-getattr",
+        ),
+        pytest.param(
+            "import temporalio.workflow as tw\n"
+            "async def f():\n    await tw.workflow.execute_activity(run_lint, x)\n",
+            "rule 3",
+            id="3-workflow-s-module-under-a-plain-import",
+        ),
+        pytest.param(
+            "async def f():\n    await workflow.__dict__['execute_activity'](run_lint, x)\n",
+            "rule 3",
+            id="3-scheduler-by-reflection",
+        ),
+        pytest.param(
+            "from importlib import import_module\n"
+            "async def f():\n"
+            "    await import_module('temporalio.workflow').execute_activity(run_lint, x)\n",
+            "rule 3",
+            id="3-workflow-s-module-imported-dynamically",
+        ),
+    ],
+)
+def test_the_walk_refuses_each_evasion(src: str, rule: str) -> None:
+    found = _synth(src)
+    assert found and any(rule in f for f in found), found
+
+
+def test_the_walk_refuses_an_unrouted_site_through_a_forwarder() -> None:
+    # The forwarder's own body is an indirect site (its parameter); the caller's is the one the
+    # walk resolves, and the caller forgot the helper there.
+    src = (
+        "def _exec_activity(fn, *a, **kw):\n"
+        "    return workflow.execute_activity(fn, *a, **kw)\n"
+        "async def f():\n"
+        "    await _exec_activity(cache_get, 1, **OPTS)\n"
+    )
+    found = _synth(src)
+    assert found and "rule 1: 'cache_get' is not routed" in found[0], found
+
+
+# ------------------------------- review round 1: what the walk used to skip in silence (rule 5)
+
+
+def test_a_forwarder_defined_in_another_module_is_known_where_it_is_used() -> None:
+    # The fixpoint runs over every module at once: run_or_degrade lives in fanout.py and is called
+    # from assessment.py and triage.py (ten sites on the tree at round 1, outside the walk's sight).
+    trees = {
+        "fanout.py": ast.parse(
+            "def run_or_degrade(activity, arg, opts=None):\n"
+            "    return workflow.execute_activity(activity, arg, **(opts or {}))\n"
+        ),
+        "assessment.py": ast.parse(
+            "from fanout import run_or_degrade\n"
+            "async def f():\n"
+            "    await run_or_degrade(run_lint, 1, OPTS)\n"
+        ),
+    }
+
+    found, sites, bodies = _walk_offenders(trees, _SYNTH, set(_SYNTH))
+
+    assert sites == 1 and bodies == 1, (sites, bodies)
+    assert found and "rule 1: 'run_lint' is not routed" in found[0], found
+    # and the same site, routed, is accepted across the modules
+    trees["assessment.py"] = ast.parse(
+        "from fanout import run_or_degrade\n"
+        "async def f():\n"
+        "    await run_or_degrade(run_lint, 1, pools.on_class(OPTS, run_lint))\n"
+    )
+    assert _walk_offenders(trees, _SYNTH, set(_SYNTH))[:2] == ([], 1)
+
+
+@pytest.mark.parametrize(
+    ("src", "what"),
+    [
+        pytest.param(
+            "async def f():\n    act = run_lint\n"
+            "    await workflow.execute_activity(act, x, **OPTS)\n",
+            "a local alias",
+            id="activity-aliased-to-a-local-name",
+        ),
+        pytest.param(
+            "async def f():\n"
+            "    await workflow.execute_activity(run_lint if c else cache_get, x, **OPTS)\n",
+            "an expression",
+            id="a-choice-between-activities",
+        ),
+        pytest.param(
+            "def go(*a, **k):\n    return workflow.execute_activity(*a, **k)\n"
+            "async def f():\n    await go(run_lint, x, **OPTS)\n",
+            "splat",
+            id="a-forwarder-that-splats",
+        ),
+        pytest.param(
+            "def go(*, activity, **k):\n    return workflow.execute_activity(activity, 1, **k)\n"
+            "async def f():\n    await go(activity=run_lint, **OPTS)\n",
+            "parameter",
+            id="a-forwarder-taking-the-activity-by-keyword",
+        ),
+        pytest.param(
+            "async def f():\n    wf = workflow\n"
+            "    await wf.execute_activity(run_lint, x, **OPTS)\n",
+            "rule 3",
+            id="workflow-aliased",
+        ),
+        pytest.param(
+            "from temporalio import workflow as wf\n"
+            "async def f():\n    await wf.execute_activity(run_lint, x, **OPTS)\n",
+            "rule 3",
+            id="workflow-imported-under-another-name",
+        ),
+    ],
+)
+def test_the_walk_refuses_a_site_it_cannot_read_rather_than_skipping_it(
+    src: str, what: str
+) -> None:
+    # None of these shapes is on the tree; each used to pass in silence.
+    found = _synth(src)
+
+    assert found and any(what in f for f in found), found
+
+
+# --------------- review round 2, closure: what the seat measured in the walk (rules 3, 5 and 7)
+
+
+def _synth_trees(**modules: str) -> tuple[list[str], int, int]:
+    return _walk_offenders(
+        {name: ast.parse(src) for name, src in modules.items()}, _SYNTH, set(_SYNTH)
+    )
+
+
+_FANOUT = (  # the tree's own forwarder, as workflows/fanout.py has it
+    "async def run_or_degrade(activity, arg, opts, *, fallback):\n"
+    "    try:\n"
+    "        return await workflow.execute_activity(activity, arg, **opts)\n"
+    "    except Exception:\n"
+    "        return fallback()\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("body", "what"),
+    [
+        pytest.param(
+            "    return workflow.execute_activity(fn, *a)\n",
+            "does not pass its callers' options on",
+            id="drops-the-callers-options",
+        ),
+        pytest.param(
+            "    return workflow.execute_activity(fn, *a, **kw, task_queue='q')\n",
+            "rule 3",
+            id="writes-its-own-task-queue",
+        ),
+        pytest.param(
+            "    return workflow.execute_activity(fn, *a, **pools.on_class(OPTS, cache_get))\n",
+            "rule 2",
+            id="routes-its-parameter-as-another-activity",
+        ),
+        pytest.param(
+            "    if fn is None:\n        return await workflow.execute_activity(fn, 1)\n"
+            "    return workflow.execute_activity(fn, *a, **kw)\n",
+            "does not pass its callers' options on",
+            id="schedules-the-parameter-twice-once-without-the-options",
+        ),
+    ],
+)
+def test_a_forwarder_s_body_passes_its_callers_options_on_or_is_refused(
+    body: str, what: str
+) -> None:
+    # Rule 5's exception for a forwarder's body used to skip rules 1 to 3: a body that discarded
+    # every caller's router was green — and on the tree, research/step.py's `_exec_activity`
+    # without `**kwargs` is (the seat's mutation).
+    src = (
+        "async def _exec(fn, *a, **kw):\n"
+        + body
+        + "async def f():\n    await _exec(run_lint, 1, **pools.on_class(OPTS, run_lint))\n"
+    )
+
+    found = _synth(src)
+
+    assert found and any(what in f for f in found), found
+
+
+@pytest.mark.parametrize(
+    ("splat", "link", "accepted"),
+    [
+        pytest.param(
+            ", **opts",
+            "run_or_degrade(activity, arg, opts, fallback=lambda: None)",
+            True,
+            id="as-the-tree-has-it",
+        ),
+        pytest.param(
+            ", **opts",
+            "run_or_degrade(activity, arg, fallback=lambda: None)",
+            False,
+            id="the-link-drops-opts",
+        ),
+        pytest.param(
+            "",
+            "run_or_degrade(activity, arg, opts, fallback=lambda: None)",
+            False,
+            id="the-body-drops-opts",
+        ),
+    ],
+)
+def test_the_tree_s_own_chain_passes_the_callers_options_on(
+    splat: str, link: str, accepted: bool
+) -> None:
+    # Options do not only travel as `**kwargs`: run_or_degrade takes them by name (`opts`), and
+    # triage._one hands them on by position. A forwarder that drops them anywhere on that road
+    # was green.
+    found, sites, links = _synth_trees(
+        **{
+            "src/sdlc/workflows/fanout.py": (
+                "async def run_or_degrade(activity, arg, opts, *, fallback):\n"
+                "    return await workflow.execute_activity(activity, arg" + splat + ")\n"
+            ),
+            "src/sdlc/workflows/triage.py": (
+                "from .fanout import run_or_degrade\n"
+                "class Triage:\n"
+                "    async def _one(self, signal_id, activity, arg, opts):\n"
+                "        return await " + link + "\n"
+                "async def f(t):\n"
+                "    return await t._one('secrets', run_lint, sig, "
+                "pools.on_class(OPTS, run_lint))\n"
+            ),
+        },
+    )
+
+    if accepted:
+        assert (found, sites, links) == ([], 1, 2), (found, sites, links)
+    else:
+        assert found and "does not pass its callers' options on" in found[0], found
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        pytest.param(
+            {
+                "fanout.py": _FANOUT,
+                "assessment.py": (
+                    "from fanout import run_or_degrade as rod\n"
+                    "async def f():\n    await rod(run_lint, 1, OPTS)\n"
+                ),
+            },
+            id="imported-under-another-name",
+        ),
+        pytest.param(
+            {
+                "fanout.py": _FANOUT,
+                "assessment.py": (
+                    "import fanout\n"
+                    "async def f():\n    await fanout.run_or_degrade(run_lint, 1, OPTS)\n"
+                ),
+            },
+            id="called-through-its-module",
+        ),
+        pytest.param(
+            {
+                "fanout.py": _FANOUT
+                + "go = run_or_degrade\nasync def f():\n    await go(run_lint, 1, OPTS)\n"
+            },
+            id="bound-to-a-variable",
+        ),
+        pytest.param(
+            {
+                "fanout.py": _FANOUT,
+                "assessment.py": (
+                    "from fanout import *\n"
+                    "async def f():\n    await run_or_degrade(run_lint, 1, OPTS)\n"
+                ),
+            },
+            id="imported-with-a-star",
+        ),
+    ],
+)
+def test_a_forwarder_is_found_however_its_callee_is_spelled(src: dict[str, str]) -> None:
+    # Each of these was neither a site nor an offender: the (module, name) key was built from the
+    # callee's local spelling, and only a plain name was resolved at all.
+    found, sites, _ = _synth_trees(**src)
+
+    assert sites == 1, (found, sites)  # the caller's site is read
+    assert found and "rule 1: 'run_lint' is not routed" in found[0], found
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        pytest.param(
+            "import temporalio.workflow as tw\n"
+            "async def f():\n    await tw.workflow.execute_activity(run_lint, x, **OPTS)\n",
+            id="import-temporalio-workflow-as",
+        ),
+        pytest.param(
+            "import temporalio\n"
+            "async def f():\n    await temporalio.workflow.execute_activity(run_lint, x, **OPTS)\n",
+            id="import-temporalio",
+        ),
+    ],
+)
+def test_workflow_reached_through_its_package_is_seen_and_its_import_refused(src: str) -> None:
+    # Rule 3 read `from ... import` statements only, and knew `workflow` by that spelling alone.
+    found = _synth(src)
+
+    assert any("rule 1: 'run_lint' is not routed" in f for f in found), found  # seen
+    assert any("rule 3" in f and "import" in f for f in found), found  # and the import refused
+
+
+def test_the_sandbox_s_own_import_forms_are_accepted() -> None:
+    for src in (
+        "from temporalio import workflow\n",  # the sandbox's form
+        "import temporalio.workflow as workflow\n",  # pools.py's, inside a function
+    ):
+        found = _synth(
+            src + "async def f():\n"
+            "    await workflow.execute_activity(run_lint, x, **pools.on_class(OPTS, run_lint))\n"
+        )
+
+        assert found == [], (src, found)
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        pytest.param(
+            "async def f(act, opts):\n    return await workflow.execute_activity(act, 1)\n"
+            "async def g():\n    return await f(run_lint, pools.on_class(OPTS, run_lint))\n",
+            id="a-forwarder-that-never-splats-its-options-parameter",
+        ),
+        pytest.param(
+            "async def f(act, *a):\n    return await workflow.execute_activity(act, *a)\n"
+            "async def g():\n"
+            "    return await f(run_lint, 1, **pools.on_class(OPTS, run_lint))\n",
+            id="a-router-splatted-into-a-forwarder-without-a-splat-parameter",
+        ),
+    ],
+)
+def test_a_router_a_caller_hands_a_forwarder_must_reach_the_scheduler(src: str) -> None:
+    found = _synth(src)
+
+    assert found and "does not pass its callers' options on" in found[0], found
+
+
+def test_a_router_outside_every_site_the_walk_read_is_refused() -> None:
+    # A forwarder that stopped scheduling its activity is no forwarder to the fixpoint, and its
+    # callers' routers would be seen by nobody: the row over the tree stayed green, with its two
+    # callers gone from sight.
+    src = (
+        "async def _exec(fn, *a, **kw):\n    return None\n"
+        "async def f():\n    await _exec(run_lint, 1, **pools.on_class(OPTS, run_lint))\n"
+    )
+
+    found = _synth(src)
+
+    assert found and "rule 7" in found[0] and "outside every site" in found[0], found
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        pytest.param(
+            "from functools import partial\n"
+            "async def f():\n    return await partial(run_or_degrade)(run_lint, 1)\n",
+            id="handed-to-partial",
+        ),
+        pytest.param("WRAPPERS = [run_or_degrade]\n", id="stored-in-a-list"),
+        pytest.param(
+            "from functools import partial\n"
+            "go = run_or_degrade\n"
+            "async def f():\n    return await partial(go)(run_lint, 1)\n",
+            id="handed-to-partial-through-a-plain-binding",
+        ),
+    ],
+)
+def test_a_forwarder_s_name_is_only_ever_called(src: str) -> None:
+    # A forwarder handed to anything but a call schedules what it is given where the walk reads
+    # nothing; unrouted, it was seen by nobody (rule 7 saw the router, when there was one).
+    found = _synth(_FANOUT + src)
+
+    assert found and "rule 7" in found[0] and "forwarder" in found[0], found
+
+
+def test_a_plain_binding_of_a_forwarder_is_followed_all_the_way() -> None:
+    # The one shape rule 7 lets through is the one the walk follows: `go = run_or_degrade`.
+    src = _FANOUT + (
+        "go = run_or_degrade\ngo2 = go\n"
+        "async def f():\n    await go2(run_lint, 1, pools.on_class(OPTS, run_lint))\n"
+    )
+
+    assert _synth(src) == []
+
+
+def test_a_hop_that_routes_itself_does_not_make_the_activity_an_option() -> None:
+    # The activity parameter, named inside a hop's own router, was taken for an option parameter
+    # — and the forwarder's other hop was refused for not handing "it" on as options.
+    src = (
+        "async def f(act, **kw):\n"
+        "    if act is None:\n"
+        "        return await workflow.execute_activity(act, 1, **pools.on_class(OPTS, act))\n"
+        "    return await workflow.execute_activity(act, 1, **kw)\n"
+        "async def g():\n    return await f(run_lint, **pools.on_class(OPTS, run_lint))\n"
+    )
+
+    assert _synth(src) == []
+
+
+def test_a_dynamic_site_carries_no_hand_written_queue() -> None:
+    # The dynamic-site exception skipped rule 3 as well.
+    trees = {
+        "src/sdlc/workflows/fanout.py": ast.parse(_FANOUT),
+        "src/sdlc/workflows/scanning.py": ast.parse(
+            "from .fanout import run_or_degrade\n"
+            "async def f(sid):\n"
+            "    return await run_or_degrade(\n"
+            "        SCAN_ACTIVITIES[SCAN_SIGNALS[sid].activity],\n"
+            "        arg,\n"
+            "        task_queue='kroker-llm',\n"
+            "    )\n"
+        ),
+    }
+
+    found = _walk_offenders(trees, _SYNTH, set(_SYNTH))[0]
+
+    assert found and "rule 3" in found[0], found
+
+
+def test_an_activity_passed_by_keyword_is_said_so() -> None:
+    # It was refused, as "a splat".
+    src = _FANOUT + "async def f():\n    await run_or_degrade(activity=run_lint, arg=1)\n"
+
+    found = _synth(src)
+
+    assert found and "by keyword" in found[0], found
+
+
 # ------------------------------------------------------------------ start paths
-# 024 T029 (R6, static layer). Every product start path must resolve the harness
-# queue (``resolve_harness_queue``) before it starts a workflow or a schedule.
+# 024 T029 (R6, static layer). Every product start path starts on the orchestrator queue and
+# resolves no queue and checks no poller (027 T220): the doctor's `worker pools` row owns that.
 
 # update_schedule has no caller today; it is in the set so a future one is guarded.
 START_CALLS = {"start_workflow", "create_schedule", "update_schedule"}
 # The demo drives its own demo queue, not the product start paths.
 START_ALLOWLIST = {"src/sdlc/demo/run.py"}
 EXPECTED_START_SITES = {
-    "src/sdlc/graph/start.py": 1,  # start_graph_run
-    "src/sdlc/cli.py": 3,  # three direct client.start_workflow sites
-    "src/sdlc/benchmarks/cli.py": 1,
-    "src/sdlc/maintenance/cli.py": 1,
+    # 027 T204: the three CLI starts, the benchmark and maintenance CLIs go through
+    # fairness.start_run, so their direct client.start_workflow sites are gone.
+    "src/sdlc/graph/start.py": 1,  # start_graph_run (stamps through the fairness module)
+    "src/sdlc/fairness.py": 1,  # the one client start helper, start_run
     "src/sdlc/schedules/apply.py": 1,  # create_schedule inside apply_changes
 }
+START_FORBIDDEN = {"resolve_harness_queue", "resolve_light_queue", "require_harness_poller"}
 
 
 def _is_workflow_defn_class(node: ast.AST) -> bool:
@@ -284,21 +714,8 @@ def _start_sites(
     return out
 
 
-def _resolver_names(trees: dict[str, ast.Module], target: str) -> set[str]:
-    """``target`` plus every function that calls it (one level: the resolver's callers)."""
-    return {target} | {
-        fn.name
-        for t in trees.values()
-        for fn in ast.walk(t)
-        if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef) and target in _called_names(fn)
-    }
-
-
-def test_start_paths_resolve() -> None:
+def test_start_paths_resolve_nothing_and_check_no_poller() -> None:
     trees = _parse_tree()
-    harness_ok = _resolver_names(trees, "resolve_harness_queue")
-    light_ok = _resolver_names(trees, "resolve_light_queue")
-
     census: Counter[str] = Counter()
     offenders: list[str] = []
     for rel, tree in trees.items():
@@ -308,20 +725,14 @@ def test_start_paths_resolve() -> None:
             census[rel] += 1
             names = [_called_names(fn) for fn in fns]
             where = fns[0].name if fns else "<module>"
-            if not any(harness_ok & n for n in names):
-                offenders.append(
-                    f"{rel}:{call.lineno}: {where}() starts without resolve_harness_queue"
-                )
-            if not any(light_ok & n for n in names):
-                offenders.append(
-                    f"{rel}:{call.lineno}: {where}() starts without resolve_light_queue"
-                )
-
+            called = set().union(*names) if names else set()
+            for hit in sorted(START_FORBIDDEN & called):
+                offenders.append(f"{rel}:{call.lineno}: {where}() calls {hit} before it starts")
     assert dict(census) == EXPECTED_START_SITES, (
         f"start-path census drifted: found {dict(sorted(census.items()))}, "
         f"expected {dict(sorted(EXPECTED_START_SITES.items()))}"
     )
-    assert not offenders, f"{len(offenders)} unresolved start path(s):\n" + "\n".join(
+    assert not offenders, f"{len(offenders)} start path(s) resolve a queue:\n" + "\n".join(
         sorted(offenders)
     )
 
@@ -470,22 +881,26 @@ def _scan_fanout_calls(tree: ast.AST) -> list[ast.Call]:
     ]
 
 
-def test_dynamic_scan_fanout_routes_to_light() -> None:
+def test_dynamic_scan_fanout_routes_by_class() -> None:
     from sdlc import pools
     from sdlc.workflows.scanning import SCAN_ACTIVITIES
 
-    light = set(getattr(pools, "LIGHT_ACTIVITIES", ()))
+    light = set(pools.LIGHT_ACTIVITIES)
     assert light, "LIGHT_ACTIVITIES is empty or missing: the fan-out cannot route to it"
     path = SRC / "workflows" / "scanning.py"
-    calls = _scan_fanout_calls(ast.parse(path.read_text(encoding="utf-8")))
+    text = path.read_text(encoding="utf-8")
+    calls = _scan_fanout_calls(ast.parse(text))
     assert calls, "the dynamic scan fan-out (run_or_degrade over SCAN_ACTIVITIES) is not found"
 
-    offenders = [
-        f"{path.name}:{c.lineno}: run_or_degrade options are not pools.on_light(...)"
-        for c in calls
-        if len(c.args) < 3 or not _is_on_call(c.args[2], "on_light")
-    ]
-    assert not offenders, "dynamic scan fan-out dodges kroker-light:\n" + "\n".join(offenders)
+    offenders = []
+    for c in calls:
+        routed_as = _router_activity(c)
+        if routed_as is None or ast.dump(routed_as) != ast.dump(c.args[0]):
+            offenders.append(
+                f"{path.name}:{c.lineno}: run_or_degrade options are not pools.{ROUTER}(...) "
+                "naming the scan activity it schedules"
+            )
+    assert not offenders, "dynamic scan fan-out dodges its class:\n" + "\n".join(offenders)
 
     names = {act.__temporal_activity_definition.name for act in SCAN_ACTIVITIES.values()}
     assert names <= light, f"scan activities not on kroker-light: {sorted(names - light)}"

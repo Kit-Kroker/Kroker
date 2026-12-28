@@ -17,7 +17,8 @@
 #   SQL_TOOL_BIN (temporal-sql-tool of the image). SQL_TLS* go to temporal-sql-tool as they are.
 # namespace, required: TEMPORAL_ADDRESS
 # namespace, optional: TEMPORAL_NAMESPACE (default), TEMPORAL_RETENTION (90d),
-#   TEMPORAL_SETUP_TIMEOUT (60), TEMPORAL_CLI_BIN (temporal of the image).
+#   TEMPORAL_SETUP_TIMEOUT (60: also how long a frontend that is not healthy yet, or refuses
+#   the connection, is waited for, 027 T228), TEMPORAL_CLI_BIN (temporal of the image).
 #   TEMPORAL_TLS* go to the temporal CLI as they are.
 #
 # The script holds no credential and prints none. SQL_PASSWORD reaches temporal-sql-tool through
@@ -191,6 +192,25 @@ wait_for() {
   done
 }
 
+# first_call MESSAGE COMMAND...: the namespace job's first calls (027 T228, O5). The compose
+# healthcheck of temporal is a port check on purpose, so the job can reach the server before
+# its frontend answers: a call that is refused the connection, or answered "not healthy yet",
+# is made again once a second for at most TIMEOUT seconds; any other failure is final. The
+# status is the call's own, and on the timeout fail() prints the last answer.
+first_call() {
+  waited=0
+  first_message=$1
+  shift
+  "$@" >"$WORK_DIR/out" 2>&1 && first_rc=0 || first_rc=$?
+  while grep -Eqi 'not ?healthy|connection refused' "$WORK_DIR/out"; do
+    [ "$waited" -lt "$TIMEOUT" ] || fail "$first_message"
+    sleep 1
+    waited=$((waited + 1))
+    "$@" >"$WORK_DIR/out" 2>&1 && first_rc=0 || first_rc=$?
+  done
+  return "$first_rc"
+}
+
 # --- schema ---
 
 # sql_tool DATABASE ACTION...: temporal-sql-tool on the database; the password is not an argument
@@ -235,15 +255,19 @@ run_schema() {
 run_namespace() {
   wait_for "Temporal at $TEMPORAL_ADDRESS is not serving after ${TIMEOUT}s" \
     "$TEMPORAL_CLI" operator cluster health --address "$TEMPORAL_ADDRESS"
-  if "$TEMPORAL_CLI" operator namespace describe --address "$TEMPORAL_ADDRESS" \
-    --namespace "$TEMPORAL_NAMESPACE" >"$WORK_DIR/out" 2>&1; then
+  # Registered is the frontend's answer to give, not the port's to accept (O5): both calls
+  # wait out a frontend that is not healthy yet.
+  if first_call "Temporal at $TEMPORAL_ADDRESS is not healthy after ${TIMEOUT}s" \
+    "$TEMPORAL_CLI" operator namespace describe --address "$TEMPORAL_ADDRESS" \
+    --namespace "$TEMPORAL_NAMESPACE"; then
     : # registered by an earlier run
   elif grep -Eqi 'not ?found' "$WORK_DIR/out"; then
-    if ! "$TEMPORAL_CLI" operator namespace create --address "$TEMPORAL_ADDRESS" \
-      --namespace "$TEMPORAL_NAMESPACE" --retention "$TEMPORAL_RETENTION" >"$WORK_DIR/out" 2>&1; then
-      # a second setup may have won the race; then it is registered all the same
-      grep -Eqi 'already ?exists' "$WORK_DIR/out" || fail "cannot create namespace $TEMPORAL_NAMESPACE"
-    fi
+    # a second setup may have won the race; then it is registered all the same
+    first_call "cannot create namespace $TEMPORAL_NAMESPACE" \
+      "$TEMPORAL_CLI" operator namespace create --address "$TEMPORAL_ADDRESS" \
+      --namespace "$TEMPORAL_NAMESPACE" --retention "$TEMPORAL_RETENTION" ||
+      grep -Eqi 'already ?exists' "$WORK_DIR/out" ||
+      fail "cannot create namespace $TEMPORAL_NAMESPACE"
   else
     fail "cannot describe namespace $TEMPORAL_NAMESPACE"
   fi

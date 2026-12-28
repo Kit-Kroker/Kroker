@@ -21,6 +21,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from ..fairness import start_run
 from ..maintenance.models import MaintenanceConfig, MaintenanceState, MaintenanceSummary
 from ..maintenance.render import incidents_table
 from ..task_queue import TASK_QUEUE
@@ -206,27 +207,9 @@ async def _enable(args: argparse.Namespace, client) -> int:  # noqa: ANN001
     if probe_problem is not None:
         print(probe_problem, file=sys.stderr)
         return 2
-    # 024 R6/W-4: a routing-on enable with no fresh harness poller is a
-    # usage-class refusal (exit 2), checked before the filesystem walk.
-    from ..pools import (
-        HarnessQueueUnpolled,
-        require_harness_poller,
-        resolve_harness_queue,
-        resolve_light_queue,
-    )
-
-    try:
-        harness_queue = resolve_harness_queue()
-        light_queue = resolve_light_queue()
-    except ValueError as e:
-        print(e, file=sys.stderr)
-        return 2
-    if harness_queue:
-        try:
-            await require_harness_poller(client, harness_queue)
-        except HarnessQueueUnpolled as e:
-            print(e, file=sys.stderr)
-            return 2
+    # 027 T220: a start resolves no queue and refuses no fleet — it starts on the orchestrator
+    # queue, and every activity routes to its class (pools.on_class). A missing poller is the
+    # doctor's `worker pools` row to report, not a start's to refuse on.
     # 024 T023: Any, not int — the constructor's **kwargs now also meets the
     # str | None harness_queue param, and mypy checks **dict against every
     # unsatisfied parameter.
@@ -259,8 +242,6 @@ async def _enable(args: argparse.Namespace, client) -> int:  # noqa: ANN001
             threshold=args.threshold,
             gate_timeout_hours=args.gate_timeout_hours,
             execute=args.execute,
-            harness_queue=harness_queue,
-            light_queue=light_queue,
             **cap_kwargs,
         )
     except Exception as e:  # noqa: BLE001 -- a refusal, never a traceback
@@ -272,11 +253,13 @@ async def _enable(args: argparse.Namespace, client) -> int:  # noqa: ANN001
     from ..workflows.maintenance import MaintenanceWorkflow
 
     try:
-        await client.start_workflow(
+        await start_run(
+            client,
             MaintenanceWorkflow.run,
             MaintenanceState(config=cfg),
             id=f"maint-{cfg.project}",
             task_queue=TASK_QUEUE,
+            project_key=cfg.project,  # FR-PLT-032: system work, the registered project
         )
     except Exception as e:  # noqa: BLE001 -- refused, never a traceback
         if "already started" in str(e).lower() or type(e).__name__ == (

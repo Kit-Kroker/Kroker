@@ -1,5 +1,7 @@
-"""E-32 retro stage: fires on every terminal path, populates run_summary(),
-and never lets an export failure change the run's outcome."""
+"""E-32 retro stage: fires on every terminal path and populates run_summary().
+
+A lost export is the exception (O3, T225): it fails the run — that contract lives in
+tests/retro/test_export_failure.py. Here the export always succeeds."""
 
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ from sdlc.core.models import (
     GateOutcome,
     RunSummary,
 )
-from sdlc.observability.activities import RunExportInput, export_run_artifacts
+from sdlc.observability.activities import export_run_artifacts
 from sdlc.stages.merge.activities import evaluate_gate
 from tests.fakes.canned import AGENT_SPECS, QUESTION_IDS, e2e_config, greenfield_idea
 from tests.fakes.fake_activities import GIT_FAKES, git_fakes_except
@@ -37,12 +39,6 @@ pytestmark = pytest.mark.temporal
 TASK_QUEUE = "retro"
 
 from temporalio import activity as _activity
-
-
-@_activity.defn(name="export_run_artifacts")
-async def _boom_export(inp: RunExportInput) -> str:  # same name, always fails
-    raise RuntimeError("disk full")
-
 
 # E-38: records the retention activity's input so a test can assert the
 # workflow invoked it and with what policy. Reset per-test via del [...].
@@ -165,44 +161,6 @@ async def test_retro_fires_on_rejected_path(tmp_path, monkeypatch):
     assert result == "rejected:architecture", result
     assert summary is not None and summary.outcome == result
     assert summary.terminal_stage in ("clarify", "architecture")
-
-
-@pytest.mark.asyncio
-async def test_export_failure_does_not_change_outcome(tmp_path, monkeypatch):
-    monkeypatch.setenv("SDLC_EXPORT_ROOT", str(tmp_path))
-    reset_deploy()
-    cfg = e2e_config()
-    cfg.deploy.enabled = True
-    activities = [
-        evaluate_gate,
-        _boom_export,
-        *GIT_FAKES,
-        *DEPLOY_FAKES,
-        *fake_agent_activities(AGENT_SPECS),
-    ]
-    async with await WorkflowEnvironment.start_time_skipping(
-        data_converter=sdlc_data_converter
-    ) as env:
-        with env.auto_time_skipping_disabled():
-            async with Worker(
-                env.client,
-                task_queue=TASK_QUEUE,
-                workflows=[GraphWorkflow, DeploymentWorkflow],
-                activities=activities,
-                plugins=[SdlcPydanticAIPlugin()],
-            ):
-                handle = await env.client.start_workflow(
-                    GraphWorkflow.run,
-                    build_run_input(greenfield_idea(), cfg, None),
-                    id=f"retro-boom-{uuid.uuid4()}",
-                    task_queue=TASK_QUEUE,
-                )
-                driver = asyncio.create_task(_drive(handle))
-                result = await handle.result()
-                await driver
-                summary = RunSummary.model_validate(await handle.query("run_summary"))
-    assert result.startswith("deployed:"), result  # export failed, run didn't
-    assert summary is not None  # summary still built
 
 
 @pytest.mark.asyncio

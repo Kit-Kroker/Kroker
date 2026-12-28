@@ -121,8 +121,10 @@ class MaintenanceConfig(BaseModel):
     max_starts_per_window: int = Field(default=3, ge=1, le=10)  # rolling 7 days
     max_reopens: int = Field(default=2, ge=0, le=2)  # code ceiling (GATE 1 Q3)
     child_timeout_hours: int = Field(default=24, ge=1, le=168)
-    # 024 R1: routing value, omitted from payloads when None (exclude_if).
-    # `extra="forbid"` stays: a routing-on payload on a pre-024 worker
+    # The two queue fields, kept as a wire contract (027 T220): omitted from payloads when
+    # None (exclude_if); stamped by no start path and read by nothing — an activity goes to
+    # its own class (pools.on_class).
+    # `extra="forbid"` stays: a payload that carries them on a pre-024 worker
     # fails validation loudly (research R1's rollback asymmetry, remedy in
     # docs/operations/worker-pools.md).
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(

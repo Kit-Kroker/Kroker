@@ -11,7 +11,6 @@ from __future__ import annotations
 from datetime import timedelta
 
 from temporalio import workflow
-from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
     from .. import pools
@@ -34,7 +33,7 @@ with workflow.unsafe.imports_passed_through():
 # writes are idempotent (sync uses ON CONFLICT DO NOTHING), so retrying is
 # safe.
 BOARD_ACT = workflow.ActivityConfig(
-    start_to_close_timeout=timedelta(seconds=30), retry_policy=RetryPolicy(maximum_attempts=5)
+    start_to_close_timeout=timedelta(seconds=30), retry_policy=pools.STORE_RETRY
 )
 
 
@@ -63,7 +62,7 @@ class BoardHost:
                 actor=f"workflow:{run_id}",
                 status=(ArtifactStatus.CURRENT if approved else ArtifactStatus.REJECTED),
             ),
-            **pools.on_light(BOARD_ACT, cfg.light_queue),
+            **pools.on_class(BOARD_ACT, publish_artifact_version),
         )
         return result.version_id
 
@@ -80,7 +79,7 @@ class BoardHost:
                 tasks=tasks,
                 actor=f"workflow:{run_id}",
             ),
-            **pools.on_light(BOARD_ACT, cfg.light_queue),
+            **pools.on_class(BOARD_ACT, sync_plan_tasks),
         )
 
     async def _board_task_status(
@@ -108,7 +107,7 @@ class BoardHost:
                 error=error,
                 branch=branch,
             ),
-            **pools.on_light(BOARD_ACT, cfg.light_queue),
+            **pools.on_class(BOARD_ACT, set_task_authoritative),
         )
 
     async def _board_evidence(
@@ -126,5 +125,5 @@ class BoardHost:
                 kind=kind,
                 content_json=content_json,
             ),
-            **pools.on_light(BOARD_ACT, cfg.light_queue),
+            **pools.on_class(BOARD_ACT, attach_task_evidence),
         )

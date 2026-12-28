@@ -33,7 +33,7 @@ with workflow.unsafe.imports_passed_through():
     from ..stages.plan.models import PlanDrift
 
 RECORD_ACT = workflow.ActivityConfig(
-    start_to_close_timeout=timedelta(seconds=30), retry_policy=RetryPolicy(maximum_attempts=5)
+    start_to_close_timeout=timedelta(seconds=30), retry_policy=pools.STORE_RETRY
 )
 
 # The judge is model calls, not a record write: two staged calls plus the
@@ -124,7 +124,7 @@ class BenchmarkHost:
         if not self._benchmarking(cfg):
             return
         await workflow.execute_activity(
-            record_benchmark, record, **pools.on_light(RECORD_ACT, cfg.light_queue)
+            record_benchmark, record, **pools.on_class(RECORD_ACT, record_benchmark)
         )
 
     async def _judge(
@@ -159,4 +159,6 @@ class BenchmarkHost:
         )
         if judge_input is None:
             return fallback
-        return await workflow.execute_activity(judge_artifact, judge_input, **JUDGE_ACT)
+        return await workflow.execute_activity(
+            judge_artifact, judge_input, **pools.on_class(JUDGE_ACT, judge_artifact)
+        )

@@ -1,12 +1,13 @@
 {
  "close": "rejected:intake (brownfield declared, but the path is not a git repository: not a git repository)",
  "commands": [
+  "timer",
   "activity:classify_repo",
   "activity:export_run_artifacts",
   "activity:apply_session_retention",
   "activity:cleanup_run_worktrees"
  ],
- "source_commit": "8c2b2ac0f7bd91080000770c0faea98cb36a4b07",
+ "source_commit": "fef70ca4cbf072dfafec1ec3228b4fc55734f4d3",
  "trace": [
   [
    "stage",

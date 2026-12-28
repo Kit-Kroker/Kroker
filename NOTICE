@@ -2,3 +2,7 @@ Kroker
 Copyright 2026 Maksim Shautsou
 
 Licensed under the Apache License, Version 2.0. See the LICENSE file.
+
+deploy/sandbox/seccomp.json derives from seccomp/default.json of github.com/moby/profiles
+(revision 9ee3204f0d0cfa19ca2c6a7b0fcf5a2b353954ae), Copyright The Moby Authors, licensed under the
+Apache License, Version 2.0. Four syscalls were removed; nothing was added.

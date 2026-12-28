@@ -1,0 +1,25 @@
+# What a sandbox may reach (027 T208, FR-PLT-023): the model API, the git host and the package
+# mirror. One destination name a line; `.example.com` covers its subdomains; `#` starts a comment.
+# Names only: no address, no port, no path, no wildcard. A name and its dot-form must not both be
+# here (squid would ignore the narrower one). This is the list of a deployment: change it there,
+# then restart the proxy (`docker compose -f docker-compose.prod.yml restart sandbox-egress`).
+
+# --- the model API ---
+api.anthropic.com
+api.openai.com
+
+# --- the git host --- (named one by one, no dot-form. That took the Pages hostnames off the list,
+# pages.github.com and raw.github.com, and gist.github.com and uploads.github.com with them. It
+# does not close the residual: raw.githubusercontent.com and objects.githubusercontent.com are
+# on the same front door, and serve every `*.github.io` site by a tunnel's Host header; the
+# reviews' rounds 2 and 3)
+github.com
+api.github.com
+codeload.github.com
+raw.githubusercontent.com
+objects.githubusercontent.com
+
+# --- the package mirror ---
+pypi.org
+files.pythonhosted.org
+registry.npmjs.org

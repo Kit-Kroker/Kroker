@@ -1,4 +1,4 @@
-"""F2 doctor: the twelve checks and the CHECKS registry (spec section 5).
+"""F2 doctor: the checks and the CHECKS registry (spec section 5).
 
 Every check returns a CheckResult and NEVER raises -- a check owns its own
 failure modes, so run_doctor needs no rescue wrapper that would swallow the
@@ -23,7 +23,7 @@ import subprocess
 import tempfile
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from sdlc.agents.loader import RegistryError, load_registry, model_family, validate_registry
 from sdlc.board.schema import DEFAULT_DB
@@ -247,6 +247,10 @@ def check_gh_token() -> CheckResult:
 
 
 _TEMPORAL_TIMEOUT_S = 3.0
+POLLER_FRESHNESS_S = 90
+"""A poller is fresh if it polled within this many seconds (the default of
+pools.require_harness_poller, 024 R6): the worker-pools row checks with it and
+names it in a refusal."""
 
 # model_family -> the env var Pydantic AI reads for that provider. Doctor
 # derives keys from the registry rather than hardcoding one (spec section 7).
@@ -292,40 +296,139 @@ async def check_temporal(connect=None) -> CheckResult:
 
 
 async def check_worker_pools(connect=None) -> CheckResult:
-    """Row 13 (024 P-FR-008). With routing off (KROKER_HARNESS_QUEUE unset
-    or blank) the deployment is a single pool and this passes without
-    connecting. With routing on it requires a fresh harness poller on the
-    queue -- the same signal the start paths fail-fast on (R6) -- via the
-    check_temporal connect pattern, and it never raises (SG-3).
+    """Row 13 (024 P-FR-008; 027 T203 the drain; 027 T220 the classes).
+
+    Since 027 T220 the row is the fleet's. No start path resolves a queue or
+    refuses a fleet any more -- a run starts on the orchestrator queue and
+    every activity goes to its class -- so this row owns the poller check:
+    it requires a fresh poller on every queue class that holds an activity,
+    and (the drain, FR-PLT-031) counts the open runs started on each old
+    queue and requires a fresh poller on every old queue that still has one,
+    naming the process to start when one is missing. A count Temporal did not
+    answer is a FAIL, never a zero: the drain is not declared complete on an
+    unknown. An environment a worker would refuse is a FAIL naming the
+    variable. It never raises (SG-3).
     """
-    from ..pools import HarnessQueueUnpolled, require_harness_poller, resolve_harness_queue
+    from ..pools import boot_from_env
 
     name = "worker pools"
-    queue = resolve_harness_queue()
-    if queue is None:
-        return CheckResult.ok(name, "single pool (ai-sdlc)")
+    try:
+        boot_from_env()
+    except ValueError as e:
+        return CheckResult.fail(name, str(e))
     host = os.environ.get("TEMPORAL_HOST", "localhost:7233")
     if connect is None:
         from temporalio.client import Client
 
         connect = Client.connect
+    opening = f"cannot reach {host} to check the workers"
     try:
         client = await asyncio.wait_for(connect(host), timeout=_TEMPORAL_TIMEOUT_S)
     except TimeoutError:
-        return CheckResult.fail(name, f"routing on: cannot reach {host} to check '{queue}'")
+        return CheckResult.fail(name, opening)
     except Exception as e:  # noqa: BLE001 -- a check never raises (SG-3)
-        return CheckResult.fail(name, f"routing on: cannot reach {host} to check '{queue}' ({e})")
-    try:
-        fresh = await require_harness_poller(client, queue, timeout_s=_TEMPORAL_TIMEOUT_S)
-    except HarnessQueueUnpolled:
-        return CheckResult.fail(
-            name,
-            f"routing on: '{queue}' has no harness worker — start one with "
-            "KROKER_WORKER_POOL=harness",
+        return CheckResult.fail(name, f"{opening} ({e})")
+    classes_ok, classes_said = await _check_classes(client)
+    drain_ok, drain_said = await _check_drain(client)
+    detail = f"{classes_said}; {drain_said}"
+    if classes_ok and drain_ok:
+        return CheckResult.ok(name, detail)
+    return CheckResult.fail(name, detail)
+
+
+async def _check_classes(client: Any) -> tuple[bool, str]:
+    """A fresh poller on every queue class that holds an activity (027 T220), and the processes to
+    start where one is missing. A queue Temporal did not describe is "cannot check", not "no
+    worker"; a class with no activity yet is asked about by nobody."""
+    from ..pools import (
+        CLASS_SETS,
+        PROCESS_QUEUES,
+        HarnessQueueUndescribable,
+        HarnessQueueUnpolled,
+        ProcessKind,
+        require_harness_poller,
+    )
+
+    served: list[str] = []
+    missing: list[str] = []
+    for cls, names in CLASS_SETS:
+        if not names:
+            continue  # nothing is scheduled there yet, so there is nothing to poll
+        queue = cls.value
+        try:
+            fresh = await require_harness_poller(
+                client, queue, timeout_s=_TEMPORAL_TIMEOUT_S, freshness_s=POLLER_FRESHNESS_S
+            )
+        except HarnessQueueUndescribable:
+            missing.append(f"cannot check the pollers of '{queue}' within {_TEMPORAL_TIMEOUT_S:g}s")
+        except HarnessQueueUnpolled:
+            owners = [kind.value for kind, polls in PROCESS_QUEUES.items() if cls in polls]
+            missing.append(
+                f"'{queue}' has no poller fresher than {POLLER_FRESHNESS_S:g}s — start one with "
+                f"KROKER_WORKER_PROCESS={'|'.join([*owners, ProcessKind.ALL.value])}"
+            )
+        except Exception as e:  # noqa: BLE001 -- a check never raises (SG-3)
+            missing.append(f"cannot check the pollers of '{queue}' ({e})")
+        else:
+            served.append(f"'{queue}' polled by {fresh} worker(s)")
+    if missing:
+        return False, f"classes: {'; '.join([*served, *missing])}"
+    return True, f"classes: {'; '.join(served)}"
+
+
+async def _check_drain(client: Any) -> tuple[bool, str]:
+    """The drain's part of the row (027 T203): runs left per old queue, and a fresh poller on
+    every old queue that still has one. A queue Temporal did not describe is "cannot check", not
+    "no worker"; and for up to one drain interval after a late run starts, the row may rightly
+    report that run as unpolled."""
+    from ..pools import (
+        OLD_CORE_QUEUE,
+        HarnessQueueUndescribable,
+        HarnessQueueUnpolled,
+        ProcessKind,
+        count_runs_left,
+        old_harness_queue,
+        old_queues,
+        require_harness_poller,
+    )
+
+    queues = old_queues(old_harness_queue())
+    counts = await count_runs_left(client, queues)
+    unknown = next((c for c in counts.values() if c.left is None), None)
+    if unknown is not None:
+        return (
+            False,
+            f"drain: cannot count the runs left on '{unknown.queue}' ({unknown.problem})",
         )
-    except Exception as e:  # noqa: BLE001 -- a check never raises (SG-3)
-        return CheckResult.fail(name, f"routing on: cannot reach {host} to check '{queue}' ({e})")
-    return CheckResult.ok(name, f"routing on: '{queue}' polled by {fresh} worker(s)")
+
+    served: list[str] = []
+    missing: list[str] = []
+    for queue, counted in counts.items():
+        if counted.left == 0:
+            continue
+        try:
+            fresh = await require_harness_poller(
+                client, queue, timeout_s=_TEMPORAL_TIMEOUT_S, freshness_s=POLLER_FRESHNESS_S
+            )
+        except HarnessQueueUndescribable:
+            missing.append(f"cannot check the pollers of '{queue}' within {_TEMPORAL_TIMEOUT_S:g}s")
+        except HarnessQueueUnpolled:
+            owner = ProcessKind.CORE if queue == OLD_CORE_QUEUE else ProcessKind.SANDBOX
+            missing.append(
+                f"'{queue}' has {counted.left} run(s) left and no worker — start one with "
+                f"KROKER_WORKER_PROCESS={owner.value}"
+            )
+        except Exception as e:  # noqa: BLE001 -- a check never raises (SG-3)
+            missing.append(f"cannot check the pollers of '{queue}' ({e})")
+        else:
+            served.append(f"'{queue}' {counted.left} run(s) left, polled by {fresh} worker(s)")
+    if missing:
+        return False, f"drain: {'; '.join([*served, *missing])}"
+    if not served:
+        left = [f"'{q}'" for q in queues]
+        names = f"{left[0]} or {left[1]}" if len(left) == 2 else left[0]
+        return True, f"drain complete: no run left on {names}"
+    return True, f"drain: {'; '.join(served)}"
 
 
 def check_board_db() -> CheckResult:
@@ -413,6 +516,168 @@ def check_provider_keys() -> CheckResult:
     return CheckResult.ok(name, detail)
 
 
+def _sandbox_runtimes(name: str) -> CheckResult:
+    """The row's answer; :func:`check_sandbox_runtimes` owns the guard that keeps it from
+    raising."""
+    from ..sandbox.container import (
+        GVISOR_RUNTIME,
+        KATA_SHIM_BINARY,
+        KATA_SHIM_RUNTIME,
+        SYSBOX_RUNTIME,
+        ContainerRuntime,
+        EngineError,
+        egress_refusal,
+        egress_trouble,
+        engine_info,
+    )
+    from ..sandbox.microvm import kata_runtime
+    from ..sandbox.policy import (
+        SANDBOX_EGRESS_ENV,
+        SANDBOX_TIER_ENV,
+        SandboxPolicyError,
+        check_sandbox_tier,
+        egress_rules,
+        runtime_for,
+    )
+    from ..sandbox.runtime import SandboxError, SandboxTier, SandboxUnavailable
+
+    try:
+        info = engine_info("docker")
+    except EngineError as error:
+        info, unanswered = None, str(error)
+    inventory = ""
+    kata = None
+    if info is not None:
+        kata = kata_runtime(info.runtimes)
+        if kata is not None:
+            kata_said = f"Kata ({kata}): listed by the engine"
+        elif shutil.which(KATA_SHIM_BINARY) is not None:
+            kata_said = (
+                f"Kata: not listed by the engine; its containerd shim {KATA_SHIM_BINARY} is on the "
+                f"path, and the engine starts Kata under {KATA_SHIM_RUNTIME} without listing it"
+            )
+        else:
+            kata_said = "Kata: not offered"
+        gvisor = "offered" if GVISOR_RUNTIME in info.runtimes else "not offered"
+        sysbox = "offered" if SYSBOX_RUNTIME in info.runtimes else "not offered"
+        rootless = "yes" if info.rootless else "no"
+        inventory = (
+            f"the engine offers: gVisor ({GVISOR_RUNTIME}): {gvisor}; rootless engine: {rootless}; "
+            f"Sysbox ({SYSBOX_RUNTIME}): {sysbox}; {kata_said}"
+        )
+        try:
+            rules = egress_rules()
+        except SandboxPolicyError as error:
+            return CheckResult.fail(name, f"{error}; {inventory}")
+        trouble = egress_trouble(rules) if rules.enabled else None
+        egress_said = (
+            f"sandboxes: no network at all ({SANDBOX_EGRESS_ENV}=none)"
+            if not rules.enabled
+            else (
+                f"egress network {rules.network}: internal, the proxy at {rules.address} running"
+                if trouble is None
+                else f"egress network {rules.network}: {trouble}"
+            )
+        )
+        inventory += f"; {egress_said}"
+
+    def said(words: str) -> str:
+        """The row's words, with what the engine offers when it answered."""
+        return f"{words}; {inventory}" if inventory else words
+
+    # The tier as a worker may use it: a configuration the boot refuses is one no sandbox of.
+    try:
+        tier = check_sandbox_tier()
+    except SandboxPolicyError as error:
+        return CheckResult.fail(name, said(str(error)))
+
+    def not_wired() -> CheckResult | None:
+        """027 T209: the wiring a code task's sandbox of this tier wants and this install lacks
+        (no image named for a tier through an engine; the process tier refusing the user the
+        worker runs as). A warning, never a pass, and the reason on the row."""
+        from ..profile import PROD, profile
+        from ..sandbox.task import wiring_wanted
+
+        wanted = wiring_wanted(tier)
+        if wanted is None:
+            return None
+        then = (
+            "under prod a coding task is refused by name until the wiring is there"
+            if profile() == PROD
+            else "outside prod, a coding task runs on the worker"
+        )
+        return CheckResult.warn(
+            name,
+            said(
+                f"this worker has no sandbox tier it can use "
+                f"({SANDBOX_TIER_ENV}={tier.value}): {wanted}; {then}"
+            ),
+        )
+
+    if tier is SandboxTier.PROCESS:
+        unwired = not_wired()
+        if unwired is not None:
+            return unwired
+        if info is None:
+            return CheckResult.skip(
+                name,
+                f"{SANDBOX_TIER_ENV}=process: no engine runtime is needed, and no engine answered: "
+                f"{unanswered}",
+            )
+        return CheckResult.ok(name, said(f"{SANDBOX_TIER_ENV}=process: no engine runtime"))
+    if info is None:
+        return CheckResult.fail(
+            name,
+            f"{SANDBOX_TIER_ENV}={tier.value} needs an engine, and no engine answered: "
+            f"{unanswered}. Outside prod, {SANDBOX_TIER_ENV}=process takes the development tier",
+        )
+    unwired = not_wired()
+    if unwired is not None:
+        return unwired
+    try:
+        runtime = runtime_for(tier)
+        if not isinstance(runtime, ContainerRuntime):
+            raise SandboxError(f"the {tier.value} tier is not run through an engine")
+        how = runtime.delivery(info)
+        how = runtime.delivery(info)
+        if runtime.egress is not None and runtime.egress.enabled and trouble is not None:
+            return CheckResult.fail(name, said(egress_refusal(rules.network, trouble)))
+    except SandboxUnavailable as error:
+        return CheckResult.fail(
+            name, said(f"{SANDBOX_TIER_ENV}={tier.value} cannot be delivered on this host: {error}")
+        )
+    if tier is SandboxTier.MICROVM and kata is None:
+        return CheckResult.warn(
+            name,
+            said(
+                f"{SANDBOX_TIER_ENV}=microvm rests on the containerd shim {KATA_SHIM_BINARY}, "
+                "which the engine does not list: the first sandbox is the proof"
+            ),
+        )
+    return CheckResult.ok(name, said(f"{SANDBOX_TIER_ENV}={tier.value}: delivered as {how.value}"))
+
+
+def check_sandbox_runtimes() -> CheckResult:
+    """Row 14 (027 T207, FR-PLT-022): what the engine offers among the runtimes of the sandbox
+    tiers, and whether the tier a worker is configured for can be delivered on this host.
+
+    The doctor starts no sandbox. It reads the engine's own account of its runtimes, looks for
+    Kata's containerd shim on the path, and asks the tier what its first sandbox asks it
+    (``ContainerRuntime.delivery``); so it is a reading of the host, not a proof. The tier is read
+    as a worker reads it at boot, so a configuration the boot refuses fails here too. A host
+    without an engine fails a tier that needs one, and skips only a tier that does not. A host
+    without Sysbox or Kata is no failure unless the configured tier needs one. Where the install
+    has not wired the configured tier for a code task's sandbox (027 T209: no image named, or
+    the ``process`` tier for root) the row warns that this worker has no sandbox tier it can use,
+    and says what a coding task does then. It never raises (SG-3).
+    """
+    name = "sandbox runtimes"
+    try:
+        return _sandbox_runtimes(name)
+    except Exception as e:  # noqa: BLE001 -- a check never raises (SG-3)
+        return CheckResult.fail(name, f"cannot say ({e})")
+
+
 class Check(NamedTuple):
     """One row of the registry. `fn` is stored as a reference, so a test that
     wants to substitute a check must replace CHECKS itself -- monkeypatching
@@ -433,6 +698,7 @@ CHECKS: tuple[Check, ...] = (
     Check("GH_TOKEN", check_gh_token, False),
     Check("temporal", check_temporal, True),
     Check("worker pools", check_worker_pools, True),
+    Check("sandbox runtimes", check_sandbox_runtimes, False),
     Check("board db", check_board_db, False),
     Check("provider keys", check_provider_keys, False),
     Check("containment policy", check_containment_policy, False),

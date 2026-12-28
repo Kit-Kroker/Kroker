@@ -222,6 +222,12 @@ class RoleConfig(BaseModel):
     activity_heartbeat_minutes: int | None = None
     # FR-202: validated-output retries; None inherits registry defaults.validation_retries.
     validation_retries: int | None = Field(default=None, ge=1, le=5)
+    # ADR-9's amendment (027 T202, FR-PLT-030): the queue class of the role's own activities
+    # (``agent__<agent>__<kind>``, the agent's Temporal name), which ``pools.class_of`` reads
+    # at the worker's boot. The
+    # registry's ``defaults:`` block sets it for every role; a role's agent.yaml may name another
+    # of the three a role may run on: kroker-llm, kroker-repo-read, kroker-sandbox.
+    queue_class: str = "kroker-llm"
 
 
 class ExecutionMode(StrEnum):
@@ -394,9 +400,9 @@ class PipelineConfig(BaseModel):
     # escalation gate `task:<id>` fired when a dev task exhausts its fix
     # budget. Kept separate from `gates` since task ids aren't known upfront.
     default_gate_policy: GatePolicy = GatePolicy.HARD
-    # 024 R1: the routing value. Set only by client start paths; omitted
-    # from payloads when None (exclude_if), so routing-off bytes are
-    # pre-024-identical. Never mutated inside a workflow; children copy it.
+    # 024 R1 / 027 T112: the two queue fields, kept as a wire contract (027 T220). Omitted
+    # from payloads when None (exclude_if), so a pre-024 payload still loads; stamped by no
+    # start path and read by nothing — an activity goes to its own class (pools.on_class).
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(
         default=None, exclude_if=lambda v: v is None
     )
@@ -432,6 +438,12 @@ class PipelineConfig(BaseModel):
     # exhaustion escalates to a hard
     # human gate
     gate_timeout_hours: int = 48
+    # O4 (be2-owner-gate.md, 027 T226): a run with no completed step and no open human
+    # gate for stall_timeout_s fails with RunStalled; execution_timeout_hours is the
+    # absolute backstop on the workflow execution. A stalled step is R9's finding: a
+    # hung run stayed up until its starter gave up.
+    stall_timeout_s: int = Field(default=1800, gt=0)  # 30 min
+    execution_timeout_hours: int = Field(default=168, gt=0)  # 7 days
     memory: MemoryConfig = Field(default_factory=MemoryConfig)
     memoization_enabled: bool = False
     research: ResearchConfig = Field(default_factory=ResearchConfig)

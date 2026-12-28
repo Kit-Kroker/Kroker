@@ -49,14 +49,18 @@ with workflow.unsafe.imports_passed_through():
     from .models import TaskResult
 
 ACT = workflow.ActivityConfig(
-    start_to_close_timeout=timedelta(minutes=10), retry_policy=RetryPolicy(maximum_attempts=3)
+    start_to_close_timeout=timedelta(minutes=10),
+    heartbeat_timeout=pools.O2_HEARTBEAT,  # O2 (T232): both bodies beat (heartbeat_while, T224)
+    retry_policy=RetryPolicy(maximum_attempts=3),
 )
 
-LONG_ACT_HEARTBEAT_MINUTES = int(os.environ.get("SDLC_LONG_ACTIVITY_HEARTBEAT_MINUTES", "60"))
+# O2: the 30 s heartbeat replaces the old 60-minute default (see stages/code/acts.py).
+O2_HEARTBEAT = timedelta(seconds=30)
+LONG_ACT_HEARTBEAT_MINUTES = int(os.environ.get("SDLC_LONG_ACTIVITY_HEARTBEAT_MINUTES", "0"))
 LONG_ACT_TIMEOUT_HOURS = int(os.environ.get("SDLC_LONG_ACTIVITY_TIMEOUT_HOURS", "4"))
 LONG_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(hours=LONG_ACT_TIMEOUT_HOURS),
-    heartbeat_timeout=timedelta(minutes=LONG_ACT_HEARTBEAT_MINUTES),
+    heartbeat_timeout=O2_HEARTBEAT,
     retry_policy=RetryPolicy(maximum_attempts=2),
 )
 
@@ -75,9 +79,7 @@ def _long_act(role_cfg: RoleConfig | None = None) -> workflow.ActivityConfig:
         start_to_close_timeout=timedelta(
             hours=hours if hours is not None else LONG_ACT_TIMEOUT_HOURS
         ),
-        heartbeat_timeout=timedelta(
-            minutes=minutes if minutes is not None else LONG_ACT_HEARTBEAT_MINUTES
-        ),
+        heartbeat_timeout=(timedelta(minutes=minutes) if minutes is not None else O2_HEARTBEAT),
         retry_policy=RetryPolicy(maximum_attempts=2),
     )
 
@@ -172,9 +174,7 @@ class TaskHost:
         super().__init__()
         self._session_refs: list[ArtifactRef] = []
 
-    async def _merge_task(
-        self, tr: TaskResult, repo_path: str, harness_queue: str | None = None
-    ) -> str | None:
+    async def _merge_task(self, tr: TaskResult, repo_path: str) -> str | None:
         """Merge a completed task branch into the integration branch and
         advance self._integration_head.
 
@@ -192,7 +192,7 @@ class TaskHost:
                 task_branch=tr.branch,
                 integration_path=getattr(self, "_integration_wt", ""),
             ),
-            **pools.on_harness(ACT, harness_queue),
+            **pools.on_class(ACT, merge_into_integration),
         )
         if merge_res.conflict:
             # Falsified `overlaps` declaration → terminal status, not a raise.
@@ -270,7 +270,7 @@ class TaskHost:
                 task_id=task.id,
                 from_ref=from_ref,
             ),
-            **pools.on_harness(ACT, cfg.harness_queue),
+            **pools.on_class(ACT, create_worktree),
         )
         handoff_notes = _handoff_notes(prior_handoffs)
         result = await code_step(

@@ -135,3 +135,19 @@ one-time cache misses on in-flight replays are the accepted ADR-5 cost.
 `recall_snapshot/v1` (memory/query_hash.py `SNAPSHOT_TAG`) is a wire
 tag recorded in persisted artifacts: it is never changed in place — any
 change to the canonical form bumps the tag (contract §4).
+
+## The run ceiling (O4, 027 T226)
+
+`GraphWorkflow.run` races the dispatch against a stall watchdog, behind the
+`stall-watchdog` patch marker (a history recorded before T226 replays without
+it). The watchdog is a durable timer reset by every completed step
+(`GraphDispatcher.steps_completed`) and paused while a human gate is open
+(`GateHost._pending`): no step completed and no gate open for
+`cfg.stall_timeout_s` (default 1800) fails the run with
+`ApplicationError(type="RunStalled", non_retryable=True)` — only a Temporal
+failure ends an execution; any other exception is a retried workflow task.
+`start_graph_run` sets the absolute `execution_timeout` from
+`cfg.execution_timeout_hours` (default 168); `run_budget.check_run_limits`
+validates the pair client-side. The limits live on `PipelineConfig`, so a run
+input carries them and a frozen start contract needs no change. The demo's
+`--stall-s` lowers the bound for a drill row.

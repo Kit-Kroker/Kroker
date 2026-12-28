@@ -32,6 +32,7 @@ from temporalio import workflow
 with workflow.unsafe.imports_passed_through():
     from ..agents.roles import OUTPUT_RETRIES, STAGE_MODELS, t_maintainer
     from ..core.models import GateDecision, GateOutcome, GateSettings
+    from ..fairness import workflow_priority  # 027 T204
     from ..maintenance.confidence import confidence_floor
     from ..maintenance.gate import (
         bears_human_required,
@@ -198,10 +199,9 @@ class MaintenanceWorkflow(GateHost):
                 build_probe=cfg.build_probe,
                 advisory_source=cfg.advisory_source,
                 gates=triage_gates(GateSettings(), gating=False),
-                harness_queue=cfg.harness_queue,
-                light_queue=cfg.light_queue,
             ),
             id=f"maint-{cfg.project}-c{self._state.cycle}-triage",
+            priority=workflow_priority(TriageWorkflow.run, project_key=cfg.project),
         )
         self._state, _events = step(self._state, triage)
 

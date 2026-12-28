@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import fnmatch
 import os
 import stat
@@ -17,6 +18,7 @@ from temporalio import activity
 # historical local name is an alias here (imported by demo/fakes and the
 # test fakes), never a second copy.
 from ..artifacts.store import safe_name as _safe
+from ..harness.base import heartbeat_while
 from .models import CodeArtifact as CodeArtifact  # re-export: FR-702 code-stage consumer
 
 
@@ -109,19 +111,10 @@ class DiffInput:
     label: str | None = None  # artifact name; None -> branch_point[:12]
 
 
-@activity.defn
-async def get_task_diff(inp: DiffInput) -> CodeArtifact:
-    """Materialized diff for clean-context validators (FR-804), anchored to
-    the task's branch point so a dependent task's diff shows only its own
-    change — upstream work is invisible (Finding #1).
-
-    FR-702 (E-38): the FULL patch is claim-checked into the artifact store at
-    ``<root>/<run_id>/diffs/<label>.patch`` — no truncation here, the source
-    never cuts — and only the small CodeArtifact (files/renames/stat plus
-    ``patch_ref``) crosses the wire. The visible cut marker is the read-back's
-    job (``load_diff``). A store failure raises, exactly like a git failure:
-    activity-error semantics, no inline fallback.
-    """
+def _get_task_diff(inp: DiffInput) -> CodeArtifact:
+    """The blocking body of `get_task_diff` (T224): git subprocesses and the
+    artifact-store put are sync, so they run in a worker thread under
+    `heartbeat_while` — the loop stays free and the beat fires."""
     rng = f"{inp.branch_point}...HEAD"
     stat = _git(["diff", "--stat", rng], inp.worktree).stdout
     patch = _git(["diff", rng], inp.worktree).stdout
@@ -141,6 +134,25 @@ async def get_task_diff(inp: DiffInput) -> CodeArtifact:
 
     ref = LocalFileStore().put("diff", _run_id(), f"{label}.patch", patch.encode("utf-8"))
     return CodeArtifact(files=files, renames=renames, stat=stat, patch_ref=ref)
+
+
+@activity.defn
+async def get_task_diff(inp: DiffInput) -> CodeArtifact:
+    """Materialized diff for clean-context validators (FR-804), anchored to
+    the task's branch point so a dependent task's diff shows only its own
+    change — upstream work is invisible (Finding #1).
+
+    FR-702 (E-38): the FULL patch is claim-checked into the artifact store at
+    ``<root>/<run_id>/diffs/<label>.patch`` — no truncation here, the source
+    never cuts — and only the small CodeArtifact (files/renames/stat plus
+    ``patch_ref``) crosses the wire. The visible cut marker is the read-back's
+    job (``load_diff``). A store failure raises, exactly like a git failure:
+    activity-error semantics, no inline fallback.
+
+    O2 (T224): the blocking body runs in a thread under `heartbeat_while`, so
+    the 30 s heartbeat bound measures a dead worker, not a long diff."""
+    async with heartbeat_while(activity.heartbeat):
+        return await asyncio.to_thread(_get_task_diff, inp)
 
 
 @dataclass
@@ -196,8 +208,9 @@ def _index_bit_paths(worktree: str, globs: list[str]) -> list[str]:
     return sorted(hidden)
 
 
-@activity.defn
-async def check_test_drift(inp: DriftInput) -> DriftReport:
+def _check_test_drift(inp: DriftInput) -> DriftReport:
+    """The blocking body of `check_test_drift` (T224): sync git subprocesses
+    run in a worker thread under `heartbeat_while`."""
     """Did this repair attempt change anything under the drift set?
 
     Order is detect -> record -> clear -> diff, and every step is load-bearing.
@@ -252,6 +265,17 @@ async def check_test_drift(inp: DriftInput) -> DriftReport:
         pr = _git(["diff", inp.anchor, "--", *globs], inp.worktree)
         patch = pr.stdout[: inp.max_chars] if pr.returncode == 0 else ""
     return DriftReport(fence_paths=fence, report_paths=report, index_bit_paths=hidden, patch=patch)
+
+
+@activity.defn
+async def check_test_drift(inp: DriftInput) -> DriftReport:
+    """Did this repair attempt change anything under the drift set?
+
+    O2 (T224): the blocking body runs in a thread under `heartbeat_while`,
+    so the 30 s heartbeat bound measures a dead worker, not a big worktree.
+    """
+    async with heartbeat_while(activity.heartbeat):
+        return await asyncio.to_thread(_check_test_drift, inp)
 
 
 def _matches_any(path: str, globs: list[str]) -> bool:

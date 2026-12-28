@@ -23,6 +23,7 @@ from pydantic_ai.workspaces import LocalWorkspaceBackend
 from temporalio import activity
 
 from ...core.models import RoleUsage
+from ...harness.base import heartbeat_while
 from .deps import RequirementsDeps
 from .models import DraftOutput
 
@@ -229,7 +230,8 @@ async def draft_requirements(inp: DraftInput) -> _DraftResult:
     hints the moment the payload count sent by the caller doesn't match the
     signature's param count, so a seam param would silently turn `inp`
     back into a plain dict)."""
-    return await _draft_requirements_impl(inp)
+    async with heartbeat_while(activity.heartbeat):  # O2 (T224): the role run beats
+        return await _draft_requirements_impl(inp)
 
 
 # The slice's worker registration (the research activities.py role): the

@@ -52,13 +52,18 @@ with workflow.unsafe.imports_passed_through():
     )
     from .verify import brief_digest, verify_brief_activity
 
+# O2 (be2-owner-gate.md): the heartbeat bound for step activities over 2 minutes.
+O2_HEARTBEAT = timedelta(seconds=30)
+
 RESEARCH_PLAN_ACT = workflow.ActivityConfig(
-    start_to_close_timeout=timedelta(minutes=5), retry_policy=RetryPolicy(maximum_attempts=3)
+    start_to_close_timeout=timedelta(minutes=5),
+    heartbeat_timeout=O2_HEARTBEAT,  # O2 (T224)
+    retry_policy=RetryPolicy(maximum_attempts=3),
 )
 
 RESEARCH_SQ_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(minutes=20),
-    heartbeat_timeout=timedelta(seconds=60),
+    heartbeat_timeout=O2_HEARTBEAT,  # O2 (T224): was 60 s; the nonRetryable pin below is untouched
     retry_policy=RetryPolicy(
         initial_interval=timedelta(seconds=2),
         backoff_coefficient=2.0,
@@ -81,7 +86,9 @@ RESEARCH_SQ_ACT = workflow.ActivityConfig(
 )
 
 RESEARCH_SYNTH_ACT = workflow.ActivityConfig(
-    start_to_close_timeout=timedelta(minutes=10), retry_policy=RetryPolicy(maximum_attempts=3)
+    start_to_close_timeout=timedelta(minutes=10),
+    heartbeat_timeout=O2_HEARTBEAT,  # O2 (T224)
+    retry_policy=RetryPolicy(maximum_attempts=3),
 )
 
 VERIFY_ACT = workflow.ActivityConfig(
@@ -193,7 +200,7 @@ async def _fold_research_usage(
                 cache_read_tokens=usage.cache_read_tokens,
                 cache_write_tokens=usage.cache_write_tokens,
             ),
-            **pools.on_light(PRICE_ACT, cfg.light_queue),
+            **pools.on_class(PRICE_ACT, price_usage),
         )
     except Exception:
         usd = None
@@ -233,7 +240,7 @@ async def _fold_dead_attempts(
     dead_usages: list[RoleUsage] = await _exec_activity(
         read_dead_attempt_usage,
         run_id,
-        **pools.on_light(READ_LEDGER_ACT, cfg.light_queue),
+        **pools.on_class(READ_LEDGER_ACT, read_dead_attempt_usage),
     )
     for du in dead_usages:
         await _fold_research_usage(ctx, cfg, du, research_spend, calls=du.calls)
@@ -263,7 +270,7 @@ async def _fan_out_research(
             gaps=gaps or [],
             contradictions=contradictions or [],
         ),
-        **RESEARCH_PLAN_ACT,
+        **pools.on_class(RESEARCH_PLAN_ACT, plan_research),
     )
     await _fold_research_usage(ctx, cfg, plan.usage, spend)
 
@@ -278,7 +285,7 @@ async def _fan_out_research(
                     max_requests=cfg.research.max_requests,
                     max_run_cost_usd=cfg.research.max_run_cost_usd,
                 ),
-                **RESEARCH_SQ_ACT,
+                **pools.on_class(RESEARCH_SQ_ACT, research_subquestion),
             )
             for sq in plan.sub_questions
         ],
@@ -342,7 +349,7 @@ async def step(
                     findings=findings,
                     model=resolved_model,
                 ),
-                **RESEARCH_SYNTH_ACT,
+                **pools.on_class(RESEARCH_SYNTH_ACT, synthesize_brief),
             )
             await _fold_research_usage(ctx, cfg, synth_usage, research_spend)
     except Exception as exc:
@@ -354,7 +361,7 @@ async def step(
         await workflow.execute_activity(
             verify_brief_activity,
             args=[brief, run_id_val],
-            **pools.on_light(VERIFY_ACT, cfg.light_queue),
+            **pools.on_class(VERIFY_ACT, verify_brief_activity),
         ),
     )
     if violations:
@@ -411,7 +418,7 @@ async def step(
                     findings=findings,
                     model=resolved_model,
                 ),
-                **RESEARCH_SYNTH_ACT,
+                **pools.on_class(RESEARCH_SYNTH_ACT, synthesize_brief),
             )
             await _fold_research_usage(ctx, cfg, synth_usage, research_spend)
         except Exception:
@@ -421,7 +428,7 @@ async def step(
             await workflow.execute_activity(
                 verify_brief_activity,
                 args=[brief, run_id_val],
-                **pools.on_light(VERIFY_ACT, cfg.light_queue),
+                **pools.on_class(VERIFY_ACT, verify_brief_activity),
             ),
         )
         if violations:

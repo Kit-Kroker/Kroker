@@ -41,7 +41,7 @@ def test_nightly_reflect_to_temporal_is_pinned():
     assert isinstance(sched.action, ScheduleActionStartWorkflow)
     assert sched.action.workflow == "ReflectWorkflow"
     assert sched.action.id == "sched-nightly-reflect"
-    assert sched.action.task_queue == "ai-sdlc"
+    assert sched.action.task_queue == "kroker-orchestrator"
     from sdlc.workflows.reflect import ReflectScheduleInput
 
     assert sched.action.args == [

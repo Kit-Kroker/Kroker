@@ -14,13 +14,19 @@ import os
 import shutil
 import time
 from abc import ABC, abstractmethod
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from ..core.models import HarnessKind
 from ..process import kill_process_tree
 from .containment import (
     Policy,
 )
+
+if TYPE_CHECKING:
+    from ..sandbox.task import TaskSandbox
+
 from .models import (
     ContainmentLayer,
     ContainmentReport,
@@ -137,6 +143,33 @@ class HarnessRequest:
     # unfreeze every crew repair attempt. A thawed attempt sets this back to
     # False for exactly one attempt.
     repair: bool = False
+    # 027 T209: the sandbox the CLI runs in, when the task has one. `cwd` is then the tree's
+    # place inside it, and the worker's worktree is `sandbox.worktree`. None: the CLI runs on
+    # the worker, as before.
+    sandbox: TaskSandbox | None = None
+
+
+def runs_in_sandbox(req: HarnessRequest) -> bool:
+    """Whether the CLI of this request runs inside a sandbox made through an engine. The
+    ``process`` tier's sandbox is the worktree itself, and spawns on the host."""
+    return req.sandbox is not None and req.sandbox.in_engine
+
+
+def tree_of(req: HarnessRequest) -> str:
+    """The task's tree as the worker has it: the worktree. It differs from ``cwd`` only inside a
+    sandbox, where ``cwd`` is the tree's place there."""
+    if req.sandbox is not None and req.sandbox.in_engine:
+        return str(req.sandbox.worktree)
+    return req.cwd
+
+
+async def _end_run(proc: asyncio.subprocess.Process, req: HarnessRequest) -> None:
+    """End what a run started: the process tree, and the sandbox it ran in, when it ran in one.
+    Ending the engine's client does not end the command inside; ``stop`` does."""
+    await asyncio.shield(kill_process_tree(proc))
+    if runs_in_sandbox(req):
+        assert req.sandbox is not None
+        await asyncio.shield(asyncio.to_thread(req.sandbox.end))
 
 
 def _log_live_event(line: str) -> None:
@@ -232,9 +265,10 @@ class CodingHarness(ABC):
         cmd = self.build_cmd(req)
         # Resolve via PATH — Windows npm shims are .cmd files that
         # CreateProcess can't find without an explicit extension.
-        resolved = shutil.which(cmd[0])
-        if resolved:
-            cmd[0] = resolved
+        if not runs_in_sandbox(req):  # inside a sandbox the image's own PATH resolves the CLI
+            resolved = shutil.which(cmd[0])
+            if resolved:
+                cmd[0] = resolved
         _log.debug(
             "harness start kind=%s model=%s session_id=%s cwd=%s",
             self.kind.value,
@@ -242,18 +276,22 @@ class CodingHarness(ABC):
             req.session_id,
             req.cwd,
         )
-        proc = await asyncio.create_subprocess_exec(
-            *cmd,
-            cwd=req.cwd,
-            env=build_env(req.env),
-            stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            limit=10_000_000,  # opencode text events can exceed the 64KB
-            # default StreamReader line limit
-            start_new_session=True,  # C6: makes the whole tree killable as
-            # a POSIX process group; a documented no-op on Windows
-        )
+        if runs_in_sandbox(req):
+            assert req.sandbox is not None
+            proc = await req.sandbox.spawn(cmd, timeout_s=req.timeout_s)
+        else:
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                cwd=req.cwd,
+                env=build_env(req.env),
+                stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                limit=10_000_000,  # opencode text events can exceed the 64KB
+                # default StreamReader line limit
+                start_new_session=True,  # C6: makes the whole tree killable as
+                # a POSIX process group; a documented no-op on Windows
+            )
 
         async def _pump() -> bytes:
             chunks: list[bytes] = []
@@ -296,12 +334,15 @@ class CodingHarness(ABC):
             # printing": a reasoning model behind a slow proxy can produce
             # no stdout for many minutes without being dead. Beat on a
             # timer so a silent-but-working harness keeps the activity
-            # alive; the loop stops when the run ends.
+            # alive; the loop stops when the run ends. The cadence is a
+            # third of O2's 30 s heartbeat bound (be2-owner-gate.md): a
+            # beat that late by loop latency must never be mistaken for
+            # a dead worker.
             while not beat_stop.is_set():
                 if heartbeat:
                     heartbeat()
                 try:
-                    await asyncio.wait_for(beat_stop.wait(), timeout=30)
+                    await asyncio.wait_for(beat_stop.wait(), timeout=10)
                 except TimeoutError:
                     pass
 
@@ -312,17 +353,21 @@ class CodingHarness(ABC):
                 asyncio.gather(_pump(), _pump_stderr(), proc.wait()),
                 timeout=req.timeout_s,
             )
+            if runs_in_sandbox(req) and proc.returncode in (124, 137):
+                # `timeout` inside the sandbox ended the command (124; 137: it survived TERM),
+                # from the sandbox's own clock: the same timeout the wait above raises.
+                raise TimeoutError
         except TimeoutError:
-            await asyncio.shield(kill_process_tree(proc))
+            await _end_run(proc, req)
             _log.warning("harness timeout kind=%s cwd=%s cmd=%s", self.kind.value, req.cwd, cmd)
             raise
         except asyncio.CancelledError:
             # Temporal activity cancellation. shield() so a second cancel
             # landing mid-cleanup can't abort the kill before it completes.
-            await asyncio.shield(kill_process_tree(proc))
+            await _end_run(proc, req)
             raise
         except Exception:
-            await asyncio.shield(kill_process_tree(proc))
+            await _end_run(proc, req)
             raise
         finally:
             beat_stop.set()
@@ -355,3 +400,42 @@ class CodingHarness(ABC):
                 stderr_s,
             )
         return result
+
+
+# O2 (be2-owner-gate.md, signed 2026-12-18): a step activity whose start_to_close
+# exceeds 2 minutes carries heartbeat_timeout=30s and heartbeats from its loop. The
+# cadence is a third of the bound: a beat late by event-loop latency must never be
+# mistaken for a dead worker.
+BEAT_INTERVAL_S = 10
+
+
+@asynccontextmanager
+async def heartbeat_while(heartbeat=None, interval_s: float = BEAT_INTERVAL_S):
+    """Beat ``heartbeat`` on a timer around any awaitable, from the activity's loop.
+
+    The harness run already beats (its own loop over the subprocess streams); this
+    extends the same guarantee to the rest of a long activity's body — the git work
+    after a harness run, a store call, an in-process model call — where nothing
+    would otherwise beat while the activity holds the slot. Async bodies keep the
+    loop free, so the beat task fires during long awaits. A sync body must shed its
+    blocking work with ``asyncio.to_thread`` first or no beat can fire.
+    """
+    if heartbeat is None:
+        yield None
+        return
+    stop = asyncio.Event()
+
+    async def _beat_loop() -> None:
+        while not stop.is_set():
+            heartbeat()
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=interval_s)
+            except TimeoutError:
+                pass
+
+    task = asyncio.create_task(_beat_loop())
+    try:
+        yield task
+    finally:
+        stop.set()
+        task.cancel()

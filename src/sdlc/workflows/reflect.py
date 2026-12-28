@@ -15,16 +15,21 @@ from datetime import timedelta
 
 from pydantic import BaseModel, Field
 from temporalio import workflow
-from temporalio.common import RetryPolicy
 from temporalio.exceptions import ApplicationError
 
 with workflow.unsafe.imports_passed_through():
+    from .. import pools
     from ..memory.activities import PromoteInput, ReflectInput, promote_org_learnings, reflect
 
 # Reflect consolidates a whole bank — slower than the 30s recall/retain ops
 # in feature.py's MEM_ACT, hence the longer ceiling.
+# O2 (be2-owner-gate.md): the heartbeat bound for step activities over 2 minutes.
+O2_HEARTBEAT = timedelta(seconds=30)
+
 REFLECT_ACT = workflow.ActivityConfig(
-    start_to_close_timeout=timedelta(minutes=10), retry_policy=RetryPolicy(maximum_attempts=3)
+    start_to_close_timeout=timedelta(minutes=10),
+    heartbeat_timeout=O2_HEARTBEAT,  # O2 (T224): the body beats (memory.activities)
+    retry_policy=pools.STORE_RETRY,
 )
 
 
@@ -51,7 +56,7 @@ class ReflectWorkflow:
                 await workflow.execute_activity(
                     reflect,
                     ReflectInput(bank=bank, backend=inp.backend, base_url=inp.base_url),
-                    **REFLECT_ACT,
+                    **pools.on_class(REFLECT_ACT, reflect),
                 )
             except Exception:
                 # One unreachable bank must not skip the others, but the run
@@ -73,7 +78,7 @@ class ReflectWorkflow:
                         backend=inp.backend,
                         base_url=inp.base_url,
                     ),
-                    **REFLECT_ACT,
+                    **pools.on_class(REFLECT_ACT, promote_org_learnings),
                 )
             except Exception:
                 failed.append(f"promote:{org}")
@@ -81,7 +86,7 @@ class ReflectWorkflow:
                 await workflow.execute_activity(
                     reflect,
                     ReflectInput(bank=org, backend=inp.backend, base_url=inp.base_url),
-                    **REFLECT_ACT,
+                    **pools.on_class(REFLECT_ACT, reflect),
                 )
             except Exception:
                 failed.append(org)

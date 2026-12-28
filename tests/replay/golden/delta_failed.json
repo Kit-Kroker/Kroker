@@ -1,9 +1,11 @@
 {
  "close": "FAILED::brownfield architecture delta failed grounding check after retries: delta path nonexistent.py not in git tree",
  "commands": [
+  "timer",
   "activity:classify_repo",
   "activity:setup_integration_branch",
   "activity:assessment_resolve_tree",
+  "timer",
   "activity:scan_packages",
   "activity:scan_schema",
   "activity:scan_entrypoints",
@@ -16,9 +18,12 @@
   "activity:scan_sensitivity",
   "activity:scan_coverage",
   "activity:agent__clarify_agent__model_request",
+  "timer",
   "activity:price_usage",
   "timer",
   "activity:publish_artifact_version",
+  "timer",
+  "timer",
   "activity:agent__architect_agent__model_request",
   "activity:price_usage",
   "activity:check_brownfield_delta",
@@ -26,7 +31,7 @@
   "activity:price_usage",
   "activity:check_brownfield_delta"
  ],
- "source_commit": "8c2b2ac0f7bd91080000770c0faea98cb36a4b07",
+ "source_commit": "fef70ca4cbf072dfafec1ec3228b4fc55734f4d3",
  "trace": [
   [
    "stage",

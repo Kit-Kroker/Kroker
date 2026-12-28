@@ -358,22 +358,18 @@ async def _run_matrix(
         data_converter=sdlc_data_converter,
         tls=tls_from_env(),
     )
-    from ..pools import require_harness_poller, resolve_harness_queue, resolve_light_queue
+    # 027 T220: the start resolves no queue and stamps none on the spec; its case's queue fields
+    # (benchmarks/models.py CaseSpec) stay as the case file wrote them, and nothing reads them.
+    from ..fairness import start_run
     from ..worker import TASK_QUEUE
 
-    # 024 R6/W-4 / 027 T112: resolve harness + light routing before start.
-    q = resolve_harness_queue()
-    light_q = resolve_light_queue()
-    if q:
-        await require_harness_poller(client, q)
-        spec = spec.model_copy(update={"harness_queue": q})
-    if light_q:
-        spec = spec.model_copy(update={"light_queue": light_q})
-    handle = await client.start_workflow(
+    handle = await start_run(
+        client,
         BenchmarkWorkflow.run,
         spec.model_dump_json(),
         id=bench_workflow_id(spec.case_id),
         task_queue=TASK_QUEUE,
+        project_key=None,  # FR-PLT-032: a benchmark spans cases, no project keys it
     )
     return await handle.result()
 

@@ -142,6 +142,8 @@ class GraphDispatcher:
         # E-75 §4.2: memory-only facts for the graph_view query (no commands).
         self._started: dict[str, datetime] = {}
         self._ended: dict[str, datetime] = {}
+        # O4 (027 T226): every step the loop takes in; the stall watchdog's progress signal.
+        self.steps_completed: int = 0
         # E-77: memory-only attribution facts, keyed by activation id (FR-014).
         self._attrib: dict[str, ActivationAttrib] = {}
         self._escalated_by: str | None = None
@@ -181,6 +183,7 @@ class GraphDispatcher:
             aid, raw = self._results.pop(0)
             self._tasks.pop(aid, None)
             self._ended.setdefault(aid, workflow.now())
+            self.steps_completed += 1
             if aid not in {a.activation_id for a in self._state.live}:
                 continue  # cancelled by an invalidation or a terminal step
             node_id = aid.rpartition("#")[0]

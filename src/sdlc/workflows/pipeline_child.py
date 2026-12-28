@@ -25,6 +25,7 @@ with workflow.unsafe.imports_passed_through():
     )
     from ..agents.roles import REGISTRY
     from ..core.models import IdeaBrief, PipelineConfig
+    from ..fairness import workflow_priority  # 027 T204: every child carries its stamp
     from .graph import GraphWorkflow
     from .graph_catalog import build_run_input
     from .graph_nodes import HANDLERS
@@ -50,7 +51,11 @@ async def execute_pipeline_child(
     if on_graph is not None:
         await on_graph(run_input.graph.content_sha())
     return await workflow.execute_child_workflow(
-        GraphWorkflow.run, run_input, id=child_id, task_queue=task_queue
+        GraphWorkflow.run,
+        run_input,
+        id=child_id,
+        task_queue=task_queue,
+        priority=workflow_priority(GraphWorkflow.run, project_key=cfg.project_key),
     )
 
 
@@ -82,6 +87,7 @@ async def start_repair_child(
             task_queue=task_queue,
             id_reuse_policy=WorkflowIDReusePolicy.REJECT_DUPLICATE,
             parent_close_policy=workflow.ParentClosePolicy.ABANDON,
+            priority=workflow_priority(GraphWorkflow.run, project_key=cfg.project_key),
         )
     except WorkflowAlreadyStartedError:
         return "attached"

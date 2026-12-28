@@ -40,8 +40,13 @@ with workflow.unsafe.imports_passed_through():
     from .stage import DraftInput, draft_requirements
     from .verify import FreezeMode, freeze
 
+# O2 (be2-owner-gate.md): the heartbeat bound for step activities over 2 minutes.
+O2_HEARTBEAT = timedelta(seconds=30)
+
 DRAFT_ACT = workflow.ActivityConfig(
-    start_to_close_timeout=timedelta(minutes=10), retry_policy=RetryPolicy(maximum_attempts=3)
+    start_to_close_timeout=timedelta(minutes=10),
+    heartbeat_timeout=O2_HEARTBEAT,  # O2 (T224): the role body beats (heartbeat_while)
+    retry_policy=RetryPolicy(maximum_attempts=3),
 )
 
 PRICE_ACT = workflow.ActivityConfig(
@@ -57,7 +62,8 @@ def _workflow_id() -> str:
 
 
 async def _price(
-    ctx: StageContext, usage: RoleUsage, *, light_queue: str | None = None
+    ctx: StageContext,
+    usage: RoleUsage,
 ) -> float | None:
     """Price one activity-returned RoleUsage (constitution's _price shape):
     the MODEL_USAGE event is how activity-side spend reaches the run's
@@ -76,7 +82,7 @@ async def _price(
                 cache_read_tokens=usage.cache_read_tokens,
                 cache_write_tokens=usage.cache_write_tokens,
             ),
-            **pools.on_light(PRICE_ACT, light_queue),
+            **pools.on_class(PRICE_ACT, price_usage),
         )
     except Exception:
         usd = None
@@ -133,14 +139,16 @@ async def step(
         ),
         model=resolve_role_model(cfg, "requirements"),
     )
-    result = await workflow.execute_activity(draft_requirements, inp, **DRAFT_ACT)
+    result = await workflow.execute_activity(
+        draft_requirements, inp, **pools.on_class(DRAFT_ACT, draft_requirements)
+    )
 
     # Pure workflow code: ids and digest are assigned here, never by the
     # model. The freeze mode consumed is the deps' own (ruling e) — the same
     # mode the drafter's input carried, whatever the workspace branch did.
     frozen = freeze(result.draft, mode=inp.deps.mode, max_stories=cfg.requirements.max_stories)
     req = frozen.frozen
-    usd = await _price(ctx, result.usage, light_queue=cfg.light_queue)
+    usd = await _price(ctx, result.usage)
 
     data: dict[str, str] = {
         "role": "product",

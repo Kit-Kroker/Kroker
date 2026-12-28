@@ -46,11 +46,13 @@ def _diagnostics_block(qa_raw: Any) -> str:
     return "\n".join(lines)[:_DIAGNOSTICS_MAX]
 
 
-_LONG_ACT_HEARTBEAT_MINUTES = int(os.environ.get("SDLC_LONG_ACTIVITY_HEARTBEAT_MINUTES", "60"))
+# O2: the 30 s heartbeat replaces the old 60-minute default (see stages/code/acts.py).
+O2_HEARTBEAT = timedelta(seconds=30)
+_LONG_ACT_HEARTBEAT_MINUTES = int(os.environ.get("SDLC_LONG_ACTIVITY_HEARTBEAT_MINUTES", "0"))
 _LONG_ACT_TIMEOUT_HOURS = int(os.environ.get("SDLC_LONG_ACTIVITY_TIMEOUT_HOURS", "4"))
 _LONG_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(hours=_LONG_ACT_TIMEOUT_HOURS),
-    heartbeat_timeout=timedelta(minutes=_LONG_ACT_HEARTBEAT_MINUTES),
+    heartbeat_timeout=O2_HEARTBEAT,
     retry_policy=RetryPolicy(maximum_attempts=2),
 )
 
@@ -79,9 +81,7 @@ def _long_act(role_cfg: RoleConfig | None = None) -> workflow.ActivityConfig:
         start_to_close_timeout=timedelta(
             hours=hours if hours is not None else _LONG_ACT_TIMEOUT_HOURS
         ),
-        heartbeat_timeout=timedelta(
-            minutes=minutes if minutes is not None else _LONG_ACT_HEARTBEAT_MINUTES
-        ),
+        heartbeat_timeout=(timedelta(minutes=minutes) if minutes is not None else O2_HEARTBEAT),
         retry_policy=RetryPolicy(maximum_attempts=2),
     )
 
@@ -178,7 +178,7 @@ async def step(
         test_commands = list(getattr(contract, "test_commands", None) or []) if contract else []
         test_cmd = _contract_shell_cmd(test_commands, DEFAULT_TEST_CMD)
         role_cfg = cfg.roles.get(getattr(task, "role", "dev"), cfg.roles.get("dev"))
-        # cast: the **on_harness splat hides the typed overload from mypy
+        # cast: the **pools.on_class splat hides the typed overload from mypy
         # (the activity itself is run_test_suite -> QAReport).
         qa_raw = cast(
             QAReport,
@@ -187,7 +187,7 @@ async def step(
                 # 029: the commands go one by one; the joined line stays for
                 # an older worker.
                 QAInput(worktree=worktree, test_cmd=test_cmd, commands=test_commands),
-                **pools.on_harness(_long_act(cfg.roles.get("test", role_cfg)), cfg.harness_queue),
+                **pools.on_class(_long_act(cfg.roles.get("test", role_cfg)), run_test_suite),
             ),
         )
 

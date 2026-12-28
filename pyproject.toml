@@ -50,6 +50,12 @@ dependencies = [
     # 027 T105: the connection pools of the data stores (sdlc/storage/postgres.py), one per
     # database role. A separate distribution from psycopg; pinned exactly like it.
     "psycopg-pool==3.3.4",
+    # 027 T206: the `script` tier (sdlc/sandbox/script.py) runs agent-written Python in Monty, a
+    # Python subset implemented in Rust: no filesystem, network or environment unless handed in.
+    # It was already here through pydantic-ai-harness[codemode]; pinned exactly and named as a
+    # dependency of its own, since the tier imports it itself. The worker binary is the
+    # `pydantic-monty-runtime` distribution, which this pin holds at its own version.
+    "pydantic-monty==1.0.0",
 ]
 
 [tool.setuptools.packages.find]

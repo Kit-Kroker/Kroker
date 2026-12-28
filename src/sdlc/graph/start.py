@@ -15,7 +15,7 @@ a storage hiccup warns and the run still starts; `latest` is never written.
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from .store import GraphStore, RunGraphPointer
@@ -33,25 +33,12 @@ async def start_graph_run(
     store: GraphStore | None = None,
 ) -> Any:
     st = store if store is not None else GraphStore()
-    # 024 R6/W-3/W-4: routing is resolved on the CLIENT, once, at start —
-    # a function-level import on purpose: sdlc.graph's module-level import
-    # pin (tests/graph/test_graph_purity.py) keeps workflow modules free of
-    # Temporal code at import time, and this path only ever runs client-side.
-    from ..pools import require_harness_poller, resolve_harness_queue, resolve_light_queue
-
-    # A demo run drives its own worker on a `kroker-demo-*` queue. Neither queue is stamped on
-    # it: a stamped harness queue would hand its scripted harness activities to the real harness
-    # worker of a running stack (027 T117, measured: the run died at its first harness activity).
-    demo = task_queue.startswith("kroker-demo-")
-    q = resolve_harness_queue()
-    light_q = resolve_light_queue()
-    if q and not demo:
-        await require_harness_poller(client, q)
-        run_input.cfg.harness_queue = q
-    if light_q and not demo:
-        cfg = getattr(run_input, "cfg", None)
-        if cfg is not None and hasattr(cfg, "light_queue") and cfg.light_queue is None:
-            cfg.light_queue = light_q
+    # 027 T220: a start resolves no queue and stamps none. Routing is by class, the activity's
+    # own (pools.on_class at every call site), and whether a run routes is the run's own fact —
+    # the queue it was started on: `task_queue` here, passed through untouched. A demo run's
+    # `kroker-demo-*` queue keeps its activities with its own worker by that rule alone (027
+    # T117, measured: the run died at its first harness activity when they were routed away).
+    # The two queue fields of a run's config stay as the caller left them; nothing reads them.
     try:
         st.put(run_input.graph)  # identity + layout (E-77), never `latest`
     except Exception:  # noqa: BLE001 -- a storage hiccup must not block a run; §6.2 backfills
@@ -75,4 +62,21 @@ async def start_graph_run(
         )
     except Exception:  # noqa: BLE001 -- the pointer is never fatal (FR-012)
         _log.warning("run pointer write failed for %s", id, exc_info=True)
-    return await client.start_workflow(run, run_input, id=id, task_queue=task_queue)
+    # O4 (027 T226): the absolute ceiling. Every limit of the run lives on the pipeline's
+    # config; a caller whose input predates the field gets O4's default.
+    hours = getattr(getattr(run_input, "cfg", None), "execution_timeout_hours", 168)
+    # 027 T204 (FR-PLT-032): the run's stamp — agent work, keyed by the config's
+    # project — set here, at the one client helper for GraphWorkflow runs. The
+    # import stays inside the function: this module imports no Temporal code.
+    from ..fairness import workflow_priority
+
+    return await client.start_workflow(
+        run,
+        run_input,
+        id=id,
+        task_queue=task_queue,
+        execution_timeout=timedelta(hours=hours),
+        priority=workflow_priority(
+            run, project_key=getattr(getattr(run_input, "cfg", None), "project_key", None)
+        ),
+    )

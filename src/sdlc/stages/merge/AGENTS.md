@@ -3,7 +3,7 @@
 Local rules for editing this slice. Repo-wide rules are in the root
 [AGENTS.md](../../../AGENTS.md); the seam contract and the Temporal
 rules are in [docs/framework.md](../../../docs/framework.md). This
-file carries only what is true *here*.
+file carries only what is true _here_.
 
 ## Invariants
 
@@ -21,6 +21,13 @@ file carries only what is true *here*.
 ## Temporal notes for this slice
 
 - `ACTIVITIES = [measure_coverage, run_integration_checks, open_pull_request, evaluate_gate]`.
+- O2 (027 T233): `_ACT` and `_INTEG_ACT` carry the 30 s heartbeat bound, so a lost completion
+  report is retried in 30 s, not 600 (1800 for the integration checks), and every user beats:
+  `measure_coverage`, `open_pull_request` and `scoped_security_scan` (qa) run their work in a
+  thread under `heartbeat_while`; `run_lint` (qa) and `run_integration_checks` beat between their
+  awaits; `prepare_base_worktree` (vcs, on `_ACT`) runs in a thread. `evaluate_gate` is pure and
+  returns at once, as does `calibration_verdict`, a short ledger read scheduled through
+  `store_act`.
 - Rule 3 passthrough set: `core/models.py`, `workflows/models.py`, `gate`, `measurement`, `memory`, `pending`, `stages/qa/activities.py` (`run_lint`, `scoped_security_scan`), `stages/qa/models.py` (`ScopedSecurityReport`), `validators.verdicts` (`Verdict`), `vcs` (`prepare_base_worktree`).
 - The lazy `__init__` export keeps `sdlc.stages.merge` importable framework-free (agent loader imports models at boot without evaluating Temporal activity definitions).
 - **Replay: diff-scoped gates (2026-09-11) is declared incompatible with in-flight runs — no `workflow.patched`.** The change replaced `security_scan` with `scoped_security_scan`, inserted `prepare_base_worktree`, and changed the `IntegrationChecks` payload. Before deploying a worker built from it, `temporal workflow list --query "ExecutionStatus='Running' AND (WorkflowType='GraphWorkflow' OR WorkflowType='TidyUpWorkflow')"` must print nothing; terminate or finish those runs first. Rationale: a patched branch would keep the retired whole-tree gate alive as a second code path, and could not protect the payload change anyway. **FR-702 claim-check (2026-11-20, E-92) joins the same posture:** `get_task_diff`'s result became `CodeArtifact` and `load_diff` calls were inserted on the code/analyze paths, so in-flight runs cannot replay through the new code — the same drain query above governs deploying it, and `integration_diff` rides as the artifact (inline metadata + `patch_ref`, never the patch text).

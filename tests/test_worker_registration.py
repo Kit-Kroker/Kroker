@@ -85,14 +85,22 @@ def test_worker_registers_the_post_020_workflow_set():
                     module_lists[target.id] = {elt.id for elt in node.value.elts}
 
     registered: set[str] | None = None
+    shapes: list[set[str]] = []
     for node in ast.walk(ast.parse(inspect.getsource(worker))):
-        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "Worker":
-            for kw in node.keywords:
-                if kw.arg == "workflows":
-                    if isinstance(kw.value, ast.List):
-                        registered = {elt.id for elt in kw.value.elts}
-                    elif isinstance(kw.value, ast.Name):
-                        registered = set(module_lists.get(kw.value.id, set()))
+        # 027 T220: the one Worker call takes its workflows as a parameter; what it is given,
+        # where a workflow is hosted at all, is `list(_ALL_WORKFLOWS)` (the orchestrator's
+        # Worker and the old core queue's drain alike).
+        if (
+            isinstance(node, ast.Call)
+            and getattr(node.func, "id", "") == "list"
+            and node.args
+            and isinstance(node.args[0], ast.Name)
+            and node.args[0].id in module_lists
+        ):
+            shapes.append(set(module_lists[node.args[0].id]))
+    assert shapes, "nothing hands the module's workflow list to a Worker"
+    assert all(shape == shapes[0] for shape in shapes), shapes
+    registered = shapes[0]
     assert registered is not None, "no Worker(..., workflows=[...]) call found"
     assert "FeatureWorkflow" not in registered
     assert registered == {

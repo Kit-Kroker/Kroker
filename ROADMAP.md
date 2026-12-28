@@ -407,7 +407,7 @@ as tracked rather than accidental.
       phase-status file (E-45) — **closed 2026-11-19; all four SHALL clauses verified
       on today's tree**: the durable workflow executes init → scan → discover →
       assess → (gate) → report → generate → finish over a repository pinned at a
-      commit (`workflows/assessment.py:799`, worker-registered `worker.py:315`,
+      commit (`workflows/assessment.py:799`, worker-registered (`worker.py`, `get_worker_activities()`; the line has moved since this was written),
       CLI-started `cli.py:889`); phase state lives in workflow history with no
       tracked status file — deviation (b), replay-pinned
       (`tests/test_assessment_workflow_e2e.py:286`); `report` runs _after_ `assess`

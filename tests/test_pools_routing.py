@@ -1,40 +1,24 @@
-"""R4 dynamic layer / SC-002: harness activities land on the harness queue (024 T032a-b).
+"""027 T220: routing by class, on a real server — the scenarios (024 T032a-b's and T032b's drivers,
+re-keyed on the run's queue). The rig they run on, and what it asserts, is
+``tests/pools_routing_rig.py``.
 
-Two ``Worker``s share one ``start_local`` server (not time-skipping: the
-round's platform finding): the core worker (``ai-sdlc-test``, identity
-``core@test``) hosts the workflows plus the core activities, the harness worker
-(``pools-q``, identity ``harness@test``) hosts the activities in
-``sdlc.pools.HARNESS_ACTIVITIES``. A test-only interceptor on the core worker
-records ``(activity, task_queue)`` at every ``start_activity``.
-
-Driven here (T032a/T032b, this sitting):
+Driven here:
 
 - (a) a greenfield ``GraphWorkflow`` through code with a CREW dev task (so the
   ``CrewTaskWorkflow`` child runs) and a deploy (``DeploymentWorkflow`` child);
-- (b) a one-cell ``BenchmarkWorkflow``.
-
-Asserts, routing on: every recorded harness name has ``task_queue == "pools-q"``
-and every core name has ``None``; from each workflow's (and child's) history,
-every harness ``ActivityTaskStarted`` has identity ``harness@test`` and every
-other ``core@test``. Routing off, the same two drivers re-run: every recorded
-``task_queue`` is ``None``.
-
-Sub-scenario not driven on fakes: the benchmark's graph child is a stub that
-shadows ``GraphWorkflow`` by name (the 012 sequence-test pattern), because the
-real child needs the full agent bundle and gate driving. The stub records the
-``cfg.harness_queue`` it is handed, which pins the parent -> child inheritance
-(W-2); the child-side activity sites themselves are covered by (a) and by the
-AST layer, ``tests/test_pools_call_sites.py``.
-
-Driven in T032b (routing on, same rig; the task re-runs only (a)/(b) off):
-
-- (c) ``TriageWorkflow``, ``AssessmentWorkflow`` and ``TidyUpWorkflow`` on the
-  ``tests/maintenance/conftest.py`` fixture repo (assessment: the replay
-  scenario's staged repo and bundle);
+- (b) a one-cell ``BenchmarkWorkflow``;
+- (c) ``TriageWorkflow`` and ``AssessmentWorkflow`` on the ``tests/maintenance/conftest.py``
+  fixture repo (assessment: the replay scenario's staged repo and bundle);
 - (d) a ``MaintenanceWorkflow`` execute path via 023b's stub child
   (``tests/maintenance/stub_child.py::StubRepairChild``);
-- (e) ``ReflectWorkflow``: the negative space. Every activity is core and no
-  harness queue appears anywhere in the run (R2's "Reflect all-core").
+- (e) ``ReflectWorkflow``: one memory-class activity;
+- (f) ``TidyUpWorkflow``;
+- and the same drivers on a queue of the run's own, where nothing routes.
+
+The benchmark's graph child is a stub that shadows ``GraphWorkflow`` by name (the 012
+sequence-test pattern), because the real child needs the full agent bundle and gate driving. The
+stub records the ``cfg.harness_queue`` it is handed; the child-side activity sites themselves are
+covered by (a) and by the AST layer, ``tests/test_pools_call_sites.py``.
 """
 
 from __future__ import annotations
@@ -45,7 +29,7 @@ import contextlib
 import os
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -53,18 +37,7 @@ import pytest
 from temporalio import activity, workflow
 from temporalio.api.enums.v1 import EventType
 from temporalio.client import Client, WorkflowHandle
-from temporalio.testing import WorkflowEnvironment
-from temporalio.worker import (
-    Interceptor,
-    StartActivityInput,
-    UnsandboxedWorkflowRunner,
-    Worker,
-    WorkflowInboundInterceptor,
-    WorkflowInterceptorClassInput,
-    WorkflowOutboundInterceptor,
-)
 
-from sdlc.agents.runner import SdlcPydanticAIPlugin
 from sdlc.benchmarks.axis import AxisInput
 from sdlc.benchmarks.cell import CellProgress
 from sdlc.benchmarks.models import AxisBag, BenchmarkRecord, CaseSpec
@@ -85,8 +58,9 @@ from sdlc.crew.models import TurnRecord
 from sdlc.harness.models import HarnessRunResult
 from sdlc.notify.contract import NotifyInput, Results
 from sdlc.observability.activities import export_run_artifacts
-from sdlc.pools import HARNESS_ACTIVITIES
+from sdlc.pools import OLD_CORE_QUEUE, QueueClass
 from sdlc.stages.merge.activities import evaluate_gate
+from sdlc.task_queue import TASK_QUEUE
 from tests.fakes.canned import AGENT_SPECS, QUESTION_IDS, e2e_config, greenfield_idea
 from tests.fakes.fake_activities import git_fakes_except
 from tests.fakes.fake_agents import fake_agent_activities
@@ -95,224 +69,49 @@ from tests.fakes.fake_deploy import reset as reset_deploy
 
 pytestmark = [pytest.mark.temporal, pytest.mark.asyncio]
 
-CORE_Q = "ai-sdlc-test"
-HARNESS_Q = "pools-q"
-CORE_ID = "core@test"
-HARNESS_ID = "harness@test"
+RIG_MODULE = Path(__file__).with_name("pools_routing_rig.py")
 
-Recorded = list[tuple[str, str | None]]
-
-
-# ------------------------------------------------------------------- the rig
-
-
-class _Recorder(Interceptor):
-    """Records (activity, task_queue) at every workflow-side start_activity."""
-
-    def __init__(self, sink: Recorded, skip_types: frozenset[str] = frozenset()) -> None:
-        self._sink = sink
-        self._skip = skip_types
-
-    def workflow_interceptor_class(
-        self, input: WorkflowInterceptorClassInput
-    ) -> type[WorkflowInboundInterceptor]:
-        sink = self._sink
-        skip = self._skip
-
-        class _Outbound(WorkflowOutboundInterceptor):
-            def start_activity(self, input: StartActivityInput) -> Any:
-                if workflow.info().workflow_type not in skip:
-                    sink.append((input.activity, input.task_queue))
-                return super().start_activity(input)
-
-        class _Inbound(WorkflowInboundInterceptor):
-            def init(self, outbound: WorkflowOutboundInterceptor) -> None:
-                super().init(_Outbound(outbound))
-
-        return _Inbound
+from tests.pools_routing_rig import (  # noqa: E402 -- the rig is a helper module
+    CLASS_ID,
+    DECOY,
+    OTHER_Q,
+    RUN_ID,
+    START_Q,
+    Recorded,
+    _assert_both_call_forms_recorded,
+    _assert_children_and_workflow_tasks_on_the_run_queue,
+    _assert_routed,
+    _assert_unrouted,
+    _histories,
+    _name,
+    _partition,
+    _rig,
+    _started_identities,
+)
 
 
-def _name(fn: Any) -> str:
-    return str(fn.__temporal_activity_definition.name)
+async def test_the_rig_puts_every_bundle_member_on_exactly_one_queue() -> None:
+    from sdlc.vcs import setup_integration_branch
+    from tests.maintenance.conftest import MAINT_023B_ACTIVITIES
+    from tests.maintenance.fake_triage import TRIAGE_ACTIVITIES
+    from tests.maintenance.stub_child import STUB_ACTIVITIES
 
-
-def _split(bundle: list[Any]) -> tuple[list[Any], list[Any]]:
-    core = [a for a in bundle if _name(a) not in HARNESS_ACTIVITIES]
-    harness = [a for a in bundle if _name(a) in HARNESS_ACTIVITIES]
-    return core, harness
-
-
-@contextlib.asynccontextmanager
-async def _rig(
-    *,
-    workflows: list[type],
-    bundle: list[Any],
-    routed: bool,
-    sink: Recorded,
-    skip_types: frozenset[str] = frozenset(),
-    core_extra: list[Any] | None = None,
-) -> AsyncIterator[Client]:
-    """Routed: core + harness workers. Unrouted: the core worker hosts everything."""
-    core_acts, harness_acts = _split(bundle)
-    async with await WorkflowEnvironment.start_local(data_converter=sdlc_data_converter) as env:
-        client = env.client
-        core = Worker(
-            client,
-            task_queue=CORE_Q,
-            identity=CORE_ID,
-            workflows=workflows,
-            activities=[*core_acts, *(core_extra or [])] if routed else bundle,
-            plugins=[SdlcPydanticAIPlugin()],
-            interceptors=[_Recorder(sink, skip_types)],
-            workflow_runner=UnsandboxedWorkflowRunner(),
-        )
-        async with contextlib.AsyncExitStack() as stack:
-            await stack.enter_async_context(core)
-            if routed and harness_acts:  # (e) reflect has none: negative space
-                await stack.enter_async_context(
-                    Worker(
-                        client,
-                        task_queue=HARNESS_Q,
-                        identity=HARNESS_ID,
-                        workflows=[],  # explicit: the harness worker never hosts a workflow
-                        activities=harness_acts,
-                        workflow_runner=UnsandboxedWorkflowRunner(),
-                    )
-                )
-            yield client
-
-
-async def _histories(
-    client: Client, handle: WorkflowHandle, skip_types: frozenset[str] = frozenset()
-) -> list[Any]:
-    """The workflow's history plus every child's, recursively (minus ``skip_types``)."""
-    out: list[Any] = []
-    pending = [handle]
-    while pending:
-        h = pending.pop()
-        hist = await h.fetch_history()
-        first = hist.events[0].workflow_execution_started_event_attributes
-        if first.workflow_type.name in skip_types:
-            continue
-        out.append(hist)
-        for ev in hist.events:
-            if ev.event_type == EventType.EVENT_TYPE_CHILD_WORKFLOW_EXECUTION_STARTED:
-                attrs = ev.child_workflow_execution_started_event_attributes
-                pending.append(client.get_workflow_handle(attrs.workflow_execution.workflow_id))
-    return out
-
-
-def _started_identities(histories: list[Any]) -> list[tuple[str, str]]:
-    """(activity name, worker identity) for every ActivityTaskStarted."""
-    pairs: list[tuple[str, str]] = []
-    for hist in histories:
-        scheduled: dict[int, str] = {}
-        for ev in hist.events:
-            if ev.event_type == EventType.EVENT_TYPE_ACTIVITY_TASK_SCHEDULED:
-                scheduled[ev.event_id] = (
-                    ev.activity_task_scheduled_event_attributes.activity_type.name
-                )
-            elif ev.event_type == EventType.EVENT_TYPE_ACTIVITY_TASK_STARTED:
-                attrs = ev.activity_task_started_event_attributes
-                pairs.append((scheduled[attrs.scheduled_event_id], attrs.identity))
-    return pairs
-
-
-def _assert_routed(recorded: Recorded, histories: list[Any]) -> None:
-    harness_seen = {n for n, _ in recorded if n in HARNESS_ACTIVITIES}
-    core_seen = {n for n, _ in recorded if n not in HARNESS_ACTIVITIES}
-    assert harness_seen, "the run scheduled no harness activity: the driver is vacuous"
-    assert core_seen, "the run scheduled no core activity: the driver is vacuous"
-    for name, queue in recorded:
-        expected = HARNESS_Q if name in HARNESS_ACTIVITIES else None
-        assert queue == expected, f"{name}: task_queue {queue!r}, expected {expected!r}"
-    started = _started_identities(histories)
-    assert started, "no ActivityTaskStarted in any history"
-    for name, identity in started:
-        expected_id = HARNESS_ID if name in HARNESS_ACTIVITIES else CORE_ID
-        assert identity == expected_id, f"{name} ran on {identity!r}, expected {expected_id!r}"
-
-
-def _assert_unrouted(recorded: Recorded) -> None:
-    assert recorded, "the run scheduled no activity: the driver is vacuous"
-    assert any(n in HARNESS_ACTIVITIES for n, _ in recorded), "no harness activity scheduled"
-    assert all(q is None for _, q in recorded), [(n, q) for n, q in recorded if q is not None]
-
-
-# ------------------------------------------------ chaos: pins the rig cannot drift from
-
-
-def _assert_children_and_workflow_tasks_on_core(
-    histories: list[Any], *, expect_children: bool
-) -> None:
-    """W-2 from history: routing on never moves a workflow, child or parent, off the core pool.
-
-    Children are pinned to the core queue (they inherit the parent's), and every
-    WorkflowTaskStarted ran on ``core@test``, so no workflow ever executes on the
-    harness worker.
-    """
-    initiated = [
-        ev.start_child_workflow_execution_initiated_event_attributes
-        for hist in histories
-        for ev in hist.events
-        if ev.event_type == EventType.EVENT_TYPE_START_CHILD_WORKFLOW_EXECUTION_INITIATED
+    maintenance = [
+        *TRIAGE_ACTIVITIES,
+        _fake_notify,
+        setup_integration_branch,
+        *STUB_ACTIVITIES,
+        *MAINT_023B_ACTIVITIES,
     ]
-    if expect_children:
-        assert initiated, "no child workflow was started: the W-2 pin is vacuous"
-    for attrs in initiated:
-        assert attrs.task_queue.name != HARNESS_Q, f"child {attrs.workflow_type.name} on harness"
-        assert attrs.task_queue.name == CORE_Q, (
-            f"child {attrs.workflow_type.name} on {attrs.task_queue.name!r}, expected {CORE_Q!r}"
-        )
-
-    identities = [
-        ev.workflow_task_started_event_attributes.identity
-        for hist in histories
-        for ev in hist.events
-        if ev.event_type == EventType.EVENT_TYPE_WORKFLOW_TASK_STARTED
-    ]
-    assert identities, "no WorkflowTaskStarted in any history"
-    assert set(identities) == {CORE_ID}, f"workflow tasks ran on {set(identities) - {CORE_ID}}"
-
-
-def _assert_both_call_forms_recorded(recorded: Recorded) -> None:
-    """The recorder sees workflow.execute_activity AND workflow.start_activity.
-
-    Both forms reach the outbound interceptor's ``start_activity``, so the sink
-    cannot tell them apart. The only ``workflow.start_activity`` call in src is
-    the crew lead turn (``run_crew_turn``); every other site uses
-    ``execute_activity``. So seeing a routed ``run_crew_turn`` proves the
-    start_activity form is recorded, and a core name proves the execute form.
-    """
-    from pathlib import Path
-
-    src = Path(__file__).resolve().parent.parent / "src" / "sdlc"
-    users = {
-        p.relative_to(src).as_posix(): p.read_text(encoding="utf-8").count(
-            "workflow.start_activity("
-        )
-        for p in src.rglob("*.py")
-        if "workflow.start_activity(" in p.read_text(encoding="utf-8")
-    }
-    assert users == {"workflows/crew.py": 1}, (
-        f"start_activity sites changed ({users}); extend this test to cover the new site"
-    )
-    assert ("run_crew_turn", HARNESS_Q) in recorded, "start_activity form not recorded"
-    assert ("evaluate_gate", None) in recorded, "execute_activity form not recorded"
-
-
-async def test_split_puts_every_bundle_member_on_exactly_one_side() -> None:
-    for bundle in (_graph_bundle(), _bench_bundle()):
-        core, harness = _split(bundle)
-        core_names, harness_names = [_name(a) for a in core], [_name(a) for a in harness]
-        all_names = [_name(a) for a in bundle]
-
-        assert len(all_names) == len(set(all_names)), "duplicate activity registration in the rig"
-        assert len(core) + len(harness) == len(bundle)
-        assert not set(core_names) & set(harness_names)
-        assert set(core_names) | set(harness_names) == set(all_names)
-        assert not set(core_names) & HARNESS_ACTIVITIES
-        assert set(harness_names) <= HARNESS_ACTIVITIES
+    for bundle in (_graph_bundle(), _bench_bundle(), maintenance):
+        own, by_class, stray = _partition(bundle)
+        every = [*own, *stray, *(a for acts in by_class.values() for a in acts)]
+        names = [_name(a) for a in every]
+        assert len(names) == len(set(names)), "duplicate activity registration in the rig"
+        assert sorted(names) == sorted(_name(a) for a in bundle)
+        assert QueueClass.ORCHESTRATOR not in by_class, "a definition tables to the orchestrator"
+    assert {QueueClass.LIGHT, QueueClass.SANDBOX} <= set(_partition(_graph_bundle())[1])
+    assert _partition(_bench_bundle())[1][QueueClass.SANDBOX], "the bench has no sandbox-class fake"
 
 
 # ---------------------------------------------------- (a) graph, crew + deploy
@@ -385,7 +184,7 @@ def _graph_bundle() -> list[Any]:
     ]
 
 
-def _graph_cfg(queue: str | None) -> Any:
+def _graph_cfg() -> Any:
     cfg = e2e_config()
     cfg.gates = {
         name: GateConfig(policy=GatePolicy.OFF)
@@ -396,12 +195,12 @@ def _graph_cfg(queue: str | None) -> Any:
         harness=HarnessKind.CREW, layout="code", model="zai-coding-plan/glm-5.3"
     )
     cfg.deploy.enabled = True
-    cfg.harness_queue = queue
+    cfg.harness_queue = DECOY  # read by nothing: a run must ignore it
     return cfg
 
 
 async def _drive_graph(
-    queue: str | None, routed: bool, tmp_path: Any, mp: Any
+    routed: bool, tmp_path: Any, mp: Any, run_queue: str = START_Q
 ) -> tuple[Recorded, list[Any]]:
     from sdlc.workflows.crew import CrewTaskWorkflow
     from sdlc.workflows.deployment import DeploymentWorkflow
@@ -417,12 +216,13 @@ async def _drive_graph(
         bundle=_graph_bundle(),
         routed=routed,
         sink=sink,
+        run_queue=run_queue,
     ) as client:
         handle = await client.start_workflow(
             GraphWorkflow.run,
-            build_run_input(greenfield_idea(), _graph_cfg(queue), None),
+            build_run_input(greenfield_idea(), _graph_cfg(), None),
             id=f"pools-graph-{uuid.uuid4()}",
-            task_queue=CORE_Q,
+            task_queue=run_queue,
         )
         for qid in QUESTION_IDS:
             await handle.signal("answer_question", args=[qid, "yes"])
@@ -431,19 +231,31 @@ async def _drive_graph(
         return sink, await _histories(client, handle)
 
 
-async def test_graph_routing_on(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    recorded, histories = await _drive_graph(HARNESS_Q, True, tmp_path, monkeypatch)
+async def test_a_graph_run_routes_every_activity_to_its_class(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recorded, histories = await _drive_graph(True, tmp_path, monkeypatch)
     names = {n for n, _ in recorded}
-    # the crew child and the deploy child both ran their harness activities
+    # the crew child and the deploy child both ran their sandbox-class activities
     assert {"run_crew_turn", "prepare_crew", "deploy_apply"} <= names
+    assert {n for n in names if n.startswith("agent__")}, "no role's own activity was scheduled"
     _assert_routed(recorded, histories)
-    _assert_children_and_workflow_tasks_on_core(histories, expect_children=True)
+    _assert_children_and_workflow_tasks_on_the_run_queue(histories, expect_children=True)
     _assert_both_call_forms_recorded(recorded)
 
 
-async def test_graph_routing_off(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    recorded, _ = await _drive_graph(None, False, tmp_path, monkeypatch)
+async def test_a_graph_run_on_another_queue_keeps_its_activities(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The demo's and the e2e suites' shape: the run's own worker hosts everything, and the
+    # decoy queue on its config moves nothing.
+    recorded, histories = await _drive_graph(False, tmp_path, monkeypatch, run_queue=OTHER_Q)
+
     _assert_unrouted(recorded)
+    assert {i for _, i in _started_identities(histories)} == {RUN_ID}
+    _assert_children_and_workflow_tasks_on_the_run_queue(
+        histories, expect_children=True, run_queue=OTHER_Q
+    )
 
 
 # --------------------------------------------------- (b) one-cell benchmark run
@@ -454,7 +266,7 @@ CHILD_QUEUES: list[Any] = []
 @workflow.defn(name="GraphWorkflow")
 class _StubGraphChild:
     """Shadows GraphWorkflow by name (012 sequence-test pattern); records the
-    cfg.harness_queue the parent hands its child (W-2)."""
+    cfg.harness_queue the parent hands its child."""
 
     @workflow.run
     async def run(self, run_input: Any) -> str:
@@ -511,7 +323,7 @@ def _bench_bundle() -> list[Any]:
     ]
 
 
-def _bench_spec(queue: str | None) -> str:
+def _bench_spec() -> str:
     return CaseSpec(
         case_id="pools-case",
         idea_summary="routing probe",
@@ -520,11 +332,11 @@ def _bench_spec(queue: str | None) -> str:
         models=["openai/gpt-5.2"],
         judge_model="google:gemini-3.5-flash",
         language=None,
-        harness_queue=queue,
+        harness_queue=DECOY,  # a case may still carry it; nothing reads it
     ).model_dump_json()
 
 
-async def _drive_bench(queue: str | None, routed: bool) -> tuple[Recorded, list[Any]]:
+async def _drive_bench(routed: bool, run_queue: str = START_Q) -> tuple[Recorded, list[Any]]:
     from sdlc.benchmarks.workflow import BenchmarkWorkflow
 
     CHILD_QUEUES.clear()
@@ -534,32 +346,34 @@ async def _drive_bench(queue: str | None, routed: bool) -> tuple[Recorded, list[
         bundle=_bench_bundle(),
         routed=routed,
         sink=sink,
+        run_queue=run_queue,
     ) as client:
         handle = await client.start_workflow(
             BenchmarkWorkflow.run,
-            _bench_spec(queue),
+            _bench_spec(),
             id=f"pools-bench-{uuid.uuid4()}",
-            task_queue=CORE_Q,
+            task_queue=run_queue,
         )
         await asyncio.wait_for(handle.result(), timeout=120)
         return sink, await _histories(client, handle)
 
 
-async def test_benchmark_routing_on() -> None:
-    recorded, histories = await _drive_bench(HARNESS_Q, True)
+async def test_a_benchmark_run_routes_every_activity_to_its_class() -> None:
+    recorded, histories = await _drive_bench(True)
     assert "measure_code_axis" in {n for n, _ in recorded}
-    assert CHILD_QUEUES == [HARNESS_Q], "the child did not inherit the harness queue"
-    _assert_routed(recorded, histories)
-    _assert_children_and_workflow_tasks_on_core(histories, expect_children=True)
+    assert CHILD_QUEUES == [None], "the case's queue field reached the child's config"
+    _assert_routed(recorded, histories, roles_own=False)
+    _assert_children_and_workflow_tasks_on_the_run_queue(histories, expect_children=True)
 
 
-async def test_benchmark_routing_off() -> None:
-    recorded, _ = await _drive_bench(None, False)
+async def test_a_benchmark_run_on_another_queue_keeps_its_activities() -> None:
+    recorded, _ = await _drive_bench(False, run_queue=OTHER_Q)
+
     assert CHILD_QUEUES == [None]
     _assert_unrouted(recorded)
 
 
-# ------------------------------------------------ T032b: (c) (d) (e), routing on
+# ------------------------------------------------ (c) (d) (e) (f), routed
 
 
 async def _run_routed(
@@ -568,9 +382,13 @@ async def _run_routed(
     start: Callable[[Client], Awaitable[WorkflowHandle]],
     *,
     timeout: float = 120,
+    run_queue: str = START_Q,
+    **rig: Any,
 ) -> tuple[Recorded, list[Any], Any]:
     sink: Recorded = []
-    async with _rig(workflows=workflows, bundle=bundle, routed=True, sink=sink) as client:
+    async with _rig(
+        workflows=workflows, bundle=bundle, routed=True, sink=sink, run_queue=run_queue, **rig
+    ) as client:
         handle = await start(client)
         result = await asyncio.wait_for(handle.result(), timeout=timeout)
         return sink, await _histories(client, handle), result
@@ -580,7 +398,12 @@ def _wf_id(prefix: str) -> str:
     return f"{prefix}-{uuid.uuid4()}"
 
 
-async def test_triage_routing_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "start_queue", [TASK_QUEUE, OLD_CORE_QUEUE], ids=["kroker-orchestrator", "ai-sdlc"]
+)
+async def test_a_triage_run_routes_by_class_from_either_routed_queue(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, start_queue: str
+) -> None:
     from sdlc.workflows.triage import TriageInput, TriageWorkflow
     from tests.maintenance.conftest import make_repo
     from tests.maintenance.fake_triage import TRIAGE_ACTIVITIES
@@ -595,18 +418,23 @@ async def test_triage_routing_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
                 commit="HEAD",
                 build_probe=True,
                 advisory_source="none",
-                harness_queue=HARNESS_Q,
+                harness_queue=DECOY,
             ),
             id=_wf_id("pools-triage"),
-            task_queue=CORE_Q,
+            task_queue=start_queue,
         )
 
-    recorded, histories, _ = await _run_routed([TriageWorkflow], [*TRIAGE_ACTIVITIES], start)
+    recorded, histories, _ = await _run_routed(
+        [TriageWorkflow], [*TRIAGE_ACTIVITIES], start, run_queue=start_queue
+    )
     assert "triage_build_probe" in {n for n, _ in recorded}
-    _assert_routed(recorded, histories)
+    assert ("triage_resolve_commit", QueueClass.LIGHT.value) in recorded
+    _assert_routed(recorded, histories, roles_own=False)
 
 
-async def test_assessment_routing_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_an_assessment_run_routes_by_class_and_its_triage_child_inherits_the_queue(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from sdlc.workflows.assessment import AssessmentWorkflow
     from sdlc.workflows.triage import TriageWorkflow
     from tests.replay import scenarios
@@ -616,25 +444,29 @@ async def test_assessment_routing_on(tmp_path: Path, monkeypatch: pytest.MonkeyP
         monkeypatch.setenv(key, os.environ.get(key, ""))
     scenario = scenarios.ASSESSMENT_SCENARIOS[0]
     scenario.before()
-    inp = scenario.extra["assessment_input"].model_copy(update={"harness_queue": HARNESS_Q})
+    inp = scenario.extra["assessment_input"].model_copy(update={"harness_queue": DECOY})
 
     async def start(client: Client) -> WorkflowHandle:
         return await client.start_workflow(
-            AssessmentWorkflow.run, inp, id=_wf_id("pools-assess"), task_queue=CORE_Q
+            AssessmentWorkflow.run, inp, id=_wf_id("pools-assess"), task_queue=START_Q
         )
 
     recorded, histories, _ = await _run_routed(
         [AssessmentWorkflow, TriageWorkflow], scenario.activities(), start
     )
-    # the triage child inherited the queue (T028) and ran its build probe on pools-q
-    assert "triage_build_probe" in {n for n, _ in recorded}
+    # the triage child was started on the run's queue and ran its build probe on the sandbox class
+    assert ("triage_build_probe", QueueClass.SANDBOX.value) in recorded
     _assert_routed(recorded, histories)
+    _assert_children_and_workflow_tasks_on_the_run_queue(histories, expect_children=True)
 
 
 # StubRepairChild is test code registered as "GraphWorkflow": it schedules its own vcs
 # activities with no routing, so it is outside what this test measures. The production
 # graph/crew/deploy children are driven by (a); the AST layer covers the rest.
 STUB_CHILD = frozenset({"GraphWorkflow"})
+STUB_CALLS_UNROUTED = frozenset({"setup_integration_branch"})
+"""The one definition the stub child schedules without the helper: the run's Worker serves it
+too, beside the sandbox class's."""
 
 
 async def _until(pred: Callable[[], Awaitable[bool]], what: str, timeout: float = 90.0) -> None:
@@ -647,7 +479,7 @@ async def _until(pred: Callable[[], Awaitable[bool]], what: str, timeout: float 
     raise TimeoutError(f"timed out waiting for {what}")
 
 
-async def test_maintenance_execute_routing_on(
+async def test_a_maintenance_execute_run_routes_by_class(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """(d) cribs tests/maintenance/test_workflow_exec_us1.py::_drive_policy_start."""
@@ -687,7 +519,7 @@ async def test_maintenance_execute_routing_on(
         repo_dir=str(repo),
         ack_unattended_build_probe=True,
         execute=True,
-        harness_queue=HARNESS_Q,
+        harness_queue=DECOY,
     )
     bundle = [
         *TRIAGE_ACTIVITIES,
@@ -705,14 +537,15 @@ async def test_maintenance_execute_routing_on(
         routed=True,
         sink=sink,
         skip_types=STUB_CHILD,
-        # the unrouted stub child calls setup_integration_branch directly; serve it on core
-        core_extra=[setup_integration_branch],
+        # the unrouted stub child calls setup_integration_branch directly; serve it on the run's
+        # Worker beside the sandbox class's
+        run_extra=[setup_integration_branch],
     ) as client:
         handle = await client.start_workflow(
             MaintenanceWorkflow.run,
             MaintenanceState(config=cfg),
             id="maint-demo",
-            task_queue=CORE_Q,
+            task_queue=START_Q,
         )
 
         async def nudge(cycle_after: int) -> None:
@@ -740,17 +573,14 @@ async def test_maintenance_execute_routing_on(
     names = {n for n, _ in sink}
     # the triage child (inherited queue) and the loop's own verification calls
     assert {"triage_build_probe", "build_verification_branch", "remove_verification_tree"} <= names
-    _assert_routed(sink, histories)
-    _assert_repair_child_input_carries_queue(histories)
+    _assert_routed(sink, histories, also_unrouted=STUB_CALLS_UNROUTED)
+    _assert_repair_child_input_carries_no_queue(histories)
 
 
-def _assert_repair_child_input_carries_queue(histories: list[Any]) -> None:
-    """Wire-level W-2, independent of the activity sink: the repair child's start
-    command (``StartChildWorkflowExecutionInitiated`` in the parent's history) carries
-    ``cfg.harness_queue == HARNESS_Q`` in its decoded input, so ``start_repair_child``'s
-    ``model_copy`` reached the wire. (Form landed: decoded child input, not the
-    child's ActivityTaskScheduled events: the stub child is skipped by design.)
-    """
+def _assert_repair_child_input_carries_no_queue(histories: list[Any]) -> None:
+    """Wire-level: the repair child's start command (``StartChildWorkflowExecutionInitiated`` in
+    the parent's history) carries a config with no queue on it, although the loop's own config
+    carried the decoy: ``start_repair_child`` copies nothing of the kind (027 T220)."""
     from pydantic import BaseModel
 
     inputs: list[Any] = []
@@ -769,11 +599,11 @@ def _assert_repair_child_input_carries_queue(histories: list[Any]) -> None:
     for decoded in inputs:
         cfg = decoded["cfg"]
         assert not isinstance(cfg, BaseModel)
-        assert cfg.get("harness_queue") == HARNESS_Q, cfg.get("harness_queue")
+        assert cfg.get("harness_queue") is None, cfg.get("harness_queue")
 
 
-async def test_reflect_has_no_harness_queue_anywhere(tmp_path: Path) -> None:
-    """(e) The negative space: reflect is core; no harness queue in the run."""
+async def test_a_reflect_run_routes_its_one_activity_to_the_memory_class(tmp_path: Path) -> None:
+    """(e) The smallest run: one activity, and it is memory-class."""
     from sdlc.memory.activities import reflect
     from sdlc.workflows.reflect import ReflectScheduleInput, ReflectWorkflow
 
@@ -782,17 +612,18 @@ async def test_reflect_has_no_harness_queue_anywhere(tmp_path: Path) -> None:
             ReflectWorkflow.run,
             ReflectScheduleInput(banks=["banks/one"], backend="fake"),
             id=_wf_id("pools-reflect"),
-            task_queue=CORE_Q,
+            task_queue=START_Q,
         )
 
     recorded, histories, result = await _run_routed([ReflectWorkflow], [reflect], start)
     assert result == 1
-    assert [n for n, _ in recorded] == ["reflect"]
-    assert all(q is None for _, q in recorded)
-    assert {i for _, i in _started_identities(histories)} == {CORE_ID}
+    assert recorded == [("reflect", QueueClass.MEMORY.value)]
+    assert {i for _, i in _started_identities(histories)} == {CLASS_ID[QueueClass.MEMORY]}
 
 
-async def test_tidyup_routing_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_tidyup_run_routes_by_class(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from sdlc.core.models import GateOutcome, GateSettings
     from sdlc.vcs import build_verification_branch, setup_integration_branch
     from sdlc.workflows.tidyup import TidyUpInput, TidyUpWorkflow
@@ -816,10 +647,10 @@ async def test_tidyup_routing_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
                 advisory_source="none",
                 max_fix_runs=1,
                 gates=GateSettings(default_gate_policy=GatePolicy.OFF),
-                harness_queue=HARNESS_Q,
+                harness_queue=DECOY,
             ),
             id=_wf_id("pools-tidyup"),
-            task_queue=CORE_Q,
+            task_queue=START_Q,
         )
 
     sink: Recorded = []
@@ -836,7 +667,7 @@ async def test_tidyup_routing_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
         routed=True,
         sink=sink,
         skip_types=STUB_CHILD,
-        core_extra=[setup_integration_branch],
+        run_extra=[setup_integration_branch],
     ) as client:
         handle = await start(client)
 
@@ -865,7 +696,7 @@ async def test_tidyup_routing_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
     # the triage child (inherited queue) and TidyUp's own verification call
     assert {"triage_build_probe", "build_verification_branch"} <= {n for n, _ in sink}
-    _assert_routed(sink, histories)
+    _assert_routed(sink, histories, also_unrouted=STUB_CALLS_UNROUTED, roles_own=False)
 
 
 # ------------------------------------------- chaos: skip_types can only silence the stub
@@ -915,19 +746,30 @@ def _skip_violations(tree: ast.AST) -> list[str]:
 async def test_skip_types_can_only_silence_the_stub_child() -> None:
     from tests.maintenance.stub_child import StubRepairChild
 
-    source = Path(__file__).read_text(encoding="utf-8")
-    tree = ast.parse(source)
-
     stub_name = str(getattr(StubRepairChild, "__temporal_workflow_definition").name)  # noqa: B009
     assert stub_name
     assert STUB_CHILD == frozenset({stub_name}), "STUB_CHILD drifted from the stub's wire name"
-    assert _skip_violations(tree) == []
-    # non-vacuous: the file really does pass the skip somewhere
+    # The scenarios bind the skip to the stub, and the rig is where it is handed on to the
+    # recorder (it moved there when the rig did): both are read.
+    here = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    rig = ast.parse(RIG_MODULE.read_text(encoding="utf-8"))
+
+    assert _skip_violations(here) == []
+    assert _skip_violations(rig) == []
+    # non-vacuous: the scenarios really do pass the skip, and the rig really hands it on
     assert any(
         kw.arg == "skip_types"
-        for n in ast.walk(tree)
+        for n in ast.walk(here)
         if isinstance(n, ast.Call)
         for kw in n.keywords
+    )
+    assert any(
+        isinstance(n, ast.Call)
+        and _call_name(n) == "_Recorder"
+        and len(n.args) > 1
+        and isinstance(n.args[1], ast.Name)
+        and n.args[1].id == "skip_types"
+        for n in ast.walk(rig)
     )
 
 

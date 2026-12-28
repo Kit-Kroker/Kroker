@@ -18,7 +18,8 @@ file carries only what is true *here*.
 
 ## Temporal notes for this slice
 
-- Activities: none (`ACTIVITIES = []`). Session transcript loading uses `load_session` from `artifacts`.
+- Activities: none (`ACTIVITIES = []`). Session transcript loading uses `load_session` from `artifacts`
+  under `ACT`, which carries O2's 30 s heartbeat bound (027 T233); the body beats (`heartbeat_while`).
 - Temporal workflow execution uses `_now()` and `_workflow_id()` helpers with non-Temporal fallbacks for unit tests.
 
 ## State

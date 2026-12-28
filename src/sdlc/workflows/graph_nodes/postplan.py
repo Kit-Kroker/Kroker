@@ -142,12 +142,14 @@ async def analyze_node(nc: NodeContext, act: Activation, cfg: PipelineConfig) ->
             branch_point=nc.facts.base_sha or "",
             label="integration",
         ),
-        **pools.on_harness(ACT, cfg.harness_queue),
+        **pools.on_class(pools.store_act(ACT), get_task_diff),
     )
     art = as_code_artifact(art)
     patch = (
         await workflow.execute_activity(
-            load_diff, LoadDiffInput(ref=art.patch_ref), **pools.on_light(ACT, cfg.light_queue)
+            load_diff,
+            LoadDiffInput(ref=art.patch_ref),
+            **pools.on_class(pools.store_act(ACT), load_diff),
         )
         if art.patch_ref
         else None

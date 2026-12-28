@@ -42,36 +42,33 @@ import pytest
 from temporalio import activity
 from temporalio.api.enums.v1 import EventType
 from temporalio.client import Client, WorkflowHandle
-from temporalio.testing import WorkflowEnvironment
-from temporalio.worker import UnsandboxedWorkflowRunner, Worker
 
-from sdlc.agents.runner import SdlcPydanticAIPlugin
 from sdlc.benchmarks.cli import bench_workflow_id
 from sdlc.benchmarks.models import BenchmarkRecord, CaseSpec
 from sdlc.calibration.activities import VerdictInput
 from sdlc.calibration.models import INSUFFICIENT, CalibrationVerdict
-from sdlc.converter import sdlc_data_converter
 from sdlc.core.models import GateDecision, GateOutcome
 from sdlc.demo.fakes import demo_activities
 from sdlc.harness.models import HarnessRunResult
-from sdlc.pools import HARNESS_ACTIVITIES
+from sdlc.pools import HARNESS_ACTIVITIES, QueueClass
 from sdlc.stages.code.activities import CodingTaskInput
 from tests.fakes.canned import AGENT_SPECS
 from tests.fakes.fake_activities import fake_record_calibration_samples
-from tests.test_pools_routing import (
-    CORE_ID,
-    CORE_Q,
-    HARNESS_ID,
-    HARNESS_Q,
+from tests.pools_routing_rig import (  # the rig: workers by class on a real server
+    CLASS_ID,
+    DECOY,
+    START_Q,
+    _histories,
+    _name,
+    _rig,
+    _started_identities,
+)
+from tests.test_pools_routing import (  # the benchmark fakes its scenarios run on
     _finalize,
     _grade_oracle,
-    _histories,
     _load_case_assets,
     _measure_code_axis,
-    _name,
     _resolve_provenance,
-    _split,
-    _started_identities,
     _summarize_cell,
 )
 
@@ -155,32 +152,20 @@ def _bundle() -> list[Any]:
 
 @contextlib.asynccontextmanager
 async def _fleet_rig() -> AsyncIterator[Client]:
+    """The routing rig with the sandbox class's Worker capped at two, as an install's
+    ``KROKER_HARNESS_CAP=2`` caps it: every other class's Worker, and the run's, uncapped."""
     from sdlc.benchmarks.workflow import BenchmarkWorkflow
     from sdlc.workflows.deployment import DeploymentWorkflow
     from sdlc.workflows.graph import GraphWorkflow
 
-    core_acts, harness_acts = _split(_bundle())
-    async with await WorkflowEnvironment.start_local(data_converter=sdlc_data_converter) as env:
-        async with (
-            Worker(
-                env.client,
-                task_queue=CORE_Q,
-                identity=CORE_ID,
-                workflows=[BenchmarkWorkflow, GraphWorkflow, DeploymentWorkflow],
-                activities=core_acts,
-                plugins=[SdlcPydanticAIPlugin()],
-                workflow_runner=UnsandboxedWorkflowRunner(),
-            ),
-            Worker(
-                env.client,
-                task_queue=HARNESS_Q,
-                identity=HARNESS_ID,
-                activities=harness_acts,
-                max_concurrent_activities=2,
-                workflow_runner=UnsandboxedWorkflowRunner(),
-            ),
-        ):
-            yield env.client
+    async with _rig(
+        workflows=[BenchmarkWorkflow, GraphWorkflow, DeploymentWorkflow],
+        bundle=_bundle(),
+        routed=True,
+        sink=[],
+        cap=2,
+    ) as client:
+        yield client
 
 
 def _spec(case_id: str) -> str:
@@ -192,7 +177,7 @@ def _spec(case_id: str) -> str:
         models=["openai/gpt-5.2"],
         judge_model="google:gemini-3.5-flash",
         language=None,
-        harness_queue=HARNESS_Q,
+        harness_queue=DECOY,
     ).model_dump_json()
 
 
@@ -203,7 +188,7 @@ async def _start(client: Client, case_id: str) -> WorkflowHandle:
         BenchmarkWorkflow.run,
         _spec(case_id),
         id=bench_workflow_id(case_id),
-        task_queue=CORE_Q,
+        task_queue=START_Q,
     )
 
 
@@ -340,14 +325,14 @@ async def test_five_runs_share_two_harness_slots(
         f"max harness wait {max(harness_waits):.2f}s: the queued task did not wait out the hold"
     )
 
-    # 2c. the cap was enforced BY the harness worker: every harness activity started on
-    # harness@test, every core activity on core@test (read back from history)
+    # 2c. the cap was enforced BY the sandbox class's Worker: every sandbox-class activity
+    # started on it, and nothing else did (read back from history)
     started = _started_identities(histories)
     harness_started = [i for n, i in started if n in HARNESS_ACTIVITIES]
     core_started = [i for n, i in started if n not in HARNESS_ACTIVITIES]
     assert harness_started and core_started
-    assert set(harness_started) == {HARNESS_ID}, set(harness_started)
-    assert set(core_started) == {CORE_ID}, set(core_started)
+    assert set(harness_started) == {CLASS_ID[QueueClass.SANDBOX]}, set(harness_started)
+    assert not set(core_started) & {CLASS_ID[QueueClass.SANDBOX]}, set(core_started)
 
     # 3. the pool queued: some harness activity waited for a slot
     assert max(harness_waits) >= 0.5, f"max harness wait {max(harness_waits):.2f}s"
@@ -371,6 +356,6 @@ async def test_five_runs_share_two_harness_slots(
         f"fleet: peak={BARRIER.peak} max_harness_wait={max(harness_waits):.2f}s "
         f"core_p95={p95:.6f}s core_max={max(core_waits):.6f}s "
         f"core_n={len(core_waits)} harness_n={len(harness_waits)} "
-        f"identities: harness={len(harness_started)}@{HARNESS_ID} "
-        f"core={len(core_started)}@{CORE_ID}"
+        f"identities: harness={len(harness_started)}@{CLASS_ID[QueueClass.SANDBOX]} "
+        f"core={len(core_started)} on the other workers"
     )

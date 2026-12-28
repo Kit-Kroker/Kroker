@@ -86,6 +86,7 @@ nav:
           - ui-component-library: roadmap/ui-component-library.md
   - Operations:
       - Worker pools: operations/worker-pools.md
+      - Sandboxes: operations/sandbox.md
       - Fleet runs: operations/fleet-runs.md
       - Production: operations/production.md
   - Benchmark:

@@ -379,7 +379,7 @@ async def _start(client: _StartClient, run_input: Any, task_queue: str) -> None:
     )
 
 
-def test_h11_a_demo_run_is_not_stamped_with_the_harness_queue(
+def test_h11_no_start_asks_for_a_poller_or_stamps_a_queue(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     pools = importlib.import_module("sdlc.pools")
@@ -393,13 +393,12 @@ def test_h11_a_demo_run_is_not_stamped_with_the_harness_queue(
     demo_cfg = SimpleNamespace(light_queue=None, harness_queue=None)
     demo_client = _StartClient()
     asyncio.run(_start(demo_client, _run_input(demo_cfg), "kroker-demo-x"))
-    assert asked == [], "a demo run asked for the harness poller"
     assert demo_cfg.harness_queue is None
     assert demo_client.calls[0]["task_queue"] == "kroker-demo-x"
     real_cfg = SimpleNamespace(light_queue=None, harness_queue=None)
     asyncio.run(_start(_StartClient(), _run_input(real_cfg), "ai-sdlc"))
-    assert [queue for _, queue in asked] == ["ai-sdlc-harness"]
-    assert real_cfg.harness_queue == "ai-sdlc-harness"
+    assert real_cfg.harness_queue is None
+    assert asked == [], "a start asked for a poller"
 
 
 def test_h12_both_scripts_wait_on_up_and_upgrade_restarts_by_docker_start():
@@ -436,12 +435,22 @@ import time  # noqa: E402
 from collections.abc import Iterator  # noqa: E402
 from dataclasses import dataclass  # noqa: E402
 
-LONG = ("postgres", "temporal", "rustfs", "hindsight", "worker-core", "worker-harness", "edge")
+LONG = (
+    "postgres",
+    "temporal",
+    "rustfs",
+    "hindsight",
+    "worker-core",
+    "worker-harness",
+    "edge",
+    "sandbox-egress",  # 027 T208
+)
 WRITERS = ("temporal", "hindsight", "worker-core", "worker-harness")
 PG_IMAGE = "pgvector/pgvector:1.0.0-pg16"
 REPO_IMAGE = "ghcr.io/kit-kroker/kroker-worker"
 TAG = f"kroker-test-t117-{os.getpid()}"
 IMAGE = f"{REPO_IMAGE}:{TAG}"
+EGRESS = f"ghcr.io/kit-kroker/kroker-sandbox-egress:{TAG}"  # 027 T208, built from this tree
 DSN = (
     "postgresql://postgres@postgres:5432/kroker_control?sslmode=verify-full"
     "&sslrootcert=/pki/ca.crt&sslcert=/pki/admin/admin.crt&sslkey=/pki/admin/admin.key"
@@ -525,6 +534,8 @@ class Install:
         )
         done = run(name, *args, env=env, timeout=1800)
         TAGS.extend(ROLLBACK.findall(done.stdout))
+        # 027 T208: the egress proxy's image is kept the same way, and is cleaned up the same way
+        TAGS.extend(re.findall(r"the egress proxy image is kept as (\S+)", done.stdout))
         return done
 
     def containers(self) -> dict[str, dict[str, str]]:
@@ -576,14 +587,17 @@ def make_install(root: Path, name: str) -> Install:
     directory = root / name
     directory.mkdir()
     (directory / "deploy").symlink_to(REPO_ROOT / "deploy")
+    project = f"kroker-test-t117-{os.getpid()}-{name}"
     env = env_file(
         directory,
         KROKER_IMAGE_TAG=TAG,
         KROKER_HTTP_PORT=str(free_port()),
         KROKER_HTTPS_PORT=str(free_port()),
         HINDSIGHT_API_LLM_API_KEY=_placeholder("HINDSIGHT_API_LLM_API_KEY"),
+        # 027 T208: the engine names the sandboxes' network after the project, and the workers
+        # are told it by this variable (a worker told another name refuses every sandbox)
+        KROKER_SANDBOX_EGRESS_NETWORK=f"{project}_kroker-sandbox",
     )
-    project = f"kroker-test-t117-{os.getpid()}-{name}"
     PROJECTS.append(project)
     return Install(project, directory, env, ensure_cert(root), root / f"bk-{name}")
 
@@ -634,6 +648,14 @@ def image() -> str:
     )  # fmt: skip
     if done.returncode != 0:
         pytest.skip(f"cannot build {IMAGE}: {done.stderr[-400:]}")
+    # 027 T208: --no-pull needs the egress proxy's image on the host too; it is built from this tree
+    TAGS.append(EGRESS)
+    built = subprocess.run(
+        ["docker", "build", "-q", "-t", EGRESS, str(REPO_ROOT / "deploy/sandbox/egress")],
+        capture_output=True, text=True, timeout=1800, check=False,
+    )  # fmt: skip
+    if built.returncode != 0:
+        pytest.skip(f"cannot build {EGRESS}: {built.stderr[-400:]}")
     return IMAGE
 
 
@@ -718,7 +740,7 @@ def test_d01_install_from_nothing_reaches_healthy_and_a_second_run_changes_nothi
             assert f"install: {service}: running healthy" in lines, service
         assert "outcome: deployed:" in first.stdout
         ids = inst.containers()
-        assert len(ids) == 14, sorted(ids)
+        assert len(ids) == 15, sorted(ids)
         second = inst.run("install.sh", "--no-pull")
         assert second.returncode == 0, second.stderr[-2000:]
         assert "already installed and healthy" in second.stdout
@@ -794,19 +816,28 @@ def test_d03_an_upgrade_on_the_same_image_keeps_the_writers_and_names_its_rollba
 
 @pytest.mark.docker
 @DOCKER_ROW
-def test_d05_a_version_tag_upgrade_moves_four_containers_and_its_printed_rollback_works(
+def test_d05_a_version_tag_upgrade_moves_five_containers_and_its_printed_rollback_works(
     shared, image
 ):
     script("upgrade.sh")
     new = f"{IMAGE}-new"
     TAGS.append(new)
+    # the proxy's image follows the same tag (the compose names both by KROKER_IMAGE_TAG)
+    new_egress = f"{EGRESS}-new"
+    TAGS.append(new_egress)
     built = subprocess.run(
         ["docker", "build", "-q", "--target", "runtime", "--build-arg", "KROKER_COMMIT=t117-new",
          "-t", new, str(REPO_ROOT)],
         capture_output=True, text=True, timeout=3600, check=False,
     )  # fmt: skip
     assert built.returncode == 0, built.stderr[-2000:]
+    built_egress = subprocess.run(
+        ["docker", "build", "-q", "-t", new_egress, str(REPO_ROOT / "deploy/sandbox/egress")],
+        capture_output=True, text=True, timeout=1800, check=False,
+    )  # fmt: skip
+    assert built_egress.returncode == 0, built_egress.stderr[-2000:]
     new_id = docker("image", "inspect", "-f", "{{.Id}}", new).stdout.strip()
+    new_egress_id = docker("image", "inspect", "-f", "{{.Id}}", new_egress).stdout.strip()
     before = shared.containers()
     original = shared.env.read_text(encoding="utf-8")
     moved, count = re.subn(r"(?m)^KROKER_IMAGE_TAG=.*$", f"KROKER_IMAGE_TAG={TAG}-new", original)
@@ -818,14 +849,30 @@ def test_d05_a_version_tag_upgrade_moves_four_containers_and_its_printed_rollbac
         after = shared.containers()
         on_kroker_image = {"migrate", "temporal-setup", "worker-core", "worker-harness"}
         may_follow = {"hindsight"}  # reads the environment file this row changed (env_file)
+        # 027 T208: the proxy's image is named by the same tag, so its container moves too
+        assert after["sandbox-egress"]["id"] != before["sandbox-egress"]["id"], "sandbox-egress"
+        assert after["sandbox-egress"]["image"] == new_egress_id, "sandbox-egress"
         for service, state in before.items():
             if service in on_kroker_image:
                 assert after[service]["id"] != state["id"], service
                 assert after[service]["image"] == new_id, service
+            elif service == "sandbox-egress":
+                continue
             elif service not in may_follow:
                 assert after[service]["id"] == state["id"], service
         rollback = ROLLBACK.search(done.stdout)
         assert rollback is not None, done.stdout
+        # 027 T208: the egress proxy's image is kept the same way, from the image the stack ran
+        egress_rollback = re.search(r"the egress proxy image is kept as (\S+)", done.stdout)
+        assert egress_rollback is not None, done.stdout
+        kept_proxy = docker("image", "inspect", "-f", "{{.Id}}", egress_rollback.group(1))
+        assert kept_proxy.returncode == 0, kept_proxy.stderr
+        assert kept_proxy.stdout.strip() == before["sandbox-egress"]["image"]
+        egress_way_back = re.search(
+            rf"(?m)^\s+docker tag {re.escape(egress_rollback.group(1))} (\S+)$", done.stdout
+        )
+        assert egress_way_back is not None, done.stdout[-1500:]
+        assert egress_way_back.group(1).endswith("-new"), done.stdout[-1500:]
         old_id = before["worker-core"]["image"]
         kept = docker("image", "inspect", "-f", "{{.Id}}", rollback.group(1)).stdout.strip()
         assert kept == old_id
@@ -889,3 +936,33 @@ def test_d07_install_starts_nothing_on_a_healthy_stack_and_the_upgrade_smoke_run
     assert done.returncode == 0, (done.stdout + done.stderr)[-3000:]
     assert done.stdout.splitlines()[-1] == "upgrade: OK"
     assert "outcome: deployed:" in done.stdout
+
+
+@pytest.mark.docker
+@DOCKER_ROW
+def test_d08_install_refuses_where_the_workers_are_told_another_network(root, image):
+    # 027 T208 (the review's round 2): the engine names the sandboxes' network after the compose
+    # project, and a worker told another name refuses every sandbox while the proxy is up and
+    # healthy. The example's name under a project of this drill's own: refused by both names,
+    # before anything is started.
+    script("install.sh")
+    inst = make_install(root, "wrong-network")
+    original = inst.env.read_text(encoding="utf-8")
+    moved, count = re.subn(
+        r"(?m)^KROKER_SANDBOX_EGRESS_NETWORK=.*$",
+        "KROKER_SANDBOX_EGRESS_NETWORK=kroker-prod_kroker-sandbox",
+        original,
+    )
+    assert count == 1, "the environment file has one KROKER_SANDBOX_EGRESS_NETWORK line"
+    inst.env.write_text(moved, encoding="utf-8")
+    try:
+        done = inst.run("install.sh", "--no-pull", "--no-smoke")
+        text = done.stdout + done.stderr
+        assert done.returncode != 0, text[-2000:]
+        assert "kroker-prod_kroker-sandbox" in text, text[-2000:]
+        assert f"{inst.project}_kroker-sandbox" in text, text[-2000:]
+        assert "nothing was started" in text, text[-2000:]
+        assert inst.compose("ps", "-a", "-q").stdout.strip() == ""
+        assert leaked(text, inst.env) == []
+    finally:
+        inst.env.write_text(original, encoding="utf-8")

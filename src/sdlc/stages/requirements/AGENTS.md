@@ -30,8 +30,8 @@ file carries only what is true *here*.
 
 ## Temporal notes for this slice
 
-- Activities: `draft_requirements` (10 min start-to-close, 3 attempts; no
-  heartbeat — the run is short).
+- Activities: `draft_requirements` (10 min start-to-close, 3 attempts; a 30 s heartbeat,
+  O2 / 027 T224: the role run beats from `heartbeat_while`, `stage.py`).
 - Rule 3 passthrough set (step.py's block): `core/context.py`,
   `core/models.py`, `agents/roles.py`, `benchmarks/models.py`,
   `memory/models.py`, `observability/trace.py`, `pricing`, and the slice's

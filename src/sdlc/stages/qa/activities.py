@@ -10,11 +10,13 @@ import re
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from temporalio import activity
 
 from ...artifacts.generated import GENERATED_DIRS
 from ...change_scope import FindingKey, delta, normalize_line, normalize_path, rename_map
+from ...harness.base import heartbeat_while
 from ...measurement import CollectionState
 from ...process import kill_process_tree
 from ...toolchain.adapters import ToolchainKind, detect
@@ -395,16 +397,26 @@ async def _ensure_worktree_env(
     return env, None
 
 
+def _safe_heartbeat(*args: Any) -> None:
+    """activity.heartbeat() outside a real Temporal activity execution (a plain
+    unit-test call) raises — swallow that so a liveness signal never breaks the
+    activity. Mirrors stages/deploy/activities.py's helper."""
+    try:
+        activity.heartbeat(*args)
+    except Exception:  # noqa: BLE001 -- not in an activity context
+        pass
+
+
 @activity.defn
 async def run_test_suite(inp: QAInput) -> QAReport:
     """Bounded by timeout_s (default 10 min): a contract-specified command
     can accidentally chain in a long-running process (e.g. `npm run dev`,
     which never exits) instead of a one-shot test run. Without a bound
     here, that hang is only caught by the activity's heartbeat_timeout
-    (60 min by default) — and since run_test_suite never heartbeats, a
-    genuine hang burns the full hour AND, once retries are exhausted,
-    fails as an uncaught activity error that crashes the whole workflow
-    rather than being handled as a normal (fixable) task failure.
+    (O2's 30 s since T224; the body beats through heartbeat_while, so the
+    bound measures a dead worker, not a long suite) and, once retries are
+    exhausted, fails as an uncaught activity error that crashes the whole
+    workflow rather than being handled as a normal (fixable) task failure.
 
     Runs against a provisioned per-worktree venv (`_ensure_python_env`),
     exactly like run_integration_checks -- this is the per-TASK QA gate, so
@@ -415,39 +427,42 @@ async def run_test_suite(inp: QAInput) -> QAReport:
     bench-cat-cafe-monitoring-1785186777: 45/45 code-stage attempts failed
     this way while the same worktrees passed cleanly once re-run against a
     real venv)."""
-    # 029: each contract command runs on its own; only the test runner's
-    # own exit decides. An older workflow sends no `commands`: its joined
-    # `test_cmd` is then treated as one command.
-    commands = list(inp.commands) if inp.commands else [inp.test_cmd]
-    provisioning = await _ensure_py_launcher_versions(" ".join(commands), inp.worktree)
-    if provisioning:
-        _log.info("run_test_suite: %s", provisioning)
-    env = None
-    adapter = detect(inp.worktree)
-    if adapter is not None and adapter.kind is ToolchainKind.PYTHON:
-        env, setup_error = await _ensure_python_env(inp.worktree, inp.timeout_s)
-        if setup_error:
-            issues = [setup_error]
-            if provisioning:
-                issues.insert(0, provisioning)
-            return QAReport(
-                tests_outcome="failed", tests_passed=False, failing_tests=[], issues=issues
+    # O2 (T224): beat across the whole body — venv provisioning, the suite itself and
+    # the scoped lint — so LONG_ACT's 30 s heartbeat bound measures a dead worker.
+    async with heartbeat_while(_safe_heartbeat):
+        # 029: each contract command runs on its own; only the test runner's
+        # own exit decides. An older workflow sends no `commands`: its joined
+        # `test_cmd` is then treated as one command.
+        commands = list(inp.commands) if inp.commands else [inp.test_cmd]
+        provisioning = await _ensure_py_launcher_versions(" ".join(commands), inp.worktree)
+        if provisioning:
+            _log.info("run_test_suite: %s", provisioning)
+        env = None
+        adapter = detect(inp.worktree)
+        if adapter is not None and adapter.kind is ToolchainKind.PYTHON:
+            env, setup_error = await _ensure_python_env(inp.worktree, inp.timeout_s)
+            if setup_error:
+                issues = [setup_error]
+                if provisioning:
+                    issues.insert(0, provisioning)
+                return QAReport(
+                    tests_outcome="failed", tests_passed=False, failing_tests=[], issues=issues
+                )
+        report = await collect(
+            CollectorInput(
+                worktree=inp.worktree,
+                commands=commands,
+                env=env,
+                timeout_s=inp.timeout_s,
+                stack_detected=adapter is not None,
             )
-    report = await collect(
-        CollectorInput(
-            worktree=inp.worktree,
-            commands=commands,
-            env=env,
-            timeout_s=inp.timeout_s,
-            stack_detected=adapter is not None,
         )
-    )
-    if provisioning and report.issues:
-        report.issues.insert(0, provisioning)
-    # 026 FR-010: the tests ran first and their verdict is ground truth;
-    # the scoped lint rides beside it and never touches tests_passed.
-    report.lint = await _task_scoped_lint(inp, env)
-    return report
+        if provisioning and report.issues:
+            report.issues.insert(0, provisioning)
+        # 026 FR-010: the tests ran first and their verdict is ground truth;
+        # the scoped lint rides beside it and never touches tests_passed.
+        report.lint = await _task_scoped_lint(inp, env)
+        return report
 
 
 async def _task_scoped_lint(inp: QAInput, env: dict[str, str] | None) -> ScopedLintReport | None:
@@ -516,8 +531,7 @@ def _lint_base_dest(inp: QAInput) -> str:
     return keyed
 
 
-@activity.defn
-async def run_lint(inp: LintInput) -> tuple[bool, str]:
+async def _run_lint(inp: LintInput) -> tuple[bool, str]:
     """Run a linter; return (clean, detail). P1 runs the repo's configured
     linter; non-zero exit = not clean. `detail` is the tail of stdout for
     the gate's CheckResult.detail. Bounded by timeout_s — see
@@ -547,6 +561,14 @@ async def run_lint(inp: LintInput) -> tuple[bool, str]:
     if provisioning and proc.returncode != 0:
         detail = f"{provisioning}\n{detail}"
     return proc.returncode == 0, detail
+
+
+@activity.defn
+async def run_lint(inp: LintInput) -> tuple[bool, str]:
+    """O2 (T233): the body beats between its awaits (`heartbeat_while`), so the
+    30 s heartbeat bound measures a dead worker, not a slow lint."""
+    async with heartbeat_while(_safe_heartbeat):
+        return await _run_lint(inp)
 
 
 # Minimal deterministic security ruleset (FR-106 absolute floor). Each entry
@@ -666,8 +688,7 @@ def _not_collected(reason: str) -> ScopedSecurityReport:
     return ScopedSecurityReport(state=CollectionState.NOT_COLLECTED, reason=reason)
 
 
-@activity.defn
-async def scoped_security_scan(inp: ScopedSecurityScanInput) -> ScopedSecurityReport:
+def _scoped_security_scan(inp: ScopedSecurityScanInput) -> ScopedSecurityReport:
     """DS4: tracked content at both points, then the DS3 multiset delta.
 
     Git lives here and not in scan_paths: both trees are fixed commits (the
@@ -693,6 +714,14 @@ async def scoped_security_scan(inp: ScopedSecurityScanInput) -> ScopedSecurityRe
     return ScopedSecurityReport(
         state=CollectionState.MEASURED, introduced=introduced, preexisting=pre, resolved=res
     )
+
+
+@activity.defn
+async def scoped_security_scan(inp: ScopedSecurityScanInput) -> ScopedSecurityReport:
+    """O2 (T233): the blocking body runs in a thread under `heartbeat_while`,
+    so the 30 s heartbeat bound measures a dead worker, not a slow scan."""
+    async with heartbeat_while(_safe_heartbeat):
+        return await asyncio.to_thread(_scoped_security_scan, inp)
 
 
 ACTIVITIES = [run_test_suite, run_lint, scoped_security_scan]

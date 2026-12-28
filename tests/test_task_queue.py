@@ -10,10 +10,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_task_queue_value_is_ai_sdlc():
+def test_task_queue_is_the_orchestrator_queue():
+    # Since 027 T220 every new run starts here; activities go to their class queues.
     from sdlc.task_queue import TASK_QUEUE
 
-    assert TASK_QUEUE == "ai-sdlc"
+    assert TASK_QUEUE == "kroker-orchestrator"
 
 
 def test_worker_reexports_the_same_task_queue_name():

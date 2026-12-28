@@ -9,10 +9,9 @@ from sdlc.workflows import scanning
 
 def test_scan_tree_is_importable_and_triage_is_optional():
     sig = inspect.signature(scanning.scan_tree)
-    assert list(sig.parameters) == ["repo_dir", "commit_sha", "triage", "light_queue"]
+    # 027 T220: no queue parameter any more — a scan activity goes to its class, the activity's own
+    assert list(sig.parameters) == ["repo_dir", "commit_sha", "triage"]
     assert sig.parameters["triage"].default is None
-    assert sig.parameters["light_queue"].default is None
-    assert sig.parameters["light_queue"].kind is inspect.Parameter.KEYWORD_ONLY
 
 
 def test_the_assessment_phase_delegates_rather_than_duplicating():

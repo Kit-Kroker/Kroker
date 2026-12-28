@@ -35,6 +35,7 @@ from pydantic import BaseModel
 from temporalio import activity
 
 from ..core.models import ArtifactRef
+from ..harness.base import heartbeat_while
 from ..memory.models import RecallSnapshot
 from ..memory.query_hash import SNAPSHOT_TAG
 from .store import artifact_store
@@ -66,7 +67,8 @@ async def load_session(inp: LoadSessionInput) -> LoadSessionResult:
     assert inp.ref.kind == "harness_session", (
         f"load_session reads only scrubbed harness sessions, got kind={inp.ref.kind!r}"
     )
-    data = await asyncio.to_thread(_read_stored, inp.ref)
+    async with heartbeat_while(activity.heartbeat):
+        data = await asyncio.to_thread(_read_stored, inp.ref)
     truncated = len(data) > DEEP_REVIEW_MAX_BYTES
     text = data[:DEEP_REVIEW_MAX_BYTES].decode("utf-8", errors="replace")
     return LoadSessionResult(text=text, truncated=truncated)
@@ -90,7 +92,8 @@ async def load_diff(inp: LoadDiffInput) -> LoadSessionResult:
     appends ``\\n...[diff truncated, N chars omitted]`` with the exact
     omitted count."""
     assert inp.ref.kind == "diff", f"load_diff reads only diffs, got kind={inp.ref.kind!r}"
-    data = await asyncio.to_thread(_read_stored, inp.ref)
+    async with heartbeat_while(activity.heartbeat):
+        data = await asyncio.to_thread(_read_stored, inp.ref)
     full = data.decode("utf-8", errors="replace")
     truncated = len(full) > inp.max_chars
     text = full[: inp.max_chars]

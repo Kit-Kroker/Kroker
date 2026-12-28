@@ -1,17 +1,21 @@
-"""Contract tests for the pure surface of ``sdlc.pools`` (024 T002; data-model §pools).
+"""Contract tests for the pure surface of ``sdlc.pools`` (024 T002, 027 T203; data-model §pools).
 
-RED until T003 creates ``src/sdlc/pools.py``. ``sdlc.pools`` is imported inside
-each test (not at module top) so every case fails on its own rather than the
-whole file erroring at collection.
+The module's own constants, the old harness queue's name, the input families' two queue
+fields, the worker processes and their plan from the environment. The routing helper's rows
+are ``tests/test_pools_class_routing.py``. ``sdlc.pools`` is imported inside each test (not at
+module top) so every case fails on its own rather than the whole file erroring at collection.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import enum
 import importlib
+import logging
 import subprocess
 import sys
 from collections.abc import Callable
+from pathlib import Path
 from types import ModuleType
 from typing import Any
 
@@ -31,51 +35,10 @@ def test_harness_queue_default_value() -> None:
     assert _pools().HARNESS_QUEUE_DEFAULT == "ai-sdlc-harness"
 
 
-def test_pool_mode_values() -> None:
-    mode = _pools().PoolMode
-    assert issubclass(mode, enum.StrEnum)
-    assert {m.name: m.value for m in mode} == {
-        "ALL": "all",
-        "CORE": "core",
-        "HARNESS": "harness",
-    }
-    assert mode("harness") is mode.HARNESS
-
-
-# -------------------------------------------------------------------- on_harness
-
-
-@pytest.mark.parametrize("queue", [None, ""])
-def test_on_harness_without_queue_is_an_equal_copy(queue: str | None) -> None:
-    opts = {"start_to_close_timeout": 30, "retry_policy": "rp"}
-    snapshot = dict(opts)
-
-    out = _pools().on_harness(opts, queue)
-
-    assert out == snapshot
-    assert "task_queue" not in out
-    assert opts == snapshot  # input not mutated
-
-
-def test_on_harness_with_queue_adds_task_queue() -> None:
-    opts = {"start_to_close_timeout": 30}
-
-    out = _pools().on_harness(opts, "q")
-
-    assert out == {"start_to_close_timeout": 30, "task_queue": "q"}
-    assert "task_queue" not in opts  # input not mutated
-    assert out is not opts
-
-
-def test_on_harness_result_splats_into_keywords() -> None:
-    def call(**kw: object) -> dict[str, object]:
-        return kw
-
-    assert call(**_pools().on_harness({"a": 1}, "q")) == {"a": 1, "task_queue": "q"}
-    assert call(**_pools().on_harness({"a": 1}, None)) == {"a": 1}
-
-
-# ----------------------------------------------------- resolve_harness_queue
+# --------------------------------- the old harness queue's name (resolve_harness_queue)
+#
+# Since 027 T220 the variable names one thing: the old harness queue this install routed to
+# before routing by class, which the sandbox process keeps served until its last run closes.
 
 
 def test_resolve_unset_is_none() -> None:
@@ -127,26 +90,6 @@ def test_importing_pools_does_not_import_worker() -> None:
 # ------------------------------------------------- chaos pass (024 T002, edge cases)
 
 
-def test_on_harness_with_queue_on_empty_opts_returns_a_new_dict() -> None:
-    opts: dict[str, object] = {}
-
-    out = _pools().on_harness(opts, "q")
-
-    assert out == {"task_queue": "q"}
-    assert out is not opts
-    assert opts == {}  # the caller's empty dict is not mutated
-
-
-def test_pool_mode_all_by_value_is_all() -> None:
-    mode = _pools().PoolMode
-    assert mode("all") is mode.ALL
-
-
-def test_pool_mode_rejects_unknown_value() -> None:
-    with pytest.raises(ValueError):
-        _pools().PoolMode("bogus")
-
-
 @pytest.mark.parametrize("sentinel", [" default", "default "])
 def test_resolve_default_sentinel_is_exact_no_trimming(sentinel: str) -> None:
     """Only the exact string ``default`` is the sentinel; padded forms are invalid names."""
@@ -168,9 +111,12 @@ def test_resolve_rejects_control_unicode_and_punctuation_names(bad: str) -> None
         _pools().resolve_harness_queue({QUEUE_ENV: bad})
 
 
-# ------------------------------------------------- root inputs carry harness_queue
-# 024 T022 (P-FR-005/011; R1; W-1). RED until T023 adds the field to the 8 models.
-# Invalid-name rejection and pre-024 payload validation are owned by qa-chaos.
+# ------------------------------------------- the eight input families carry two queue fields
+#
+# 024 T022 (P-FR-005/011; R1; W-1) added harness_queue, 027 T112 light_queue. Since 027 T220
+# they are a wire contract and nothing more: validated, defaulted to None and omitted when
+# None (so a pre-024 payload still loads), stamped by no start path and read by nothing — the
+# walk (tests/test_pools_call_sites.py) refuses a reader.
 
 _INPUT_NAMES = [
     "PipelineConfig",
@@ -295,3 +241,316 @@ def test_maintenance_config_forbid_accepts_harness_queue_key() -> None:
     payload = '{"project": "p", "repo_dir": "/r", "build_probe": false, "harness_queue": "q"}'
 
     assert MaintenanceConfig.model_validate_json(payload).harness_queue == "q"
+
+
+# ---------------------------------------- the worker processes (027 T203, T220; FR-PLT-031)
+#
+# KROKER_WORKER_PROCESS names one process, and its plan says which queue classes it polls and
+# which old queues it keeps served (the drain); since 027 T220 a boot with nothing named is the
+# sixth, `all`: every class in one process. The drain itself is tests/test_pools_drain.py; the
+# doctor's row, tests/test_doctor_pools.py; the mapping of the old pool names, the class-routing
+# rows.
+
+PROCESS_ENV = "KROKER_WORKER_PROCESS"
+POOL_ENV = "KROKER_WORKER_POOL"
+CAP_ENV = "KROKER_HARNESS_CAP"
+LIGHT_ENV = "KROKER_LIGHT_QUEUE"
+OLD_CORE = "ai-sdlc"
+OLD_HARNESS = "ai-sdlc-harness"
+KINDS = {
+    "ALL": "all",
+    "CORE": "core",
+    "REPO_READ": "repo-read",
+    "SANDBOX": "sandbox",
+    "EVAL": "eval",
+    "HIDDEN": "hidden",
+}
+CLASSES = (
+    "kroker-orchestrator",
+    "kroker-light",
+    "kroker-llm",
+    "kroker-repo-read",
+    "kroker-sandbox",
+    "kroker-memory",
+    "kroker-eval",
+    "kroker-hidden",
+)
+
+
+def test_process_kind_is_the_five_processes_and_all() -> None:
+    kind = _pools().ProcessKind
+    assert issubclass(kind, enum.StrEnum)
+    assert {k.name: k.value for k in kind} == KINDS
+    assert kind("sandbox") is kind.SANDBOX and kind("all") is kind.ALL
+
+
+def test_every_class_is_polled_by_exactly_one_process() -> None:
+    pools = _pools()
+    q = pools.QueueClass
+    assert pools.PROCESS_QUEUES == {
+        pools.ProcessKind.CORE: (q.ORCHESTRATOR, q.LIGHT, q.LLM, q.MEMORY),
+        pools.ProcessKind.REPO_READ: (q.REPO_READ,),
+        pools.ProcessKind.SANDBOX: (q.SANDBOX,),
+        pools.ProcessKind.EVAL: (q.EVAL,),
+        pools.ProcessKind.HIDDEN: (q.HIDDEN,),
+    }
+    # the five processes partition the eight classes; `all` (027 T220) polls every one of them
+    assert set(pools.PROCESS_QUEUES) == {
+        kind for kind in pools.ProcessKind if kind is not pools.ProcessKind.ALL
+    }
+    assert pools.ALL_QUEUES == tuple(q) and sorted(c.value for c in pools.ALL_QUEUES) == sorted(
+        CLASSES
+    )
+    polled = [cls.value for queues in pools.PROCESS_QUEUES.values() for cls in queues]
+    assert sorted(polled) == sorted(CLASSES) and len(set(polled)) == 8
+
+
+def test_plan_is_a_frozen_dataclass_with_its_five_fields() -> None:
+    plan_cls = _pools().ProcessBootPlan
+    assert dataclasses.is_dataclass(plan_cls)
+    assert [f.name for f in dataclasses.fields(plan_cls)] == [
+        "kind",
+        "queues",
+        "drains",
+        "cap",
+        "janitor",
+    ]
+    plan = _pools().process_boot_plan("core")
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        plan.cap = 3  # type: ignore[misc]
+
+
+def test_core_polls_its_four_classes_and_drains_the_old_core_queue() -> None:
+    pools = _pools()
+    q = pools.QueueClass
+    assert pools.process_boot_plan("core") == pools.ProcessBootPlan(
+        kind=pools.ProcessKind.CORE,
+        queues=(q.ORCHESTRATOR, q.LIGHT, q.LLM, q.MEMORY),
+        drains=(OLD_CORE,),
+        cap=None,
+        janitor=False,
+    )
+
+
+def test_sandbox_drains_the_old_harness_queue_capped_and_runs_the_janitor() -> None:
+    pools = _pools()
+    plan = pools.process_boot_plan("sandbox", cap=3)
+    assert plan.queues == (pools.QueueClass.SANDBOX,)
+    assert plan.drains == (OLD_HARNESS,) and plan.cap == 3 and plan.janitor is True
+
+
+def test_sandbox_drains_the_old_harness_queue_this_install_routed_to() -> None:
+    assert _pools().process_boot_plan("sandbox", harness_queue="my-harness").drains == (
+        "my-harness",
+    )
+
+
+def test_sandbox_whose_harness_queue_is_its_own_class_has_nothing_to_drain() -> None:
+    assert _pools().process_boot_plan("sandbox", harness_queue="kroker-sandbox").drains == ()
+
+
+@pytest.mark.parametrize(
+    ("kind", "queue"),
+    [("repo-read", "kroker-repo-read"), ("eval", "kroker-eval"), ("hidden", "kroker-hidden")],
+)
+def test_the_other_three_processes_drain_nothing_and_run_no_janitor(kind: str, queue: str) -> None:
+    plan = _pools().process_boot_plan(kind)
+    assert plan.drains == () and plan.janitor is False and plan.cap is None
+    assert [c.value for c in plan.queues] == [queue]
+
+
+@pytest.mark.parametrize("queue", ["kroker-light", "kroker-orchestrator", "kroker-llm", OLD_CORE])
+def test_a_harness_queue_another_process_polls_is_refused(queue: str) -> None:
+    with pytest.raises(ValueError, match=QUEUE_ENV):
+        _pools().process_boot_plan("sandbox", harness_queue=queue)
+
+
+@pytest.mark.parametrize("kind", sorted(KINDS.values()))
+@pytest.mark.parametrize("cap", [0, -1])
+def test_a_cap_below_one_refuses_in_every_process(kind: str, cap: int) -> None:
+    with pytest.raises(ValueError, match=CAP_ENV):
+        _pools().process_boot_plan(kind, cap=cap)
+
+
+@pytest.mark.parametrize("kind", ["core", "repo-read", "eval", "hidden"])
+def test_a_cap_on_a_process_without_a_sandbox_is_ignored_with_a_warning(
+    kind: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        plan = _pools().process_boot_plan(kind, cap=2)
+    assert plan.cap is None
+    assert any(
+        "cap" in r.getMessage().lower() for r in caplog.records if r.levelno >= logging.WARNING
+    )
+
+
+def test_plan_takes_the_kind_by_member_and_by_its_string() -> None:
+    pools = _pools()
+    assert pools.process_boot_plan(pools.ProcessKind.HIDDEN) == pools.process_boot_plan("hidden")
+
+
+# ------------------------------------------- the plan from the environment (027 T203)
+
+
+def test_without_a_variable_a_boot_is_every_class_in_one_process() -> None:
+    pools = _pools()
+    plan = pools.boot_from_env({})
+    assert isinstance(plan, pools.ProcessBootPlan) and plan.kind is pools.ProcessKind.ALL
+    assert plan.queues == pools.ALL_QUEUES
+
+
+@pytest.mark.parametrize("blank", ["", "  "])
+def test_a_blank_variable_means_unset(blank: str) -> None:
+    pools = _pools()
+    plan = pools.boot_from_env({PROCESS_ENV: blank, QUEUE_ENV: "pools-q"})
+    assert plan.kind is pools.ProcessKind.ALL and plan.drains == (OLD_CORE, "pools-q")
+
+
+@pytest.mark.parametrize("kind", sorted(KINDS.values()))
+def test_a_process_variable_boots_that_process(kind: str) -> None:
+    pools = _pools()
+    assert pools.boot_from_env({PROCESS_ENV: kind}) == pools.process_boot_plan(kind)
+
+
+@pytest.mark.parametrize("harness_queue", [None, "default", ""])
+def test_the_harness_queue_defaults_to_the_old_harness_queue(harness_queue: str | None) -> None:
+    env = (
+        {PROCESS_ENV: "sandbox"}
+        if harness_queue is None
+        else {PROCESS_ENV: "sandbox", QUEUE_ENV: harness_queue}
+    )
+    assert _pools().boot_from_env(env).drains == (OLD_HARNESS,)
+
+
+def test_a_custom_old_harness_queue_is_drained_and_its_own_class_is_not() -> None:
+    pools = _pools()
+    assert pools.boot_from_env({PROCESS_ENV: "sandbox", QUEUE_ENV: "my-harness"}).drains == (
+        "my-harness",
+    )
+    assert pools.boot_from_env({PROCESS_ENV: "sandbox", QUEUE_ENV: "kroker-sandbox"}).drains == ()
+
+
+def test_an_invalid_harness_queue_name_is_refused_by_every_process() -> None:
+    with pytest.raises(ValueError, match=QUEUE_ENV):
+        _pools().boot_from_env({PROCESS_ENV: "core", QUEUE_ENV: "bad q"})
+
+
+@pytest.mark.parametrize("pool", ["all", "core", "harness"])
+def test_a_pool_variable_beside_a_process_refuses_naming_both(pool: str) -> None:
+    with pytest.raises(ValueError) as excinfo:
+        _pools().boot_from_env({PROCESS_ENV: "core", POOL_ENV: pool})
+    assert PROCESS_ENV in str(excinfo.value) and POOL_ENV in str(excinfo.value)
+
+
+@pytest.mark.parametrize("value", ["off", "custom-light", "OFF"])
+def test_a_light_queue_other_than_the_class_is_refused(value: str) -> None:
+    with pytest.raises(ValueError, match=LIGHT_ENV):
+        _pools().boot_from_env({PROCESS_ENV: "core", LIGHT_ENV: value})
+
+
+@pytest.mark.parametrize("value", [None, "", "default"])
+def test_an_unset_or_default_light_queue_is_accepted(value: str | None) -> None:
+    env = {PROCESS_ENV: "core"} if value is None else {PROCESS_ENV: "core", LIGHT_ENV: value}
+    assert _pools().boot_from_env(env).kind.value == "core"
+
+
+# `all` is a process since 027 T220; `harness` is the sandbox process's second name under the pool
+# variable only.
+@pytest.mark.parametrize("value", ["bogus", "Core", " core", "core ", "harness", "SANDBOX"])
+def test_a_process_variable_that_is_not_one_of_the_kinds_refuses(value: str) -> None:
+    with pytest.raises(ValueError) as excinfo:
+        _pools().boot_from_env({PROCESS_ENV: value})
+    text = str(excinfo.value)
+    assert PROCESS_ENV in text and all(kind in text for kind in KINDS.values())
+
+
+@pytest.mark.parametrize("cap", ["0", "-1", "abc", "2.5"])
+def test_an_unusable_cap_refuses_naming_the_variable(cap: str) -> None:
+    with pytest.raises(ValueError, match=CAP_ENV):
+        _pools().boot_from_env({PROCESS_ENV: "sandbox", CAP_ENV: cap})
+
+
+def test_a_cap_reaches_the_sandbox_process_alone() -> None:
+    pools = _pools()
+    assert pools.boot_from_env({PROCESS_ENV: "sandbox", CAP_ENV: "2"}).cap == 2
+    assert pools.boot_from_env({PROCESS_ENV: "core", CAP_ENV: "2"}).cap is None
+
+
+def test_an_explicit_empty_mapping_never_falls_back_to_the_process_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(PROCESS_ENV, "sandbox")
+    monkeypatch.setenv(QUEUE_ENV, "from-os-environ")
+    pools = _pools()
+    assert pools.boot_from_env({}).kind is pools.ProcessKind.ALL  # not the sandbox of os.environ
+    assert pools.boot_from_env().drains == ("from-os-environ",)
+
+
+# ------------------------------------------- the compose overlay names one topology (027 T203)
+#
+# docker-compose.pools.yml is the operator's way into the process topology: every service it
+# defines must be one a worker boots on, with the environment compose hands it (the overlay's
+# environment merged over the base service's, compose's `${VAR:-default}` at their defaults).
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+OVERLAY_KINDS = {
+    "worker": "core",
+    "worker-sandbox": "sandbox",
+    "worker-repo-read": "repo-read",
+    "worker-eval": "eval",
+    "worker-hidden": "hidden",
+}
+
+
+def _overlay_environments() -> dict[str, dict[str, str]]:
+    import re
+
+    import yaml
+
+    def load(name: str) -> dict[str, Any]:
+        text = (REPO_ROOT / name).read_text(encoding="utf-8")
+        return yaml.safe_load(re.sub(r"\$\{([A-Z_]+):-([^}]*)\}", r"\2", text))
+
+    base, overlay = load("docker-compose.yml"), load("docker-compose.pools.yml")
+    return {
+        name: {
+            k: str(v)
+            for k, v in {
+                **base["services"].get(name, {}).get("environment", {}),
+                **service.get("environment", {}),
+            }.items()
+        }
+        for name, service in overlay["services"].items()
+    }
+
+
+def test_the_overlay_defines_the_five_processes_and_no_pool() -> None:
+    environments = _overlay_environments()
+    assert sorted(environments) == sorted(OVERLAY_KINDS)
+    for name, env in environments.items():
+        assert "KROKER_WORKER_POOL" not in env, name
+        assert env["KROKER_WORKER_PROCESS"] == OVERLAY_KINDS[name], name
+
+
+@pytest.mark.parametrize("name", sorted(OVERLAY_KINDS))
+def test_every_overlay_service_boots_on_the_environment_compose_hands_it(name: str) -> None:
+    pools = _pools()
+    plan = pools.boot_from_env(_overlay_environments()[name])
+    assert isinstance(plan, pools.ProcessBootPlan), name
+    assert plan.kind.value == OVERLAY_KINDS[name]
+
+
+def test_the_sandbox_service_keeps_the_cap_and_the_session_store() -> None:
+    sandbox = _overlay_environments()["worker-sandbox"]
+    assert _pools().boot_from_env(sandbox).cap == 2
+    assert sandbox["KROKER_HARNESS_QUEUE"] == "default"
+
+    import yaml
+
+    overlay = yaml.safe_load((REPO_ROOT / "docker-compose.pools.yml").read_text(encoding="utf-8"))
+    mounts = overlay["services"]["worker-sandbox"]["volumes"]
+    assert {m.get("volume", {}).get("subpath") for m in mounts if isinstance(m, dict)} == {
+        "claude",
+        "opencode",
+    }
+    assert "worker-harness" not in overlay["services"]

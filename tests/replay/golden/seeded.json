@@ -1,9 +1,11 @@
 {
  "close": "deployed:https://example.test/pr/1",
  "commands": [
+  "timer",
   "activity:classify_repo",
   "activity:setup_integration_branch",
   "activity:create_worktree",
+  "timer",
   "activity:run_coding_task",
   "activity:run_test_suite",
   "activity:get_task_diff",
@@ -14,10 +16,12 @@
   "activity:price_usage",
   "activity:merge_into_integration",
   "activity:get_task_diff",
+  "timer",
   "activity:load_diff",
   "activity:build_trace_inventory",
   "activity:agent__analyst_agent__model_request",
   "activity:price_usage",
+  "timer",
   "activity:prepare_base_worktree",
   "activity:run_integration_checks",
   "activity:run_lint",
@@ -27,12 +31,13 @@
   "activity:open_pull_request",
   "activity:notify",
   "timer",
+  "timer",
   "child:DeploymentWorkflow",
   "activity:export_run_artifacts",
   "activity:apply_session_retention",
   "activity:cleanup_run_worktrees"
  ],
- "source_commit": "8c2b2ac0f7bd91080000770c0faea98cb36a4b07",
+ "source_commit": "fef70ca4cbf072dfafec1ec3228b4fc55734f4d3",
  "trace": [
   [
    "stage",

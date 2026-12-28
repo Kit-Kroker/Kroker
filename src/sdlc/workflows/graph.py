@@ -8,11 +8,16 @@ stays registered only for in-flight executions (grace-retention, OQ-10).
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
 from temporalio.exceptions import ApplicationError
+
+# O4 (027 T226): the named reason a stalled run fails with; the dashboard and the
+# drill's r05 read it off the workflow failure.
+RUN_STALLED = "RunStalled"
 
 with workflow.unsafe.imports_passed_through():
     from .. import pools
@@ -32,7 +37,7 @@ with workflow.unsafe.imports_passed_through():
     from .board_host import BoardHost
     from .gates import GateHost
     from .graph_catalog import executable
-    from .graph_dispatch import GraphDispatcher, outcome_string
+    from .graph_dispatch import DispatchOutcome, GraphDispatcher, outcome_string
     from .graph_nodes import HANDLERS
     from .graph_nodes.base import RunFacts
     from .memory_host import MEM_ACT, MemoryHost
@@ -181,7 +186,7 @@ class GraphWorkflow(
                         backend=cfg.memory.backend,
                         base_url=cfg.memory.base_url,
                     ),
-                    **MEM_ACT,
+                    **pools.on_class(MEM_ACT, capture_watermark),
                 )
             )
         facts = RunFacts(
@@ -202,7 +207,10 @@ class GraphWorkflow(
             cfg=cfg,
         )
         self._dispatcher = dispatcher
-        outcome = await dispatcher.run()
+        if workflow.patched("stall-watchdog"):
+            outcome = await self._run_under_watchdog(dispatcher, cfg.stall_timeout_s)
+        else:
+            outcome = await dispatcher.run()
         if outcome.stored_failure is not None:
             raise outcome.stored_failure  # D8: legacy-workflow failure; retro not run (U9)
         result = outcome_string(outcome, router.topology)
@@ -210,6 +218,61 @@ class GraphWorkflow(
         self._result = result  # E-75 F3: never a success string while retro can still fail
         await self._teardown_worktrees()
         return result
+
+    async def _run_under_watchdog(
+        self, dispatcher: GraphDispatcher, stall_s: int
+    ) -> DispatchOutcome:
+        """The dispatch and O4's watchdog end together, whichever ends first decides.
+
+        The watchdog ends only by raising `RunStalled`, after cancelling the dispatch the
+        way Temporal would (§5.4 step 8); the dispatch's own end stops the watchdog. One
+        gather over a literal pair — `asyncio.wait` is banned in workflow code by the
+        determinism lint — so a stalled run's failure is the run's, and a dispatch failure
+        is still its own."""
+        run_task: asyncio.Task[DispatchOutcome] = asyncio.create_task(dispatcher.run())
+        watchdog = asyncio.create_task(self._stall_watchdog(dispatcher, stall_s, run_task))
+
+        async def dispatch() -> DispatchOutcome:
+            try:
+                return await run_task
+            finally:
+                watchdog.cancel()  # the dispatch is over; the watchdog has nothing to watch
+
+        await asyncio.gather(*[dispatch(), watchdog], return_exceptions=True)
+        if watchdog.done() and not watchdog.cancelled():
+            watchdog.result()  # raises RunStalled
+        return run_task.result()
+
+    async def _stall_watchdog(
+        self, dispatcher: GraphDispatcher, stall_s: int, run_task: asyncio.Task[DispatchOutcome]
+    ) -> None:
+        """O4 (027 T226, `be2-owner-gate.md`): no step completed and no human gate open
+        for `stall_s` fails the run with a named reason (R9: a stalled run had no end but
+        its starter's). A durable timer, reset by every completed step; paused while a
+        human gate is open, because a run parked on a person is not stalled."""
+        stall = timedelta(seconds=stall_s)
+
+        def gate_open() -> bool:
+            return bool(self._pending)
+
+        while True:
+            seen = dispatcher.steps_completed
+
+            def progressed(seen: int = seen) -> bool:
+                return dispatcher.steps_completed > seen or gate_open()
+
+            try:
+                await workflow.wait_condition(progressed, timeout=stall)
+            except TimeoutError:
+                # the timer expiring IS the finding; nothing upstream caused it
+                run_task.cancel()  # the dispatch stops the way a Temporal cancellation stops it
+                raise ApplicationError(
+                    f"run stalled: no step completed for {stall_s}s and no human gate is open",
+                    type=RUN_STALLED,
+                    non_retryable=True,
+                ) from None
+            if gate_open():
+                await workflow.wait_condition(lambda: not gate_open())
 
     async def _teardown_worktrees(self) -> None:
         """A-terminal: same contract as the legacy workflow's — the run's
@@ -223,12 +286,12 @@ class GraphWorkflow(
             await workflow.execute_activity(
                 cleanup_run_worktrees,
                 CleanupWorktreesInput(run_id=self._run_id),
-                **pools.on_harness(
+                **pools.on_class(
                     {
                         "start_to_close_timeout": timedelta(minutes=5),
                         "retry_policy": RetryPolicy(maximum_attempts=1),
                     },
-                    self._cfg.harness_queue if self._cfg else None,
+                    cleanup_run_worktrees,
                 ),
             )
         except Exception as e:  # noqa: BLE001

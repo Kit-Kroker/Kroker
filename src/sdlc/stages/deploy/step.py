@@ -131,10 +131,9 @@ async def _execute_deployment_workflow(
     cfg: DeployConfig,
     repo_path: str,
     attempt: int,
-    harness_queue: str | None = None,
-    light_queue: str | None = None,
 ) -> DeployReport:
     """Run DeploymentWorkflow child workflow. Pure indirection so step tests can patch it."""
+    from ...fairness import workflow_priority  # 027 T204
     from ...workflows.deployment import DeploymentInput, DeploymentWorkflow
 
     return await workflow.execute_child_workflow(
@@ -144,11 +143,12 @@ async def _execute_deployment_workflow(
             cfg=cfg,
             repo_path=repo_path,
             attempt=attempt,
-            harness_queue=harness_queue,
-            light_queue=light_queue,
         ),
         id=f"{_workflow_id()}-deploy-{attempt}",
         task_queue=_task_queue(),
+        priority=workflow_priority(
+            DeploymentWorkflow.run
+        ),  # agent work; DeployConfig keys no project
     )
 
 
@@ -198,8 +198,6 @@ async def step(
             cfg.deploy,
             repo_path,
             attempt,
-            harness_queue=cfg.harness_queue,
-            light_queue=cfg.light_queue,
         )
         if report.deployed:
             # One record, reflecting the actual result -- never a

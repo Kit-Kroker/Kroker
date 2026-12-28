@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import math
 import os
 import shutil
@@ -19,6 +20,7 @@ from ...gate import (
     QualityGateInput,
     evaluate_quality_gate,
 )
+from ...harness.base import heartbeat_while
 from ...measurement import CollectionState, Measurement
 from ...stages.qa.activities import _ensure_python_env
 from ...toolchain.adapters import ToolchainKind, detect
@@ -33,8 +35,7 @@ class CoverageInput:
     changed_files: list[str]
 
 
-@activity.defn
-async def measure_coverage(inp: CoverageInput) -> CoverageReport:
+def _measure_coverage(inp: CoverageInput) -> CoverageReport:
     """Diff-scoped coverage from a Cobertura coverage.xml already emitted into
     the worktree by the run's test commands (FR-106). Minimal deterministic
     seam — pure filesystem read, reproducible across retries. Real per-stack
@@ -101,6 +102,14 @@ async def measure_coverage(inp: CoverageInput) -> CoverageReport:
     return CoverageReport(coverage=Measurement.measured(pct))
 
 
+@activity.defn
+async def measure_coverage(inp: CoverageInput) -> CoverageReport:
+    """O2 (T233): the blocking body runs in a thread under `heartbeat_while`,
+    so the 30 s heartbeat bound measures a dead worker, not a large coverage.xml."""
+    async with heartbeat_while(activity.heartbeat):
+        return await asyncio.to_thread(_measure_coverage, inp)
+
+
 @dataclass
 class IntegrationChecksInput:
     worktree: str
@@ -120,8 +129,7 @@ class IntegrationChecks(BaseModel):
     tests: ScopedTestReport | None = None  # None iff no toolchain adapter
 
 
-@activity.defn
-async def run_integration_checks(inp: IntegrationChecksInput) -> IntegrationChecks:
+async def _run_integration_checks(inp: IntegrationChecksInput) -> IntegrationChecks:
     """FR-108/ADR-15: resolve the toolchain by marker file and run
     coverage-instrumented tests + lint against the merged integration head.
     Emits coverage.xml into inp.worktree, where measure_coverage reads — the
@@ -177,6 +185,14 @@ async def run_integration_checks(inp: IntegrationChecksInput) -> IntegrationChec
     )
 
 
+@activity.defn
+async def run_integration_checks(inp: IntegrationChecksInput) -> IntegrationChecks:
+    """O2 (T233): the body beats between its awaits (`heartbeat_while`), so the
+    30 s heartbeat bound measures a dead worker, not a slow suite."""
+    async with heartbeat_while(activity.heartbeat):
+        return await _run_integration_checks(inp)
+
+
 @dataclass
 class PROpenInput:
     worktree: str
@@ -185,13 +201,12 @@ class PROpenInput:
     base_branch: str
 
 
-@activity.defn
-async def open_pull_request(inp: PROpenInput) -> str:
+def _open_pull_request(inp: PROpenInput) -> str:
     """Push the integration branch and open a PR for it.
 
     Preconditions first, and both non-retryable: a worker image without `gh`
     and a worktree without an `origin` are misconfigurations, not blips, so
-    ACT's six attempts with backoff only delay a failure that is already
+    ACT's three attempts with backoff only delay a failure that is already
     decided. Checking `gh` *before* the push also keeps a missing binary from
     leaving a pushed branch on the remote with no PR pointing at it.
 
@@ -240,6 +255,14 @@ async def open_pull_request(inp: PROpenInput) -> str:
     if pr.returncode != 0:
         raise ApplicationError(f"gh pr create failed: {pr.stderr.strip() or pr.stdout.strip()}")
     return pr.stdout.strip()  # PR url
+
+
+@activity.defn
+async def open_pull_request(inp: PROpenInput) -> str:
+    """O2 (T233): the blocking body runs in a thread under `heartbeat_while`,
+    so the 30 s heartbeat bound measures a dead worker, not a slow push."""
+    async with heartbeat_while(activity.heartbeat):
+        return await asyncio.to_thread(_open_pull_request, inp)
 
 
 @activity.defn

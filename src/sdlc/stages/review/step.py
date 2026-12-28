@@ -37,6 +37,7 @@ _LOGGER = logging.getLogger(__name__)
 
 ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(minutes=5),
+    heartbeat_timeout=pools.O2_HEARTBEAT,  # O2 (T233): its one user, load_session, beats (T224)
     retry_policy=RetryPolicy(maximum_attempts=3),
 )
 
@@ -296,7 +297,7 @@ async def run_deep_review(
         loaded = await workflow.execute_activity(
             load_session,
             LoadSessionInput(ref=run.session_ref),
-            **pools.on_light(ACT, cfg.light_queue),
+            **pools.on_class(pools.store_act(ACT), load_session),
         )
         transcript = session_text_from_jsonl(loaded.text) + (
             f"\n[transcript truncated; digest follows]\n{run.session_digest.model_dump_json()}"

@@ -82,7 +82,7 @@ class _FakeStart:
     def __init__(self) -> None:
         self.started: list[dict] = []
 
-    async def __call__(self, wf, state, *, id: str, task_queue: str):  # noqa: A002
+    async def __call__(self, wf, state, *, id: str, task_queue: str, **kw):  # noqa: A002
         self.started.append({"id": id, "task_queue": task_queue, "state": state})
 
 

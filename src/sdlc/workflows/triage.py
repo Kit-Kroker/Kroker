@@ -82,7 +82,9 @@ class TriageInput(BaseModel):
     advisory_source: str = "none"  # E-41a: declared egress, off by default
     gates: GateSettings = Field(default_factory=GateSettings)
     max_gate_rounds: int = 2  # D9's bound on the REVISE loop
-    # 024 R1: routing value, omitted from payloads when None (exclude_if).
+    # The two queue fields, kept as a wire contract (027 T220): omitted from payloads when None
+    # (exclude_if), stamped by no start path and read by nothing — an activity goes to its own
+    # class (pools.on_class).
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(
         default=None, exclude_if=lambda v: v is None
     )
@@ -182,17 +184,17 @@ class TriageWorkflow(GateHost):
         sig = TriageSignalInput(repo_dir=inp.repo_dir, commit_sha=commit_sha)
         jobs = [
             self._one(
-                "baseline", triage_baseline, sig, pools.on_light(SIGNAL_ACT, inp.light_queue)
+                "baseline", triage_baseline, sig, pools.on_class(SIGNAL_ACT, triage_baseline)
             ),
-            self._one("secrets", triage_secrets, sig, pools.on_light(SIGNAL_ACT, inp.light_queue)),
+            self._one("secrets", triage_secrets, sig, pools.on_class(SIGNAL_ACT, triage_secrets)),
             self._one(
-                "scaffold", triage_scaffold, sig, pools.on_light(SIGNAL_ACT, inp.light_queue)
-            ),
-            self._one(
-                "misconfig", triage_misconfig, sig, pools.on_light(SIGNAL_ACT, inp.light_queue)
+                "scaffold", triage_scaffold, sig, pools.on_class(SIGNAL_ACT, triage_scaffold)
             ),
             self._one(
-                "outliers", triage_outliers, sig, pools.on_light(SIGNAL_ACT, inp.light_queue)
+                "misconfig", triage_misconfig, sig, pools.on_class(SIGNAL_ACT, triage_misconfig)
+            ),
+            self._one(
+                "outliers", triage_outliers, sig, pools.on_class(SIGNAL_ACT, triage_outliers)
             ),
             self._one(
                 "dependencies",
@@ -202,7 +204,7 @@ class TriageWorkflow(GateHost):
                     commit_sha=commit_sha,
                     advisory_source=inp.advisory_source,
                 ),
-                pools.on_light(DEPS_ACT, inp.light_queue),
+                pools.on_class(DEPS_ACT, triage_dependencies),
             ),
         ]
         if inp.build_probe:
@@ -211,7 +213,7 @@ class TriageWorkflow(GateHost):
                     "build_probe",
                     triage_build_probe,
                     TriageProbeInput(repo_dir=inp.repo_dir, commit_sha=commit_sha),
-                    pools.on_harness(PROBE_ACT, inp.harness_queue),
+                    pools.on_class(PROBE_ACT, triage_build_probe),
                 )
             )
         results = list(await asyncio.gather(*jobs))
@@ -223,7 +225,7 @@ class TriageWorkflow(GateHost):
         pin: TriagePin = await workflow.execute_activity(
             triage_resolve_commit,
             TriagePinInput(repo_dir=inp.repo_dir, commit=inp.commit),
-            **pools.on_light(PIN_ACT, inp.light_queue),
+            **pools.on_class(PIN_ACT, triage_resolve_commit),
         )
         self._status = "running"
         signals = await self._fan_out(inp, pin.commit_sha)
@@ -237,7 +239,6 @@ class TriageWorkflow(GateHost):
 
     @workflow.run
     async def run(self, inp: TriageInput) -> RepoTriage:
-        self._set_light_queue(inp.light_queue)
         for round in range(1, inp.max_gate_rounds + 1):
             self._triage = await self._assess(inp)
             verdict = self._triage.readiness.verdict

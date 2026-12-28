@@ -2,9 +2,10 @@
 
 This file pins `docs/data-model/queues.md` (T043, R-17, ADR-9's amendment): every activity
 definition under `src/` has exactly one of the eight queue classes of `zones.md`, counted once
-by its registered name; the evaluator classes hold Lab activities only (`src/sdlc/lab/`); and
-P7's one named activity that no defn carries is marked `planned`. H01-H18 are written by
-qa-happy (T043): each reads the map through `read_map()` and the walk through `activity_defns()`.
+by its registered name; the evaluator classes hold Lab activities only (`src/sdlc/lab/`); and a
+name that no defn carries is marked `planned`, held to a tracked line that holds it (H16) and,
+where a change request gives it, to that request's table (H19). H01-H18 are written by qa-happy
+(T043): each reads the map through `read_map()` and the walk through `activity_defns()`.
 The refusals (C01-C29) are written by qa-chaos in `test_queue_map_chaos.py`, each on a
 copy of the map under `tmp_path`. The walk is the standard library's `ast`; the one import is
 `sdlc.pools`, inside H15 and never at the top of the file; `sdlc.worker` is never imported.
@@ -688,19 +689,22 @@ def test_h16_the_planned_table_names_a_name_no_defn_carries() -> None:
 
 
 # H16 — an empty planned table, its heading and header kept, refuses nothing (T103).
+# Every planned row is dropped, none by name: the table holds the concept's row and the rows a
+# signed change request lands (027 T201), and it is emptied whichever of them are there.
 def test_h16_an_empty_planned_table_with_its_heading_and_header_is_accepted(tmp_path: Path) -> None:
-    text = MAP.read_text(encoding="utf-8")
-    planned_row = "| `publish_event` | kroker-light |"
-    assert text.count(planned_row) == 1
+    lines = MAP.read_text(encoding="utf-8").splitlines(keepends=True)
+    header = "| Activity | Class | Named at | Status |"
+    at = next(i for i, line in enumerate(lines) if line.startswith(header))
+    assert set(lines[at + 1]) <= set("|- \n"), "premise: the header's separator stands under it"
+    stop = at + 2
+    while stop < len(lines) and lines[stop].startswith("|"):
+        stop += 1
+    assert stop > at + 2, "premise: the planned table holds a row to drop"
     copy = tmp_path / "queues.md"
-    copy.write_text(
-        "".join(
-            line for line in text.splitlines(keepends=True) if not line.startswith(planned_row)
-        ),
-        encoding="utf-8",
-    )
-    assert "## Planned activities" in copy.read_text(encoding="utf-8")
-    assert "| Activity | Class | Named at | Status |" in copy.read_text(encoding="utf-8")
+    copy.write_text("".join(lines[: at + 2] + lines[stop:]), encoding="utf-8")
+    claimed = copy.read_text(encoding="utf-8")
+    assert "## Planned activities" in claimed
+    assert header in claimed
     parsed = read_map(copy)
     assert parsed["planned"] == []
     assert h16(parsed, activity_defns()) == []
@@ -718,3 +722,48 @@ def test_h18_light_activities_equal_the_light_rows_and_miss_harness() -> None:
     parsed = read_map()
     defns = activity_defns()
     assert h18(parsed, defns) == []
+
+
+# H19 — 027 T201: a planned row's class and anchor are the ones its document of record gives. H16
+# holds the class to one of the eight and the anchor to a tracked line that holds the name; it
+# cannot see a row left out, a class changed to another of the eight, or a name cited from
+# another line of the request that holds it too (its section 3 names each one). A row may sit
+# in either table: it leaves for the live table on the day its activity is built (T209, T210,
+# T211), class unchanged.
+REQUEST = ROOT / ".specify" / "specs" / "027-p7-console" / "change-requests" / "CR-P3-03.md"
+
+
+def _class_of_each_name() -> dict[str, str]:
+    """Each name the map holds, live or planned, with the class its row gives it."""
+    parsed = read_map()
+    held = {_name(_at(row, 0)): _at(row, 2) for row in parsed["activities"]}
+    held.update({_name(_at(row, 0)): _at(row, 1) for row in parsed["planned"]})
+    return held
+
+
+def test_h19_the_map_mirrors_cr_p3_03s_table() -> None:
+    asked: dict[str, tuple[str, int]] = {}
+    for number, line in enumerate(REQUEST.read_text(encoding="utf-8").splitlines(), 1):
+        cells = _cells(line)
+        if len(cells) == 4 and re.fullmatch(r"[a-z]", cells[0]):
+            asked[_name(cells[1])] = (_name(cells[2]), number)
+    assert len(asked) == 6, f"CR-P3-03's table holds {len(asked)} rows, expected 6"
+    parsed = read_map()
+    live = {_name(_at(row, 0)): _at(row, 2) for row in parsed["activities"]}
+    planned = {_name(_at(row, 0)): row for row in parsed["planned"]}
+    wrong: dict[str, str] = {}
+    for name, (cls, number) in sorted(asked.items()):
+        if name in planned:
+            row = planned[name]
+            named_at = f"`{REQUEST.relative_to(ROOT)}:{number}`"
+            if (_at(row, 1), _at(row, 2)) != (cls, named_at):
+                wrong[name] = f"planned {_at(row, 1)} at {_at(row, 2)}, asked {cls} at {number}"
+        elif live.get(name) != cls:
+            wrong[name] = f"live {live.get(name)}, asked {cls}"
+    assert not wrong, f"the map against CR-P3-03's table: {wrong}"
+
+
+# H19 — the concept's row keeps its class. Until 027 T201 the empty-table test's premise (the text
+# `| `publish_event` | kroker-light |`, found once) was the one line holding it.
+def test_h19_the_concepts_planned_row_keeps_its_class() -> None:
+    assert _class_of_each_name().get("publish_event") == "kroker-light"

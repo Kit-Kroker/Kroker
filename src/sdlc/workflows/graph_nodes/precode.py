@@ -39,7 +39,9 @@ with workflow.unsafe.imports_passed_through():
     from .base import NodeContext, NodeResult, guidance_text, input_model
 
 ACT = workflow.ActivityConfig(
-    start_to_close_timeout=timedelta(minutes=10), retry_policy=RetryPolicy(maximum_attempts=3)
+    start_to_close_timeout=timedelta(minutes=10),
+    heartbeat_timeout=pools.O2_HEARTBEAT,  # O2 (T232): the body beats (heartbeat_while, T224)
+    retry_policy=RetryPolicy(maximum_attempts=3),
 )
 
 
@@ -60,7 +62,7 @@ async def intake_node(nc: NodeContext, act: Activation, cfg: PipelineConfig) -> 
         IntegrationInput(
             repo_path=nc.facts.repo_path, run_id=nc.facts.run_id, base_branch=idea.base_branch
         ),
-        **pools.on_harness(ACT, cfg.harness_queue),
+        **pools.on_class(ACT, setup_integration_branch),
     )
     nc.facts.set_integration(integration)
     nc.host._integration_head = integration.head_sha

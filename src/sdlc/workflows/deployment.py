@@ -41,6 +41,9 @@ with workflow.unsafe.imports_passed_through():
     )
 
 # Read-only and idempotent -- retrying is free.
+# O2 (be2-owner-gate.md): the heartbeat bound for step activities over 2 minutes.
+O2_HEARTBEAT = timedelta(seconds=30)
+
 VERSION_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(minutes=2), retry_policy=RetryPolicy(maximum_attempts=3)
 )
@@ -48,19 +51,20 @@ VERSION_ACT = workflow.ActivityConfig(
 # exists for registry/network blips.
 APPLY_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(hours=1),
-    heartbeat_timeout=timedelta(minutes=10),
+    heartbeat_timeout=O2_HEARTBEAT,  # O2; the body beats during the subprocess (T224)
     retry_policy=RetryPolicy(maximum_attempts=2),
 )
 # ONE attempt on purpose: retrying a smoke check would mask the very reading
 # being collected. Readiness polling is the activity's own job.
 SMOKE_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(minutes=15),
-    heartbeat_timeout=timedelta(minutes=2),
+    heartbeat_timeout=O2_HEARTBEAT,  # O2; readiness polling beats (T224)
     retry_policy=RetryPolicy(maximum_attempts=1),
 )
 # The safety operation, retried hardest.
 ROLLBACK_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(hours=1),
+    heartbeat_timeout=O2_HEARTBEAT,  # O2; the rollback subprocess beats (T224)
     retry_policy=RetryPolicy(maximum_attempts=5, initial_interval=timedelta(seconds=2)),
 )
 
@@ -70,7 +74,9 @@ class DeploymentInput(BaseModel):
     cfg: DeployConfig
     repo_path: str
     attempt: int = 1
-    # 024 R1: routing value, omitted from payloads when None (exclude_if).
+    # The two queue fields, kept as a wire contract (027 T220): omitted from payloads when None
+    # (exclude_if), stamped by no start path and read by nothing — an activity goes to its own
+    # class (pools.on_class).
     harness_queue: Annotated[str | None, AfterValidator(validate_harness_queue_name)] = Field(
         default=None, exclude_if=lambda v: v is None
     )
@@ -95,7 +101,9 @@ class DeploymentWorkflow:
         # blows up. None means first-ever deploy: nothing to restore.
         previous = (
             await workflow.execute_activity(
-                deploy_current_version, act_in, **pools.on_light(VERSION_ACT, inp.light_queue)
+                deploy_current_version,
+                act_in,
+                **pools.on_class(VERSION_ACT, deploy_current_version),
             )
         ).version
 
@@ -131,7 +139,7 @@ class DeploymentWorkflow:
                     RollbackInput(
                         plan=inp.plan, cfg=inp.cfg, repo_path=inp.repo_path, to_version=previous
                     ),
-                    **pools.on_harness(ROLLBACK_ACT, inp.harness_queue),
+                    **pools.on_class(ROLLBACK_ACT, deploy_rollback),
                 )
             except Exception as e:
                 # The worst outcome in the system: the environment is now in
@@ -150,7 +158,7 @@ class DeploymentWorkflow:
 
         try:
             applied = await workflow.execute_activity(
-                deploy_apply, act_in, **pools.on_harness(APPLY_ACT, inp.harness_queue)
+                deploy_apply, act_in, **pools.on_class(APPLY_ACT, deploy_apply)
             )
         except Exception as e:
             # A partially-applied stack is exactly why rollback runs on apply
@@ -165,7 +173,7 @@ class DeploymentWorkflow:
                 SmokeCheckInput(
                     plan=inp.plan, cfg=inp.cfg, repo_path=inp.repo_path, endpoint=applied.endpoint
                 ),
-                **pools.on_harness(SMOKE_ACT, inp.harness_queue),
+                **pools.on_class(SMOKE_ACT, smoke_check),
             )
         ).results
 

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import subprocess
 from dataclasses import dataclass
 
 from temporalio import activity
 
+from ..harness.base import heartbeat_while
 from .git import _git
 from .worktree import _clear_worktree_dir, _ensure_worktree, _worktrees_root
 
@@ -54,8 +56,7 @@ def integration_branch_head(repo_path: str, run_id: str) -> str | None:
     return proc.stdout.strip() or None
 
 
-@activity.defn
-async def setup_integration_branch(inp: IntegrationInput) -> IntegrationHandle:
+def _setup_integration_branch(inp: IntegrationInput) -> IntegrationHandle:
     """Create sdlc/<run>/integration from base in its own worktree;
     return its head SHA + worktree path. Task worktrees branch from this
     head; the merge stage reuses the worktree path.
@@ -70,6 +71,14 @@ async def setup_integration_branch(inp: IntegrationInput) -> IntegrationHandle:
     actual = _ensure_worktree(inp.repo_path, branch, path, inp.base_branch)
     head = _git(["rev-parse", "HEAD"], actual).stdout.strip()
     return IntegrationHandle(head_sha=head, worktree_path=actual)
+
+
+@activity.defn
+async def setup_integration_branch(inp: IntegrationInput) -> IntegrationHandle:
+    """O2 (T224): the blocking body runs in a thread under `heartbeat_while`,
+    so the 30 s heartbeat bound measures a dead worker, not a slow git call."""
+    async with heartbeat_while(activity.heartbeat):
+        return await asyncio.to_thread(_setup_integration_branch, inp)
 
 
 @dataclass
@@ -93,8 +102,9 @@ class MergeResult:
     integration_head: str
 
 
-@activity.defn
-async def merge_into_integration(inp: MergeInput) -> MergeResult:
+def _merge_into_integration(inp: MergeInput) -> MergeResult:
+    # The blocking body of `merge_into_integration` (T224): sync git
+    # subprocesses run in a worker thread under `heartbeat_while`.
     """Merge a completed task branch into the run's integration branch.
     A merge conflict = a falsified `overlaps` declaration (Finding #1):
     abort cleanly and report it so the caller serializes/escalates.
@@ -122,6 +132,14 @@ async def merge_into_integration(inp: MergeInput) -> MergeResult:
         return MergeResult(merged=False, conflict=True, integration_head=head)
     head = _git(["rev-parse", "HEAD"], ipath).stdout.strip()
     return MergeResult(merged=True, conflict=False, integration_head=head)
+
+
+@activity.defn
+async def merge_into_integration(inp: MergeInput) -> MergeResult:
+    """O2 (T224): the blocking body runs in a thread under `heartbeat_while`,
+    so the 30 s heartbeat bound measures a dead worker, not a slow merge."""
+    async with heartbeat_while(activity.heartbeat):
+        return await asyncio.to_thread(_merge_into_integration, inp)
 
 
 @dataclass
@@ -275,8 +293,7 @@ def materialize_base(repo_wt: str, base_sha: str, dest: str) -> BaseWorktree:
     return BaseWorktree(None, f"could not clear or create a base worktree near {root}")
 
 
-@activity.defn
-async def prepare_base_worktree(inp: BaseWorktreeInput) -> BaseWorktree:
+def _prepare_base_worktree(inp: BaseWorktreeInput) -> BaseWorktree:
     """DS2/DS3: a disposable DETACHED worktree at the pinned base commit.
 
     Never raises on a git failure: the merge gate must fail CLOSED on an
@@ -291,6 +308,14 @@ async def prepare_base_worktree(inp: BaseWorktreeInput) -> BaseWorktree:
         return BaseWorktree(None, "no pinned base_sha was supplied to the merge gate")
     root = os.path.join(_worktrees_root(), inp.run_id or "local", "base")
     return materialize_base(inp.integration_wt, inp.base_sha, root)
+
+
+@activity.defn
+async def prepare_base_worktree(inp: BaseWorktreeInput) -> BaseWorktree:
+    """O2 (T233): the blocking body runs in a thread under `heartbeat_while`,
+    so the 30 s heartbeat bound measures a dead worker, not a slow git call."""
+    async with heartbeat_while(activity.heartbeat):
+        return await asyncio.to_thread(_prepare_base_worktree, inp)
 
 
 @activity.defn

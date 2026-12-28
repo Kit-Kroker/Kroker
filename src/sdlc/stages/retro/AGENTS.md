@@ -12,7 +12,7 @@ file carries only what is true *here*.
 - The step never calls `ctx.gate`: retro is best-effort terminal reporting and holds no gates.
 - Retro does not use LLM proposer agents; `prompts.prompt_digest(cfg)` returns `""`.
 - The slice exports `step` and `ACTIVITIES = []`.
-- Best-effort execution guarantee: any exception inside `step` is swallowed so the workflow return string is preserved.
+- Best-effort execution guarantee: any exception inside `step` is swallowed so the workflow return string is preserved — except a lost run export: when `export_run_artifacts` exhausts O1's budget, `step` raises `RunExportLost`, `_retro` re-raises it, and the run fails (O3, T225; RETRO-1.4).
 
 ## Temporal notes for this slice
 
