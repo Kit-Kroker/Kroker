@@ -44,6 +44,10 @@ RUN arch="$(dpkg --print-architecture)" \
 RUN git config --global \
         "credential.https://github.com.helper" "!gh auth git-credential"
 
+# SYSTEM scope on purpose: git ignores this setting from the environment or `-c` on
+# clone (>= 2.53), and a bind-mounted repository is owned by the host's user (FR-PLT-028).
+RUN git config --system --add safe.directory '*'
+
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY src ./src

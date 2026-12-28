@@ -381,6 +381,9 @@ class PipelineConfig(BaseModel):
     # that addresses Hindsight, this addresses the board SQLite. Two stores,
     # two identifiers — sharing one by accident couples unrelated lifetimes.
     project_key: str = "default"
+    # FR-PLT-028: a run whose repository has no GitHub origin finishes without a PR.
+    # Set by the tidy-up on its fix runs; any other run without an origin fails.
+    pr_without_github: bool = False
     max_session_resumes: int = 3  # FR-802: past this, fresh session
     # seeded with a handoff — compaction
     # is failure, never continued

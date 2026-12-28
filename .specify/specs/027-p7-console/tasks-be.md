@@ -224,7 +224,7 @@ complete while one host is lost, and an agent inside a sandbox can reach nothing
   - Files: `src/sdlc/vcs/{integration,janitor}.py`, `tests/platform/test_restart_same_id.py`
   - After: T210
   - Verify: `pytest tests/platform/test_restart_same_id.py tests/test_integration_activities.py tests/test_janitor_lock.py -q`
-- [ ] T212 [P] [BE] [US1] **The three absorbed P5 defects** (FR-PLT-028): a fix run completes without a GitHub origin; `safe.directory` holds on clone; the build probe clones across devices.
+- [x] T212 [P] [BE] [US1] **The three absorbed P5 defects** (FR-PLT-028): a fix run completes without a GitHub origin; `safe.directory` holds on clone; the build probe clones across devices.
   - Files: `src/sdlc/stages/merge/activities.py`, `src/sdlc/workflows/tidyup.py`, `src/sdlc/triage/signals/build_probe.py`, `Dockerfile`, `tests/platform/test_p5_clone_defects.py`
   - After: T205, T220
   - Verify: `pytest -m "temporal or not temporal" tests/platform/test_p5_clone_defects.py tests/test_tidyup_workflow.py tests/test_open_pull_request.py -q`

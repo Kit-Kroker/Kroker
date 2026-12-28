@@ -242,7 +242,7 @@ class TidyUpWorkflow(GateHost):
                 ),
                 # 027 T220: the child carries the fix config as it is — there is no queue to
                 # inherit (every activity routes to its own class).
-                cfg=inp.fix_cfg,
+                cfg=inp.fix_cfg.model_copy(update={"pr_without_github": True}),
                 seeded=seeded_work_for(identity, finding, signal_version),
                 task_queue=workflow.info().task_queue,
             )
@@ -253,6 +253,8 @@ class TidyUpWorkflow(GateHost):
                 outcome=f"failed:{type(e).__name__}: {e}"[:300],
             )
         pr = outcome.split(":", 1)[1] if reached_a_pr(outcome) else None
+        if pr is not None and pr.startswith("skipped:"):
+            pr = None  # the run's branch still counts; there is no PR to link
         return FixRunResult(
             identity=identity,
             workflow_id=wf_id,

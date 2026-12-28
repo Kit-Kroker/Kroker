@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 import defusedxml.ElementTree as DET
 from defusedxml.common import DefusedXmlException
@@ -199,10 +200,30 @@ class PROpenInput:
     title: str
     body: str
     base_branch: str
+    # False (a tidy-up fix run, FR-PLT-028): with no GitHub origin the PR is skipped.
+    require_github: bool = True
+
+
+NO_GITHUB_ORIGIN = "skipped:no-github-origin"
+_GITHUB_HOSTS = frozenset({"github.com", "ssh.github.com"})
+
+
+def _is_github_url(url: str) -> bool:
+    """Whether a remote url's HOST is GitHub, in its url or scp (``user@host:path``) form.
+    A local path, or a path that merely contains ``github.com``, is not."""
+    if "://" in url:
+        host = urlsplit(url).hostname
+    else:
+        head, colon, _ = url.partition(":")
+        host = head.rpartition("@")[2] if colon and "/" not in head else None
+    return host is not None and host.lower() in _GITHUB_HOSTS
 
 
 def _open_pull_request(inp: PROpenInput) -> str:
     """Push the integration branch and open a PR for it.
+
+    Where ``require_github`` is False and ``origin`` is absent or not on GitHub,
+    nothing is pushed or called and the result is ``NO_GITHUB_ORIGIN``.
 
     Preconditions first, and both non-retryable: a worker image without `gh`
     and a worktree without an `origin` are misconfigurations, not blips, so
@@ -222,6 +243,11 @@ def _open_pull_request(inp: PROpenInput) -> str:
     gh's own message was dropped on the way through Temporal (the hazard
     `_git`'s docstring documents, one seam over).
     """
+    if not inp.require_github:
+        origin = _git(["remote", "get-url", "origin"], inp.worktree)
+        if origin.returncode != 0 or not _is_github_url(origin.stdout.strip()):
+            return NO_GITHUB_ORIGIN
+
     gh = shutil.which("gh")
     if gh is None:
         raise ApplicationError(

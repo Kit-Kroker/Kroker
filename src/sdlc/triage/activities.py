@@ -439,7 +439,7 @@ async def triage_build_probe(inp: TriageProbeInput) -> SignalResult:
     venv_dir = os.path.join(workdir, "venv")
     try:
         code, out = await _bounded_shell(
-            f'git clone --local --quiet "{inp.repo_dir}" "{clone}"', workdir, 300
+            f'git clone --local --no-hardlinks --quiet "{inp.repo_dir}" "{clone}"', workdir, 300
         )
         if code != 0:
             raise RuntimeError(f"clone failed: {out[-1000:]}")

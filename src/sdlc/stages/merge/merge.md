@@ -24,6 +24,8 @@ Under `GatePolicy.SOFT`, after the DeterministicQualityGate passes clean, the ad
 ### MERGE-1.5
 On passing the quality gate and human/soft-policy checks, the merge stage records benchmark records and memory, opens a pull request on the repository (or returns `skipped:benchmark-run-has-no-remote` for benchmark repos), and returns the PR URL. [SC-5, ADR-14]
 
+With `PipelineConfig.pr_without_github` set (the tidy-up sets it on its fix runs), a repository with no `origin`, or an `origin` that is not on GitHub, gets no push and no PR: the result is `skipped:no-github-origin`, and the tidy-up still verifies the run's branch. The GitHub test reads the host of the url (`github.com`, `ssh.github.com`), so an SSH host alias does not count. Every other run without an `origin` fails as a misconfiguration. [FR-PLT-028]
+
 ### MERGE-1.6
 The deterministic gate fails closed on a required check it never received. `MERGE_REQUIRED_CHECKS` (`src/sdlc/gate.py`) is the authoritative list of the checks the merge gate must see. Every manifest name absent from the evaluated input is synthesized as a **failing** `CheckResult` at its manifest classification, carrying `MISCONFIGURED: required check '<name>' absent from gate input` as its detail, and is echoed in `GateReport.checks`. An absent absolute check is an absolute failure, handled per MERGE-1.2; an absent advisory check is an advisory failure, handled — including its audited override path — per MERGE-1.3. Separately, a check whose name is in `ABSOLUTE_FLOOR` is re-asserted as ABSOLUTE on input, so a directly-constructed `CheckResult` cannot be demoted to advisory and waived by one override. [SC-5, FR-915]
 

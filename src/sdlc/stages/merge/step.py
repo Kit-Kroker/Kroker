@@ -316,7 +316,7 @@ async def step(
     - 'rejected:merge:absolute-gate-failed:...' on terminal absolute failure
     - 'rejected:merge:advisory' on advisory gate rejection
     - 'rejected:merge:soft-verdict' on soft verdict rejection
-    - PR URL or 'skipped:benchmark-run-has-no-remote' on success
+    - PR URL, 'skipped:benchmark-run-has-no-remote' or 'skipped:no-github-origin' on success
     """
     if callable(getattr(ctx, "stage", None)):
         ctx.stage("merging", "merge")
@@ -692,6 +692,7 @@ async def step(
             title=idea.title,
             body=pr_body,
             base_branch=idea.base_branch,
+            require_github=not cfg.pr_without_github,
         ),
         **pools.on_class(_ACT, open_pull_request),
     )
