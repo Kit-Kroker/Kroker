@@ -127,7 +127,7 @@ This phase shares no files with phases 2 and 3 and can run beside them. T008 to 
   - the blinded export: random order, neutral ids, no run, time or side; the subject list; kappa; the strict and broad repeat shares
   - the analysis: the exact permutation test with run 1 left out, the second line without runs that recalled nothing, runs 6 to 10, the trend, and the R10 checks
   - After: T006, T014
-- [ ] T016 [US3] [BE] Write the frozen protocol and the spending request for the owner:
+- [x] T016 [US3] [BE] Write the frozen protocol and the spending request for the owner:
   - in `verification.md`: commit, models, gate policy `hard`, question limit and fan-out mode off, reuse of cached stage results off, image ids, compose override, order, stops, answer map, subject list and the checksums of the tools
   - the request names 22 runs, the $15 ceiling including the trials, `--skip-smoke`, about 8 hours, the two readers, and Hindsight's own model cost, which Kroker does not count
   - **Stop here.** The orchestrator brings the owner's answer

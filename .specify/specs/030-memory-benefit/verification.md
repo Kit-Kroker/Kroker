@@ -233,3 +233,57 @@ Run as the task orders - at the same time, each session with its own
   (Node-driven Redocly/codegen tests erroring under that run's load and
   fresh worktree), all green at HEAD. Nothing of the feature's own is
   red.
+
+## The frozen protocol (T016, 2026-12-28)
+
+Fixed before the first paid run; the plan (FR-011) does not change once
+it starts.
+
+| Item | Frozen value |
+| --- | --- |
+| Commit | `b6a7a30a57959f7151c59b20ae743e96283a7224` (branch `030-memory-benefit`, clean tree checked by hand before run 1 — `--skip-smoke` skips the automatic check) |
+| Models | Round 027's configuration unchanged: arm `zai-coding-plan-glm-5.3`; clarifier `zai:glm-5.3`; no rubric, so no judge is paid |
+| Gate policy | `hard` on every stage gate (R8: a SOFT gate could approve itself and run into paid coding) |
+| Question limit / fan-out | Clarify fan-out mode OFF (its default) and its question limit out of play with it (G5's edge case); the run asks freely up to the clarifier's own cap |
+| Cached stage results | Reuse OFF (`memoization_enabled=False`), so no run inherits another run's clarify |
+| Memory store | A SECOND Hindsight container (image `kroker/hindsight:r027`, id `sha256:34ffcd7ab1e06e132362f6835853e09e151da85bd8ea7501fdc98c71a604870e`, `pull_policy: never`): one new volume for the two trials, ANOTHER new volume for the round itself, own port, workers restarted at the switch (they cache which banks exist). The shared r027 container and its volume are neither used nor deleted. The compose override pattern is `kroker-fleet-runs-027-evidence/tooling/hindsight-pin.yml`; the memory on/off switch rides an override for the two workers, applied only when no run is open |
+| Worker image | Built from the frozen commit's checkout (`docker compose build worker`), then pinned BY ID for the whole round and never pulled; the id recorded in the round log before run 1 (the clean-tree rule: the image runs the checkout's code) |
+| Runs dir | A new runs directory under `/home/maksim/work/kroker-fleet-runs-030-evidence/runs/` (`KROKER_RUNS_BIND`); `SDLC_BOARD_DB` unset so the calibration ledger lands in the round's own `board.sqlite3` and cannot damage feature 028's gate calibration |
+| Order | Two trial runs first (own store); then the round of 20 in its own empty store: ON 3, OFF 5, ON 5, OFF 5, ON 2 — memory-on runs strictly one after another, four switches, workers restarted at each switch only when no run is open |
+| Answers | One fixed answer per subject (`subjects.py`, checksummed below), the same in every run; a question outside the map gets the clarifier's suggestion, logged; REJECT at architecture ends every run (the summary still writes) |
+| Check after each run | `check_run.py` (R8): no extraction pending, the failed count not grown, every answer in the store by metadata; from run 2 on, recall returned answers. A miss STOPS the round for the owner |
+| Stops | The infrastructure rules of `docs/operations/fleet-runs.md`; crossing the ceiling; a missing answer; two memory-on runs after the first recalling nothing; no run repeated to improve a result |
+| Blinding | The two readers label ALL 20 runs' questions, blinded (G5); export by `blind_export.py`, agreement by `analyze.py`; SC-4 counts only on the broad share at run 10 |
+
+Tool checksums (sha256, at `/home/maksim/work/kroker-fleet-runs-030-evidence/tooling/`):
+
+```
+1c42941f7db992a0bc53d3cacab4c883887cf34bb78897e34a2636888373a701  subjects.py
+cf04927bdffd9532d3c69747341849f98413e9c34ed3c66ac1cee118e4535ce0  attendant.py
+f249b623011fbaaccfdf4e59f9eaf5d9d563449d06a918f77630e958a05af30d  check_run.py
+c495afd28c386938dabd53e3b847988719e59565689ea5baf70949e4900e52b0  blind_export.py
+c7a66114292624f9923533cd0255cf824992bbf9c21721785119cf55d7305c06  analyze.py
+```
+
+## The spending request (T016, awaiting the owner)
+
+- **What**: feature 030's paid measurement — TWO trial runs, then a
+  round of 20 short runs (10 memory-on, 10 memory-off) of the
+  `deveval-readtime` case at the commit above, each run stopped at the
+  architecture gate. 22 runs in all.
+- **Cost ceiling**: $15 including the two trials (about $0.55 per run
+  from round 027's prices; about $12 expected; $2.90 headroom for a
+  lost run and variation). Hindsight's own model cost is Hindsight's,
+  not Kroker's, and is not counted.
+- **Time**: about 8 hours one after another (15 to 30 minutes per run,
+  plus the switches).
+- **Smoke**: none — the trial replaces it, so the fleet runs with
+  `--skip-smoke` (G7).
+- **Readers**: the owner names the two human readers with the go; they
+  label all 20 runs' questions blind and settle differences before the
+  sides are revealed. Agents do not label.
+- **Standing approval**: ends after 22 runs or at any stop rule,
+  whichever comes first.
+
+**Stop here.** The orchestrator brings the owner's answer; T017 does
+not start without it.
