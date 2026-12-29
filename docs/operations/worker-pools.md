@@ -70,9 +70,34 @@ A queue is not a process: one process may poll several queues, and `core` is the
 of a split install — splitting it into its four queues' own deployments is a scaling step, not a
 design change. `all` is the one-node shape itself: what the dev stack's single `worker` runs, with
 nothing named. `eval` and `hidden` are the Lab's system zone and run as separate processes;
-nothing in the agent zone may schedule on their queues. Their own credentials, even on one node,
-are what the `prod` stack's authorizer brings (T216): the dev overlay below hands all five the
-same `.env`.
+nothing in the agent zone may schedule on their queues (see [Who may poll and
+schedule](#who-may-poll-and-schedule-027-t216-fr-plt-012-fr-plt-034)). The dev overlay below hands
+all five the same `.env`.
+
+## Who may poll and schedule (027 T216; FR-PLT-012, FR-PLT-034)
+
+The `prod` stack's Temporal is the pinned server built with an authorizer
+([`deploy/temporal/authorizer/`](../../deploy/temporal/authorizer/policy.go)). The principal is
+the client certificate's common name, and the default is deny: an unknown name gets nothing, the
+health check aside. A refusal is `PermissionDenied`, and the server logs the name, call and queue.
+The `dev` profile has no authorizer.
+
+| Certificate                  | May                                                                                                                          |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `temporal`, `admin`          | everything; `admin` may not start work naming `kroker-eval` or `kroker-hidden`                                               |
+| `worker-core`                | every workflow-service call in `TEMPORAL_NAMESPACE`, and listing the search attributes                                       |
+| `temporal-namespace`         | describe, register and update that namespace; list search attributes                                                         |
+| `temporal-setup`             | describe that namespace; list and add search attributes                                                                      |
+| `worker-harness`             | poll activity tasks on `kroker-sandbox` and `KROKER_HARNESS_QUEUE`, answer them by task token, count runs (the drain)        |
+| `worker-eval`, `worker-hidden` | the same for `kroker-eval` / `kroker-hidden` alone, without the count; no pair is issued for them until the Lab (BE-7)     |
+
+So the sandbox zone can poll no workflow queue and can start, signal or schedule nothing. The
+server refuses to start when `KROKER_HARNESS_QUEUE` names a system queue.
+
+One limit: Temporal does not sign task tokens. The authorizer refuses the `...ById` calls and a
+token without a run or a scheduled event, but a holder of the `worker-harness` certificate who
+knows another run's id and event numbers could still answer that run's activity. No sandbox holds
+the certificate or reaches the server.
 
 ## Fairness and priority (FR-PLT-032)
 

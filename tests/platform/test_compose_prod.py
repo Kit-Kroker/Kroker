@@ -42,6 +42,8 @@ PG_IMAGE = "pgvector/pgvector:1.0.0-pg16"
 KROKER = "ghcr.io/kit-kroker/kroker-worker:${KROKER_IMAGE_TAG:-latest}"
 ADMIN_IMAGE = "temporalio/admin-tools:1.32.3"
 SERVER_IMAGE = "temporalio/server:1.32.3"
+# 027 T216: the service builds that server with its authorizer (deploy/temporal/authorizer).
+KROKER_TEMPORAL = "ghcr.io/kit-kroker/kroker-temporal:${KROKER_IMAGE_TAG:-latest}"
 RUSTFS_IMAGE = "rustfs/rustfs:1.0.7"
 HINDSIGHT_IMAGE = (
     "ghcr.io/vectorize-io/hindsight@sha256:"
@@ -72,7 +74,7 @@ EDGE_VOLUMES = {
 }
 EXPECTED = {
     "pki": PG_IMAGE, "postgres": PG_IMAGE, "migrate": KROKER, "postgres-init": PG_IMAGE,
-    "temporal-schema": ADMIN_IMAGE, "temporal": SERVER_IMAGE, "temporal-namespace": ADMIN_IMAGE,
+    "temporal-schema": ADMIN_IMAGE, "temporal": KROKER_TEMPORAL, "temporal-namespace": ADMIN_IMAGE,
     "temporal-setup": KROKER, "rustfs": RUSTFS_IMAGE, "rustfs-init": RUSTFS_IMAGE,
     "hindsight": HINDSIGHT_IMAGE, "worker-core": KROKER, "worker-harness": KROKER,
     "edge": CADDY_IMAGE,

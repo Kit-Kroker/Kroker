@@ -49,13 +49,17 @@ starts anything it runs the doctor's own check of the provider keys
 (`src/sdlc/doctor/checks.py`, `check_provider_keys`) inside the stack's image with the stack's
 environment. A missing key stops the install there, named, with nothing started.
 
-**The images.** By default `install.sh` pulls them: the six pinned images from their registries
+**The images.** By default `install.sh` pulls them: the five pinned images from their registries
 and the kroker image from `ghcr.io/kit-kroker/kroker-worker` at the tag `KROKER_IMAGE_TAG`
 (`latest` by default). A private registry needs `docker login` first. To build the kroker image
 from the checkout instead, give `--build`. One image is always built from the checkout, the
 egress proxy's (`deploy/sandbox/egress/Dockerfile`, 027 T208): it is Squid's build against
 OpenSSL, no registry has it, and the first install of a release needs the checkout for it
 ([`deploy/sandbox/egress/README.md`](../../deploy/sandbox/egress/README.md)).
+The Temporal server with its authorizer (`deploy/temporal/authorizer/`, 027 T216) is built from
+the checkout the same way, and no registry has it either. Its first build compiles the server from
+source: expect tens of minutes, a few gigabytes of build cache and access to the Go module proxy.
+Later builds reuse the cache.
 
 **For the daily backup**, which is not scheduled until you schedule it: a directory on storage
 you encrypt, and a certificate made off the stack, to which the backup seals the environment
@@ -83,8 +87,8 @@ The script goes in this order, and stops at the first thing that is wrong.
 2. On a stack that is already installed and healthy it stops here, before any image is fetched.
 3. It pulls the images, or builds the kroker image with `--build`, or with `--no-pull` uses the
    images already on the host and pulls nothing. In the first two it builds the egress proxy's
-   image from the checkout; with `--no-pull` that image must be on the host too, and the script
-   names the command that builds it. It also reads that the workers are told of the sandboxes'
+   and the Temporal server's images from the checkout; with `--no-pull` both must be on the host
+   too, and the script names the command that builds each. It also reads that the workers are told of the sandboxes'
    network under the name the engine gives it in this project (`KROKER_SANDBOX_EGRESS_NETWORK`):
    told another name, they would refuse every sandbox.
 4. It asks the image whether the agent keys are in place (above). A refusal here starts nothing
@@ -166,7 +170,8 @@ flag that skips it. The order is the requirement's own.
 3. The images are pulled (the default), built from the checkout with `--build`, or with
    `--no-pull` taken as they are on the host. The egress proxy's image is built from the
    checkout in the first two (027 T208), and its previous image is kept under a `rollback-`
-   tag as the kroker image's is. Then it reads that the workers are told of the sandboxes'
+   tag as the kroker image's is. The Temporal server's image is built there too (027 T216), with
+   no rollback tag: going back means building it from the earlier checkout. Then it reads that the workers are told of the sandboxes'
    network under the name the engine gives it, as the install does. A failure here changes
    nothing: the stack runs on as before.
 4. The backup runs (`backup.sh ... --leave-stopped`), and the writers stay down.

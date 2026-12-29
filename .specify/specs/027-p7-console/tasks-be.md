@@ -240,7 +240,7 @@ complete while one host is lost, and an agent inside a sandbox can reach nothing
   - Files: `src/sdlc/sandbox/environment.py`, `src/sdlc/process.py`, `tests/sandbox/test_environment.py`
   - After: T209, T213, T214
   - Verify: `pytest tests/sandbox/test_environment.py tests/test_env_allowlist.py -q && pytest -m docker tests/sandbox/test_environment.py -q`
-- [ ] T216 [BE] [US4] **Close the system zone** (FR-PLT-012, FR-PLT-034; AS-PLT-07, AS-PLT-09): a custom Temporal authorizer, built into the pinned server image, maps each client certificate to the namespaces, calls and task queues it may use; only orchestrator workers may schedule on `kroker-eval` and `kroker-hidden`. Bucket policies and networks keep sandboxes out of `lab-cases` and `lab-hidden`.
+- [x] T216 [BE] [US4] **Close the system zone** (FR-PLT-012, FR-PLT-034; AS-PLT-07, AS-PLT-09): a custom Temporal authorizer, built into the pinned server image, maps each client certificate to the namespaces, calls and task queues it may use; only orchestrator workers may schedule on `kroker-eval` and `kroker-hidden`. Bucket policies and networks keep sandboxes out of `lab-cases` and `lab-hidden`.
   - Files: `deploy/temporal/authorizer/`, `docker-compose.prod.yml`, `deploy/rustfs/policies/`, `tests/platform/test_system_zone_closed.py`
   - After: T113, T203
   - Verify: `pytest -m docker tests/platform/test_system_zone_closed.py -q`

@@ -220,7 +220,11 @@ services:
     # SQL_CERT_KEY, SQL_CA: not its schema tool's SQL_TLS*). The image's start-up script would
     # redo the schema and the default namespace with tools given no TLS here, so both are
     # skipped: the two one-shot jobs above do them.
-    image: temporalio/server:1.32.3
+    # 027 T216 (FR-PLT-012/034): that release's server built with an authorizer that gives each
+    # client certificate the calls and task queues it may use (deploy/temporal/authorizer).
+    image: ghcr.io/kit-kroker/kroker-temporal:${KROKER_IMAGE_TAG:-latest}
+    build:
+      context: deploy/temporal/authorizer
     depends_on:
       postgres:
         condition: service_healthy
@@ -230,6 +234,10 @@ services:
       - ./deploy/temporal/dynamicconfig.yaml:/etc/temporal/config/dynamicconfig.yaml:ro
       - pki:/pki:ro
     environment:
+      # What the authorizer reads: the one namespace the services work in, and the old harness
+      # queue the sandbox zone still drains. It refuses a system queue named as the latter.
+      TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
+      KROKER_HARNESS_QUEUE: ${KROKER_HARNESS_QUEUE:-ai-sdlc-harness}
       DB: postgres12_pgx
       DB_PORT: '5432'
       POSTGRES_SEEDS: postgres

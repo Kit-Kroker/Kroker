@@ -254,7 +254,7 @@ def test_h02_compose_pins_wires_and_exposes_nothing_of_postgres_or_temporal() ->
     pinned = {
         "postgres": PG_IMAGE,
         "temporal-schema": ADMIN_IMAGE,
-        "temporal": SERVER_IMAGE,
+        "temporal": "ghcr.io/kit-kroker/kroker-temporal:${KROKER_IMAGE_TAG:-latest}",
         "temporal-namespace": ADMIN_IMAGE,
     }
     assert {s: svc[s]["image"] for s in pinned} == pinned
