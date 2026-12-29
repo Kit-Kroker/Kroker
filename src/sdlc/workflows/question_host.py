@@ -76,6 +76,9 @@ class QuestionHost:
                 pending[p.key] = p
                 if attribution is not None:
                     attribution[p.key] = ACTIVATION.get()
+        sync = getattr(self, "_sync_search_attributes", None)
+        if sync is not None:
+            sync()  # 027 T415: a clarify question is an open decision
         await workflow.wait_condition(
             lambda: all(q.id in self._question_answers for q in questions),
             timeout=timedelta(hours=timeout_hours),

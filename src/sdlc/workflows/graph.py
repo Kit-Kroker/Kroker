@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
+from typing import Any
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
@@ -25,6 +26,7 @@ with workflow.unsafe.imports_passed_through():
         loader as _loader,  # noqa: F401 -- validate()'s lazy import stays passthrough
     )
     from ..benchmarks.models import BenchmarkRecord, GraphAttribution
+    from ..contracts.starts import GraphStart
     from ..core.context import StageServices
     from ..core.models import PipelineConfig, RunState, RunSummary
     from ..graph.model import PipelineGraph
@@ -41,7 +43,7 @@ with workflow.unsafe.imports_passed_through():
     from .graph_nodes import HANDLERS
     from .graph_nodes.base import RunFacts
     from .memory_host import MEM_ACT, MemoryHost
-    from .models import GraphRunInput
+    from .models import GraphRunInput, read_input, run_input_from
     from .question_host import QuestionHost
     from .report_host import ReportHost
     from .role_host import RoleHost
@@ -150,10 +152,32 @@ class GraphWorkflow(
         attribution before the base host emits/schedules it."""
         await super()._record(cfg, self._stamp(record))
 
+    def _active_stages(self) -> list[str]:
+        view = self._graph_run_view()
+        if view is None or self._graph is None or self._dispatcher is None:
+            return []
+        marks = stage_marks(view, self._dispatcher.topology, self._graph, NODE_TYPES)
+        return sorted(name for name, dot in marks.items() if dot in ("active", "blocked"))
+
     @workflow.run
-    async def run(self, inp: GraphRunInput) -> str:
-        if isinstance(inp, dict):
-            inp = GraphRunInput.model_validate(inp)
+    async def run(self, inp: Any) -> str:
+        """A ``GraphRunInput``, or a ``GraphStart`` (027 T415). Typed ``Any`` so that the
+        workflow, not the converter, decides which it was given."""
+        given: GraphRunInput | GraphStart
+        try:
+            given = read_input(inp)
+            if isinstance(given, GraphStart):
+                self._start = given
+                given = run_input_from(given)
+        except ValueError as error:
+            raise ApplicationError(f"invalid start: {error}", non_retryable=True) from None
+        try:
+            return await self._run(given)
+        except (Exception, asyncio.CancelledError):
+            self._end_search_attributes("failed")
+            raise
+
+    async def _run(self, inp: GraphRunInput) -> str:
         idea, cfg = inp.idea, inp.cfg
         invalid: InvalidGraph | None = None
         try:
@@ -177,6 +201,7 @@ class GraphWorkflow(
         self._run_id = workflow.info().workflow_id
         self._cfg = cfg
         self._budget_threshold = cfg.run_budget_usd  # E-33
+        self._sync_search_attributes()
         if cfg.memory.enabled:
             self._memory_watermark = cfg.memory.watermark or (
                 await workflow.execute_activity(
@@ -216,6 +241,10 @@ class GraphWorkflow(
         result = outcome_string(outcome, router.topology)
         await self._retro(cfg, idea, result)
         self._result = result  # E-75 F3: never a success string while retro can still fail
+        state = outcome.state.outcome
+        self._end_search_attributes(
+            state if state in ("rejected", "failed", "escalated") else "completed"
+        )
         await self._teardown_worktrees()
         return result
 

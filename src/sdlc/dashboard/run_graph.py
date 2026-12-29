@@ -22,9 +22,10 @@ from typing import Any
 from temporalio.client import WorkflowExecutionStatus
 from temporalio.service import RPCError, RPCStatusCode
 
+from ..contracts.starts import GraphStart
 from ..graph import NODE_TYPES, GraphRunView, Topology, validate
 from ..graph.store import GraphStore
-from ..workflows.models import GraphRunInput
+from ..workflows.models import GraphRunInput, read_input, run_input_from
 
 _log = logging.getLogger(__name__)
 GRAPH_TYPE = "GraphWorkflow"
@@ -132,7 +133,10 @@ class RunGraphs:
             async for event in handle.fetch_history_events():
                 payloads = list(event.workflow_execution_started_event_attributes.input.payloads)
                 if payloads:
-                    [run_input] = await client.data_converter.decode(payloads, [GraphRunInput])
+                    # a run input, or the GraphStart of a P7 run (027 T415)
+                    [document] = await client.data_converter.decode(payloads, [dict])
+                    given = read_input(document)
+                    run_input = run_input_from(given) if isinstance(given, GraphStart) else given
                 break
         except RPCError as e:
             if e.status == RPCStatusCode.NOT_FOUND:  # retention expired between describe and read

@@ -19,6 +19,7 @@ from datetime import datetime
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
+    from ..contracts.starts import GraphStart
     from ..core.models import (
         GateDecision,
         GatePolicy,
@@ -29,6 +30,7 @@ with workflow.unsafe.imports_passed_through():
     )
     from ..memory.models import MemoryKind
     from ..notify.contract import NotifyReason
+    from ..observability.search_attributes import decision_kind, updates
     from ..observability.summary import _role_rollup, build_run_summary
     from ..observability.trace import RunEventKind
     from ..stages import retro
@@ -46,6 +48,51 @@ class RunHost:
         self._started_at: datetime | None = None
         self._run_id: str = ""
         self._run_summary: RunSummary | None = None
+        # 027 T415: a run started by a GraphStart mirrors itself into search attributes; any
+        # other run has no project to be found by, and emits no such command.
+        self._start: GraphStart | None = None
+        self._search: dict[str, object] = {}
+        self._search_outcome: str = "running"
+
+    def _active_stages(self) -> list[str]:
+        """The canonical stages now active or blocked; the graph's host knows them."""
+        return []
+
+    def _sync_search_attributes(self) -> None:
+        """Upsert what changed since the last upsert."""
+        start = self._start
+        if start is None:
+            return
+        over = self._search_outcome != "running"
+        pending = getattr(self, "_pending", {})
+        values: dict[str, object] = {
+            "KrokerProjectId": start.project_id,
+            "KrokerSource": start.source,
+            "KrokerExternalRef": start.external_ref,
+            "KrokerGraphSha": getattr(self, "_graph_sha", "") or None,  # unset if refused
+            "KrokerMode": start.mode,
+            "KrokerOutcome": self._search_outcome,
+            "KrokerPendingKinds": []
+            if over
+            else sorted({decision_kind(pending[key]) for key in pending}),
+            "KrokerStage": [] if over else self._active_stages(),
+        }
+        changed = {
+            name: value
+            for name, value in values.items()
+            if value is not None and (name not in self._search or self._search[name] != value)
+        }
+        if changed and workflow.patched("p7-search-attributes"):
+            workflow.upsert_search_attributes(updates(changed))
+            self._search.update(changed)
+
+    def _end_search_attributes(self, outcome: str) -> None:
+        self._search_outcome = outcome
+        self._sync_search_attributes()
+
+    def _emit(self, kind: RunEventKind, stage: str | None = None, **data: str) -> None:
+        super()._emit(kind, stage=stage, **data)  # type: ignore[misc]
+        self._sync_search_attributes()
 
     async def _on_gate_awaited(self, name: str, round: int) -> None:
         self._emit(RunEventKind.GATE_AWAITED, stage=name, gate=name, round=str(round))  # type: ignore[attr-defined]

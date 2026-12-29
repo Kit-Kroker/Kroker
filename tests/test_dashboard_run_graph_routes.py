@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,6 +15,8 @@ from fastapi.testclient import TestClient
 from temporalio.client import WorkflowExecutionStatus
 from temporalio.service import RPCError, RPCStatusCode
 
+from sdlc.contracts.principals import Principal
+from sdlc.contracts.starts import GraphStart, PinnedDocument
 from sdlc.converter import sdlc_data_converter
 from sdlc.core.models import PipelineConfig
 from sdlc.dashboard import graph_wire
@@ -21,6 +25,7 @@ from sdlc.dashboard.run_graph import RunGraphs
 from sdlc.graph import NODE_TYPES, UNKNOWN_STAGE, GraphRouter, GraphRunView, resolve_stage, validate
 from sdlc.graph.store import GraphStore, RunGraphPointer
 from sdlc.workflows.graph_catalog import build_run_input
+from sdlc.workflows.models import run_input_from
 from tests.fakes.canned import greenfield_idea
 from tests.graph.fixtures.registries import edge, graph, node, port_out, registry, stage
 
@@ -320,3 +325,79 @@ def test_describe_not_found_without_a_pointer_and_legacy_runs_stay_as_today(drif
     for path in ("/runs/legacy-run/graph", "/runs/legacy-run/graph_state"):
         r = client.get(path)
         assert r.status_code == 200 and r.json() == {"kind": "no_graph", "reason": "legacy_run"}
+
+
+# ---------------------------------------------------------------------------
+# 027 T415 (RED): a run started by a GraphStart must be viewable. The workflow's start input is
+# the GraphStart (ADR-31, CR-P3-05), not a GraphRunInput: RunGraphs._input decodes the first
+# payload as GraphRunInput only, so such a run's projection fails. A GraphRunInput history is
+# unchanged (the control row below).
+
+
+def _sha(document) -> str:
+    return hashlib.sha256(json.dumps(document, sort_keys=True).encode()).hexdigest()
+
+
+def _graph_start() -> GraphStart:
+    """A complete GraphStart of RUN_INPUT's graph, the way a starter writes one (no repository)."""
+    config = PipelineConfig().model_dump(mode="json")
+    agent_config = {
+        "config": config,
+        "roles": {name: role.model_dump(mode="json") for name, role in RUN_INPUT.roles.items()},
+    }
+    overrides: dict = {}
+    return GraphStart(
+        project_id="prj_alpha",
+        principal=Principal(id="usr_t415", kind="person"),
+        mode="chain",
+        source="api",
+        external_ref=None,
+        title="Hello service",
+        description="Add /hello",
+        channel="browser",
+        graph=PinnedDocument(
+            value=RUN_INPUT.graph.model_dump(mode="json"), sha=RUN_INPUT.graph.content_sha()
+        ),
+        agent_config=PinnedDocument(value=agent_config, sha=_sha(agent_config)),
+        agent_overrides=PinnedDocument(value=overrides, sha=_sha(overrides)),
+    )
+
+
+class _StartedHandle(_Handle):
+    """A run whose history's start input is the given GraphStart."""
+
+    def __init__(self, start: GraphStart) -> None:
+        super().__init__()
+        self._start = start
+
+    async def fetch_history_events(self):
+        self.history_reads += 1
+        [payload] = await sdlc_data_converter.encode([self._start])
+        attrs = SimpleNamespace(input=SimpleNamespace(payloads=[payload]))
+        yield SimpleNamespace(workflow_execution_started_event_attributes=attrs)
+
+
+def _runs(tmp_path, handles: dict) -> RunGraphs:
+    client = _Client(handles)
+
+    async def get_client():
+        return client
+
+    return RunGraphs(get_client, store=GraphStore(tmp_path))
+
+
+@pytest.mark.asyncio
+async def test_a_run_started_by_a_graph_start_projects_the_run_input_of_that_start(tmp_path):
+    start = _graph_start()
+    runs = _runs(tmp_path, {"started-run": _StartedHandle(start)})
+    source = await runs.source("started-run")
+    assert source.run_input == run_input_from(start)
+    assert source.topology is not None, "the start's graph validates under the shipped registry"
+
+
+@pytest.mark.asyncio
+async def test_a_run_started_by_a_graph_run_input_projects_it_as_before(tmp_path):
+    """Control: the GraphRunInput history is read as it always was."""
+    runs = _runs(tmp_path, {"graph-run": _Handle()})
+    source = await runs.source("graph-run")
+    assert source.run_input == RUN_INPUT

@@ -151,3 +151,14 @@ failure ends an execution; any other exception is a retried workflow task.
 validates the pair client-side. The limits live on `PipelineConfig`, so a run
 input carries them and a frozen start contract needs no change. The demo's
 `--stall-s` lowers the bound for a drill row.
+
+## P7 starts and search attributes (027 T415)
+
+`GraphWorkflow` takes a `GraphRunInput` or a `GraphStart` (`models.read_input`; a document with a
+`project_id` is a start and nothing else). Only a `GraphStart` run upserts search attributes
+(`RunHost._sync_search_attributes`, patch `p7-search-attributes`): another run has no project to be
+found by and records no new command. The namespace must have the attributes registered
+(`deploy/temporal/register_search_attributes.py`; the prod compose does it), or the workflow task
+of such a run fails and retries. The start's config must be complete: a defaulted field would read
+the worker's environment inside the workflow. `KrokerTitle` is the starter's to set
+(`graph.start.start_p7_run`, self-hosted only); company and repository wait on CR-P3-05.

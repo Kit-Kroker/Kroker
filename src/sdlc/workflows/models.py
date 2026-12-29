@@ -7,11 +7,14 @@ stage slice.
 
 from __future__ import annotations
 
-from typing import Literal
+import json
+from collections.abc import Mapping
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from ..core.models import IdeaBrief, PipelineConfig, RoleConfig
+from ..contracts.starts import GraphStart
+from ..core.models import GateConfig, IdeaBrief, PipelineConfig, ProjectMode, RoleConfig
 from ..graph.model import PipelineGraph
 from ..harness.models import HarnessRunResult
 from ..stages.analyze.models import AnalysisReport
@@ -101,3 +104,90 @@ class GraphRunInput(BaseModel):
     graph: PipelineGraph
     roles: dict[str, RoleConfig]  # registry roles overlaid with cfg.roles, loader fields stripped
     seeded: SeededWork | None = None
+
+
+# --- the P7 start (027 T415) ------------------------------------------------------------------
+
+
+def _absent(dumped: Any, given: Any, path: str) -> list[str]:
+    """The paths the dump has and the given document does not: fields a default filled in, and a
+    default may read the worker's environment."""
+    if isinstance(dumped, Mapping):
+        if not isinstance(given, Mapping):
+            return [path]
+        out: list[str] = []
+        for name, value in dumped.items():
+            where = f"{path}.{name}"
+            out += [where] if name not in given else _absent(value, given[name], where)
+        return out
+    if isinstance(dumped, list) and isinstance(given, list):
+        return [
+            missing
+            for index, (value, held) in enumerate(zip(dumped, given, strict=False))
+            for missing in _absent(value, held, f"{path}[{index}]")
+        ]
+    return []
+
+
+def _strict(model: type[BaseModel], document: Mapping[str, Any], what: str) -> Any:
+    """`document` as `model`, with no field it does not have and no value coerced."""
+    unknown = sorted(set(document) - set(model.model_fields))
+    if unknown:
+        raise ValueError(f"{what} has no field {', '.join(unknown)}")
+    return model.model_validate_json(json.dumps(document), strict=True)
+
+
+def run_input_from(start: GraphStart) -> GraphRunInput:
+    """The run input of a P7 start. Reads no environment: the config must be complete.
+
+    ``agent_config`` is ``{"config": <PipelineConfig>, "roles": {role: <RoleConfig>}}`` and
+    ``agent_overrides`` ``{role: {field: value}}``. A start carries no repository yet (CR-P3-05),
+    so the run is greenfield. Anything invalid is a ValueError.
+    """
+    pinned = start.agent_config.value
+    given, roles = pinned.get("config"), pinned.get("roles")
+    if not isinstance(given, Mapping) or not isinstance(roles, Mapping):
+        raise ValueError('agent_config is {"config": ..., "roles": ...}')
+    cfg = PipelineConfig.model_validate(given)
+    missing = _absent(cfg.model_dump(mode="json"), given, "config")
+    if missing:
+        raise ValueError(f"the pinned config is not complete: {', '.join(missing[:5])}")
+
+    held = {name: RoleConfig.model_validate(role) for name, role in roles.items()}
+    for name, change in start.agent_overrides.value.items():
+        if name not in held or not isinstance(change, Mapping):
+            raise ValueError(f"an override names no role of this start: {name!r}")
+        merged = {**held[name].model_dump(mode="json"), **change}
+        held[name] = _strict(RoleConfig, merged, f"the role {name!r}")
+
+    gates = dict(cfg.gates)
+    for name, change in start.gate_overrides.items():
+        if name not in gates or not isinstance(change, Mapping):
+            raise ValueError(f"an override names no gate of this config: {name!r}")
+        merged = {**gates[name].model_dump(mode="json"), **change}
+        gates[name] = _strict(GateConfig, merged, f"the gate {name!r}")
+    cfg = cfg.model_copy(
+        update={
+            "gates": gates,
+            "project_key": start.project_id,
+            "run_budget_usd": start.budget_usd or 0.0,
+        }
+    )
+    return GraphRunInput(
+        idea=IdeaBrief(
+            title=start.title, description=start.description, mode=ProjectMode.GREENFIELD
+        ),
+        cfg=cfg,
+        graph=PipelineGraph.model_validate(start.graph.value),
+        roles=held,
+    )
+
+
+def read_input(document: object) -> GraphRunInput | GraphStart:
+    """What a GraphWorkflow was started with. A document naming a ``project_id`` is a P7 start and
+    is read as nothing else."""
+    if isinstance(document, (GraphRunInput, GraphStart)):
+        return document
+    if isinstance(document, Mapping) and "project_id" in document:
+        return GraphStart.model_validate_json(json.dumps(document))
+    return GraphRunInput.model_validate(document)

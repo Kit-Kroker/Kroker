@@ -80,3 +80,33 @@ async def start_graph_run(
             run, project_key=getattr(getattr(run_input, "cfg", None), "project_key", None)
         ),
     )
+
+
+async def start_p7_run(
+    client: Any,
+    run: Any,
+    start: Any,
+    *,
+    id: str,
+    task_queue: str,
+    self_hosted: bool,
+) -> Any:
+    """Start a chain run from a ``GraphStart`` (027 T415): the control plane's start.
+
+    The workflow sets the run's search attributes; the title is the starter's to set, and only
+    when the deployment is self-hosted: no payload codec encrypts a search attribute
+    (FR-HYB-004).
+    """
+    from ..fairness import workflow_priority
+    from ..observability.search_attributes import at_start
+
+    config = start.agent_config.value.get("config") or {}
+    return await client.start_workflow(
+        run,
+        start,
+        id=id,
+        task_queue=task_queue,
+        execution_timeout=timedelta(hours=config.get("execution_timeout_hours", 168)),
+        priority=workflow_priority(run, project_key=start.project_id),
+        search_attributes=at_start({"KrokerTitle": start.title} if self_hosted else {}),
+    )

@@ -378,7 +378,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_server/apps/capabilities/{services,licence,api}.py`, `src/kroker_server/extensions.py`, `ee/README.md`, `tests/kroker_server/capabilities/`
   - After: T409
   - Verify: `pytest tests/kroker_server/capabilities -q && python scripts/check_core_without_ee.py && python scripts/check_conformance.py`
-- [ ] T415 [BE] [US1] **Engine start contract** (R-15): `GraphWorkflow` accepts `GraphStart` beside `GraphRunInput`; every workflow sets and updates the search attributes of `SEARCH_ATTRIBUTES`, patch-gated. Runs from before P7 carry no project and stay readable.
+- [x] T415 [BE] [US1] **Engine start contract** (R-15): `GraphWorkflow` accepts `GraphStart` beside `GraphRunInput`; every workflow sets and updates the search attributes of `SEARCH_ATTRIBUTES`, patch-gated. Runs from before P7 carry no project and stay readable.
   - Files: `src/sdlc/graph/start.py`, `src/sdlc/workflows/{graph,run_host,models}.py`, `src/sdlc/observability/search_attributes.py`, `tests/graph_workflow/test_start_contract.py`
   - After: T118
   - Verify: `pytest -m "temporal or not temporal" tests/graph_workflow/test_start_contract.py tests/replay -q`
