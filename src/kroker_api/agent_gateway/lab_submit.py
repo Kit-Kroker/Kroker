@@ -6,10 +6,11 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field, RootModel
 
 
-class LabSubmitRequest(BaseModel):
+class LabSubmitRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -17,7 +18,7 @@ class LabSubmitRequest(BaseModel):
     commit: Annotated[str, Field(pattern='^[0-9a-f]{40}$|^[0-9a-f]{64}$')]
 
 
-class LabSubmitResponse1(BaseModel):
+class LabSubmitResponse1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -35,7 +36,7 @@ class FailedGate(StrEnum):
     evaluator_file_reads = 'evaluator_file_reads'
 
 
-class LabSubmitResponse2(BaseModel):
+class LabSubmitResponse2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -47,7 +48,7 @@ class LabSubmitResponse2(BaseModel):
     reason: Annotated[str, Field(pattern='(?s).*\\S.*')]
 
 
-class LabSubmitResponse3(BaseModel):
+class LabSubmitResponse3(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -64,7 +65,7 @@ class Code(StrEnum):
     self_review = 'self_review'
 
 
-class LabSubmitResponse4(BaseModel):
+class LabSubmitResponse4(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

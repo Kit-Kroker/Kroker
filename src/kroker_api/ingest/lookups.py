@@ -6,12 +6,13 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field, RootModel
 
 from ._internal import AccessGrant, ProjectRef, QuotaSetting
 
 
-class AgentAccessLookup(BaseModel):
+class AgentAccessLookup(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -25,7 +26,7 @@ class AgentAccessLookup(BaseModel):
     ]
 
 
-class Kind(StrEnum):
+class LookupsKind(StrEnum):
     api_key = 'api_key'
     coding_plan = 'coding_plan'
     cloud_iam_role = 'cloud_iam_role'
@@ -36,7 +37,7 @@ class BoundProject(RootModel[str]):
     root: Annotated[str, Field(pattern='^prj_[A-Za-z0-9_-]+$')]
 
 
-class SecretRefMetadata(BaseModel):
+class SecretRefMetadata(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -47,7 +48,7 @@ class SecretRefMetadata(BaseModel):
             pattern='^(?:company/[a-z0-9][a-z0-9_-]*|project/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*)$',
         ),
     ]
-    kind: Annotated[Kind, Field(description='Secret credential kind.')]
+    kind: Annotated[LookupsKind, Field(description='Secret credential kind.')]
     masked_credential: Annotated[
         str | None,
         Field(
@@ -76,7 +77,7 @@ class Mode(StrEnum):
     live = 'live'
 
 
-class RunAsLookup(BaseModel):
+class RunAsLookup(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -113,7 +114,7 @@ class RunAsLookup(BaseModel):
     ]
 
 
-class Role(StrEnum):
+class LookupsRole(StrEnum):
     researcher = 'researcher'
     builder = 'builder'
     reviewer = 'reviewer'
@@ -128,20 +129,20 @@ class State(StrEnum):
     revoked = 'revoked'
 
 
-class Type(StrEnum):
+class LookupsType(StrEnum):
     person = 'person'
     project = 'project'
 
 
-class OnBehalfOf(BaseModel):
+class LookupsOnBehalfOf(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    type: Type
+    type: LookupsType
     id: Annotated[str, Field(pattern='^(?:usr|prj)_[A-Za-z0-9_-]+$')]
 
 
-class AgentSessionLookup(BaseModel):
+class AgentSessionLookup(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -157,7 +158,7 @@ class AgentSessionLookup(BaseModel):
         ),
     ]
     role: Annotated[
-        Role, Field(description='Locked agent permission role for this session.')
+        LookupsRole, Field(description='Locked agent permission role for this session.')
     ]
     state: Annotated[
         State, Field(description='Current lifecycle state of the session.')
@@ -176,7 +177,7 @@ class AgentSessionLookup(BaseModel):
         Field(description='Whether the control plane verified the model family claim.'),
     ]
     on_behalf_of: Annotated[
-        OnBehalfOf, Field(description='Principal on whose behalf the session acts.')
+        LookupsOnBehalfOf, Field(description='Principal on whose behalf the session acts.')
     ]
     on_behalf_of_active: Annotated[
         bool,
@@ -198,7 +199,7 @@ class AgentSessionLookup(BaseModel):
     ]
 
 
-class BrainSpacePermissionItem(BaseModel):
+class BrainSpacePermissionItem(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -225,7 +226,7 @@ class BrainSpacePermissionItem(BaseModel):
     ]
 
 
-class BrainSpacePermissionsLookup(BaseModel):
+class BrainSpacePermissionsLookup(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -239,7 +240,7 @@ class BrainSpacePermissionsLookup(BaseModel):
     ]
 
 
-class QuotaSettingsLookup(BaseModel):
+class QuotaSettingsLookup(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -269,7 +270,7 @@ class Crv(StrEnum):
     P_256 = 'P-256'
 
 
-class Jwk(BaseModel):
+class Jwk(ContractModel):
     kty: Annotated[Kty, Field(description="The key's family.")]
     use: Annotated[Literal['sig'], Field(description='A signing key alone.')]
     alg: Annotated[Alg, Field(description='The algorithm the key signs with.')]
@@ -282,24 +283,46 @@ class Jwk(BaseModel):
     ]
     n: Annotated[
         str | None,
-        Field(description="An RSA key's modulus.", pattern='^[A-Za-z0-9_-]+$'),
+        Field(
+            description="An RSA key's modulus.",
+            json_schema_extra={'x-kroker-nonnull': True},
+            pattern='^[A-Za-z0-9_-]+$',
+        ),
     ] = None
     e: Annotated[
         str | None,
-        Field(description="An RSA key's public exponent.", pattern='^[A-Za-z0-9_-]+$'),
+        Field(
+            description="An RSA key's public exponent.",
+            json_schema_extra={'x-kroker-nonnull': True},
+            pattern='^[A-Za-z0-9_-]+$',
+        ),
     ] = None
-    crv: Annotated[Crv | None, Field(description="An EC key's curve.")] = None
+    crv: Annotated[
+        Crv | None,
+        Field(
+            description="An EC key's curve.",
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
+    ] = None
     x: Annotated[
         str | None,
-        Field(description="An EC key's x coordinate.", pattern='^[A-Za-z0-9_-]+$'),
+        Field(
+            description="An EC key's x coordinate.",
+            json_schema_extra={'x-kroker-nonnull': True},
+            pattern='^[A-Za-z0-9_-]+$',
+        ),
     ] = None
     y: Annotated[
         str | None,
-        Field(description="An EC key's y coordinate.", pattern='^[A-Za-z0-9_-]+$'),
+        Field(
+            description="An EC key's y coordinate.",
+            json_schema_extra={'x-kroker-nonnull': True},
+            pattern='^[A-Za-z0-9_-]+$',
+        ),
     ] = None
 
 
-class JwkSet(BaseModel):
+class JwkSet(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -312,7 +335,7 @@ class JwkSet(BaseModel):
     ]
 
 
-class ProjectRefsLookup(BaseModel):
+class ProjectRefsLookup(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

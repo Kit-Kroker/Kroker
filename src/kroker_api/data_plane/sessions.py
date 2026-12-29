@@ -6,10 +6,11 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Any
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field
 
 
-class Type(StrEnum):
+class SessionsType(StrEnum):
     model_turn = 'model_turn'
     tool_call = 'tool_call'
     file_write = 'file_write'
@@ -22,12 +23,12 @@ class Type(StrEnum):
     tool_deferred = 'tool_deferred'
 
 
-class SessionEvent(BaseModel):
+class SessionEvent(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     type: Annotated[
-        Type,
+        SessionsType,
         Field(
             description="The event's kind - the engine's own vocabulary, FR-RUN-010's four among the kinds that grow: OPEN, a client ignores a kind it does not know (x-open-enum: true)."
         ),

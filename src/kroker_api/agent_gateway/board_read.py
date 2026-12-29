@@ -6,7 +6,8 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field, RootModel
 
 
 class Kind(StrEnum):
@@ -28,17 +29,17 @@ class Type(StrEnum):
     project = 'project'
 
 
-class OnBehalfOf(BaseModel):
+class OnBehalfOf(ContractModel):
     type: Type
     id: Annotated[str, Field(description='usr_ or prj_ id.')]
 
 
-class AgentSession(BaseModel):
+class AgentSession(ContractModel):
     role: Role
     on_behalf_of: OnBehalfOf
 
 
-class Principal(BaseModel):
+class Principal(ContractModel):
     id: Annotated[
         str,
         Field(
@@ -61,7 +62,7 @@ class Status(StrEnum):
     rejected = 'rejected'
 
 
-class Filter(BaseModel):
+class Filter(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -86,7 +87,7 @@ class Filter(BaseModel):
     ] = None
 
 
-class BoardReadRequest(BaseModel):
+class BoardReadRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -103,7 +104,7 @@ class BoardReadRequest(BaseModel):
     ] = None
 
 
-class Task(BaseModel):
+class Task(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -121,7 +122,7 @@ class Task(BaseModel):
     ]
 
 
-class BoardReadResponse1(BaseModel):
+class BoardReadResponse1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -129,7 +130,7 @@ class BoardReadResponse1(BaseModel):
     tasks: list[Task]
 
 
-class BoardReadResponse2(BaseModel):
+class BoardReadResponse2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -146,7 +147,7 @@ class Code(StrEnum):
     self_review = 'self_review'
 
 
-class BoardReadResponse3(BaseModel):
+class BoardReadResponse3(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

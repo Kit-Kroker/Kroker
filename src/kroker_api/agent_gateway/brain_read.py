@@ -6,10 +6,11 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field, RootModel
 
 
-class BrainReadRequest1(BaseModel):
+class BrainReadRequest1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -28,7 +29,7 @@ class BrainReadRequest1(BaseModel):
     ] = None
 
 
-class BrainReadRequest2(BaseModel):
+class BrainReadRequest2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -56,7 +57,7 @@ class BrainReadRequest(RootModel[BrainReadRequest1 | BrainReadRequest2]):
     root: BrainReadRequest1 | BrainReadRequest2
 
 
-class BrainReadResponse1(BaseModel):
+class BrainReadResponse1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -77,7 +78,7 @@ class BrainReadResponse1(BaseModel):
     ]
 
 
-class BrainReadResponse2(BaseModel):
+class BrainReadResponse2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -94,7 +95,7 @@ class Code(StrEnum):
     self_review = 'self_review'
 
 
-class BrainReadResponse3(BaseModel):
+class BrainReadResponse3(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

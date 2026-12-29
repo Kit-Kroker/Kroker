@@ -6,12 +6,13 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
-from pydantic import AwareDatetime, BaseModel, Field
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, Field
 
 from . import core
 
 
-class AnswerRecord(BaseModel):
+class AnswerRecord(ContractModel):
     principal: Annotated[
         core.Principal,
         Field(
@@ -47,7 +48,7 @@ class Zone(StrEnum):
     system = 'system'
 
 
-class Fact(BaseModel):
+class Fact(ContractModel):
     zone: Annotated[
         Zone, Field(description='Who wrote the fact: an agent, or Kroker (FR-DEC-023).')
     ]
@@ -60,7 +61,7 @@ class Fact(BaseModel):
     ]
 
 
-class Answer(BaseModel):
+class Answer(ContractModel):
     id: Annotated[
         str,
         Field(
@@ -79,7 +80,7 @@ class Answer(BaseModel):
     ]
 
 
-class Technical(BaseModel):
+class Technical(ContractModel):
     type: Annotated[str, Field(description="The event's type.")]
     run: Annotated[str, Field(description="The run's id.")]
     node: Annotated[
@@ -99,13 +100,13 @@ class Technical(BaseModel):
     ]
 
 
-class State(StrEnum):
+class DecisionsState(StrEnum):
     open = 'open'
     closed = 'closed'
     superseded = 'superseded'
 
 
-class Decision(BaseModel):
+class Decision(ContractModel):
     id: Annotated[
         core.Id,
         Field(
@@ -198,7 +199,7 @@ class Decision(BaseModel):
         Field(description="The collapsed 'Technical details' block (FR-DEC-020)."),
     ]
     state: Annotated[
-        State,
+        DecisionsState,
         Field(
             description="The decision's state (FR-DEC-007); both tabs list open decisions only (FR-DEC-002)."
         ),
@@ -223,7 +224,7 @@ class Decision(BaseModel):
     ]
 
 
-class DecisionList(BaseModel):
+class DecisionList(ContractModel):
     items: Annotated[
         list[Decision], Field(description="The page's decisions, each the card.")
     ]
@@ -232,7 +233,7 @@ class DecisionList(BaseModel):
     ]
 
 
-class AnswerRequest(BaseModel):
+class AnswerRequest(ContractModel):
     decision_version: Annotated[
         core.Version,
         Field(
@@ -249,13 +250,15 @@ class AnswerRequest(BaseModel):
         str | None,
         Field(
             description="The guidance (FR-DEC-009); required by the server where the answer's requires_text is true (FR-DEC-010), its lack a 422 - never the schema's required.",
+            json_schema_extra={'x-kroker-nonnull': True},
             max_length=4000,
         ),
     ] = None
     thaw_tests: Annotated[
         bool | None,
         Field(
-            description="Let the agent edit the locked tests - today's decide body carries it (gate.task); false by default."
+            description="Let the agent edit the locked tests - today's decide body carries it (gate.task); false by default.",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = False
 
@@ -265,7 +268,7 @@ class Result(StrEnum):
     late = 'late'
 
 
-class AnswerResult(BaseModel):
+class AnswerResult(ContractModel):
     result: Annotated[
         Result,
         Field(
@@ -280,19 +283,23 @@ class AnswerResult(BaseModel):
     ]
 
 
-class Code(StrEnum):
+class DecisionsCode(StrEnum):
     decision_stale = 'decision_stale'
     idempotency_mismatch = 'idempotency_mismatch'
 
 
-class Problem409Conflict(BaseModel):
+class Problem409Conflict(ContractModel):
     type: str
     title: str
     status: Literal[409]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        Code,
+        DecisionsCode,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
@@ -305,14 +312,14 @@ class StateModel(StrEnum):
     dismissed = 'dismissed'
 
 
-class Verdict(StrEnum):
+class DecisionsVerdict(StrEnum):
     helped = 'helped'
     hurt = 'hurt'
     no_observed_effect = 'no_observed_effect'
     confounded = 'confounded'
 
 
-class Metric(BaseModel):
+class DecisionsMetric(ContractModel):
     metric: Annotated[
         str, Field(description="The metric's name, as the benchmark spells it.")
     ]
@@ -330,7 +337,7 @@ class Metric(BaseModel):
     ]
 
 
-class Proposal(BaseModel):
+class Proposal(ContractModel):
     id: Annotated[
         str,
         Field(
@@ -382,13 +389,13 @@ class Proposal(BaseModel):
         ),
     ]
     verdict: Annotated[
-        Verdict | None,
+        DecisionsVerdict | None,
         Field(
             description="The measurement's verdict - FR-DEC-040's four words, snake_cased; required on the wire, null until the state is measured."
         ),
     ]
     metrics: Annotated[
-        list[Metric],
+        list[DecisionsMetric],
         Field(
             description='Before and after per metric (FR-DEC-041); required on the wire, empty until the state is measured.'
         ),
@@ -412,7 +419,7 @@ class Proposal(BaseModel):
     ]
 
 
-class ProposalList(BaseModel):
+class ProposalList(ContractModel):
     items: Annotated[
         list[Proposal],
         Field(
@@ -424,69 +431,85 @@ class ProposalList(BaseModel):
     ]
 
 
-class CodeModel(StrEnum):
+class DecisionsCodeModel(StrEnum):
     scope_missing = 'scope_missing'
     csrf_rejected = 'csrf_rejected'
 
 
-class Problem403RoleDenied(BaseModel):
+class Problem403RoleDenied(ContractModel):
     type: str
     title: str
     status: Literal[403]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        CodeModel,
+        DecisionsCodeModel,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class CodeModel1(StrEnum):
+class DecisionsCodeModel1(StrEnum):
     proposal_closed = 'proposal_closed'
     idempotency_mismatch = 'idempotency_mismatch'
 
 
-class Problem409MeasureConflict(BaseModel):
+class Problem409MeasureConflict(ContractModel):
     type: str
     title: str
     status: Literal[409]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        CodeModel1,
+        DecisionsCodeModel1,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class CodeModel2(StrEnum):
+class DecisionsCodeModel2(StrEnum):
     proposal_not_measured = 'proposal_not_measured'
     proposal_closed = 'proposal_closed'
     idempotency_mismatch = 'idempotency_mismatch'
 
 
-class Problem409ApplyConflict(BaseModel):
+class Problem409ApplyConflict(ContractModel):
     type: str
     title: str
     status: Literal[409]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        CodeModel2,
+        DecisionsCodeModel2,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class CodeModel3(StrEnum):
+class DecisionsCodeModel3(StrEnum):
     proposal_closed = 'proposal_closed'
 
 
-class Problem409DismissConflict(BaseModel):
+class Problem409DismissConflict(ContractModel):
     type: str
     title: str
     status: Literal[409]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        CodeModel3,
+        DecisionsCodeModel3,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]

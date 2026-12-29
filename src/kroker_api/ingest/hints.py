@@ -6,12 +6,13 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Any
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field
 
 from ._internal import Channel, Principal
 
 
-class HintsAccepted(BaseModel):
+class HintsAccepted(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -26,7 +27,7 @@ class Status(StrEnum):
     unreachable = 'unreachable'
 
 
-class HeartbeatWrite(BaseModel):
+class HeartbeatWrite(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -53,7 +54,7 @@ class HeartbeatWrite(BaseModel):
     ]
 
 
-class HeartbeatAck(BaseModel):
+class HeartbeatAck(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -64,7 +65,7 @@ class HeartbeatAck(BaseModel):
     status: Annotated[Status, Field(description='Recorded data-plane health status.')]
 
 
-class PolicyDiff(BaseModel):
+class PolicyDiff(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -78,7 +79,7 @@ class PolicyDiff(BaseModel):
     ]
 
 
-class AuditEntryWrite(BaseModel):
+class AuditEntryWrite(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -109,7 +110,7 @@ class AuditEntryWrite(BaseModel):
     ] = None
 
 
-class AuditEntryCreated(BaseModel):
+class AuditEntryCreated(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

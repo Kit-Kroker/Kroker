@@ -6,10 +6,11 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field, RootModel
 
 
-class BrainWriteRequest(BaseModel):
+class BrainWriteRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -50,7 +51,7 @@ class BrainWriteRequest(BaseModel):
     ] = None
 
 
-class BrainWriteResponse1(BaseModel):
+class BrainWriteResponse1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -67,7 +68,7 @@ class MatchedRule(RootModel[str]):
     root: Annotated[str, Field(pattern='^\\S+$')]
 
 
-class BrainWriteResponse2(BaseModel):
+class BrainWriteResponse2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -95,7 +96,7 @@ class BrainWriteResponse2(BaseModel):
     ]
 
 
-class BrainWriteResponse3(BaseModel):
+class BrainWriteResponse3(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -112,7 +113,7 @@ class Code(StrEnum):
     self_review = 'self_review'
 
 
-class BrainWriteResponse4(BaseModel):
+class BrainWriteResponse4(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

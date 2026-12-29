@@ -6,18 +6,19 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field
 
 from . import core
 
 
-class Status(StrEnum):
+class ConnectionsStatus(StrEnum):
     connected = 'connected'
     needs_attention = 'needs_attention'
     not_connected = 'not_connected'
 
 
-class Connection(BaseModel):
+class Connection(ContractModel):
     id: Annotated[
         str,
         Field(
@@ -51,7 +52,7 @@ class Connection(BaseModel):
         ),
     ]
     status: Annotated[
-        Status,
+        ConnectionsStatus,
         Field(
             description="The card's status - one of FR-CON-002's three: connected, needs attention, not connected."
         ),
@@ -83,7 +84,7 @@ class Connection(BaseModel):
     ]
 
 
-class ConnectionPage(BaseModel):
+class ConnectionPage(ContractModel):
     items: Annotated[list[Connection], Field(description="The page's connections.")]
     page: Annotated[
         core.PageInfo,
@@ -93,7 +94,7 @@ class ConnectionPage(BaseModel):
     ]
 
 
-class ConnectionCreate(BaseModel):
+class ConnectionCreate(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -112,7 +113,7 @@ class ConnectionCreate(BaseModel):
     ]
 
 
-class ConnectionReview(BaseModel):
+class ConnectionReview(ContractModel):
     id: Annotated[
         str,
         Field(
@@ -153,19 +154,20 @@ class ConnectionReview(BaseModel):
     ]
 
 
-class ConnectionPatch(BaseModel):
+class ConnectionPatch(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     scopes: Annotated[
         list[str] | None,
         Field(
-            description='The scopes the connection holds - the review shows them before the connect takes effect (FR-CON-003).'
+            description='The scopes the connection holds - the review shows them before the connect takes effect (FR-CON-003).',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
 
-class Binding(BaseModel):
+class Binding(ContractModel):
     connection: Annotated[
         str, Field(description='The connection bound, by its id.', pattern='^con_')
     ]
@@ -184,7 +186,7 @@ class Binding(BaseModel):
     ]
 
 
-class Bindings(BaseModel):
+class Bindings(ContractModel):
     items: Annotated[
         list[Binding], Field(description="The project's bindings - the set as a whole.")
     ]
@@ -196,7 +198,7 @@ class Bindings(BaseModel):
     ]
 
 
-class BindingsPut(BaseModel):
+class BindingsPut(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -214,7 +216,7 @@ class Level(StrEnum):
     comment = 'comment'
 
 
-class AccessGrant(BaseModel):
+class AccessGrant(ContractModel):
     agent_role: Annotated[
         str,
         Field(
@@ -232,7 +234,7 @@ class AccessGrant(BaseModel):
     ]
 
 
-class AgentAccess(BaseModel):
+class AgentAccess(ContractModel):
     items: Annotated[
         list[AccessGrant],
         Field(description="The project's matrix - one grant per agent role and tool."),
@@ -245,21 +247,21 @@ class AgentAccess(BaseModel):
     ]
 
 
-class AgentAccessPut(BaseModel):
+class AgentAccessPut(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     items: Annotated[list[AccessGrant], Field(description='The whole matrix to hold.')]
 
 
-class Kind(StrEnum):
+class ConnectionsKind(StrEnum):
     api_key = 'api_key'
     coding_plan = 'coding_plan'
     cloud_iam_role = 'cloud_iam_role'
     company_gateway = 'company_gateway'
 
 
-class ModelSource(BaseModel):
+class ModelSource(ContractModel):
     id: Annotated[
         str,
         Field(
@@ -267,7 +269,7 @@ class ModelSource(BaseModel):
         ),
     ]
     kind: Annotated[
-        Kind,
+        ConnectionsKind,
         Field(
             description="The source's kind - the four FR-CON-010 names; the IAM role stores no secret."
         ),
@@ -275,13 +277,17 @@ class ModelSource(BaseModel):
     masked_credential: Annotated[
         str | None,
         Field(
-            description='The masked credential - what the card shows once the value is stored in the data plane (FR-CON-010, FR-CON-011).'
+            description='The masked credential - what the card shows once the value is stored in the data plane (FR-CON-010, FR-CON-011).',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     models: Annotated[list[str], Field(description='The models the source serves.')]
     data_terms: Annotated[
         str | None,
-        Field(description="The source's data terms, in the provider's own words."),
+        Field(
+            description="The source's data terms, in the provider's own words.",
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
     spend_30d: Annotated[
         core.Money,
@@ -305,7 +311,7 @@ class ModelSource(BaseModel):
     ]
 
 
-class ModelSourcePage(BaseModel):
+class ModelSourcePage(ContractModel):
     items: Annotated[list[ModelSource], Field(description="The page's model sources.")]
     page: Annotated[
         core.PageInfo,
@@ -315,12 +321,12 @@ class ModelSourcePage(BaseModel):
     ]
 
 
-class ModelProviderCreate(BaseModel):
+class ModelProviderCreate(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     kind: Annotated[
-        Kind,
+        ConnectionsKind,
         Field(
             description="The source's kind - the four FR-CON-010 names; the IAM role stores no secret."
         ),
@@ -328,17 +334,21 @@ class ModelProviderCreate(BaseModel):
     secret_ref: Annotated[
         str | None,
         Field(
-            description="The secret's REFERENCE alone, never a value: the value lives in the data plane (FR-CON-011)."
+            description="The secret's REFERENCE alone, never a value: the value lives in the data plane (FR-CON-011).",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     models: Annotated[list[str], Field(description='The models the source serves.')]
     data_terms: Annotated[
         str | None,
-        Field(description="The source's data terms, in the provider's own words."),
+        Field(
+            description="The source's data terms, in the provider's own words.",
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
 
 
-class RoutingEntry(BaseModel):
+class RoutingEntry(ContractModel):
     role: Annotated[str, Field(description="The role routed - the role's id.")]
     model: Annotated[str, Field(description='The model the role runs on.')]
     source: Annotated[
@@ -346,18 +356,21 @@ class RoutingEntry(BaseModel):
     ]
     fallback: Annotated[
         str | None,
-        Field(description='The fallback model, when the first is unavailable.'),
+        Field(
+            description='The fallback model, when the first is unavailable.',
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
 
 
-class Fix(BaseModel):
+class Fix(ContractModel):
     model: Annotated[str, Field(description='The model the role switches to.')]
     source: Annotated[
         str, Field(description='The source that model comes through, by its id.')
     ]
 
 
-class Finding(BaseModel):
+class Finding(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -373,7 +386,7 @@ class Finding(BaseModel):
     ]
 
 
-class RoutingCheck(BaseModel):
+class RoutingCheck(ContractModel):
     ok: Annotated[
         bool,
         Field(
@@ -386,7 +399,7 @@ class RoutingCheck(BaseModel):
     ]
 
 
-class Routing(BaseModel):
+class Routing(ContractModel):
     items: Annotated[
         list[RoutingEntry],
         Field(description="The project's routing - one entry per role."),
@@ -403,7 +416,7 @@ class Routing(BaseModel):
     ]
 
 
-class RoutingPut(BaseModel):
+class RoutingPut(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -413,14 +426,14 @@ class RoutingPut(BaseModel):
     ]
 
 
-class Scope(StrEnum):
+class ConnectionsScope(StrEnum):
     company = 'company'
     project = 'project'
 
 
-class Budget(BaseModel):
+class Budget(ContractModel):
     scope: Annotated[
-        Scope,
+        ConnectionsScope,
         Field(
             description="The row's scope - the company's or one project's (the DDL's own CHECK)."
         ),
@@ -428,7 +441,8 @@ class Budget(BaseModel):
     project: Annotated[
         core.ProjectRef | None,
         Field(
-            description="The project of a project-scoped row; required then, and absent on the company's own row (the DDL's own CHECK)."
+            description="The project of a project-scoped row; required then, and absent on the company's own row (the DDL's own CHECK).",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     month: Annotated[
@@ -447,7 +461,7 @@ class Budget(BaseModel):
     ]
 
 
-class Budgets(BaseModel):
+class Budgets(ContractModel):
     items: Annotated[
         list[Budget],
         Field(description="The company's row and each project's, for the month."),
@@ -460,12 +474,12 @@ class Budgets(BaseModel):
     ]
 
 
-class Item(BaseModel):
+class ConnectionsItem(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     scope: Annotated[
-        Scope,
+        ConnectionsScope,
         Field(
             description="The row's scope - the company's or one project's (the DDL's own CHECK)."
         ),
@@ -473,7 +487,8 @@ class Item(BaseModel):
     project: Annotated[
         core.ProjectRef | None,
         Field(
-            description="The project of a project-scoped row; required then, and absent on the company's own row (the DDL's own CHECK)."
+            description="The project of a project-scoped row; required then, and absent on the company's own row (the DDL's own CHECK).",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     month: Annotated[
@@ -486,8 +501,8 @@ class Item(BaseModel):
     cap: Annotated[core.Money, Field(description='The cap for the month (FR-CON-013).')]
 
 
-class BudgetsPut(BaseModel):
+class BudgetsPut(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    items: Annotated[list[Item], Field(description='The whole set of rows to hold.')]
+    items: Annotated[list[ConnectionsItem], Field(description='The whole set of rows to hold.')]

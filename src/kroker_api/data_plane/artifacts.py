@@ -6,12 +6,13 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field
 
 from . import core
 
 
-class Kind(StrEnum):
+class ArtifactsKind(StrEnum):
     Spec = 'Spec'
     Plan = 'Plan'
     Requirements = 'Requirements'
@@ -21,7 +22,7 @@ class Kind(StrEnum):
     Report = 'Report'
 
 
-class ArtifactSummary(BaseModel):
+class ArtifactSummary(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -33,7 +34,7 @@ class ArtifactSummary(BaseModel):
         ),
     ]
     kind: Annotated[
-        Kind,
+        ArtifactsKind,
         Field(
             description="The artifact's kind - FR-RD-001's chips among the kinds that grow: OPEN, a client renders a kind it does not know (x-open-enum: true)."
         ),
@@ -56,7 +57,7 @@ class ArtifactSummary(BaseModel):
     ]
 
 
-class ArtifactList(BaseModel):
+class ArtifactList(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -74,7 +75,7 @@ class ArtifactList(BaseModel):
     ]
 
 
-class Artifact(BaseModel):
+class Artifact(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -86,7 +87,7 @@ class Artifact(BaseModel):
         ),
     ]
     kind: Annotated[
-        Kind,
+        ArtifactsKind,
         Field(
             description="The artifact's kind - FR-RD-001's chips among the kinds that grow: OPEN, a client renders a kind it does not know (x-open-enum: true)."
         ),

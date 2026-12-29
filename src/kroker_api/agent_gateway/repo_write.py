@@ -6,10 +6,11 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field, RootModel
 
 
-class RepoWriteRequest(BaseModel):
+class RepoWriteRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -36,7 +37,7 @@ class RepoWriteRequest(BaseModel):
     ]
 
 
-class RepoWriteResponse1(BaseModel):
+class RepoWriteResponse1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -45,7 +46,7 @@ class RepoWriteResponse1(BaseModel):
     pushed_commit: Annotated[str, Field(pattern='^[0-9a-f]{40}$|^[0-9a-f]{64}$')]
 
 
-class RepoWriteResponse2(BaseModel):
+class RepoWriteResponse2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -62,7 +63,7 @@ class Code(StrEnum):
     self_review = 'self_review'
 
 
-class RepoWriteResponse3(BaseModel):
+class RepoWriteResponse3(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

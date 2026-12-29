@@ -6,10 +6,11 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field
 
 
-class SecretWrite(BaseModel):
+class SecretWrite(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -22,7 +23,7 @@ class SecretWrite(BaseModel):
     ]
 
 
-class SecretMetadata(BaseModel):
+class SecretMetadata(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -54,18 +55,22 @@ class SecretMetadata(BaseModel):
     ]
 
 
-class Code(StrEnum):
+class SecretsCode(StrEnum):
     not_a_person = 'not_a_person'
     not_in_mapped_role = 'not_in_mapped_role'
 
 
-class Problem403Forbidden(BaseModel):
+class Problem403Forbidden(ContractModel):
     type: str
     title: str
     status: Literal[403]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        Code,
+        SecretsCode,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]

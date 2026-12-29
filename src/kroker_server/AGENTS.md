@@ -19,6 +19,12 @@ upgrade is its own change), served by uvicorn from `kroker_server.asgi:applicati
   that needs a person calls `services.require_session`, which also checks `X-CSRF-Token` on writes.
   The company Owner is a membership of role `owner` with project `""`. The development person
   exists only under `dev` with no `KROKER_OIDC_ISSUER`.
+- **The emitted document** (`openapi.emit`) takes paths, methods, statuses and bound DTOs from the
+  routes and every word and schema from the committed `kroker_api/<plane>/_contract.json`
+  (`kroker_api._emit`, source in `scripts/contracts/runtime/`). So a route declares its
+  `operation_id`, its statuses and its DTOs, and nothing else about the contract. The diff with the
+  contract proves routes, statuses and bindings; `tests/contracts/test_codegen_metadata.py` proves
+  the DTOs' shape.
 - `KROKER_PROFILE` picks the settings; response validation is on in `dev`.
 - Tests: `pytest tests/kroker_server -q`.
 - A new operation joins its plane's router in `urls.py` and leaves

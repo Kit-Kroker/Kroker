@@ -6,10 +6,11 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field, RootModel
 
 
-class BoardReleaseRequest(BaseModel):
+class BoardReleaseRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -26,7 +27,7 @@ class BoardReleaseRequest(BaseModel):
     ]
 
 
-class BoardReleaseResponse1(BaseModel):
+class BoardReleaseResponse1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -34,7 +35,7 @@ class BoardReleaseResponse1(BaseModel):
     ok: Literal[True]
 
 
-class BoardReleaseResponse2(BaseModel):
+class BoardReleaseResponse2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -51,7 +52,7 @@ class Code(StrEnum):
     self_review = 'self_review'
 
 
-class BoardReleaseResponse3(BaseModel):
+class BoardReleaseResponse3(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

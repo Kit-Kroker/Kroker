@@ -76,6 +76,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 sdlc = ["**/*.yaml", "**/*.yml", "**/*.md"]
 kroker_migrate = ["**/*.sql"]
+kroker_api = ["*/_*.json"]
 
 [project.optional-dependencies]
 # The API services (027 BE-4). django-modern-rest is alpha and breaks between minors: an exact

@@ -75,6 +75,8 @@ DEV_PERSON = False  # settings.dev alone turns it on
 def dmr_settings(*, validate_responses: bool) -> dict[Settings, object]:
     return {
         Settings.validate_responses: validate_responses,
+        # the code declares its statuses: dmr's own 406 and 422 are not the contract's (T427)
+        Settings.semantic_responses: False,
         # A problem document may answer any operation (a refusal is not a bug in the response).
         Settings.exclude_validate_responses: frozenset(
             HTTPStatus(code) for code in (400, 401, 403, 404, 409, 412, 422, 429)

@@ -6,7 +6,8 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field
 
 from . import core
 
@@ -18,7 +19,7 @@ class Client(StrEnum):
     mcp_client = 'mcp_client'
 
 
-class Role(StrEnum):
+class AgentAccessRole(StrEnum):
     researcher = 'researcher'
     builder = 'builder'
     reviewer = 'reviewer'
@@ -26,18 +27,19 @@ class Role(StrEnum):
     coordinator = 'coordinator'
 
 
-class State(StrEnum):
+class AgentAccessState(StrEnum):
     live = 'live'
     waiting_for_first_call = 'waiting_for_first_call'
     ended = 'ended'
     revoked = 'revoked'
 
 
-class AgentConnection(BaseModel):
+class AgentConnection(ContractModel):
     avatar: Annotated[
         str | None,
         Field(
-            description="The agent's avatar (FR-GW-015) - class D; a client outside the four may have none."
+            description="The agent's avatar (FR-GW-015) - class D; a client outside the four may have none.",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     id: Annotated[
@@ -79,7 +81,7 @@ class AgentConnection(BaseModel):
         ),
     ]
     role: Annotated[
-        Role,
+        AgentAccessRole,
         Field(
             description="The session's role - one of FR-GW-002's five, locked: it never changes during a session (FR-GW-017)."
         ),
@@ -103,7 +105,7 @@ class AgentConnection(BaseModel):
         ),
     ]
     state: Annotated[
-        State,
+        AgentAccessState,
         Field(
             description="The session's state - one of FR-GW-015's four: live, waiting for the first call, ended, revoked."
         ),
@@ -116,7 +118,7 @@ class AgentConnection(BaseModel):
     ] = None
 
 
-class AgentConnectionPage(BaseModel):
+class AgentConnectionPage(ContractModel):
     items: Annotated[
         list[AgentConnection], Field(description="The page's agent sessions.")
     ]
@@ -128,7 +130,7 @@ class AgentConnectionPage(BaseModel):
     ]
 
 
-class AgentConnectionCreate(BaseModel):
+class AgentConnectionCreate(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -146,7 +148,7 @@ class AgentConnectionCreate(BaseModel):
         ),
     ]
     role: Annotated[
-        Role,
+        AgentAccessRole,
         Field(
             description="The session's role - one of FR-GW-002's five, locked: it never changes during a session (FR-GW-017)."
         ),
@@ -165,7 +167,7 @@ class AgentConnectionCreate(BaseModel):
     ]
 
 
-class AgentConnectionCreated(BaseModel):
+class AgentConnectionCreated(ContractModel):
     session: Annotated[
         AgentConnection,
         Field(
@@ -180,7 +182,7 @@ class AgentConnectionCreated(BaseModel):
     ]
 
 
-class QuotaSetting(BaseModel):
+class QuotaSetting(ContractModel):
     scope: Annotated[
         str,
         Field(
@@ -198,7 +200,7 @@ class QuotaSetting(BaseModel):
     ]
 
 
-class Quotas(BaseModel):
+class Quotas(ContractModel):
     items: Annotated[
         list[QuotaSetting],
         Field(description="The project's quota settings - the whole set."),
@@ -211,7 +213,7 @@ class Quotas(BaseModel):
     ]
 
 
-class Item(BaseModel):
+class AgentAccessItem(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -232,16 +234,16 @@ class Item(BaseModel):
     ]
 
 
-class QuotasPut(BaseModel):
+class QuotasPut(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     items: Annotated[
-        list[Item], Field(description='The whole set of settings to hold.')
+        list[AgentAccessItem], Field(description='The whole set of settings to hold.')
     ]
 
 
-class RolePermission(BaseModel):
+class RolePermission(ContractModel):
     read: Annotated[
         bool,
         Field(
@@ -256,7 +258,7 @@ class RolePermission(BaseModel):
     ]
 
 
-class RolePermissions(BaseModel):
+class RolePermissions(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -277,7 +279,7 @@ class RolePermissions(BaseModel):
     ]
 
 
-class BrainSpace(BaseModel):
+class BrainSpace(ContractModel):
     id: Annotated[
         str,
         Field(
@@ -320,7 +322,7 @@ class BrainSpace(BaseModel):
     ]
 
 
-class BrainSpacePage(BaseModel):
+class BrainSpacePage(ContractModel):
     items: Annotated[list[BrainSpace], Field(description="The page's Brain spaces.")]
     page: Annotated[
         core.PageInfo,
@@ -330,7 +332,7 @@ class BrainSpacePage(BaseModel):
     ]
 
 
-class BrainSpacePut(BaseModel):
+class BrainSpacePut(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

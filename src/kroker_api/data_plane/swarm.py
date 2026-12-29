@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field
 
 
-class ActivityRow(BaseModel):
+class ActivityRow(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -30,7 +31,7 @@ class ActivityRow(BaseModel):
     text: Annotated[str, Field(description="The row's text - content of class A (D8).")]
 
 
-class ActivityList(BaseModel):
+class ActivityList(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

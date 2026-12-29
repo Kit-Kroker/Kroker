@@ -6,12 +6,13 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field
 
 from . import core, work
 
 
-class WebhookTrigger(BaseModel):
+class WebhookTrigger(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -25,12 +26,13 @@ class WebhookTrigger(BaseModel):
     connection: Annotated[
         core.Id11 | None,
         Field(
-            description='The connection the sender is bound under, where the trigger needs one (FR-AUT-007).'
+            description='The connection the sender is bound under, where the trigger needs one (FR-AUT-007).',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
 
-class Kind(StrEnum):
+class AutomationsKind(StrEnum):
     schedule = 'schedule'
     tracker = 'tracker'
     webhook = 'webhook'
@@ -43,12 +45,12 @@ class Tracker(StrEnum):
     sentry = 'sentry'
 
 
-class Trigger(BaseModel):
+class Trigger(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     kind: Annotated[
-        Kind,
+        AutomationsKind,
         Field(
             description='The open set - a schedule, a tracker, a webhook; never a closed list (FR-AUT-003).'
         ),
@@ -56,44 +58,54 @@ class Trigger(BaseModel):
     tracker: Annotated[
         Tracker | None,
         Field(
-            description='The tracker a tracker-kind trigger listens to; it enters through the issue-intake step and needs a bound connection (FR-AUT-003) - go-live without one is refused (FR-AUT-007).'
+            description='The tracker a tracker-kind trigger listens to; it enters through the issue-intake step and needs a bound connection (FR-AUT-003) - go-live without one is refused (FR-AUT-007).',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     schedule: Annotated[
         str | None,
         Field(
-            description='A schedule-kind trigger\'s cadence in plain words - "Every Monday", "Every night" (FR-AUT-003).'
+            description='A schedule-kind trigger\'s cadence in plain words - "Every Monday", "Every night" (FR-AUT-003).',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
-    webhook: WebhookTrigger | None = None
+    webhook: Annotated[
+        WebhookTrigger | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
 
 
-class KindModel(StrEnum):
+class AutomationsKindModel(StrEnum):
     pipeline = 'pipeline'
     agent = 'agent'
 
 
-class Action(BaseModel):
+class Action(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    kind: Annotated[KindModel, Field(description='A pipeline, or a single agent.')]
+    kind: Annotated[AutomationsKindModel, Field(description='A pipeline, or a single agent.')]
     pipeline: Annotated[
         core.Id6 | None,
-        Field(description="The pipeline the action runs, by its definition's id."),
+        Field(
+            description="The pipeline the action runs, by its definition's id.",
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
     agent: Annotated[
         core.Id8 | None,
-        Field(description="The single agent the action runs, by its definition's id."),
+        Field(
+            description="The single agent the action runs, by its definition's id.",
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
 
 
-class Mode(StrEnum):
+class AutomationsMode(StrEnum):
     shadow = 'shadow'
     live = 'live'
 
 
-class Automation(BaseModel):
+class Automation(ContractModel):
     id: Annotated[
         str,
         Field(
@@ -136,7 +148,7 @@ class Automation(BaseModel):
         ),
     ]
     mode: Annotated[
-        Mode,
+        AutomationsMode,
         Field(
             description="Shadow - a run is recorded and nothing is posted, no decision opens, the route is not changed (AS-EXIT3-02); live - a run starts for real (AS-EXIT3-03). Shadow on create (FR-AUT-001); the DDL's own CHECK."
         ),
@@ -155,7 +167,7 @@ class Automation(BaseModel):
     ]
 
 
-class AutomationPage(BaseModel):
+class AutomationPage(ContractModel):
     items: Annotated[list[Automation], Field(description="The page's automations.")]
     page: Annotated[
         core.PageInfo,
@@ -176,7 +188,7 @@ class KindModel2(StrEnum):
     agent = 'agent'
 
 
-class AutomationCreate(BaseModel):
+class AutomationCreate(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -221,7 +233,7 @@ class KindModel3(StrEnum):
     tracker = 'tracker'
 
 
-class TriggerModel(BaseModel):
+class TriggerModel(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -234,18 +246,20 @@ class TriggerModel(BaseModel):
     tracker: Annotated[
         Tracker | None,
         Field(
-            description='The tracker a tracker-kind trigger listens to; it enters through the issue-intake step and needs a bound connection (FR-AUT-003) - go-live without one is refused (FR-AUT-007).'
+            description='The tracker a tracker-kind trigger listens to; it enters through the issue-intake step and needs a bound connection (FR-AUT-003) - go-live without one is refused (FR-AUT-007).',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     schedule: Annotated[
         str | None,
         Field(
-            description='A schedule-kind trigger\'s cadence in plain words - "Every Monday", "Every night" (FR-AUT-003).'
+            description='A schedule-kind trigger\'s cadence in plain words - "Every Monday", "Every night" (FR-AUT-003).',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
 
-class AutomationTemplate(BaseModel):
+class AutomationTemplate(ContractModel):
     name: Annotated[
         str,
         Field(
@@ -263,12 +277,13 @@ class AutomationTemplate(BaseModel):
     description: Annotated[
         str | None,
         Field(
-            description="The card's one line - what an automation created from the template does."
+            description="The card's one line - what an automation created from the template does.",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
 
-class AutomationTemplatePage(BaseModel):
+class AutomationTemplatePage(ContractModel):
     items: Annotated[
         list[AutomationTemplate], Field(description="The page's template cards.")
     ]
@@ -286,7 +301,7 @@ class KindModel4(StrEnum):
     webhook = 'webhook'
 
 
-class TriggerModel1(BaseModel):
+class TriggerModel1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -299,16 +314,20 @@ class TriggerModel1(BaseModel):
     tracker: Annotated[
         Tracker | None,
         Field(
-            description='The tracker a tracker-kind trigger listens to; it enters through the issue-intake step and needs a bound connection (FR-AUT-003) - go-live without one is refused (FR-AUT-007).'
+            description='The tracker a tracker-kind trigger listens to; it enters through the issue-intake step and needs a bound connection (FR-AUT-003) - go-live without one is refused (FR-AUT-007).',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     schedule: Annotated[
         str | None,
         Field(
-            description='A schedule-kind trigger\'s cadence in plain words - "Every Monday", "Every night" (FR-AUT-003).'
+            description='A schedule-kind trigger\'s cadence in plain words - "Every Monday", "Every night" (FR-AUT-003).',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
-    webhook: WebhookTrigger | None = None
+    webhook: Annotated[
+        WebhookTrigger | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
 
 
 class KindModel5(StrEnum):
@@ -316,7 +335,7 @@ class KindModel5(StrEnum):
     agent = 'agent'
 
 
-class AutomationPatch(BaseModel):
+class AutomationPatch(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -324,6 +343,7 @@ class AutomationPatch(BaseModel):
         str | None,
         Field(
             description="The automation's label - the person's own words for what it does (class B).",
+            json_schema_extra={'x-kroker-nonnull': True},
             min_length=1,
             pattern='\\S',
         ),
@@ -331,19 +351,22 @@ class AutomationPatch(BaseModel):
     trigger: Annotated[
         TriggerModel1 | None,
         Field(
-            description='What starts the automation (FR-AUT-003) - the envelope closed, its kind open: a schedule ("Every Monday", "Every night"), a tracker (Linear, GitHub, Slack, Sentry - each enters through the issue-intake step and needs a bound connection), a webhook.'
+            description='What starts the automation (FR-AUT-003) - the envelope closed, its kind open: a schedule ("Every Monday", "Every night"), a tracker (Linear, GitHub, Slack, Sentry - each enters through the issue-intake step and needs a bound connection), a webhook.',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     action: Annotated[
         Action | None,
         Field(
-            description='What runs - a pipeline or a single agent (FR-AUT-001), the kind the discriminator.'
+            description='What runs - a pipeline or a single agent (FR-AUT-001), the kind the discriminator.',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     run_as: Annotated[
         str | None,
         Field(
             description='The run-as identity (FR-AUT-002) - the starting principal of every run the automation starts: a member, by her usr_ id, or the Kroker service, the principal kroker.',
+            json_schema_extra={'x-kroker-nonnull': True},
             pattern='^(usr_|kroker$)',
         ),
     ] = None
@@ -351,12 +374,13 @@ class AutomationPatch(BaseModel):
         str | None,
         Field(
             description='The budget owner, a member by her usr_ id - a MUST (FR-AUT-001); go-live requires she is a member of the project (FR-AUT-007).',
+            json_schema_extra={'x-kroker-nonnull': True},
             pattern='^usr_',
         ),
     ] = None
 
 
-class AutomationEnabledPatch(BaseModel):
+class AutomationEnabledPatch(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -368,7 +392,7 @@ class AutomationEnabledPatch(BaseModel):
     ]
 
 
-class AutomationRunPage(BaseModel):
+class AutomationRunPage(ContractModel):
     items: Annotated[
         list[work.RunCardModel1],
         Field(description="The page's runs - the work's RunCards."),

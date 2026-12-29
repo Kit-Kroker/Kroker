@@ -6,12 +6,13 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import AwareDatetime, BaseModel, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, Field, RootModel
 
 from . import core, work
 
 
-class Participant(BaseModel):
+class Participant(ContractModel):
     thread_id: core.Id3
     person: core.Principal
 
@@ -21,7 +22,7 @@ class Visibility(StrEnum):
     project = 'project'
 
 
-class Thread(BaseModel):
+class Thread(ContractModel):
     id: Annotated[core.Id3, Field(description="The thread's id.")]
     project_id: core.Id5
     title: Annotated[
@@ -46,20 +47,26 @@ class Thread(BaseModel):
     last_message_at: AwareDatetime | None
 
 
-class ThreadPage(BaseModel):
+class ThreadPage(ContractModel):
     items: list[Thread]
     page_info: core.PageInfo
 
 
-class CreateThreadRequest(BaseModel):
+class CreateThreadRequest(ContractModel):
     project_id: core.Id5
     title: Annotated[
-        str | None, Field(max_length=4000, min_length=1, pattern='\\S')
+        str | None,
+        Field(
+            json_schema_extra={'x-kroker-nonnull': True},
+            max_length=4000,
+            min_length=1,
+            pattern='\\S',
+        ),
     ] = None
     text: Annotated[str, Field(max_length=4000, min_length=1, pattern='\\S')]
 
 
-class Kind(StrEnum):
+class ChatKind(StrEnum):
     queue_work = 'queue_work'
     create_graph = 'create_graph'
     save_version = 'save_version'
@@ -68,25 +75,25 @@ class Kind(StrEnum):
     navigate = 'navigate'
 
 
-class CardAction(BaseModel):
-    kind: Kind
+class CardAction(ContractModel):
+    kind: ChatKind
     arguments: dict[str, str]
 
 
-class Row(RootModel[str]):
+class ChatRow(RootModel[str]):
     root: Annotated[str, Field(max_length=4000)]
 
 
-class State(StrEnum):
+class ChatState(StrEnum):
     cancelled = 'cancelled'
     confirmed = 'confirmed'
     proposed = 'proposed'
 
 
-class Card(BaseModel):
+class Card(ContractModel):
     id: core.Id3
     thread_id: core.Id3
-    kind: Kind
+    kind: ChatKind
     title: Annotated[
         str | None,
         Field(
@@ -96,14 +103,14 @@ class Card(BaseModel):
             pattern='\\S',
         ),
     ] = None
-    rows: list[Row]
+    rows: list[ChatRow]
     action: CardAction
-    state: State
+    state: ChatState
     confirmed_by: core.Principal | None
     confirmed_at: AwareDatetime | None
 
 
-class KindModel(StrEnum):
+class ChatKindModel(StrEnum):
     person = 'person'
     kroker = 'kroker'
     agent = 'agent'
@@ -111,16 +118,22 @@ class KindModel(StrEnum):
     card = 'card'
 
 
-class Agent(BaseModel):
-    agent: str | None = None
-    harness: str | None = None
-    task: str | None = None
+class ChatAgent(ContractModel):
+    agent: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    harness: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    task: Annotated[str | None, Field(json_schema_extra={'x-kroker-nonnull': True})] = (
+        None
+    )
 
 
-class Message(BaseModel):
+class Message(ContractModel):
     id: core.Id3
     thread_id: core.Id3
-    kind: KindModel
+    kind: ChatKindModel
     principal: Annotated[
         core.Principal | None,
         Field(description='Who wrote it; null for a system line.'),
@@ -135,32 +148,44 @@ class Message(BaseModel):
         ),
     ]
     created_at: AwareDatetime
-    card: Card | None = None
-    agent: Agent | None = None
+    card: Annotated[
+        Card | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    agent: Annotated[
+        ChatAgent | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
 
 
-class ThreadCreated(BaseModel):
+class ThreadCreated(ContractModel):
     thread: Thread
     message: Message
     card: Card
 
 
-class UpdateThreadRequest(BaseModel):
+class UpdateThreadRequest(ContractModel):
     title: Annotated[
-        str | None, Field(max_length=4000, min_length=1, pattern='\\S')
+        str | None,
+        Field(
+            json_schema_extra={'x-kroker-nonnull': True},
+            max_length=4000,
+            min_length=1,
+            pattern='\\S',
+        ),
     ] = None
-    visibility: Visibility | None = None
+    visibility: Annotated[
+        Visibility | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
 
 
-class MessagePage(BaseModel):
+class MessagePage(ContractModel):
     items: list[Message]
     page_info: core.PageInfo
 
 
-class PostMessageRequest(BaseModel):
+class PostMessageRequest(ContractModel):
     text: Annotated[str, Field(max_length=4000, min_length=1, pattern='\\S')]
 
 
-class CardConfirmed(BaseModel):
+class CardConfirmed(ContractModel):
     card: Card
     run: work.Run

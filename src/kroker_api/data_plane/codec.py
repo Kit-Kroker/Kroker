@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from pydantic import Base64Str, BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import Base64Str, ConfigDict, Field
 
 
-class CodecPayload(BaseModel):
+class CodecPayload(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -26,7 +27,7 @@ class CodecPayload(BaseModel):
     ]
 
 
-class CodecPayloadBatch(BaseModel):
+class CodecPayloadBatch(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

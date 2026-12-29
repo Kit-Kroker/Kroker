@@ -6,7 +6,8 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import Field, RootModel
 
 
 class Id(RootModel[str]):
@@ -23,7 +24,7 @@ class Id2(RootModel[str]):
     ]
 
 
-class PageInfo(BaseModel):
+class PageInfo(ContractModel):
     next_cursor: Annotated[
         str | None, Field(description='Opaque cursor; null on the last page.')
     ]
@@ -56,48 +57,64 @@ class ProblemCode(StrEnum):
     lock_not_held = 'lock_not_held'
 
 
-class Problem(BaseModel):
+class Problem(ContractModel):
     type: str
     title: str
     status: int
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
         ProblemCode,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class Problem401Unauthenticated(BaseModel):
+class Problem401Unauthenticated(ContractModel):
     type: str
     title: str
     status: Literal[401]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
         Literal['unauthenticated'],
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class Problem404NotFound(BaseModel):
+class Problem404NotFound(ContractModel):
     type: str
     title: str
     status: Literal[404]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
         Literal['not_found'],
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class Problem422ValidationFailed(BaseModel):
+class Problem422ValidationFailed(ContractModel):
     type: str
     title: str
     status: Literal[422]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
         Literal['validation_failed'],
         Field(description='Stable Kroker error code; one of the registered codes.'),
@@ -124,10 +141,12 @@ class Id4(RootModel[str]):
     ]
 
 
-class ProjectRef(BaseModel):
+class ProjectRef(ContractModel):
     id: Annotated[str, Field(description='prj_ prefixed.')]
     name: str
-    colour: str | None = None
+    colour: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
 
 
 class Id5(RootModel[str]):
@@ -140,24 +159,32 @@ class Id5(RootModel[str]):
     ]
 
 
-class Problem403NotAPerson(BaseModel):
+class Problem403NotAPerson(ContractModel):
     type: str
     title: str
     status: Literal[403]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
         Literal['not_a_person'],
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class Problem412StaleIfMatch(BaseModel):
+class Problem412StaleIfMatch(ContractModel):
     type: str
     title: str
     status: Literal[412]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
         Literal['stale_if_match'],
         Field(description='Stable Kroker error code; one of the registered codes.'),
@@ -174,7 +201,7 @@ class Id6(RootModel[str]):
     ]
 
 
-class Kind(StrEnum):
+class CoreKind(StrEnum):
     person = 'person'
     kroker = 'kroker'
     agent_session = 'agent_session'
@@ -188,33 +215,38 @@ class Role(StrEnum):
     coordinator = 'coordinator'
 
 
-class Type(StrEnum):
+class CoreType(StrEnum):
     person = 'person'
     project = 'project'
 
 
-class OnBehalfOf(BaseModel):
-    type: Type
+class OnBehalfOf(ContractModel):
+    type: CoreType
     id: Annotated[str, Field(description='usr_ or prj_ id.')]
 
 
-class AgentSession(BaseModel):
+class AgentSession(ContractModel):
     role: Role
     on_behalf_of: OnBehalfOf
 
 
-class Principal(BaseModel):
+class Principal(ContractModel):
     id: Annotated[
         str,
         Field(
             description='usr_ for people, kroker for the system, ses_ for agent sessions.'
         ),
     ]
-    kind: Kind
-    display_name: str | None = None
+    kind: CoreKind
+    display_name: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     agent_session: Annotated[
         AgentSession | None,
-        Field(description='Present only when kind is agent_session.'),
+        Field(
+            description='Present only when kind is agent_session.',
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
 
 
@@ -238,7 +270,7 @@ class Id8(RootModel[str]):
     ]
 
 
-class DecisionRef(BaseModel):
+class DecisionRef(ContractModel):
     id: Annotated[str, Field(pattern='^dec_[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$')]
     version: Annotated[
         int,
@@ -269,7 +301,7 @@ class Id10(RootModel[str]):
     ]
 
 
-class Name(RootModel[str]):
+class CoreName(RootModel[str]):
     root: Annotated[
         str,
         Field(

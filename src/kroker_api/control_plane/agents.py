@@ -6,12 +6,13 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field, RootModel
 
 from . import core
 
 
-class Scope(StrEnum):
+class AgentsScope(StrEnum):
     instance = 'instance'
     project = 'project'
 
@@ -21,17 +22,17 @@ class Runtime(StrEnum):
     harness = 'harness'
 
 
-class Live(BaseModel):
+class AgentsLive(ContractModel):
     version: Annotated[str, Field(pattern='^ver_')]
     moved_at: AwareDatetime
 
 
-class Draft(BaseModel):
+class AgentsDraft(ContractModel):
     base_version: Annotated[str, Field(pattern='^ver_')]
     etag: str
 
 
-class Agent(BaseModel):
+class Agent(ContractModel):
     id: Annotated[
         str,
         Field(
@@ -47,7 +48,7 @@ class Agent(BaseModel):
         ),
     ]
     scope: Annotated[
-        Scope,
+        AgentsScope,
         Field(
             description="One live pointer per definition and scope (FR-AGD-004) - the instance's own or the project's override."
         ),
@@ -74,13 +75,13 @@ class Agent(BaseModel):
     ]
     saved_at: AwareDatetime
     live: Annotated[
-        Live | None,
+        AgentsLive | None,
         Field(
             description="The live pointer - the version new runs pin; null until the definition's first publish."
         ),
     ]
     draft: Annotated[
-        Draft | None,
+        AgentsDraft | None,
         Field(
             description="The draft when one is open (FR-AGD-008) - the S mark's stateful link; null when none."
         ),
@@ -88,12 +89,13 @@ class Agent(BaseModel):
     measurement_id: Annotated[
         core.Id3 | None,
         Field(
-            description='The measurement that published the live version; present when the version was published by a measurement, absent for an unmeasured publish (CR-12; the 0637 precedent).'
+            description='The measurement that published the live version; present when the version was published by a measurement, absent for an unmeasured publish (CR-12; the 0637 precedent).',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
 
-class AgentList(BaseModel):
+class AgentList(ContractModel):
     items: Annotated[
         list[Agent],
         Field(
@@ -103,7 +105,7 @@ class AgentList(BaseModel):
     next_cursor: core.NextCursor | None
 
 
-class AgentCreateRequest(BaseModel):
+class AgentCreateRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -123,7 +125,7 @@ class AgentCreateRequest(BaseModel):
     ]
 
 
-class Source(StrEnum):
+class AgentsSource(StrEnum):
     company = 'company'
     instance = 'instance'
     project = 'project'
@@ -132,7 +134,7 @@ class Source(StrEnum):
     edited = 'edited'
 
 
-class FieldModel(BaseModel):
+class FieldModel(ContractModel):
     name: Annotated[
         str,
         Field(
@@ -146,7 +148,7 @@ class FieldModel(BaseModel):
         ),
     ]
     source: Annotated[
-        Source,
+        AgentsSource,
         Field(
             description='Where the effective value comes from (FR-AGD-004) - company or instance, project, role file, agent, or an edit.'
         ),
@@ -154,7 +156,8 @@ class FieldModel(BaseModel):
     reset: Annotated[
         str | None,
         Field(
-            description='Offered on an edited field - what it resets to (AS-FAC-09).'
+            description='Offered on an edited field - what it resets to (AS-FAC-09).',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
@@ -172,7 +175,7 @@ class Verdicts(StrEnum):
     deny = 'deny'
 
 
-class RuleModel(BaseModel):
+class RuleModel(ContractModel):
     rule: Annotated[
         Rule, Field(description='The rule (FR-AGD-006) - one mapping per rule.')
     ]
@@ -193,7 +196,7 @@ class WhatWillRunEnum(StrEnum):
     no_budget = 'no_budget'
 
 
-class AgentConfig(BaseModel):
+class AgentConfig(ContractModel):
     agent: core.Id8
     fields: Annotated[
         list[FieldModel],
@@ -215,7 +218,7 @@ class AgentConfig(BaseModel):
     ]
 
 
-class Change(BaseModel):
+class Change(ContractModel):
     field: Annotated[
         str,
         Field(
@@ -231,15 +234,16 @@ class Change(BaseModel):
     ]
 
 
-class AgentDraft(BaseModel):
+class AgentDraft(ContractModel):
     base_version: Annotated[
         str,
         Field(description='The version the draft was opened from.', pattern='^ver_'),
     ]
     scope: Annotated[
-        Scope | None,
+        AgentsScope | None,
         Field(
-            description="The override the draft edits (FR-AGD-005) - the instance's own or the project's."
+            description="The override the draft edits (FR-AGD-005) - the instance's own or the project's.",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     changes: Annotated[
@@ -256,7 +260,7 @@ class AgentDraft(BaseModel):
     ]
 
 
-class AgentDraftPatch(BaseModel):
+class AgentDraftPatch(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -265,12 +269,13 @@ class AgentDraftPatch(BaseModel):
     ]
 
 
-class AgentVersion(BaseModel):
+class AgentVersion(ContractModel):
     id: Annotated[str, Field(pattern='^ver_')]
     content_sha: Annotated[
         str | None,
         Field(
             description='The digest of the saved definition - the version is content-addressed.',
+            json_schema_extra={'x-kroker-nonnull': True},
             pattern='^[0-9a-f]{64}$',
         ),
     ] = None
@@ -283,16 +288,25 @@ class AgentVersion(BaseModel):
     ]
     saved_at: AwareDatetime
     changed: Annotated[
-        str | None, Field(description="What changed - the history's own column.")
+        str | None,
+        Field(
+            description="What changed - the history's own column.",
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
-    runs: Annotated[int | None, Field(description='The runs this version served.')] = (
-        None
-    )
+    runs: Annotated[
+        int | None,
+        Field(
+            description='The runs this version served.',
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
+    ] = None
     completed_percent: Annotated[
         int | None,
         Field(
             description="The runs' completed percent - the history's own column.",
             ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
             le=100,
         ),
     ] = None
@@ -305,57 +319,62 @@ class AgentVersion(BaseModel):
     measurement_id: Annotated[
         core.Id3 | None,
         Field(
-            description='The measurement this version was published by; absent when it was published unmeasured or saved another way.'
+            description='The measurement this version was published by; absent when it was published unmeasured or saved another way.',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
 
-class AgentVersionList(BaseModel):
+class AgentVersionList(ContractModel):
     items: Annotated[
         list[AgentVersion], Field(description='The versions, newest first.')
     ]
     next_cursor: core.NextCursor | None
 
 
-class SetAgentLiveRequest(BaseModel):
+class SetAgentLiveRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     version: Annotated[core.Id7, Field(description='The version to make live.')]
 
 
-class AgentPublishRequest(BaseModel):
+class AgentPublishRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     measurement_id: Annotated[
         core.Id3,
         Field(
-            description="The measurement the draft publishes by; its id IS the benchmark run's own, no new prefix (CR-12). A measurement already published answers 200 with that version again - no second version is made."
+            description="The measurement the draft publishes by; its id IS the benchmark run's own, no new prefix (CR-12). A measurement already published answers 200 with that version again - no second version is made.",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ]
     unmeasured: Annotated[
         Literal[True] | None,
         Field(
-            description='Publish without a measurement, confirmed; the audit records it.'
+            description='Publish without a measurement, confirmed; the audit records it.',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
 
-class AgentPublishRequestModel(BaseModel):
+class AgentPublishRequestModel(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     measurement_id: Annotated[
         core.Id3 | None,
         Field(
-            description="The measurement the draft publishes by; its id IS the benchmark run's own, no new prefix (CR-12). A measurement already published answers 200 with that version again - no second version is made."
+            description="The measurement the draft publishes by; its id IS the benchmark run's own, no new prefix (CR-12). A measurement already published answers 200 with that version again - no second version is made.",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     unmeasured: Annotated[
         Literal[True],
         Field(
-            description='Publish without a measurement, confirmed; the audit records it.'
+            description='Publish without a measurement, confirmed; the audit records it.',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ]
 
@@ -366,19 +385,19 @@ class AgentPublishRequestModel1(
     root: AgentPublishRequest | AgentPublishRequestModel
 
 
-class Verdict(StrEnum):
+class AgentsVerdict(StrEnum):
     same = 'same'
     better = 'better'
     worse = 'worse'
 
 
-class Run(BaseModel):
+class AgentsRun(ContractModel):
     run: Annotated[
         core.Id3,
         Field(description='The run whose stored inputs the draft was replayed on.'),
     ]
     verdict: Annotated[
-        Verdict,
+        AgentsVerdict,
         Field(description="The replay's verdict against the run's own outcome."),
     ]
     detail: Annotated[
@@ -386,16 +405,16 @@ class Run(BaseModel):
     ]
 
 
-class AgentDryRunResult(BaseModel):
+class AgentDryRunResult(ContractModel):
     runs: Annotated[
-        list[Run],
+        list[AgentsRun],
         Field(
             description='One entry per stored run of the project (FR-BLD-005) - read-only, the last 5.'
         ),
     ]
 
 
-class Detail(BaseModel):
+class Detail(ContractModel):
     version: Annotated[str, Field(description='The version as the adapter reports it.')]
     pinned: Annotated[
         bool,
@@ -415,14 +434,14 @@ class UsedByItem(RootModel[str]):
     root: Annotated[str, Field(pattern='^usr_')]
 
 
-class Benchmark(BaseModel):
+class Benchmark(ContractModel):
     adapter: Annotated[bool, Field(description="The harness's adapter is present.")]
     verified_case: Annotated[
         bool, Field(description='One benchmark case has passed with it.')
     ]
 
 
-class Harness(BaseModel):
+class Harness(ContractModel):
     id: Annotated[
         str,
         Field(
@@ -481,7 +500,7 @@ class Harness(BaseModel):
     ]
 
 
-class HarnessList(BaseModel):
+class HarnessList(ContractModel):
     items: Annotated[
         list[Harness],
         Field(
@@ -491,18 +510,18 @@ class HarnessList(BaseModel):
     next_cursor: core.NextCursor | None
 
 
-class Mode(StrEnum):
+class AgentsMode(StrEnum):
     step = 'step'
     agent = 'agent'
     automation = 'automation'
 
 
-class BuilderSessionStartRequest(BaseModel):
+class BuilderSessionStartRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     mode: Annotated[
-        Mode,
+        AgentsMode,
         Field(
             description='The mode to open the session in; a mode not of the three is 422.'
         ),
@@ -510,10 +529,10 @@ class BuilderSessionStartRequest(BaseModel):
     agent_id: core.Id8
 
 
-class BuilderSession(BaseModel):
+class BuilderSession(ContractModel):
     id: Annotated[str, Field(description="The session's own id.", pattern='^bld_')]
     mode: Annotated[
-        Mode,
+        AgentsMode,
         Field(
             description="The builder's mode (FR-BLD-001) - step, agent or automation; a mode not of the three is 422."
         ),
@@ -526,7 +545,7 @@ class BuilderSession(BaseModel):
     created_at: AwareDatetime
 
 
-class BuilderMessageRequest(BaseModel):
+class BuilderMessageRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -541,17 +560,17 @@ class BuilderMessageRequest(BaseModel):
     ]
 
 
-class Kind(StrEnum):
+class AgentsKind(StrEnum):
     person = 'person'
 
 
-class BuilderMessage(BaseModel):
+class BuilderMessage(ContractModel):
     id: Annotated[str, Field(description="The message's own id.", pattern='^msg_')]
     session_id: Annotated[
         str, Field(description='The session the message belongs to.', pattern='^bld_')
     ]
     kind: Annotated[
-        Kind,
+        AgentsKind,
         Field(
             description="The poster - a person; the model's answers are the events plane's, never this response's."
         ),

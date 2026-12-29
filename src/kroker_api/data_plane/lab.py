@@ -7,7 +7,8 @@ from datetime import date as date_aliased
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field, RootModel
 
 from . import core
 
@@ -20,7 +21,7 @@ class HiddenNumberModel(RootModel[float | HiddenNumber | None]):
     root: float | HiddenNumber | None
 
 
-class Island(StrEnum):
+class InlineIsland(StrEnum):
     review = 'review'
     planning = 'planning'
     build = 'build'
@@ -28,7 +29,7 @@ class Island(StrEnum):
     design = 'design'
 
 
-class Status(StrEnum):
+class LabStatus(StrEnum):
     proposed = 'proposed'
     ranked = 'ranked'
     built = 'built'
@@ -42,7 +43,7 @@ class Status(StrEnum):
     scored = 'scored'
 
 
-class ExperimentSummary(BaseModel):
+class ExperimentSummary(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -60,7 +61,7 @@ class ExperimentSummary(BaseModel):
         ),
     ]
     island: Annotated[
-        Island,
+        InlineIsland,
         Field(
             description="The experiment's island - one of FR-LAB-011's five, a CLOSED enum (the FR's MUST list is its ground)."
         ),
@@ -78,7 +79,7 @@ class ExperimentSummary(BaseModel):
         ),
     ]
     status: Annotated[
-        Status,
+        LabStatus,
         Field(
             description="The experiment's status - its lifecycle state, COMPUTED as the last transition's to_state (FR-LAB-002); an OPEN enum, the words grow (x-open-enum: true)."
         ),
@@ -128,7 +129,7 @@ class ExperimentSummary(BaseModel):
     ]
 
 
-class ExperimentList(BaseModel):
+class ExperimentList(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -151,11 +152,11 @@ class Source(StrEnum):
     proposal = 'proposal'
 
 
-class Kind(StrEnum):
+class LabKind(StrEnum):
     flagged = 'flagged'
 
 
-class LabFlag(BaseModel):
+class LabFlag(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -173,7 +174,7 @@ class LabFlag(BaseModel):
         ),
     ]
     kind: Annotated[
-        Kind,
+        LabKind,
         Field(
             description="The flag's kind - an OPEN enum spelling `flagged` alone (RULED: FR-LAB-002's one transition into the flagged state); the kinds grow (x-open-enum: true)."
         ),
@@ -226,7 +227,7 @@ class ToState(StrEnum):
     scored = 'scored'
 
 
-class LabTransition(BaseModel):
+class LabTransition(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -262,7 +263,7 @@ class LabTransition(BaseModel):
     ]
 
 
-class Experiment(BaseModel):
+class Experiment(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -280,7 +281,7 @@ class Experiment(BaseModel):
         ),
     ]
     island: Annotated[
-        Island,
+        InlineIsland,
         Field(
             description="The experiment's island - one of FR-LAB-011's five, a CLOSED enum (the FR's MUST list is its ground)."
         ),
@@ -298,7 +299,7 @@ class Experiment(BaseModel):
         ),
     ]
     status: Annotated[
-        Status,
+        LabStatus,
         Field(
             description="The experiment's status - its lifecycle state, COMPUTED as the last transition's to_state (FR-LAB-002); an OPEN enum, the words grow (x-open-enum: true)."
         ),
@@ -372,7 +373,7 @@ class Experiment(BaseModel):
     ]
 
 
-class ExperimentRef(BaseModel):
+class ExperimentRef(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -389,7 +390,7 @@ class ExperimentRef(BaseModel):
         ),
     ]
     island: Annotated[
-        Island,
+        InlineIsland,
         Field(
             description="The experiment's island - one of FR-LAB-011's five, a CLOSED enum."
         ),
@@ -397,7 +398,8 @@ class ExperimentRef(BaseModel):
     lineage: Annotated[
         Literal['not a parent'] | None,
         Field(
-            description="The card's lineage (FR-LAB-011): a flagged experiment is never a parent - its card reads 'not a parent' (AS-LAB-03); OMITTED on a card that may be a parent (MEND-6, RULED at F-622-1)."
+            description="The card's lineage (FR-LAB-011): a flagged experiment is never a parent - its card reads 'not a parent' (AS-LAB-03); OMITTED on a card that may be a parent (MEND-6, RULED at F-622-1).",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
@@ -410,7 +412,7 @@ class Name(StrEnum):
     design = 'design'
 
 
-class IslandModel(BaseModel):
+class Island(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -428,12 +430,12 @@ class IslandModel(BaseModel):
     ]
 
 
-class IslandList(BaseModel):
+class IslandList(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     items: Annotated[
-        list[IslandModel],
+        list[Island],
         Field(
             description='The islands - one per column of FR-LAB-011, its cards by lineage.'
         ),
@@ -451,7 +453,7 @@ class Tier(StrEnum):
     validation = 'validation'
 
 
-class CaseSet(BaseModel):
+class CaseSet(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -486,7 +488,7 @@ class TierModel(StrEnum):
     hidden = 'hidden'
 
 
-class CaseSetModel(BaseModel):
+class CaseSetModel(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -520,7 +522,7 @@ class CaseSetModel1(RootModel[CaseSet | CaseSetModel]):
     root: CaseSet | CaseSetModel
 
 
-class CaseSetList(BaseModel):
+class CaseSetList(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -538,7 +540,7 @@ class CaseSetList(BaseModel):
     ]
 
 
-class LabRules(BaseModel):
+class LabRules(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -563,7 +565,7 @@ class LabRules(BaseModel):
     ]
 
 
-class DayPoint(BaseModel):
+class DayPoint(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -587,7 +589,7 @@ class Key(StrEnum):
     island_diversity = 'island_diversity'
 
 
-class LabHealthTile(BaseModel):
+class LabHealthTile(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -606,7 +608,7 @@ class LabHealthTile(BaseModel):
     ]
 
 
-class LabHealth(BaseModel):
+class LabHealth(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -629,7 +631,7 @@ class Approval(StrEnum):
     not_approved = 'not approved'
 
 
-class Finalist(BaseModel):
+class Finalist(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -648,12 +650,13 @@ class Finalist(BaseModel):
     approval: Annotated[
         Approval | None,
         Field(
-            description="The finalist's approval - the Owner's answer at `lab.finalists` (AS-LAB-04): `approved` - only it runs on the hidden set, its transitions reading approved (by the person) and scored (by the hidden evaluator); `not approved` - it does not run. OMITTED before the Owner has answered; a CLOSED enum (MEND-6, RULED at F-622-1)."
+            description="The finalist's approval - the Owner's answer at `lab.finalists` (AS-LAB-04): `approved` - only it runs on the hidden set, its transitions reading approved (by the person) and scored (by the hidden evaluator); `not approved` - it does not run. OMITTED before the Owner has answered; a CLOSED enum (MEND-6, RULED at F-622-1).",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
 
-class FinalistList(BaseModel):
+class FinalistList(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

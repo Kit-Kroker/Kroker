@@ -5,12 +5,13 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from pydantic import AwareDatetime, BaseModel, Field
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, Field
 
 from . import core
 
 
-class PolicyDiff(BaseModel):
+class PolicyDiff(ContractModel):
     before: Annotated[
         dict[str, Any] | None,
         Field(description='The policy as it stood; null for a creation.'),
@@ -21,7 +22,7 @@ class PolicyDiff(BaseModel):
     ]
 
 
-class AuditEntry(BaseModel):
+class AuditEntry(ContractModel):
     id: Annotated[
         int,
         Field(
@@ -55,6 +56,6 @@ class AuditEntry(BaseModel):
     ] = None
 
 
-class AuditEntryList(BaseModel):
+class AuditEntryList(ContractModel):
     items: Annotated[list[AuditEntry], Field(description='The entries of the page.')]
     next_cursor: core.NextCursor | None

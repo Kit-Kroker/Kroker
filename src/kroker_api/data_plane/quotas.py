@@ -6,7 +6,8 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field
 
 from . import core
 
@@ -18,7 +19,7 @@ class Scope(StrEnum):
     project = 'project'
 
 
-class QuotaUsageItem(BaseModel):
+class QuotaUsageItem(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -58,17 +59,19 @@ class QuotaUsageItem(BaseModel):
         Field(
             description="Optional configured quota cap when a corresponding control-plane QuotaSetting exists (renders FR-GW-020's used/limit bar without mutating CR-14).",
             ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     resets_at: Annotated[
         AwareDatetime | None,
         Field(
-            description='Optional instant when this windowed counter resets (RFC 3339 UTC), present when a windowed setting applies.'
+            description='Optional instant when this windowed counter resets (RFC 3339 UTC), present when a windowed setting applies.',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
 
-class QuotaUsage(BaseModel):
+class QuotaUsage(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

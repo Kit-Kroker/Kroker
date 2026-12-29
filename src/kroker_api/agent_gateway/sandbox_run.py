@@ -6,7 +6,8 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field, RootModel
 
 
 class ScriptTier(StrEnum):
@@ -17,7 +18,7 @@ class ScriptTier(StrEnum):
     process = 'process'
 
 
-class SandboxRunRequest(BaseModel):
+class SandboxRunRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -44,7 +45,7 @@ class SandboxRunRequest(BaseModel):
     ] = None
 
 
-class SandboxRunResponse1(BaseModel):
+class SandboxRunResponse1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -55,7 +56,7 @@ class SandboxRunResponse1(BaseModel):
     duration_ms: Annotated[int, Field(ge=0)]
 
 
-class SandboxRunResponse2(BaseModel):
+class SandboxRunResponse2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -72,7 +73,7 @@ class Code(StrEnum):
     self_review = 'self_review'
 
 
-class SandboxRunResponse3(BaseModel):
+class SandboxRunResponse3(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

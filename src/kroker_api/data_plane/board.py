@@ -6,12 +6,13 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field
 
 from . import core
 
 
-class ProjectList(BaseModel):
+class ProjectList(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -23,7 +24,7 @@ class ProjectList(BaseModel):
     ]
 
 
-class Claim(BaseModel):
+class Claim(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -59,7 +60,7 @@ class Claim(BaseModel):
     ]
 
 
-class Status(StrEnum):
+class BoardStatus(StrEnum):
     open = 'open'
     claimed = 'claimed'
     evidence_posted = 'evidence_posted'
@@ -67,7 +68,7 @@ class Status(StrEnum):
     rejected = 'rejected'
 
 
-class Task(BaseModel):
+class Task(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -82,7 +83,7 @@ class Task(BaseModel):
         str, Field(description="The task's title, from the plan - content of class A.")
     ]
     status: Annotated[
-        Status,
+        BoardStatus,
         Field(
             description="The task's column - FR-SWM-034's five, a CLOSED enum (the FR's MUST list; the statuses coined by the ruling of turn 537)."
         ),
@@ -108,7 +109,7 @@ class Task(BaseModel):
     ]
 
 
-class TaskList(BaseModel):
+class TaskList(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -124,28 +125,32 @@ class TaskList(BaseModel):
     ]
 
 
-class TaskPatch(BaseModel):
+class TaskPatch(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     title: Annotated[
         str | None,
-        Field(description='The new title - optional; omitted, the title stands.'),
+        Field(
+            description='The new title - optional; omitted, the title stands.',
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
     status: Annotated[
-        Status | None,
+        BoardStatus | None,
         Field(
-            description="The new column - optional; omitted, the status stands (FR-SWM-034's five). A person sets open alone from this operation: it returns the task to Open by releasing the caller's live claim. verified and rejected are Kroker's columns (FR-SWM-010, FR-SWM-034); a person writes Verified by <person> only by answering swarm.checks_undecided. claimed is board_claimTaskAsPerson and evidence_posted an agent's board.evidence. The four are refused 422 validation_failed."
+            description="The new column - optional; omitted, the status stands (FR-SWM-034's five). A person sets open alone from this operation: it returns the task to Open by releasing the caller's live claim. verified and rejected are Kroker's columns (FR-SWM-010, FR-SWM-034); a person writes Verified by <person> only by answering swarm.checks_undecided. claimed is board_claimTaskAsPerson and evidence_posted an agent's board.evidence. The four are refused 422 validation_failed.",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
 
-class Kind(StrEnum):
+class BoardKind(StrEnum):
     task_added = 'task_added'
     status_changed = 'status_changed'
 
 
-class BoardEvent(BaseModel):
+class BoardEvent(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -153,7 +158,7 @@ class BoardEvent(BaseModel):
         AwareDatetime, Field(description='When it happened - RFC 3339 UTC.')
     ]
     kind: Annotated[
-        Kind,
+        BoardKind,
         Field(description='What happened - OPEN: the kinds grow (x-open-enum: true).'),
     ]
     task: Annotated[
@@ -170,7 +175,7 @@ class BoardEvent(BaseModel):
     ]
 
 
-class BoardEventList(BaseModel):
+class BoardEventList(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -185,7 +190,7 @@ class BoardEventList(BaseModel):
     ]
 
 
-class BoardStats(BaseModel):
+class BoardStats(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -221,18 +226,22 @@ class BoardStats(BaseModel):
     ]
 
 
-class Code(StrEnum):
+class BoardCode(StrEnum):
     idempotency_mismatch = 'idempotency_mismatch'
     task_locked = 'task_locked'
 
 
-class Problem409ClaimConflict(BaseModel):
+class Problem409ClaimConflict(ContractModel):
     type: str
     title: str
     status: Literal[409]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        Code,
+        BoardCode,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]

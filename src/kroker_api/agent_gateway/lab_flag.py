@@ -6,14 +6,15 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field, RootModel
 
 
 class Kind(StrEnum):
     flagged = 'flagged'
 
 
-class LabFlagRequest(BaseModel):
+class LabFlagRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -22,7 +23,7 @@ class LabFlagRequest(BaseModel):
     kind: Kind | None = None
 
 
-class LabFlagResponse1(BaseModel):
+class LabFlagResponse1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -33,7 +34,7 @@ class LabFlagResponse1(BaseModel):
     proposal_kind: Literal['flag']
 
 
-class LabFlagResponse2(BaseModel):
+class LabFlagResponse2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -50,7 +51,7 @@ class Code(StrEnum):
     self_review = 'self_review'
 
 
-class LabFlagResponse3(BaseModel):
+class LabFlagResponse3(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

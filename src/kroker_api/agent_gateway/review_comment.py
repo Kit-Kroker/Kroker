@@ -6,10 +6,11 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field, RootModel
 
 
-class ReviewCommentRequest(BaseModel):
+class ReviewCommentRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -40,7 +41,7 @@ class ReviewCommentRequest(BaseModel):
     ] = None
 
 
-class ReviewCommentResponse1(BaseModel):
+class ReviewCommentResponse1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -49,7 +50,7 @@ class ReviewCommentResponse1(BaseModel):
     comment_id: Annotated[str, Field(pattern='^\\S+$')]
 
 
-class ReviewCommentResponse2(BaseModel):
+class ReviewCommentResponse2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -66,7 +67,7 @@ class Code(StrEnum):
     self_review = 'self_review'
 
 
-class ReviewCommentResponse3(BaseModel):
+class ReviewCommentResponse3(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

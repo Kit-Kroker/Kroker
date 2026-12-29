@@ -6,10 +6,11 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field, RootModel
 
 
-class LabCompareRequest(BaseModel):
+class LabCompareRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -18,7 +19,7 @@ class LabCompareRequest(BaseModel):
     focus: Annotated[str | None, Field(pattern='(?s).*\\S.*')] = None
 
 
-class ExperimentA(BaseModel):
+class ExperimentA(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -29,7 +30,7 @@ class ExperimentA(BaseModel):
     flag_count: Annotated[int, Field(ge=0)]
 
 
-class ExperimentB(BaseModel):
+class ExperimentB(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -40,7 +41,7 @@ class ExperimentB(BaseModel):
     flag_count: Annotated[int, Field(ge=0)]
 
 
-class MetricsComparison(BaseModel):
+class MetricsComparison(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -55,7 +56,7 @@ class Preferred(StrEnum):
     inconclusive = 'inconclusive'
 
 
-class LabCompareResponse1(BaseModel):
+class LabCompareResponse1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -68,7 +69,7 @@ class LabCompareResponse1(BaseModel):
     preferred: Preferred | None = None
 
 
-class LabCompareResponse2(BaseModel):
+class LabCompareResponse2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -85,7 +86,7 @@ class Code(StrEnum):
     self_review = 'self_review'
 
 
-class LabCompareResponse3(BaseModel):
+class LabCompareResponse3(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

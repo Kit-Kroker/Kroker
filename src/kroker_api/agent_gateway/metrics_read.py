@@ -6,7 +6,8 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field, RootModel
 
 
 class Period(StrEnum):
@@ -15,7 +16,7 @@ class Period(StrEnum):
     field_90d = '90d'
 
 
-class MetricsReadRequest(BaseModel):
+class MetricsReadRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -34,7 +35,7 @@ class MetricsReadRequest(BaseModel):
     ] = None
 
 
-class Aggregate(BaseModel):
+class Aggregate(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -44,7 +45,7 @@ class Aggregate(BaseModel):
     sample_count: Annotated[int | None, Field(ge=0)] = None
 
 
-class MetricsReadResponse1(BaseModel):
+class MetricsReadResponse1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -58,7 +59,7 @@ class MetricsReadResponse1(BaseModel):
     ]
 
 
-class MetricsReadResponse2(BaseModel):
+class MetricsReadResponse2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -75,7 +76,7 @@ class Code(StrEnum):
     self_review = 'self_review'
 
 
-class MetricsReadResponse3(BaseModel):
+class MetricsReadResponse3(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

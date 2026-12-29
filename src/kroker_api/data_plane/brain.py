@@ -6,12 +6,13 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field
 
 from . import core
 
 
-class SpaceRef(BaseModel):
+class SpaceRef(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -36,7 +37,7 @@ class SpaceRef(BaseModel):
     ]
 
 
-class VersionRef(BaseModel):
+class VersionRef(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -68,7 +69,7 @@ class VersionRef(BaseModel):
     ]
 
 
-class DocumentSummary(BaseModel):
+class DocumentSummary(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -100,7 +101,7 @@ class DocumentSummary(BaseModel):
     ]
 
 
-class DocumentList(BaseModel):
+class DocumentList(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -118,7 +119,7 @@ class DocumentList(BaseModel):
     ]
 
 
-class Document(BaseModel):
+class Document(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -163,7 +164,7 @@ class Document(BaseModel):
     ]
 
 
-class DocumentWrite(BaseModel):
+class DocumentWrite(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -187,7 +188,7 @@ class Flag(StrEnum):
     )
 
 
-class Version(BaseModel):
+class Version(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -247,7 +248,7 @@ class Version(BaseModel):
     ]
 
 
-class VersionList(BaseModel):
+class VersionList(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -265,19 +266,23 @@ class VersionList(BaseModel):
     ]
 
 
-class Problem409IdempotencyMismatch(BaseModel):
+class Problem409IdempotencyMismatch(ContractModel):
     type: str
     title: str
     status: Literal[409]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
         Literal['idempotency_mismatch'],
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class RevertResult(BaseModel):
+class RevertResult(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -295,7 +300,7 @@ class RevertResult(BaseModel):
     ]
 
 
-class EditRow(BaseModel):
+class EditRow(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -316,7 +321,7 @@ class EditRow(BaseModel):
     ]
 
 
-class EditList(BaseModel):
+class EditList(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -339,7 +344,7 @@ class Decision(StrEnum):
     release_as_quoted = 'release_as_quoted'
 
 
-class QuarantineItem(BaseModel):
+class QuarantineItem(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -379,7 +384,7 @@ class QuarantineItem(BaseModel):
     ]
 
 
-class QuarantineList(BaseModel):
+class QuarantineList(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -397,7 +402,7 @@ class QuarantineList(BaseModel):
     ]
 
 
-class QuarantineDecision(BaseModel):
+class QuarantineDecision(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

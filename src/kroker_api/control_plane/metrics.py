@@ -7,7 +7,8 @@ from datetime import date
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field
 
 from . import core
 
@@ -19,7 +20,7 @@ class Unit(StrEnum):
     seconds = 'seconds'
 
 
-class KpiTile(BaseModel):
+class KpiTile(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -52,7 +53,7 @@ class Period(StrEnum):
     field_90d = '90d'
 
 
-class Kpis(BaseModel):
+class Kpis(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -94,7 +95,7 @@ class Kpis(BaseModel):
     ]
 
 
-class ClosedRunsWeek(BaseModel):
+class ClosedRunsWeek(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -108,7 +109,7 @@ class ClosedRunsWeek(BaseModel):
     total: Annotated[int, Field(description="The week's closed runs in total.")]
 
 
-class ClosedRunsPerWeek(BaseModel):
+class ClosedRunsPerWeek(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -126,7 +127,7 @@ class ClosedRunsPerWeek(BaseModel):
     ]
 
 
-class Stage(StrEnum):
+class MetricsStage(StrEnum):
     intake = 'intake'
     constitution = 'constitution'
     context = 'context'
@@ -147,12 +148,12 @@ class Stage(StrEnum):
     retro = 'retro'
 
 
-class RunTimeStage(BaseModel):
+class RunTimeStage(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     stage: Annotated[
-        Stage,
+        MetricsStage,
         Field(
             description="A stage of the pipeline - the graph's own stage vocabulary, open: the DAG can grow."
         ),
@@ -170,7 +171,7 @@ class RunTimeStage(BaseModel):
     ]
 
 
-class RunTime(BaseModel):
+class RunTime(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -204,7 +205,7 @@ class RunTime(BaseModel):
     ]
 
 
-class Source(StrEnum):
+class MetricsSource(StrEnum):
     console = 'console'
     chat = 'chat'
     cli = 'cli'
@@ -217,12 +218,12 @@ class Source(StrEnum):
     automation = 'automation'
 
 
-class SourceRow(BaseModel):
+class SourceRow(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     source: Annotated[
-        Source,
+        MetricsSource,
         Field(
             description="The source a run is started from - FR-WRK-002's open set, as the work plane lands it."
         ),
@@ -243,7 +244,7 @@ class SourceRow(BaseModel):
     ]
 
 
-class BySource(BaseModel):
+class BySource(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -265,7 +266,7 @@ class BySource(BaseModel):
     ]
 
 
-class ModeQuality(BaseModel):
+class ModeQuality(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -293,7 +294,7 @@ class ModeQuality(BaseModel):
     ]
 
 
-class ChainVsSwarm(BaseModel):
+class ChainVsSwarm(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -317,7 +318,7 @@ class ChainVsSwarm(BaseModel):
     ]
 
 
-class RoleWaits(BaseModel):
+class RoleWaits(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -338,7 +339,7 @@ class RoleWaits(BaseModel):
     ]
 
 
-class ByRole(BaseModel):
+class ByRole(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -365,7 +366,7 @@ class ByRole(BaseModel):
     ]
 
 
-class DecisionWaits(BaseModel):
+class DecisionWaits(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

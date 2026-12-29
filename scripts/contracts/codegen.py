@@ -12,6 +12,7 @@ moved.
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -63,6 +64,7 @@ from scripts.contracts.codegen_python import (
     qualify,
     schema_domains,
     tool_document,
+    write_runtime,
 )
 from scripts.contracts.codegen_ts import (
     METHODS,
@@ -172,6 +174,46 @@ def typescript(document: Mapping[str, Any], source: str) -> str:
     return _typescript(document, source, cli=TYPESCRIPT_CLI, timeout=TIMEOUT_SECONDS)
 
 
+HTTP_METHODS = ("get", "put", "post", "delete", "patch", "head", "options", "trace")
+DOCUMENT_MEMBERS = ("openapi", "info", "servers", "security", "tags", "x-kroker-notes")
+
+
+def _lines(value: Any, depth: int = 0) -> str:
+    """JSON with one line per entry down to the third level: a diff shows the entry that moved,
+    and the file stays small."""
+    if depth < 2 and isinstance(value, Mapping) and value:
+        inner = ",\n".join(
+            f"{json.dumps(key, ensure_ascii=False)}:{_lines(held, depth + 1)}"
+            for key, held in value.items()
+        )
+        return "{\n" + inner + "\n}"
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+
+
+def metadata(document: Mapping[str, Any]) -> dict[str, str]:
+    """A plane's bundled contract as the emitted-document assembly reads it (runtime/_emit.py):
+    file name to content. Split so that no file is larger than the repository keeps."""
+    held = {key: document[key] for key in DOCUMENT_MEMBERS if key in document}
+    components = dict(document.get("components") or {})
+    if "securitySchemes" in components:
+        held["securitySchemes"] = components["securitySchemes"]
+    operations = {
+        operation["operationId"]: {"path": path, "method": method, "operation": operation}
+        for path, item in (document.get("paths") or {}).items()
+        for method, operation in item.items()
+        if method in HTTP_METHODS
+    }
+    examples = {"examples": components.pop("examples", {})}
+    return {
+        name: _lines(content) + "\n"
+        for name, content in (
+            ("_contract.json", {"document": held, "operations": operations}),
+            ("_components.json", components),
+            ("_examples.json", examples),
+        )
+    }
+
+
 def generate(output: Path, api: Path = API_DIR) -> list[Path]:
     """Write the whole package into `<output>/kroker_api/`; returns the files written.
 
@@ -186,8 +228,11 @@ def generate(output: Path, api: Path = API_DIR) -> list[Path]:
             root = api / plane / "openapi.yaml"
             document = _mapping(bundle(root, stage / f"{plane}.yaml"))
             written += generate_plane(document, plane, output, schema_domains(api / plane))
+            for name, content in metadata(document).items():
+                written.append(_write(output / PACKAGE / module_name(plane) / name, content))
         written += generate_tools(api / "agent-gateway" / "tools", output, api)
     written.append(_write(output / PACKAGE / "__init__.py", header("") + "\n" + PACKAGE_DOC))
+    written += write_runtime(output)
     return sorted(written)
 
 

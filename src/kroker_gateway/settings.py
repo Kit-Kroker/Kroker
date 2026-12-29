@@ -39,4 +39,7 @@ DATA_DSN = os.environ.get("KROKER_DATA_DSN_GATEWAY", "").strip()
 if PROFILE != "dev" and not DATA_DSN:
     raise RuntimeError(f"KROKER_DATA_DSN_GATEWAY is required under the {PROFILE} profile")
 
-DMR_SETTINGS = {Settings.validate_responses: PROFILE == "dev"}
+DMR_SETTINGS = {
+    Settings.validate_responses: PROFILE == "dev",
+    Settings.semantic_responses: False,  # the code declares its statuses (T427)
+}

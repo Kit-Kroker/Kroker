@@ -6,12 +6,13 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field
 
 from . import core
 
 
-class Company(BaseModel):
+class Company(ContractModel):
     id: Annotated[str, Field(description="The company's id.")]
     name: Annotated[
         str, Field(description="The company's name, as its Owner wrote it.")
@@ -24,15 +25,17 @@ class Company(BaseModel):
     ] = None
 
 
-class CompanyPatch(BaseModel):
+class CompanyPatch(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    name: core.Name | None = None
+    name: Annotated[
+        core.CoreName | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     licence_ref: core.LicenceRef | None = None
 
 
-class Role(StrEnum):
+class ProjectsRole(StrEnum):
     owner = 'owner'
     tech_lead = 'tech_lead'
     product_owner = 'product_owner'
@@ -42,17 +45,17 @@ class Role(StrEnum):
     viewer = 'viewer'
 
 
-class Project(BaseModel):
+class InlineProject(ContractModel):
     project: core.ProjectRef
     role: Annotated[
-        Role,
+        ProjectsRole,
         Field(
             description="The member's role in the project - the roles of api/permissions.yaml; open, so Enterprise custom roles add values (FR-ID-012)."
         ),
     ]
 
 
-class Person(BaseModel):
+class Person(ContractModel):
     id: Annotated[str, Field(pattern='^usr_')]
     email: str
     display_name: Annotated[str, Field(description='The name the person shows as.')]
@@ -60,14 +63,14 @@ class Person(BaseModel):
         str | None, Field(description="The person's job title, when they gave one.")
     ] = None
     projects: Annotated[
-        list[Project],
+        list[InlineProject],
         Field(
             description='One entry per project the person is a member of, with their role in it.'
         ),
     ]
 
 
-class PersonList(BaseModel):
+class PersonList(ContractModel):
     items: Annotated[
         list[Person],
         Field(description='Every member of the company, with title and projects.'),
@@ -75,7 +78,7 @@ class PersonList(BaseModel):
     next_cursor: core.NextCursor | None
 
 
-class Settings(BaseModel):
+class ProjectsSettings(ContractModel):
     escalation_timeout_minutes: Annotated[
         int,
         Field(
@@ -106,7 +109,7 @@ class Settings(BaseModel):
     ]
 
 
-class ProjectModel(BaseModel):
+class Project(ContractModel):
     id: Annotated[str, Field(pattern='^prj_')]
     name: Annotated[
         str, Field(description="The project's name, as its people wrote it.")
@@ -124,21 +127,21 @@ class ProjectModel(BaseModel):
         Field(description="The switcher's colour for the project (AS-ID-07)."),
     ]
     settings: Annotated[
-        Settings,
+        ProjectsSettings,
         Field(
             description="The project's bounds (FR-DEC-009, FR-SWM-013) and its gate deadline (NFR-P7-01)."
         ),
     ]
 
 
-class ProjectList(BaseModel):
+class ProjectList(ContractModel):
     items: Annotated[
-        list[ProjectModel], Field(description='The projects the caller is a member of.')
+        list[Project], Field(description='The projects the caller is a member of.')
     ]
     next_cursor: core.NextCursor | None
 
 
-class ProjectCreateRequest(BaseModel):
+class ProjectCreateRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -146,37 +149,43 @@ class ProjectCreateRequest(BaseModel):
     goal: core.Goal | None = None
     description: core.Description | None = None
     colour: core.Colour | None = None
-    settings: core.Settings | None = None
+    settings: Annotated[
+        core.Settings | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
 
 
-class ProjectPatch(BaseModel):
+class ProjectPatch(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    name: core.Name2 | None = None
+    name: Annotated[
+        core.Name2 | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     goal: core.Goal | None = None
     description: core.Description | None = None
     colour: core.Colour | None = None
-    settings: core.Settings | None = None
+    settings: Annotated[
+        core.Settings | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
 
 
-class Member(BaseModel):
+class Member(ContractModel):
     id: Annotated[str, Field(pattern='^mbr_')]
     person: core.Principal
     role: Annotated[
-        Role,
+        ProjectsRole,
         Field(
             description="The member's role in the project - the roles of api/permissions.yaml; open, so Enterprise custom roles add values (FR-ID-012)."
         ),
     ]
 
 
-class MemberList(BaseModel):
+class MemberList(ContractModel):
     items: Annotated[list[Member], Field(description="The project's members.")]
     next_cursor: core.NextCursor | None
 
 
-class InviteRequest(BaseModel):
+class InviteRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -184,7 +193,7 @@ class InviteRequest(BaseModel):
     role: core.RoleModel
 
 
-class Invite(BaseModel):
+class Invite(ContractModel):
     id: Annotated[str, Field(pattern='^inv_')]
     project_id: Annotated[
         str,
@@ -201,44 +210,48 @@ class Invite(BaseModel):
     ]
 
 
-class Code(StrEnum):
+class ProjectsCode(StrEnum):
     idempotency_mismatch = 'idempotency_mismatch'
     already_member = 'already_member'
 
 
-class Problem409InviteConflict(BaseModel):
+class Problem409InviteConflict(ContractModel):
     type: str
     title: str
     status: Literal[409]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        Code,
+        ProjectsCode,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class MemberRolePatch(BaseModel):
+class MemberRolePatch(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     role: core.RoleModel
 
 
-class Mapping(BaseModel):
+class ProjectsMapping(ContractModel):
     decision_kind: core.DecisionKind
     role: Annotated[
-        Role,
+        ProjectsRole,
         Field(
             description="The member's role in the project - the roles of api/permissions.yaml; open, so Enterprise custom roles add values (FR-ID-012)."
         ),
     ]
 
 
-class Deciders(BaseModel):
+class Deciders(ContractModel):
     project_id: Annotated[str, Field(pattern='^prj_')]
     mappings: Annotated[
-        list[Mapping],
+        list[ProjectsMapping],
         Field(
             description='One mapping per decision kind of the catalogue, each kind once (FR-ID-020).',
             min_length=1,
@@ -246,7 +259,7 @@ class Deciders(BaseModel):
     ]
 
 
-class DecidersPatch(BaseModel):
+class DecidersPatch(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

@@ -372,11 +372,16 @@ def test_h23_generate_bundles_the_planes_then_the_tools_then_the_package_itself(
     written = codegen.generate(tmp_path, API)
     assert relative(written, tmp_path) == [
         "kroker_api/__init__.py",
+        "kroker_api/_base.py",
+        "kroker_api/_emit.py",
         "kroker_api/agent_gateway/__init__.py",
         "kroker_api/agent_gateway/board_claim.py",
         "kroker_api/agent_gateway/brain_read.py",
         "kroker_api/agent_gateway/cycle_walk.py",
         "kroker_api/control_plane/__init__.py",
+        "kroker_api/control_plane/_components.json",
+        "kroker_api/control_plane/_contract.json",
+        "kroker_api/control_plane/_examples.json",
     ]
     assert seen == [API / "control-plane"]
     top = (tmp_path / "kroker_api/__init__.py").read_text(encoding="utf-8").splitlines()
@@ -770,8 +775,13 @@ def test_a10_a_plane_whose_root_only_refers_to_its_schemas_is_bundled_first(tmp_
     written = codegen.generate(tmp_path / "out", api)
     assert relative(written, tmp_path) == [
         "out/kroker_api/__init__.py",
+        "out/kroker_api/_base.py",
+        "out/kroker_api/_emit.py",
         "out/kroker_api/agent_gateway/__init__.py",
         "out/kroker_api/control_plane/__init__.py",
+        "out/kroker_api/control_plane/_components.json",
+        "out/kroker_api/control_plane/_contract.json",
+        "out/kroker_api/control_plane/_examples.json",
         "out/kroker_api/control_plane/work.py",
     ]
     with imported(tmp_path / "out") as import_module:

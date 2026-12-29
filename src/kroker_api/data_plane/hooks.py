@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field
 
 
-class WebhookAccepted(BaseModel):
+class WebhookAccepted(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

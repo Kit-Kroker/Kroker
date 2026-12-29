@@ -6,7 +6,8 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field, RootModel
 
 
 class Island(StrEnum):
@@ -17,7 +18,7 @@ class Island(StrEnum):
     design = 'design'
 
 
-class LabProposeRequest(BaseModel):
+class LabProposeRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -37,7 +38,7 @@ class LabProposeRequest(BaseModel):
     summary: Annotated[str | None, Field(pattern='(?s).*\\S.*')] = None
 
 
-class LabProposeResponse1(BaseModel):
+class LabProposeResponse1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -48,7 +49,7 @@ class LabProposeResponse1(BaseModel):
     parent: Annotated[str | None, Field(pattern='^\\S+$')]
 
 
-class LabProposeResponse2(BaseModel):
+class LabProposeResponse2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -65,7 +66,7 @@ class Code(StrEnum):
     self_review = 'self_review'
 
 
-class LabProposeResponse3(BaseModel):
+class LabProposeResponse3(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

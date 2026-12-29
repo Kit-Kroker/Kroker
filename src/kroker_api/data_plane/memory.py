@@ -5,12 +5,13 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field
 
 from . import core
 
 
-class RecallEntry(BaseModel):
+class RecallEntry(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -43,7 +44,7 @@ class RecallEntry(BaseModel):
     ]
 
 
-class RecallList(BaseModel):
+class RecallList(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

@@ -6,10 +6,11 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field, RootModel
 
 
-class ActivityRow(BaseModel):
+class ActivityRow(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -31,7 +32,7 @@ class ActivityRow(BaseModel):
     text: Annotated[str, Field(description="The row's text - content of class A (D8).")]
 
 
-class ActivityReadRequest(BaseModel):
+class ActivityReadRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -52,7 +53,7 @@ class ActivityReadRequest(BaseModel):
     ] = None
 
 
-class ActivityReadResponse1(BaseModel):
+class ActivityReadResponse1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -61,7 +62,7 @@ class ActivityReadResponse1(BaseModel):
     items: list[ActivityRow]
 
 
-class ActivityReadResponse2(BaseModel):
+class ActivityReadResponse2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -78,7 +79,7 @@ class Code(StrEnum):
     self_review = 'self_review'
 
 
-class ActivityReadResponse3(BaseModel):
+class ActivityReadResponse3(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

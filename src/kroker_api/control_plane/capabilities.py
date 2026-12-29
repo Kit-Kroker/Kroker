@@ -6,7 +6,8 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import AwareDatetime, BaseModel, Field
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, Field
 
 
 class Edition(StrEnum):
@@ -14,14 +15,14 @@ class Edition(StrEnum):
     enterprise = 'enterprise'
 
 
-class Limits(BaseModel):
+class Limits(ContractModel):
     seats: Annotated[int | None, Field(description='The seats the key grants.')] = None
     projects: Annotated[
         int | None, Field(description='The projects the key grants.')
     ] = None
 
 
-class Licence(BaseModel):
+class InlineLicence(ContractModel):
     expires_at: Annotated[AwareDatetime, Field(description='When the key expires.')]
     grace_until: Annotated[
         AwareDatetime | None,
@@ -37,7 +38,7 @@ class Licence(BaseModel):
     ]
 
 
-class Capabilities(BaseModel):
+class Capabilities(ContractModel):
     edition: Annotated[
         Edition,
         Field(
@@ -57,14 +58,14 @@ class Capabilities(BaseModel):
         ),
     ]
     licence: Annotated[
-        Licence | None,
+        InlineLicence | None,
         Field(
             description='The stored licence of an Enterprise install; null on a Community install (AS-ID-15).'
         ),
     ]
 
 
-class LicenceModel(BaseModel):
+class Licence(ContractModel):
     seats: Annotated[int, Field(description='The seats the key grants.')]
     projects: Annotated[
         int | None,
@@ -81,15 +82,15 @@ class LicenceModel(BaseModel):
     ]
 
 
-class Status(StrEnum):
+class CapabilitiesStatus(StrEnum):
     healthy = 'healthy'
     degraded = 'degraded'
     unreachable = 'unreachable'
 
 
-class PlaneCard(BaseModel):
+class PlaneCard(ContractModel):
     status: Annotated[
-        Status,
+        CapabilitiesStatus,
         Field(
             description="The plane's health; open, so the server may name a state the list does not."
         ),
@@ -105,6 +106,6 @@ class PlaneCard(BaseModel):
     ] = None
 
 
-class PlaneHealth(BaseModel):
+class PlaneHealth(ContractModel):
     control_plane: PlaneCard
     data_plane: PlaneCard

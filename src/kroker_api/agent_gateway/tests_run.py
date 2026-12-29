@@ -6,10 +6,11 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import ConfigDict, Field, RootModel
 
 
-class TestsRunRequest(BaseModel):
+class TestsRunRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -29,7 +30,7 @@ class TestsRunRequest(BaseModel):
     ]
 
 
-class TestsRunResponse1(BaseModel):
+class TestsRunResponse1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -48,7 +49,7 @@ class TestsRunResponse1(BaseModel):
     ]
 
 
-class TestsRunResponse2(BaseModel):
+class TestsRunResponse2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -65,7 +66,7 @@ class Code(StrEnum):
     self_review = 'self_review'
 
 
-class TestsRunResponse3(BaseModel):
+class TestsRunResponse3(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

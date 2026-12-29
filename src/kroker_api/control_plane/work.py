@@ -6,7 +6,8 @@ from __future__ import annotations
 from enum import Enum, IntEnum, StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field, RootModel
 
 from . import core, decisions
 
@@ -29,7 +30,7 @@ class SwarmMode(RootModel[Literal['swarm']]):
     ]
 
 
-class Source(StrEnum):
+class WorkSource(StrEnum):
     console = 'console'
     chat = 'chat'
     cli = 'cli'
@@ -51,7 +52,7 @@ class Outcome(StrEnum):
     escalated = 'escalated'
 
 
-class RunCard(BaseModel):
+class RunCard(ContractModel):
     id: Annotated[
         str,
         Field(
@@ -64,7 +65,7 @@ class RunCard(BaseModel):
         ChainMode, Field(description='How the run executes: a chain or a swarm.')
     ]
     source: Annotated[
-        Source,
+        WorkSource,
         Field(
             description="Where the run was started - FR-WRK-002's open set, snake_cased."
         ),
@@ -148,7 +149,7 @@ class RunCard(BaseModel):
     ]
 
 
-class RunCardModel(BaseModel):
+class RunCardModel(ContractModel):
     id: Annotated[
         str,
         Field(
@@ -161,7 +162,7 @@ class RunCardModel(BaseModel):
         SwarmMode, Field(description='How the run executes: a chain or a swarm.')
     ]
     source: Annotated[
-        Source,
+        WorkSource,
         Field(
             description="Where the run was started - FR-WRK-002's open set, snake_cased."
         ),
@@ -269,7 +270,7 @@ class RunCardModel1(RootModel[RunCard | RunCardModel]):
     ]
 
 
-class RunList(BaseModel):
+class RunList(ContractModel):
     items: Annotated[
         list[RunCardModel1],
         Field(description="The page's cards; the order is the server's."),
@@ -279,7 +280,7 @@ class RunList(BaseModel):
     ]
 
 
-class StartRunRequest(BaseModel):
+class StartRunRequest(ContractModel):
     project: Annotated[
         core.Id4,
         Field(
@@ -302,32 +303,36 @@ class StartRunRequest(BaseModel):
         str | None,
         Field(
             description="The work item's title; optional - absent, the server derives it from the goal's first line.",
+            json_schema_extra={'x-kroker-nonnull': True},
             max_length=4000,
             min_length=1,
             pattern='\\S',
         ),
     ] = None
     source: Annotated[
-        Source | None,
+        WorkSource | None,
         Field(
-            description="The caller's own surface (FR-WRK-002); absent means console (F-T50-5)."
+            description="The caller's own surface (FR-WRK-002); absent means console (F-T50-5).",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     external_reference: Annotated[
         str | None,
         Field(
-            description="The integration's own reference, when the start came from one."
+            description="The integration's own reference, when the start came from one.",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     rerun_of: Annotated[
         core.Id3 | None,
         Field(
-            description='The run this start re-runs, by its id (FR-WRK-001; CR-08); optional, null on the wire for a first run.'
+            description='The run this start re-runs, by its id (FR-WRK-001; CR-08); optional, null on the wire for a first run.',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
 
-class StartRunRequestModel(BaseModel):
+class StartRunRequestModel(ContractModel):
     project: Annotated[
         core.Id4,
         Field(
@@ -350,27 +355,31 @@ class StartRunRequestModel(BaseModel):
         str | None,
         Field(
             description="The work item's title; optional - absent, the server derives it from the goal's first line.",
+            json_schema_extra={'x-kroker-nonnull': True},
             max_length=4000,
             min_length=1,
             pattern='\\S',
         ),
     ] = None
     source: Annotated[
-        Source | None,
+        WorkSource | None,
         Field(
-            description="The caller's own surface (FR-WRK-002); absent means console (F-T50-5)."
+            description="The caller's own surface (FR-WRK-002); absent means console (F-T50-5).",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     external_reference: Annotated[
         str | None,
         Field(
-            description="The integration's own reference, when the start came from one."
+            description="The integration's own reference, when the start came from one.",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     rerun_of: Annotated[
         core.Id3 | None,
         Field(
-            description='The run this start re-runs, by its id (FR-WRK-001; CR-08); optional, null on the wire for a first run.'
+            description='The run this start re-runs, by its id (FR-WRK-001; CR-08); optional, null on the wire for a first run.',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
@@ -384,20 +393,20 @@ class StartRunRequestModel1(RootModel[StartRunRequest | StartRunRequestModel]):
     ]
 
 
-class Pipeline(StrEnum):
+class WorkPipeline(StrEnum):
     triage = 'triage'
     default = 'default'
     default_research = 'default-research'
     seeded = 'seeded'
 
 
-class Policy(StrEnum):
+class WorkPolicy(StrEnum):
     always_asks = 'always_asks'
     asks_if_unsure = 'asks_if_unsure'
     does_not_stop = 'does_not_stop'
 
 
-class DecidingRole(StrEnum):
+class WorkDecidingRole(StrEnum):
     owner = 'owner'
     tech_lead = 'tech_lead'
     product_owner = 'product_owner'
@@ -407,20 +416,24 @@ class DecidingRole(StrEnum):
     viewer = 'viewer'
 
 
-class GateOverride(BaseModel):
+class GateOverride(ContractModel):
     gate: Annotated[str, Field(description="The gate's name.")]
     policy: Annotated[
-        Policy, Field(description='The policy applied to this run only (FR-WRK-014).')
+        WorkPolicy, Field(description='The policy applied to this run only (FR-WRK-014).')
     ]
     threshold_pct: Annotated[
-        float | None, Field(description='The threshold a policy asks at.')
+        float | None,
+        Field(
+            description='The threshold a policy asks at.',
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
     deciding_role: Annotated[
-        DecidingRole, Field(description='The role that decides at the gate.')
+        WorkDecidingRole, Field(description='The role that decides at the gate.')
     ]
 
 
-class ChainStartRequest(BaseModel):
+class ChainStartRequest(ContractModel):
     project: Annotated[
         core.Id4,
         Field(
@@ -441,33 +454,38 @@ class ChainStartRequest(BaseModel):
         str | None,
         Field(
             description="The work item's title; optional - absent, the server derives it from the goal's first line.",
+            json_schema_extra={'x-kroker-nonnull': True},
             max_length=4000,
             min_length=1,
             pattern='\\S',
         ),
     ] = None
     source: Annotated[
-        Source | None,
+        WorkSource | None,
         Field(
-            description="The caller's own surface (FR-WRK-002); absent means console (F-T50-5)."
+            description="The caller's own surface (FR-WRK-002); absent means console (F-T50-5).",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     external_reference: Annotated[
         str | None,
         Field(
-            description="The integration's own reference, when the start came from one."
+            description="The integration's own reference, when the start came from one.",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     rerun_of: Annotated[
         core.Id3 | None,
         Field(
-            description='The run this start re-runs, by its id (FR-WRK-001; CR-08); optional, null on the wire for a first run.'
+            description='The run this start re-runs, by its id (FR-WRK-001; CR-08); optional, null on the wire for a first run.',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     pipeline: Annotated[
-        Pipeline | None,
+        WorkPipeline | None,
         Field(
-            description='triage (Let Kroker pick - the default), default (Standard), default-research (Research first), seeded (Code only).'
+            description='triage (Let Kroker pick - the default), default (Standard), default-research (Research first), seeded (Code only).',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     budget_usd: Annotated[
@@ -479,7 +497,8 @@ class ChainStartRequest(BaseModel):
     gate_overrides: Annotated[
         list[GateOverride] | None,
         Field(
-            description='Gate policies for this run only (FR-WRK-014, conditional: F-T50-6).'
+            description='Gate policies for this run only (FR-WRK-014, conditional: F-T50-6).',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
@@ -502,17 +521,21 @@ class Template(StrEnum):
     research_heavy = 'research_heavy'
 
 
-class Entry(BaseModel):
+class Entry(ContractModel):
     role: Annotated[str, Field(description='Can do - the role the entry covers.')]
     agent: Annotated[str, Field(description='The agent, by its id.')]
 
 
-class Roster(BaseModel):
+class Roster(ContractModel):
     template: Annotated[
         Template, Field(description='One of the three templates (FR-SWM-001).')
     ]
     entries: Annotated[
-        list[Entry] | None, Field(description='Can do / Agent pairs (FR-SWM-002).')
+        list[Entry] | None,
+        Field(
+            description='Can do / Agent pairs (FR-SWM-002).',
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
 
 
@@ -534,7 +557,7 @@ class WallClockH(IntEnum):
     integer_8 = 8
 
 
-class Bounds(BaseModel):
+class Bounds(ContractModel):
     budget_usd: Annotated[
         BudgetUsd, Field(description='The spending bound, in dollars (FR-SWM-001).')
     ]
@@ -549,7 +572,7 @@ class Join(StrEnum):
     also_connected_agents = 'also_connected_agents'
 
 
-class SwarmStartRequest(BaseModel):
+class SwarmStartRequest(ContractModel):
     project: Annotated[
         core.Id4,
         Field(
@@ -570,43 +593,54 @@ class SwarmStartRequest(BaseModel):
         str | None,
         Field(
             description="The work item's title; optional - absent, the server derives it from the goal's first line.",
+            json_schema_extra={'x-kroker-nonnull': True},
             max_length=4000,
             min_length=1,
             pattern='\\S',
         ),
     ] = None
     source: Annotated[
-        Source | None,
+        WorkSource | None,
         Field(
-            description="The caller's own surface (FR-WRK-002); absent means console (F-T50-5)."
+            description="The caller's own surface (FR-WRK-002); absent means console (F-T50-5).",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     external_reference: Annotated[
         str | None,
         Field(
-            description="The integration's own reference, when the start came from one."
+            description="The integration's own reference, when the start came from one.",
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     rerun_of: Annotated[
         core.Id3 | None,
         Field(
-            description='The run this start re-runs, by its id (FR-WRK-001; CR-08); optional, null on the wire for a first run.'
+            description='The run this start re-runs, by its id (FR-WRK-001; CR-08); optional, null on the wire for a first run.',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     criteria: Annotated[
         list[Criterion],
         Field(description='At least one criterion (FR-SWM-001).', min_length=1),
     ]
-    roster: Annotated[Roster | None, Field(description='The roster.')] = None
+    roster: Annotated[
+        Roster | None,
+        Field(description='The roster.', json_schema_extra={'x-kroker-nonnull': True}),
+    ] = None
     bounds: Annotated[
         Bounds, Field(description="The swarm's three bounds (FR-SWM-001).")
     ]
     join: Annotated[
-        Join | None, Field(description='Who may join (FR-SWM-001; AS-EXIT4-01).')
+        Join | None,
+        Field(
+            description='Who may join (FR-SWM-001; AS-EXIT4-01).',
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
 
 
-class State(StrEnum):
+class WorkState(StrEnum):
     running = 'running'
     waiting_on_you = 'waiting_on_you'
     paused_on_brain_edit = 'paused_on_brain_edit'
@@ -617,12 +651,12 @@ class State(StrEnum):
     starting = 'starting'
 
 
-class Progress(BaseModel):
+class Progress(ContractModel):
     done: Annotated[int, Field(description='The nodes done.', ge=0)]
     total: Annotated[int, Field(description='The nodes the graph holds.', ge=0)]
 
 
-class ChainRun(BaseModel):
+class ChainRun(ContractModel):
     id: Annotated[
         str,
         Field(
@@ -633,7 +667,7 @@ class ChainRun(BaseModel):
     project: Annotated[core.ProjectRef, Field(description="The run's project.")]
     mode: Literal['chain']
     source: Annotated[
-        Source,
+        WorkSource,
         Field(
             description="Where the run was started - FR-WRK-002's open set, snake_cased."
         ),
@@ -715,7 +749,7 @@ class ChainRun(BaseModel):
         ),
     ]
     state: Annotated[
-        State,
+        WorkState,
         Field(
             description="The live state - open: a swarm's seven of FR-SWM-030, and the engine's own for a chain (F-T50-13)."
         ),
@@ -724,10 +758,11 @@ class ChainRun(BaseModel):
     waiting_decision: Annotated[
         core.DecisionRef | None,
         Field(
-            description='The decision the run waits on (FR-RUN-001; FR-WRK-015); null on the wire when none - omitted where a run holds none.'
+            description='The decision the run waits on (FR-RUN-001; FR-WRK-015); null on the wire when none - omitted where a run holds none.',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
-    pipeline: Annotated[Pipeline, Field(description='The pipeline the chain runs.')]
+    pipeline: Annotated[WorkPipeline, Field(description='The pipeline the chain runs.')]
     budget_threshold_usd: Annotated[
         float | None,
         Field(
@@ -759,7 +794,7 @@ class Verification(StrEnum):
     verified_by_person = 'verified_by_person'
 
 
-class CriterionModel(BaseModel):
+class CriterionModel(ContractModel):
     text: Annotated[
         str,
         Field(
@@ -775,22 +810,25 @@ class CriterionModel(BaseModel):
     ]
     verified_by: Annotated[
         core.Principal | None,
-        Field(description='The person who verified it; omitted until someone does.'),
+        Field(
+            description='The person who verified it; omitted until someone does.',
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
 
 
-class Kind(StrEnum):
+class WorkKind(StrEnum):
     internal = 'internal'
     external = 'external'
 
 
-class RosterItem(BaseModel):
+class RosterItem(ContractModel):
     session_id: Annotated[
         str, Field(description="The agent session's id.", pattern='^[A-Za-z0-9_-]+$')
     ]
     agent: Annotated[str, Field(description='The agent, by its id.')]
     kind: Annotated[
-        Kind,
+        WorkKind,
         Field(
             description='Internal to the install, or a connected agent (FR-SWM-001: who may join).'
         ),
@@ -815,12 +853,13 @@ class RosterItem(BaseModel):
     on_behalf_of: Annotated[
         core.Principal | None,
         Field(
-            description='The person an automation runs as; omitted for a principal of its own.'
+            description='The person an automation runs as; omitted for a principal of its own.',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
 
-class BoundsModel(BaseModel):
+class BoundsModel(ContractModel):
     budget_usd: Annotated[float, Field(description='The spending bound.')]
     budget_used_usd: Annotated[float, Field(description='The spend so far.')]
     max_claims: Annotated[int, Field(description='The claims bound.', ge=0)]
@@ -831,11 +870,14 @@ class BoundsModel(BaseModel):
     ]
 
 
-class Merge(BaseModel):
+class Merge(ContractModel):
     gate_open: Annotated[bool, Field(description='Whether the merge gate is open.')]
     approved_by: Annotated[
         core.Principal | None,
-        Field(description='Who approved; omitted until someone does.'),
+        Field(
+            description='Who approved; omitted until someone does.',
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
     pr_number: Annotated[
         int | None,
@@ -844,7 +886,7 @@ class Merge(BaseModel):
     merged: Annotated[bool, Field(description='Whether it merged.')]
 
 
-class SwarmRun(BaseModel):
+class SwarmRun(ContractModel):
     id: Annotated[
         str,
         Field(
@@ -855,7 +897,7 @@ class SwarmRun(BaseModel):
     project: Annotated[core.ProjectRef, Field(description="The run's project.")]
     mode: Literal['swarm']
     source: Annotated[
-        Source,
+        WorkSource,
         Field(
             description="Where the run was started - FR-WRK-002's open set, snake_cased."
         ),
@@ -953,7 +995,7 @@ class SwarmRun(BaseModel):
         int, Field(description="A swarm's active agents (FR-SWM-037).", ge=0)
     ]
     state: Annotated[
-        State,
+        WorkState,
         Field(
             description="The live state - open: a swarm's seven of FR-SWM-030, and the engine's own for a chain (F-T50-13)."
         ),
@@ -962,7 +1004,8 @@ class SwarmRun(BaseModel):
     waiting_decision: Annotated[
         core.DecisionRef | None,
         Field(
-            description='The decision the run waits on (FR-RUN-001; FR-WRK-015); null on the wire when none - omitted where a run holds none.'
+            description='The decision the run waits on (FR-RUN-001; FR-WRK-015); null on the wire when none - omitted where a run holds none.',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     criteria: Annotated[
@@ -991,58 +1034,70 @@ class Run(RootModel[ChainRun | SwarmRun]):
     ]
 
 
-class Code(StrEnum):
+class WorkCode(StrEnum):
     not_a_person = 'not_a_person'
     automation_context = 'automation_context'
     scope_missing = 'scope_missing'
     csrf_rejected = 'csrf_rejected'
 
 
-class Problem403StartForbidden(BaseModel):
+class Problem403StartForbidden(ContractModel):
     type: str
     title: str
     status: Literal[403]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        Code,
+        WorkCode,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class CodeModel(StrEnum):
+class WorkCodeModel(StrEnum):
     idempotency_mismatch = 'idempotency_mismatch'
 
 
-class Problem409StartConflict(BaseModel):
+class Problem409StartConflict(ContractModel):
     type: str
     title: str
     status: Literal[409]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        CodeModel,
+        WorkCodeModel,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class CodeModel1(StrEnum):
+class WorkCodeModel1(StrEnum):
     roster_family_uncovered = 'roster_family_uncovered'
 
 
-class Problem422RosterRefused(BaseModel):
+class Problem422RosterRefused(ContractModel):
     type: str
     title: str
     status: Literal[422]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        CodeModel1,
+        WorkCodeModel1,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class ByOutcome(BaseModel):
+class ByOutcome(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -1051,6 +1106,7 @@ class ByOutcome(BaseModel):
         Field(
             description='Runs in outcome running; absent when there are none - never 0.',
             ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     queued: Annotated[
@@ -1058,6 +1114,7 @@ class ByOutcome(BaseModel):
         Field(
             description='Runs in outcome queued; absent when there are none - never 0.',
             ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     completed: Annotated[
@@ -1065,6 +1122,7 @@ class ByOutcome(BaseModel):
         Field(
             description='Runs in outcome completed; absent when there are none - never 0.',
             ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     failed: Annotated[
@@ -1072,6 +1130,7 @@ class ByOutcome(BaseModel):
         Field(
             description='Runs in outcome failed; absent when there are none - never 0.',
             ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     rejected: Annotated[
@@ -1079,6 +1138,7 @@ class ByOutcome(BaseModel):
         Field(
             description='Runs in outcome rejected; absent when there are none - never 0.',
             ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     escalated: Annotated[
@@ -1086,11 +1146,12 @@ class ByOutcome(BaseModel):
         Field(
             description='Runs in outcome escalated; absent when there are none - never 0.',
             ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
 
-class ByMode(BaseModel):
+class ByMode(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -1098,54 +1159,80 @@ class ByMode(BaseModel):
     swarm: Annotated[int, Field(description='Swarm runs.', ge=0)]
 
 
-class BySource(BaseModel):
+class WorkBySource(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     console: Annotated[
         int | None,
         Field(
-            description='Runs started from console; absent when there are none.', ge=0
+            description='Runs started from console; absent when there are none.',
+            ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     chat: Annotated[
         int | None,
-        Field(description='Runs started from chat; absent when there are none.', ge=0),
+        Field(
+            description='Runs started from chat; absent when there are none.',
+            ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
     cli: Annotated[
         int | None,
-        Field(description='Runs started from cli; absent when there are none.', ge=0),
+        Field(
+            description='Runs started from cli; absent when there are none.',
+            ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
     linear: Annotated[
         int | None,
         Field(
-            description='Runs started from linear; absent when there are none.', ge=0
+            description='Runs started from linear; absent when there are none.',
+            ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     github: Annotated[
         int | None,
         Field(
-            description='Runs started from github; absent when there are none.', ge=0
+            description='Runs started from github; absent when there are none.',
+            ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     slack: Annotated[
         int | None,
-        Field(description='Runs started from slack; absent when there are none.', ge=0),
+        Field(
+            description='Runs started from slack; absent when there are none.',
+            ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
     sentry: Annotated[
         int | None,
         Field(
-            description='Runs started from sentry; absent when there are none.', ge=0
+            description='Runs started from sentry; absent when there are none.',
+            ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     agent: Annotated[
         int | None,
-        Field(description='Runs started from agent; absent when there are none.', ge=0),
+        Field(
+            description='Runs started from agent; absent when there are none.',
+            ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
     benchmark: Annotated[
         int | None,
         Field(
-            description='Runs started from benchmark; absent when there are none.', ge=0
+            description='Runs started from benchmark; absent when there are none.',
+            ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
     automation: Annotated[
@@ -1153,6 +1240,7 @@ class BySource(BaseModel):
         Field(
             description='Runs started from automation; absent when there are none.',
             ge=0,
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
@@ -1166,7 +1254,7 @@ class Column(StrEnum):
     closed = 'closed'
 
 
-class BoardItem(BaseModel):
+class BoardItem(ContractModel):
     column: Annotated[
         Column,
         Field(description="The column; the array holds the six in FR-WRK-004's order."),
@@ -1177,7 +1265,7 @@ class BoardItem(BaseModel):
     ]
 
 
-class RunCounters(BaseModel):
+class RunCounters(ContractModel):
     all: Annotated[int, Field(description='Every run in the scope.', ge=0)]
     needs_me: Annotated[
         int,
@@ -1202,7 +1290,7 @@ class RunCounters(BaseModel):
     ]
     by_mode: Annotated[ByMode, Field(description='A count per mode.')]
     by_source: Annotated[
-        BySource,
+        WorkBySource,
         Field(description='A count per source present in the scope (FR-WRK-003).'),
     ]
     board: Annotated[
@@ -1215,7 +1303,7 @@ class RunCounters(BaseModel):
     ]
 
 
-class Status(StrEnum):
+class WorkStatus(StrEnum):
     pending = 'pending'
     active = 'active'
     done = 'done'
@@ -1224,12 +1312,12 @@ class Status(StrEnum):
     skipped = 'skipped'
 
 
-class Activations(BaseModel):
+class Activations(ContractModel):
     attempts: Annotated[int, Field(description='How many times the node ran.', ge=0)]
     durations_s: Annotated[list[float], Field(description="Each activation's seconds.")]
 
 
-class Model(BaseModel):
+class Model(ContractModel):
     configured: Annotated[str, Field(description='The model configured on the node.')]
     answered: Annotated[str, Field(description='The model that answered.')]
     defect_note: Annotated[
@@ -1240,7 +1328,7 @@ class Model(BaseModel):
     ]
 
 
-class Node(BaseModel):
+class WorkNode(ContractModel):
     id: Annotated[str, Field(description="The node's id.", pattern='^[A-Za-z0-9_.-]+$')]
     type: Annotated[str, Field(description="The node's type.")]
     kind: Annotated[str, Field(description="The node's kind.")]
@@ -1249,7 +1337,7 @@ class Node(BaseModel):
         Field(description='What the node is for; null when it declares none.'),
     ] = None
     status: Annotated[
-        Status,
+        WorkStatus,
         Field(
             description="The frozen DotState's six (F-T50-16); a client labels them in FR-RUN-001's words."
         ),
@@ -1265,12 +1353,12 @@ class Node(BaseModel):
     ports: Annotated[list[str], Field(description="The node's ports.")]
 
 
-class KindModel(StrEnum):
+class WorkKindModel(StrEnum):
     stage = 'stage'
     revise = 'revise'
 
 
-class Edge(BaseModel):
+class WorkEdge(ContractModel):
     from_: Annotated[
         str,
         Field(
@@ -1283,7 +1371,7 @@ class Edge(BaseModel):
         str, Field(description="The edge's target node.", pattern='^[A-Za-z0-9_.-]+$')
     ]
     kind: Annotated[
-        KindModel,
+        WorkKindModel,
         Field(description='A stage edge, or a labelled revise edge (FR-RUN-001).'),
     ]
     traversed: Annotated[bool, Field(description='Whether the run took the edge.')]
@@ -1297,7 +1385,7 @@ class ActivePathItem(RootModel[str]):
     root: Annotated[str, Field(pattern='^[A-Za-z0-9_.-]+$')]
 
 
-class RunGraph(BaseModel):
+class RunGraph(ContractModel):
     run_id: Annotated[
         core.Id3, Field(description="The run, by its id - the card's row.")
     ]
@@ -1315,10 +1403,10 @@ class RunGraph(BaseModel):
         ),
     ]
     nodes: Annotated[
-        list[Node], Field(description="The graph's nodes, each with its state.")
+        list[WorkNode], Field(description="The graph's nodes, each with its state.")
     ]
     edges: Annotated[
-        list[Edge],
+        list[WorkEdge],
         Field(description="The graph's edges - stage edges and labelled revise edges."),
     ]
     outcome_sinks: Annotated[
@@ -1335,7 +1423,7 @@ class RunGraph(BaseModel):
     ]
 
 
-class RunDecisionList(BaseModel):
+class RunDecisionList(ContractModel):
     items: Annotated[
         list[decisions.Decision],
         Field(
@@ -1347,7 +1435,7 @@ class RunDecisionList(BaseModel):
     ]
 
 
-class SteerRequest(BaseModel):
+class SteerRequest(ContractModel):
     text: Annotated[
         str,
         Field(
@@ -1360,7 +1448,8 @@ class SteerRequest(BaseModel):
     agent: Annotated[
         str | None,
         Field(
-            description='The target - the roster entry\'s session_id of one swarm agent (FR-SWM-018: "the whole swarm or one agent"); absent, the whole run.'
+            description='The target - the roster entry\'s session_id of one swarm agent (FR-SWM-018: "the whole swarm or one agent"); absent, the whole run.',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = None
 
@@ -1370,7 +1459,7 @@ class Delivery(StrEnum):
     queued = 'queued'
 
 
-class SteerResult(BaseModel):
+class SteerResult(ContractModel):
     run_id: Annotated[
         core.Id3,
         Field(
@@ -1395,54 +1484,66 @@ class SteerResult(BaseModel):
     ]
 
 
-class CodeModel2(StrEnum):
+class WorkCodeModel2(StrEnum):
     not_a_person = 'not_a_person'
     automation_context = 'automation_context'
     scope_missing = 'scope_missing'
     csrf_rejected = 'csrf_rejected'
 
 
-class Problem403ActionForbidden(BaseModel):
+class Problem403ActionForbidden(ContractModel):
     type: str
     title: str
     status: Literal[403]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        CodeModel2,
+        WorkCodeModel2,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class CodeModel3(StrEnum):
+class WorkCodeModel3(StrEnum):
     run_not_active = 'run_not_active'
 
 
-class Problem409SteerConflict(BaseModel):
+class Problem409SteerConflict(ContractModel):
     type: str
     title: str
     status: Literal[409]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        CodeModel3,
+        WorkCodeModel3,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class Problem409CancelConflict(BaseModel):
+class Problem409CancelConflict(ContractModel):
     type: str
     title: str
     status: Literal[409]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        CodeModel3,
+        WorkCodeModel3,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class TaskLock(BaseModel):
+class TaskLock(ContractModel):
     run_id: Annotated[
         core.Id3,
         Field(
@@ -1487,23 +1588,27 @@ class TaskLock(BaseModel):
     ]
 
 
-class CodeModel4(StrEnum):
+class WorkCodeModel4(StrEnum):
     task_locked = 'task_locked'
 
 
-class Problem409PullConflict(BaseModel):
+class Problem409PullConflict(ContractModel):
     type: str
     title: str
     status: Literal[409]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        CodeModel4,
+        WorkCodeModel4,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class TaskFencing(BaseModel):
+class TaskFencing(ContractModel):
     fencing: Annotated[
         str,
         Field(
@@ -1512,29 +1617,37 @@ class TaskFencing(BaseModel):
     ]
 
 
-class CodeModel5(StrEnum):
+class WorkCodeModel5(StrEnum):
     lock_not_held = 'lock_not_held'
 
 
-class Problem409PushConflict(BaseModel):
+class Problem409PushConflict(ContractModel):
     type: str
     title: str
     status: Literal[409]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        CodeModel5,
+        WorkCodeModel5,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class Problem409ReleaseConflict(BaseModel):
+class Problem409ReleaseConflict(ContractModel):
     type: str
     title: str
     status: Literal[409]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
-        CodeModel5,
+        WorkCodeModel5,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]

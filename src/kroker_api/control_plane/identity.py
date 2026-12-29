@@ -6,12 +6,13 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field, RootModel
 
 from . import core
 
 
-class Role(StrEnum):
+class IdentityRole(StrEnum):
     owner = 'owner'
     tech_lead = 'tech_lead'
     product_owner = 'product_owner'
@@ -21,44 +22,44 @@ class Role(StrEnum):
     viewer = 'viewer'
 
 
-class MeProject(BaseModel):
+class MeProject(ContractModel):
     project: core.ProjectRef
     description: Annotated[
         str, Field(description="The project's description, as its people wrote it.")
     ]
     role: Annotated[
-        Role,
+        IdentityRole,
         Field(
             description="The caller's role in the project (the roles of api/permissions.yaml)."
         ),
     ]
 
 
-class Theme(StrEnum):
+class IdentityTheme(StrEnum):
     dark = 'dark'
     light = 'light'
 
 
-class PinnedThread(RootModel[str]):
+class IdentityPinnedThread(RootModel[str]):
     root: Annotated[str, Field(pattern='^cht_')]
 
 
-class Preferences(BaseModel):
+class Preferences(ContractModel):
     theme: Annotated[
-        Theme,
+        IdentityTheme,
         Field(
             description="The console's theme; the stored value is one of a fixed set."
         ),
     ]
     pinned_threads: Annotated[
-        list[PinnedThread],
+        list[IdentityPinnedThread],
         Field(
             description='The chats the person pinned, most recent first; possibly empty.'
         ),
     ]
 
 
-class Me(BaseModel):
+class Me(ContractModel):
     principal: core.Principal
     projects: Annotated[
         list[MeProject],
@@ -67,19 +68,23 @@ class Me(BaseModel):
     preferences: Preferences
 
 
-class PreferencesPatch(BaseModel):
+class PreferencesPatch(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    theme: core.Theme | None = None
-    pinned_threads: core.PinnedThreads | None = None
+    theme: Annotated[
+        core.Theme | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    pinned_threads: Annotated[
+        core.PinnedThreads | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
 
 
 class ProjectScopeItem(RootModel[str]):
     root: Annotated[str, Field(pattern='^prj_')]
 
 
-class Pat(BaseModel):
+class Pat(ContractModel):
     id: Annotated[str, Field(pattern='^pat_')]
     name: Annotated[
         str,
@@ -121,12 +126,12 @@ class Pat(BaseModel):
     ]
 
 
-class PatList(BaseModel):
+class PatList(ContractModel):
     items: Annotated[list[Pat], Field(description="The person's tokens, newest first.")]
     next_cursor: core.NextCursor | None
 
 
-class PatCreateRequest(BaseModel):
+class PatCreateRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -147,7 +152,8 @@ class PatCreateRequest(BaseModel):
     decision_scope: Annotated[
         bool | None,
         Field(
-            description='Whether the token may answer decisions; opt-in, off unless the person sets it.'
+            description='Whether the token may answer decisions; opt-in, off unless the person sets it.',
+            json_schema_extra={'x-kroker-nonnull': True},
         ),
     ] = False
 
@@ -161,31 +167,39 @@ class PatCreated(Pat):
     ]
 
 
-class Problem400ValidationFailed(BaseModel):
+class Problem400ValidationFailed(ContractModel):
     type: str
     title: str
     status: Literal[400]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
         Literal['validation_failed'],
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class Problem403ProviderRefused(BaseModel):
+class Problem403ProviderRefused(ContractModel):
     type: str
     title: str
     status: Literal[403]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
         Literal['provider_refused'],
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class BootstrapOwnerRequest(BaseModel):
+class BootstrapOwnerRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -194,12 +208,16 @@ class BootstrapOwnerRequest(BaseModel):
     ]
 
 
-class Problem403BootstrapLink(BaseModel):
+class Problem403BootstrapLink(ContractModel):
     type: str
     title: str
     status: Literal[403]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
         Literal['bootstrap_link_invalid'],
         Field(description='Stable Kroker error code; one of the registered codes.'),
@@ -210,7 +228,7 @@ class ProjectId(RootModel[str]):
     root: Annotated[str, Field(pattern='^prj_')]
 
 
-class GatewayTokenRequest(BaseModel):
+class GatewayTokenRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -218,15 +236,16 @@ class GatewayTokenRequest(BaseModel):
         list[ProjectId] | None,
         Field(
             description='The projects to mint for, each one the caller is a member of. Omitted: every project the caller is a member of.',
+            json_schema_extra={'x-kroker-nonnull': True},
             min_length=1,
         ),
     ] = None
 
 
-class Project(BaseModel):
+class IdentityProject(ContractModel):
     project_id: Annotated[str, Field(pattern='^prj_')]
     role: Annotated[
-        Role,
+        IdentityRole,
         Field(
             description="The caller's role in that project (the roles of api/permissions.yaml)."
         ),
@@ -239,15 +258,15 @@ class Grant(StrEnum):
     brain_quarantine = 'brain.quarantine'
 
 
-class BrainSpaceGrant(BaseModel):
+class BrainSpaceGrant(ContractModel):
     space_id: Annotated[str, Field(pattern='^spc_')]
     grants: list[Grant]
 
 
-class GatewayTokenClaims(BaseModel):
+class GatewayTokenClaims(ContractModel):
     principal: core.Principal
     projects: Annotated[
-        list[Project],
+        list[IdentityProject],
         Field(
             description="One entry per project the token is minted for, with the caller's role in it."
         ),
@@ -260,7 +279,7 @@ class GatewayTokenClaims(BaseModel):
     ]
 
 
-class GatewayToken(BaseModel):
+class GatewayToken(ContractModel):
     access_token: Annotated[
         str,
         Field(

@@ -12,13 +12,16 @@ The CLI and the step wrappers live in :mod:`scripts.contracts.codegen`.
 
 from __future__ import annotations
 
+import ast
 import copy
+import io
 import json
 import keyword
 import re
 import subprocess
 import sys
 import tempfile
+import tokenize
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -44,6 +47,11 @@ GENERATOR_FLAGS = (
     "--use-annotated",
     "--no-allow-remote-refs",
     "--keep-field-defaults-off-branch-roots",
+    # an optional property that is not nullable neither takes nor sends a null (runtime/_base.py)
+    "--base-class",
+    "kroker_api._base.ContractModel",
+    "--field-extra-keys",
+    "x-kroker-nonnull",
     "--type-mappings",
     "email=string",
 )
@@ -281,6 +289,55 @@ def normalize_allof_for_mypy(document: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
+NON_NULL = "x-kroker-nonnull"
+
+
+def _nullable(document: Mapping[str, Any], schema: Any, seen: frozenset[str] = frozenset()) -> bool:
+    """Whether `schema` admits null."""
+    if not isinstance(schema, Mapping):
+        return True
+    if "$ref" in schema:
+        ref = schema["$ref"]
+        if ref in seen:
+            return False
+        return _nullable(document, _resolve_local_ref(dict(document), ref), seen | {ref})
+    kind = schema.get("type")
+    if kind == "null" or (isinstance(kind, list) and "null" in kind) or schema.get("nullable"):
+        return True
+    if "const" in schema:
+        return schema["const"] is None
+    if "enum" in schema:
+        return None in schema["enum"]
+    for branches in ("anyOf", "oneOf"):
+        if branches in schema:
+            return any(_nullable(document, item, seen) for item in schema[branches])
+    if "allOf" in schema:
+        return all(_nullable(document, item, seen) for item in schema["allOf"])
+    return kind is None and "properties" not in schema  # no type at all: anything
+
+
+def mark_non_null(document: Mapping[str, Any]) -> dict[str, Any]:
+    """A copy of `document` in which every optional property that is not nullable is marked."""
+    out = copy.deepcopy(dict(document))
+    nodes: list[Any] = [(out.get("components") or {}).get("schemas"), out.get("paths")]
+    while nodes:
+        node = nodes.pop()
+        if isinstance(node, list):
+            nodes.extend(node)
+            continue
+        if not isinstance(node, dict):
+            continue
+        properties = node.get("properties")
+        if isinstance(properties, dict):
+            required = set(node.get("required") or ())
+            for name, schema in properties.items():
+                if isinstance(schema, dict) and name not in required:
+                    if not _nullable(out, schema):
+                        properties[name] = {**schema, NON_NULL: True}
+        nodes.extend(value for key, value in node.items() if key not in ("example", "examples"))
+    return out
+
+
 def qualify(document: Mapping[str, Any], domains: Mapping[str, str]) -> dict[str, Any]:
     """A copy of `document` whose component schemas are named `<domain>.<Name>`.
 
@@ -313,6 +370,174 @@ def qualify(document: Mapping[str, Any], domains: Mapping[str, str]) -> dict[str
     return redirected
 
 
+def _plain_name(name: str) -> str:
+    return re.sub(r"[^0-9A-Za-z]", "", name).lower()
+
+
+def _camel(module: str) -> str:
+    return "".join(part.title() for part in module.split("_"))
+
+
+def _renamed(source: str, own: Mapping[str, str], others: Mapping[str, Mapping[str, str]]) -> str:
+    """`source` with its own classes renamed by `own`, and every ``module.Name`` that points at a
+    class another module renamed (`others`): identifiers only, never text."""
+    lines = source.splitlines(keepends=True)
+    tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
+    exported = [
+        range(node.lineno, (node.end_lineno or node.lineno) + 1)
+        for node in ast.parse(source).body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets)
+    ]
+    hits: list[tuple[tokenize.TokenInfo, str]] = []
+    for index, token in enumerate(tokens):
+        # an `__all__` entry names a class in a string; any other string is a value
+        if token.type == tokenize.STRING:
+            if not any(token.start[0] in lines_ for lines_ in exported):
+                continue
+            new = own.get(token.string[1:-1])
+            if new is not None:
+                hits.append((token, f'"{new}"'))
+            continue
+        if token.type != tokenize.NAME:
+            continue
+        if index >= 2 and tokens[index - 1].string == ".":
+            new = others.get(tokens[index - 2].string, {}).get(token.string)
+        else:
+            new = own.get(token.string)
+        if new is not None:
+            hits.append((token, new))
+    for token, new in reversed(hits):
+        row, start = token.start[0] - 1, token.start[1]
+        line = lines[row]
+        lines[row] = line[:start] + new + line[token.end[1] :]
+    return "".join(lines)
+
+
+def _fields(node: ast.ClassDef) -> set[tuple[str, str | None]]:
+    """The fields of a model with the pattern each declares: what tells two like classes apart."""
+    held = set()
+    for line in node.body:
+        if not isinstance(line, ast.AnnAssign) or not isinstance(line.target, ast.Name):
+            continue
+        if line.target.id == "model_config":
+            continue
+        patterns = [
+            keyword.value.value
+            for call in ast.walk(line.annotation)
+            if isinstance(call, ast.Call)
+            for keyword in call.keywords
+            if keyword.arg == "pattern" and isinstance(keyword.value, ast.Constant)
+        ]
+        held.add((line.target.id, patterns[0] if patterns else None))
+    return held
+
+
+Signature = set[tuple[str, str | None]]
+
+
+def _modules(package: Path) -> dict[str, str]:
+    return {
+        path.stem: path.read_text(encoding="utf-8")
+        for path in sorted(package.glob("*.py"))
+        if path.stem != "__init__"
+    }
+
+
+def _classes(source: str) -> dict[str, ast.ClassDef]:
+    return {n.name: n for n in ast.parse(source).body if isinstance(n, ast.ClassDef)}
+
+
+def _apply(package: Path, renames: Mapping[str, Mapping[str, str]]) -> None:
+    """Rename classes, per defining module, and every import, ``module.Name`` and ``__all__``
+    entry that points at them."""
+    for module, source in _modules(package).items():
+        own = dict(renames.get(module, {}))
+        for node in ast.walk(ast.parse(source)):
+            # relative imports alone name this package's modules
+            if isinstance(node, ast.ImportFrom) and node.module and node.level:
+                moved = renames.get(node.module.rsplit(".", 1)[-1], {})
+                for alias in node.names:
+                    if alias.name not in moved:
+                        continue
+                    if own.get(alias.name, moved[alias.name]) != moved[alias.name]:
+                        raise CodegenError(f"{module} renames and imports {alias.name} apart")
+                    own[alias.name] = moved[alias.name]
+        renamed = _renamed(source, own, renames)
+        if renamed != source:
+            _write(package / f"{module}.py", renamed)
+
+
+def give_components_their_names(package: Path, components: Mapping[str, Signature]) -> None:
+    """The generator may give a component's name to an inline model of the same name and call the
+    component's own class ``<Name>Model``: the component's class takes its name."""
+    renames: dict[str, dict[str, str]] = {}
+    for module, source in _modules(package).items():
+        classes = _classes(source)
+        for name, node in classes.items():
+            suffixed = re.fullmatch(r"(\w+?)Model\d*", name)
+            if not suffixed:
+                continue
+            base = suffixed[1]
+            wanted = components.get(_plain_name(base))
+            if not wanted or _fields(node) != wanted:
+                continue
+            held = renames.setdefault(module, {})
+            if base in held or (base in classes and _fields(classes[base]) == wanted):
+                continue
+            if base in classes:
+                if f"Inline{base}" in classes:
+                    raise CodegenError(f"{module} already has a class Inline{base}")
+                held[base] = f"Inline{base}"
+            held[name] = base
+    _apply(package, renames)
+
+
+def disambiguate(
+    package: Path, domains: Mapping[str, str], components: Mapping[str, Signature]
+) -> None:
+    """Give every class of a plane a name of its own: a document binds a DTO by its name (T427).
+
+    A name defined twice stays with the class that is the component of that name (in the
+    component's domain module when two are); every other one takes its module's name as a prefix.
+    """
+    defined: dict[str, dict[str, ast.ClassDef]] = {}
+    for module, source in _modules(package).items():
+        for name, node in _classes(source).items():
+            defined.setdefault(name, {})[module] = node
+    renames: dict[str, dict[str, str]] = {}
+    for name, held in defined.items():
+        if len(held) < 2:
+            continue
+        wanted = components.get(_plain_name(name))
+        matching = [module for module, node in held.items() if _fields(node) == wanted]
+        domain = domains.get(_plain_name(name))
+        candidates = matching or list(held)
+        owner = domain if domain in candidates else (matching[0] if matching else None)
+        for module in held:
+            if module != owner:
+                renames.setdefault(module, {})[name] = _camel(module) + name
+    taken = {new for names in renames.values() for new in names.values()} & set(defined)
+    if taken:
+        raise CodegenError(f"a renamed class would take another's name: {', '.join(sorted(taken))}")
+    _apply(package, renames)
+
+
+RUNTIME_DIR = Path(__file__).resolve().parent / "runtime"
+
+
+def write_runtime(output: Path) -> list[Path]:
+    """The hand-written helpers the generated models and the services import, copied as they are
+    (``runtime/``) into `output`'s package."""
+    package = Path(output) / PACKAGE
+    if not (package / "__init__.py").is_file():  # a partial generation is a package too
+        _write(package / "__init__.py", header("") + "\n")
+    return [
+        _write(package / source.name, source.read_text(encoding="utf-8"))
+        for source in sorted(RUNTIME_DIR.glob("*.py"))
+    ]
+
+
 def generate_plane(
     document: Mapping[str, Any], plane: str, output: Path, domains: Mapping[str, str] | None = None
 ) -> list[Path]:
@@ -326,7 +551,20 @@ def generate_plane(
     _clear(package)
     if not _schemas(document):
         return [_write(package / "__init__.py", header(source) + "\n")]
-    _generate(qualify(normalize_allof_for_mypy(document), domains or {}), package, source)
+    marked = mark_non_null(normalize_allof_for_mypy(document))
+    _generate(qualify(marked, domains or {}), package, source)
+    held = domains or {}
+    components = {
+        _plain_name(name): {
+            (field, held.get("pattern") if isinstance(held, Mapping) else None)
+            for field, held in (schema.get("properties") or {}).items()
+        }
+        for name, schema in _schemas(marked).items()
+    }
+    domain_of = {_plain_name(name): held.get(name, CORE) for name in _schemas(document)}
+    give_components_their_names(package, components)
+    disambiguate(package, domain_of, components)
+    write_runtime(output)
     return sorted(package.rglob("*.py"))
 
 
@@ -405,6 +643,7 @@ def generate_tools(directory: Path, output: Path, api: Path) -> list[Path]:
             document, package / f"{module}.py", f"agent-gateway/tools/{tool.name}", *TOOL_FLAGS
         )
     _write(package / "__init__.py", header("agent-gateway/tools") + "\n")
+    write_runtime(output)
     return sorted(package.rglob("*.py"))
 
 

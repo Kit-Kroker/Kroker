@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field
 
 
-class LabRulesDraft(BaseModel):
+class LabRulesDraft(ContractModel):
     text: Annotated[
         str,
         Field(
@@ -36,7 +37,7 @@ class LabRulesDraft(BaseModel):
     ]
 
 
-class LabRulesDraftPatch(BaseModel):
+class LabRulesDraftPatch(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -50,7 +51,7 @@ class LabRulesDraftPatch(BaseModel):
     ]
 
 
-class LabRulesVersion(BaseModel):
+class LabRulesVersion(ContractModel):
     version: Annotated[
         int,
         Field(

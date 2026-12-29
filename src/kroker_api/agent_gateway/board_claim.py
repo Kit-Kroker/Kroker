@@ -6,10 +6,11 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field, RootModel
 
 
-class BoardClaimRequest(BaseModel):
+class BoardClaimRequest(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -19,7 +20,7 @@ class BoardClaimRequest(BaseModel):
     ]
 
 
-class BoardClaimResponse1(BaseModel):
+class BoardClaimResponse1(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -38,7 +39,7 @@ class BoardClaimResponse1(BaseModel):
     ]
 
 
-class BoardClaimResponse2(BaseModel):
+class BoardClaimResponse2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -55,7 +56,7 @@ class Code(StrEnum):
     self_review = 'self_review'
 
 
-class BoardClaimResponse3(BaseModel):
+class BoardClaimResponse3(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )

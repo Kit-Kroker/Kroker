@@ -6,18 +6,12 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import (
-    AwareDatetime,
-    BaseModel,
-    ConfigDict,
-    Field,
-    RootModel,
-    StringConstraints,
-)
+from kroker_api._base import ContractModel
+from pydantic import AwareDatetime, ConfigDict, Field, RootModel, StringConstraints
 from typing_extensions import TypeAliasType
 
 
-class EventHintRunStarted(BaseModel):
+class EventHintRunStarted(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -27,7 +21,7 @@ class EventHintRunStarted(BaseModel):
     run_id: str
 
 
-class EventHintRunOutcomeChanged(BaseModel):
+class EventHintRunOutcomeChanged(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -37,7 +31,7 @@ class EventHintRunOutcomeChanged(BaseModel):
     run_id: str
 
 
-class EventHintDecisionOpened(BaseModel):
+class EventHintDecisionOpened(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -48,7 +42,7 @@ class EventHintDecisionOpened(BaseModel):
     decision_id: Annotated[str, Field(pattern='^dec_')]
 
 
-class EventHintDecisionClosed(BaseModel):
+class EventHintDecisionClosed(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -59,7 +53,7 @@ class EventHintDecisionClosed(BaseModel):
     decision_id: Annotated[str, Field(pattern='^dec_')]
 
 
-class EventHintCardProposed(BaseModel):
+class EventHintCardProposed(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -71,19 +65,21 @@ class EventHintCardProposed(BaseModel):
     card_id: Annotated[str, Field(pattern='^crd_')]
 
 
-class EventHintMessagePosted(BaseModel):
+class EventHintMessagePosted(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     type: Literal['message.posted']
     sequence: Annotated[int, Field(ge=1)]
     project_id: Annotated[str, Field(pattern='^prj_')]
-    run_id: str | None = None
+    run_id: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     thread_id: Annotated[str, Field(pattern='^cht_')]
     message_id: Annotated[str, Field(pattern='^msg_')]
 
 
-class EventHintSwarmCountersChanged(BaseModel):
+class EventHintSwarmCountersChanged(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -93,14 +89,16 @@ class EventHintSwarmCountersChanged(BaseModel):
     run_id: str
 
 
-class EventHintSessionStateChanged(BaseModel):
+class EventHintSessionStateChanged(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     type: Literal['session.state_changed']
     sequence: Annotated[int, Field(ge=1)]
     project_id: Annotated[str, Field(pattern='^prj_')]
-    run_id: str | None = None
+    run_id: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     session_id: Annotated[str, Field(pattern='^ses_')]
 
 
@@ -159,48 +157,64 @@ class ProblemCode(StrEnum):
     lock_not_held = 'lock_not_held'
 
 
-class Problem(BaseModel):
+class Problem(ContractModel):
     type: str
     title: str
     status: int
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
         ProblemCode,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class Problem401Unauthenticated(BaseModel):
+class Problem401Unauthenticated(ContractModel):
     type: str
     title: str
     status: Literal[401]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
         Literal['unauthenticated'],
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class Problem403Forbidden(BaseModel):
+class Problem403Forbidden(ContractModel):
     type: str
     title: str
     status: Literal[403]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
         Literal['not_in_mapped_role'],
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class Problem422ValidationFailed(BaseModel):
+class Problem422ValidationFailed(ContractModel):
     type: str
     title: str
     status: Literal[422]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
         Literal['validation_failed'],
         Field(description='Stable Kroker error code; one of the registered codes.'),
@@ -224,7 +238,7 @@ class Level(StrEnum):
     comment = 'comment'
 
 
-class AccessGrant(BaseModel):
+class AccessGrant(ContractModel):
     agent_role: Annotated[
         str,
         Field(
@@ -242,19 +256,23 @@ class AccessGrant(BaseModel):
     ]
 
 
-class Problem404NotFound(BaseModel):
+class Problem404NotFound(ContractModel):
     type: str
     title: str
     status: Literal[404]
-    detail: str | None = None
-    instance: str | None = None
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     code: Annotated[
         Literal['not_found'],
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class QuotaSetting(BaseModel):
+class QuotaSetting(ContractModel):
     scope: Annotated[
         str,
         Field(
@@ -272,17 +290,19 @@ class QuotaSetting(BaseModel):
     ]
 
 
-class ProjectRef(BaseModel):
+class ProjectRef(ContractModel):
     id: Annotated[str, Field(description='prj_ prefixed.')]
     name: str
-    colour: str | None = None
+    colour: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
 
 
 class DisplayName(RootModel[str]):
     root: Annotated[str, Field(pattern='(?s).*\\S.*')]
 
 
-class Principal2(BaseModel):
+class Principal2(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -292,13 +312,13 @@ class Principal2(BaseModel):
     agent_session: AgentSessionRef | None = None
 
 
-class Kind(StrEnum):
+class InternalKind(StrEnum):
     person = 'person'
     kroker = 'kroker'
     agent_session = 'agent_session'
 
 
-class Role(StrEnum):
+class InternalRole(StrEnum):
     researcher = 'researcher'
     builder = 'builder'
     reviewer = 'reviewer'
@@ -306,50 +326,55 @@ class Role(StrEnum):
     coordinator = 'coordinator'
 
 
-class Type(StrEnum):
+class InternalType(StrEnum):
     person = 'person'
     project = 'project'
 
 
-class OnBehalfOf(BaseModel):
-    type: Type
+class InlineOnBehalfOf(ContractModel):
+    type: InternalType
     id: Annotated[str, Field(description='usr_ or prj_ id.')]
 
 
-class AgentSession(BaseModel):
-    role: Role
-    on_behalf_of: OnBehalfOf
+class AgentSession(ContractModel):
+    role: InternalRole
+    on_behalf_of: InlineOnBehalfOf
 
 
-class Principal(BaseModel):
+class Principal(ContractModel):
     id: Annotated[
         str,
         Field(
             description='usr_ for people, kroker for the system, ses_ for agent sessions.'
         ),
     ]
-    kind: Kind
-    display_name: str | None = None
+    kind: InternalKind
+    display_name: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
     agent_session: Annotated[
         AgentSession | None,
-        Field(description='Present only when kind is agent_session.'),
+        Field(
+            description='Present only when kind is agent_session.',
+            json_schema_extra={'x-kroker-nonnull': True},
+        ),
     ] = None
 
 
-class OnBehalfOfModel(BaseModel):
+class OnBehalfOf(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    type: Type
+    type: InternalType
     id: Annotated[str, Field(pattern='^\\S+$')]
 
 
-class AgentSessionRef(BaseModel):
+class AgentSessionRef(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    role: Role
-    on_behalf_of: OnBehalfOfModel
+    role: InternalRole
+    on_behalf_of: OnBehalfOf
 
 
 class KindModel(StrEnum):
@@ -361,17 +386,20 @@ class ArtifactId(RootModel[str]):
     root: Annotated[str, Field(pattern='^art_\\S*$')]
 
 
-class PublishedMessage(BaseModel):
+class PublishedMessage(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     kind: KindModel
     principal: Principal2
     text: Annotated[str, Field(max_length=4000, pattern='(?s).*\\S.*')]
-    artifact_ids: Annotated[list[ArtifactId] | None, Field(validate_default=True)] = []
+    artifact_ids: Annotated[
+        list[ArtifactId] | None,
+        Field(json_schema_extra={'x-kroker-nonnull': True}, validate_default=True),
+    ] = []
 
 
-class PublishedMessageCreated(BaseModel):
+class PublishedMessageCreated(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -398,25 +426,26 @@ ArgumentsPatternProperty = TypeAliasType(
 )
 
 
-class CardAction(BaseModel):
+class CardAction(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     kind: Annotated[str, Field(pattern='^[a-z][a-z0-9_]*$')]
-    arguments: (
+    arguments: Annotated[
         dict[
             Annotated[str, StringConstraints(pattern=r'^[a-z][a-z0-9_]*$')],
             ArgumentsPatternProperty,
         ]
-        | None
-    ) = {}
+        | None,
+        Field(json_schema_extra={'x-kroker-nonnull': True}),
+    ] = {}
 
 
 class Row(RootModel[str]):
     root: Annotated[str, Field(max_length=4000, pattern='(?s).*\\S.*')]
 
 
-class ProposedCard(BaseModel):
+class ProposedCard(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -425,7 +454,7 @@ class ProposedCard(BaseModel):
     payload_hash: Annotated[str, Field(pattern='^[0-9a-f]{64}$')]
 
 
-class ProposedCardCreated(BaseModel):
+class ProposedCardCreated(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -454,7 +483,7 @@ class ProposedCardCreated(BaseModel):
     ]
 
 
-class PublishedProposal(BaseModel):
+class PublishedProposal(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -464,7 +493,7 @@ class PublishedProposal(BaseModel):
     definition_change: Annotated[str, Field(pattern='^\\S+$')]
 
 
-class PublishedProposalCreated(BaseModel):
+class PublishedProposalCreated(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
