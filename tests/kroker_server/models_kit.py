@@ -145,8 +145,8 @@ def kind_of(table: str) -> str:
     return "company"
 
 
-def child(probe: str, env: dict[str, str] | None = None) -> dict:
-    """Run control_probes.<probe>() in a child interpreter and return the JSON object it prints.
+def child(probe: str, env: dict[str, str] | None = None, module: str = "control_probes") -> dict:
+    """Run <module>.<probe>() (control_probes by default) in a child interpreter; return its JSON.
 
     A child that exits non-zero or prints nothing returns {"crash": <its stderr tail>}, so the test
     that reads it fails with the reason rather than with a KeyError.
@@ -160,7 +160,7 @@ def child(probe: str, env: dict[str, str] | None = None) -> dict:
     environment["DJANGO_SETTINGS_MODULE"] = "kroker_server.settings.dev"
     environment.update(env or {})
     done = subprocess.run(
-        [sys.executable, "-c", f"import control_probes; control_probes.{probe}()"],
+        [sys.executable, "-c", f"import {module}; {module}.{probe}()"],
         cwd=REPO,
         env=environment,
         capture_output=True,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from http import HTTPStatus
 
 from django.core.management.utils import get_random_secret_key
 from dmr.settings import Settings
@@ -64,4 +65,11 @@ ALLOWED_HOSTS = allowed_hosts()
 
 
 def dmr_settings(*, validate_responses: bool) -> dict[Settings, object]:
-    return {Settings.validate_responses: validate_responses}
+    return {
+        Settings.validate_responses: validate_responses,
+        # A problem document may answer any operation (a refusal is not a bug in the response).
+        Settings.exclude_validate_responses: frozenset(
+            HTTPStatus(code) for code in (400, 401, 403, 404, 409, 412, 422, 429)
+        ),
+        Settings.global_error_handler: "kroker_server.http.problems.handle_error",
+    }

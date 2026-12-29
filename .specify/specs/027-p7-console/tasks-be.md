@@ -330,7 +330,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_server/db/{__init__,scoping}.py`, `src/kroker_server/db/models.py` (idempotency key), `src/kroker_server/apps/{identity,projects,chat,factory,decisions,automations,connections,agent_access,capabilities,audit,events,ingest}/models.py`, `tests/kroker_server/test_models_match_ddl.py`, `tests/kroker_server/test_scoping.py`
   - After: T104, T401
   - Verify: `pytest tests/kroker_server/test_scoping.py -q && pytest -m docker tests/kroker_server/test_models_match_ddl.py -q`
-- [ ] T406 [P] [BE] [US1] **Shared HTTP behaviour**: problem documents with the registered codes, cursor paging, `ETag` and `If-Match` (412 `stale_if_match`), `Idempotency-Key` (same body → same answer, other body → `idempotency_mismatch`).
+- [x] T406 [P] [BE] [US1] **Shared HTTP behaviour**: problem documents with the registered codes, cursor paging, `ETag` and `If-Match` (412 `stale_if_match`), `Idempotency-Key` (same body → same answer, other body → `idempotency_mismatch`).
   - Files: `src/kroker_server/http/{problems,paging,etag,idempotency}.py`, `tests/kroker_server/test_http_behaviour.py`
   - After: T405, T425
   - Verify: `pytest tests/kroker_server/test_http_behaviour.py -q`

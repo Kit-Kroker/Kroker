@@ -12,6 +12,9 @@ upgrade is its own change), served by uvicorn from `kroker_server.asgi:applicati
   `create_in`. Anything else raises, `instance.save()` and `delete()` included. A new table's model
   declares `scope_project` or `scope_thread` as its columns require; the models are unmanaged and
   `docs/data-model/control.sql` is their authority (`tests/kroker_server/test_models_match_ddl.py`).
+- **Use `kroker_server.http`**: raise `ApiProblem` (a registered code; no input in `detail`), list
+  with `paging.page`, guard edits with `etag.require_if_match`, and run a work-starting operation
+  through `idempotency.run` (it keeps a reference, never a body).
 - `KROKER_PROFILE` picks the settings; response validation is on in `dev`.
 - Tests: `pytest tests/kroker_server -q`.
 - A new operation joins its plane's router in `urls.py` and leaves

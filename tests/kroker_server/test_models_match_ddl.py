@@ -18,25 +18,15 @@ the company's budget rows. A write outside the scope is refused and leaves no ro
 
 from __future__ import annotations
 
-import os
 import re
-import secrets
-import shutil
-import subprocess
-import sys
-import time
 from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from models_kit import REPO, TABLES, child
+from control_db import DATABASE, control_database
+from models_kit import TABLES, child
 
 pytestmark = pytest.mark.docker
-
-PG_IMAGE = "postgres:16.16"
-DATABASE = "t405_control"
-DATA_DATABASE = "t405_data"
-requires_docker = pytest.mark.skipif(shutil.which("docker") is None, reason="docker not on PATH")
 
 SEED = [
     "INSERT INTO company (company_id, id, name) "
@@ -95,64 +85,11 @@ EXPECTED_ROUNDTRIP: dict[str, Any] = {
 }
 
 
-def _docker(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    merged = {**os.environ, **(env or {})}
-    return subprocess.run(
-        ["docker", *args], env=merged, capture_output=True, text=True, check=False
-    )
-
-
-def _poll(ready, what: str) -> None:
-    for _ in range(120):
-        if ready():
-            return
-        time.sleep(0.5)
-    pytest.fail(f"{what} never became ready", pytrace=False)
-
-
 @pytest.fixture(scope="module")
 def database() -> Iterator[dict[str, Any]]:
     """One Postgres container, migrated by kroker_migrate; the control database's connection."""
-    if shutil.which("docker") is None:
-        pytest.skip("docker not on PATH")
-    name = f"kroker-test-t405-pg-{os.getpid()}"
-    password = secrets.token_urlsafe(18)
-    started = _docker(
-        "run", "-d", "--name", name, "-e", "POSTGRES_PASSWORD", "-p", "127.0.0.1:0:5432",
-        PG_IMAGE,
-        env={"POSTGRES_PASSWORD": password},
-    )  # fmt: skip
-    if started.returncode != 0:
-        pytest.fail(f"docker run failed: {started.stderr}", pytrace=False)
-    try:
-        port = int(_docker("port", name, "5432").stdout.splitlines()[0].rsplit(":", 1)[1])
-        ready = ["exec", name, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
-        _poll(lambda: _docker(*ready).returncode == 0, "postgres")
-        superuser = f"postgresql://postgres:{password}@127.0.0.1:{port}/postgres?connect_timeout=5"
-        environment = {
-            **{k: v for k, v in os.environ.items() if not k.startswith("KROKER_")},
-            "KROKER_MIGRATE_DSN": superuser,
-            "KROKER_CONTROL_DB": DATABASE,
-            "KROKER_DATA_DB": DATA_DATABASE,
-            "PYTHONPATH": str(REPO / "src"),
-        }
-        applied = subprocess.run(
-            [sys.executable, "-m", "kroker_migrate", "apply"],
-            cwd=REPO,
-            env=environment,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=600,
-        )
-        assert applied.returncode == 0, (applied.stdout + applied.stderr)[-2000:]
-        yield {
-            "port": port,
-            "password": password,
-            "dsn": f"postgresql://postgres:{password}@127.0.0.1:{port}/{DATABASE}",
-        }
-    finally:
-        _docker("rm", "-f", "-v", name)
+    with control_database() as info:
+        yield info
 
 
 @pytest.fixture(scope="module")
