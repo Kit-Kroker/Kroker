@@ -236,7 +236,7 @@ complete while one host is lost, and an agent inside a sandbox can reach nothing
   - Files: `src/sdlc/ingest/{__init__,client}.py`, `tests/platform/test_ingest_client.py`
   - After: T118
   - Verify: `pytest tests/platform/test_ingest_client.py -q && lint-imports`
-- [ ] T215 [BE] [US3] **A sandbox gets exactly its task's secrets** (FR-CON-006): resolve `lookups_getAgentAccess` and `lookups_resolveSecretRef`, then build an allowlisted environment; nothing of the worker's own environment passes, the SSH agent socket included.
+- [x] T215 [BE] [US3] **A sandbox gets exactly its task's secrets** (FR-CON-006): resolve `lookups_getAgentAccess` and `lookups_resolveSecretRef`, then build an allowlisted environment; nothing of the worker's own environment passes, the SSH agent socket included.
   - Files: `src/sdlc/sandbox/environment.py`, `src/sdlc/process.py`, `tests/sandbox/test_environment.py`
   - After: T209, T213, T214
   - Verify: `pytest tests/sandbox/test_environment.py tests/test_env_allowlist.py -q && pytest -m docker tests/sandbox/test_environment.py -q`

@@ -95,7 +95,7 @@ HARNESS_ACTIVITIES: frozenset[str] = frozenset(
         "smoke_check",
     }
 )
-"""The 33 activity names in the harness class: research R2's 28, and the three of a coding
+"""The 34 activity names in the harness class: research R2's 28, and the three of a coding
 task's sandbox (027 T209)."""
 
 LIGHT_QUEUE_DEFAULT = "kroker-light"

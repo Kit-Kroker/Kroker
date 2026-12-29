@@ -181,6 +181,19 @@ execution does nothing) moves the attempt's branches out of the way:
 To bring work back: `git branch <name> <archive ref>`. A stale branch that is checked out outside
 the worktrees root stops the restart (`StaleBranchCheckedOut`): switch that checkout, then restart.
 
+## What of the secrets a sandbox gets (027 T215)
+
+`task_environment` (`src/sdlc/sandbox/environment.py`) builds it from the project's agent-access
+matrix (FR-CON-006): for each tool granted to the task's role at `read`, `write`, `test` or
+`comment`, the secret `project/<id>/<tool>`, else `company/<tool>` where it is bound to the project.
+The result holds those variables and no other; a lookup that fails fails the task.
+
+**Not wired yet.** A code task carries no project id, so `run_coding_task` does not call it, and the
+provider credential a harness needs still comes from the worker's `ANTHROPIC_*` variables.
+
+Apart from that, a process the worker spawns sees only `BASE_ENV` (`src/sdlc/process.py`): no
+credential of the worker's and no SSH agent socket, unless a caller passes an environment of its own.
+
 ## How the `container` tier is delivered
 
 The engine is whatever CLI answers to the engine's name, Docker's by default; Podman takes the same

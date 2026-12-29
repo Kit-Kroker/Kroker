@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from ..core.models import HarnessKind
-from ..process import kill_process_tree
+from ..process import BASE_ENV, kill_process_tree
 from .containment import (
     Policy,
 )
@@ -75,30 +75,7 @@ def _split_reason(text: str) -> tuple[str, str]:
 # worker environment, plus credentials deliberately injected via req.env.
 # Never the worker's full os.environ (that is a bigger secret channel than
 # the prompt). Covers POSIX + Windows toolchain essentials.
-ENV_ALLOWLIST: tuple[str, ...] = (
-    "PATH",
-    "HOME",
-    "LANG",
-    "LC_ALL",
-    "TMPDIR",
-    "TMP",
-    "TEMP",
-    "SYSTEMROOT",
-    "SYSTEMDRIVE",
-    "USERPROFILE",
-    "PATHEXT",
-    "COMSPEC",
-    "GIT_EXEC_PATH",
-    "GIT_SSH",
-    "SSH_AUTH_SOCK",
-    # Without these, Windows' Python install manager (`py install`) can't
-    # find its real cache/install root and silently falls back to a
-    # relative "Python/" directory inside the task's cwd — which then gets
-    # swept into the checkpoint commit by `git add -A` and collides with
-    # integration's own copy of the same fallback during merge.
-    "LOCALAPPDATA",
-    "APPDATA",
-)
+ENV_ALLOWLIST: tuple[str, ...] = BASE_ENV
 
 
 def provider_env() -> dict[str, str]:

@@ -22,6 +22,39 @@ _log = logging.getLogger(__name__)
 _REAP_TIMEOUT_S = 5.0
 
 
+BASE_ENV: tuple[str, ...] = (
+    "PATH",
+    "HOME",
+    "LANG",
+    "LC_ALL",
+    "TMPDIR",
+    "TMP",
+    "TEMP",
+    "SYSTEMROOT",
+    "SYSTEMDRIVE",
+    "USERPROFILE",
+    "PATHEXT",
+    "COMSPEC",
+    "GIT_EXEC_PATH",
+    "GIT_SSH",
+    # Without these, Windows' Python install manager (`py install`) can't
+    # find its real cache/install root and silently falls back to a
+    # relative "Python/" directory inside the task's cwd — which then gets
+    # swept into the checkpoint commit by `git add -A` and collides with
+    # integration's own copy of the same fallback during merge.
+    "LOCALAPPDATA",
+    "APPDATA",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "NO_PROXY",
+    "http_proxy",
+    "https_proxy",
+    "no_proxy",
+)
+"""The worker's own variables a process it spawns may see (027 T215): no credential, and no SSH
+agent socket, which is one."""
+
+
 async def kill_process_tree(proc: asyncio.subprocess.Process) -> None:
     """Kill `proc` and every process it (transitively) started. Tolerates
     a process that has already exited. Never raises -- always called from
@@ -98,14 +131,14 @@ async def _bounded_shell(
     On timeout: kill and return (-1, message). See run_test_suite's docstring
     for why an unbounded shell command is dangerous in an activity.
 
-    env=None inherits the activity process's own environment (the prior,
-    only behaviour); passing an override (e.g. a worktree-local venv's PATH
-    from _ensure_python_env) does NOT merge with it automatically — callers
-    must pass a full environment dict."""
+    env=None gives the command the worker's ``BASE_ENV`` variables and no other
+    (FR-CON-006: a command may run repository code). An override (e.g. a
+    worktree-local venv's PATH from _ensure_python_env) is passed as given, not
+    merged — callers must pass a full environment dict."""
     proc = await asyncio.create_subprocess_shell(
         cmd,
         cwd=cwd,
-        env=env,
+        env={k: os.environ[k] for k in BASE_ENV if k in os.environ} if env is None else env,
         stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,
