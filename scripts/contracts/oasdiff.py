@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import http.client
 import io
+import json
 import os
 import platform
 import subprocess
@@ -30,10 +31,12 @@ import sys
 import tarfile
 import tempfile
 import zlib
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.request import urlopen
+
+import yaml
 
 # Run as a script (`python scripts/contracts/oasdiff.py`), the script's directory is on the
 # path, not the repo root.
@@ -243,6 +246,86 @@ def in_commit(root: Path, base: str, document: str) -> bool:
     return bool(listing.stdout.strip())
 
 
+OPEN_GROWTH = "response-property-enum-value-added"
+_ERROR_LEVEL = 3
+
+
+def _enums(text: str) -> Iterator[tuple[tuple[object, ...], int, int, bool]]:
+    """Every ``enum`` of a YAML document: its key path, the 0-based lines it spans, and whether
+    it carries ``x-open-enum: true`` (the YAML boolean, not a string)."""
+    nodes: list[tuple[tuple[object, ...], yaml.Node | None]] = [
+        ((), yaml.compose(text, Loader=yaml.SafeLoader))
+    ]
+    seen: set[int] = set()
+    while nodes:
+        path, node = nodes.pop()
+        if node is None or id(node) in seen:
+            continue
+        seen.add(id(node))
+        if isinstance(node, yaml.SequenceNode):
+            nodes.extend(((*path, i), item) for i, item in enumerate(node.value))
+        elif isinstance(node, yaml.MappingNode):
+            held = {key.value: (key, value) for key, value in node.value}
+            if "enum" in held:
+                key, value = held["enum"]
+                last = value
+                # a block list's own end mark lies on whatever follows it
+                if isinstance(value, yaml.SequenceNode) and value.value and not value.flow_style:
+                    last = value.value[-1]
+                marker = held.get("x-open-enum", (None, None))[1]
+                is_open = (
+                    isinstance(marker, yaml.ScalarNode)
+                    and marker.tag == "tag:yaml.org,2002:bool"
+                    and marker.value.lower() == "true"
+                )
+                yield path, key.start_mark.line, last.end_mark.line, is_open
+            nodes.extend(((*path, key.value), value) for key, value in node.value)
+
+
+def _open_at(text: str, line: int) -> tuple[object, ...] | None:
+    """The key path of the one enum on 0-based `line` of a YAML document, when it is open."""
+    held = [(path, is_open) for path, first, last, is_open in _enums(text) if first <= line <= last]
+    return held[0][0] if len(held) == 1 and held[0][1] else None
+
+
+def _open_enum_at(document: Path, line: int) -> bool:
+    """Whether the ``enum`` on 1-based `line` of `document` carries ``x-open-enum: true``."""
+    try:
+        return _open_at(document.read_text(encoding="utf-8"), line - 1) is not None
+    except (OSError, UnicodeError, yaml.YAMLError):
+        return False
+
+
+def _open_in_both(root: Path, base: str, source: dict) -> bool:
+    """Whether the enum at `source` (oasdiff's ``revisionSource``) is marked open in the working
+    tree AND at the same key path in commit `base`: a closed enum may not buy its growth by being
+    marked open in the same change. False for anything that cannot be read or found."""
+    name, line = str(source["file"]), int(source["line"]) - 1
+    before = _git(root, "show", f"{base}:{name}")
+    if before.returncode != 0:
+        return False
+    try:
+        path = _open_at((root / name).read_text(encoding="utf-8"), line)
+        return path is not None and any(
+            path == held and is_open for held, _, _, is_open in _enums(before.stdout)
+        )
+    except (OSError, UnicodeError, yaml.YAMLError):
+        return False
+
+
+def _only_open_growth(report: str, root: Path, base: str) -> bool:
+    """Whether every error in oasdiff's JSON `report` is the growth of an open enum on a response:
+    the growth ``x-open-enum: true`` promises (api/CONVENTIONS.md), which oasdiff does not know."""
+    try:
+        errors = [f for f in json.loads(report) if f["level"] >= _ERROR_LEVEL]
+        return bool(errors) and all(
+            f["id"] == OPEN_GROWTH and _open_in_both(root, base, f["revisionSource"])
+            for f in errors
+        )
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
 def compare(
     tool: str | Path, base: str, document: str, *, root: Path = REPO_ROOT
 ) -> tuple[bool, str]:
@@ -267,8 +350,18 @@ def compare(
         raise OasdiffError(f"oasdiff timed out after {TIMEOUT_SECONDS}s: {document}") from error
     except OSError as error:
         raise OasdiffError(f"could not run {tool}: {error}") from error
-    if run.returncode in (0, 1):
-        return run.returncode == 1, run.stdout.rstrip()
+    if run.returncode == 0:
+        return False, run.stdout.rstrip()
+    if run.returncode == 1:
+        try:
+            # --color goes with a text format alone, so the JSON run has its own command line
+            as_json = [str(tool), "breaking", "--fail-on", "err", "--format", "json", *command[-2:]]
+            listed = _run(as_json, root)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise OasdiffError(f"could not run {tool} again for {document}: {error}") from error
+        if listed.returncode not in (0, 1):
+            raise OasdiffError(f"oasdiff failed for {document} (exit {listed.returncode}) as JSON")
+        return not _only_open_growth(listed.stdout, root, base), run.stdout.rstrip()
     detail = run.stderr.strip() or run.stdout.strip()
     raise OasdiffError(f"oasdiff failed for {document} (exit {run.returncode}): {detail}")
 

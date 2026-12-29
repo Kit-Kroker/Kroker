@@ -1,0 +1,7 @@
+summary: "A status a person may not set from this operation"
+value:
+  type: 'about:blank'
+  title: 'Unprocessable Entity'
+  status: 422
+  code: 'validation_failed'
+  detail: 'status verified is Kroker''s column (FR-SWM-010): a person writes a verdict only by answering swarm.checks_undecided. Nothing was written.'

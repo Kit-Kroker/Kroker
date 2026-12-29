@@ -1,0 +1,14 @@
+# The receiver's answer (hooks_receiveWebhook, FR-AUT-003): the call is accepted and starts one run.
+WebhookAccepted:
+  type: object
+  additionalProperties: false
+  required: [accepted, event_id]
+  properties:
+    accepted:
+      type: boolean
+      const: true
+      description: The call is accepted; one run starts for its event.
+    event_id:
+      type: string
+      pattern: '^[0-9a-f]{64}$'
+      description: "The external event's id - the SHA-256 of the call's body. One start per event: a call re-sent with the same body carries the same id."

@@ -188,6 +188,7 @@ const operations: Array<[string, () => Promise<Response>]> = [
   ['data-plane PUT /secrets/{name}', () => data_plane.PUT('/secrets/{name}', { body: {} as never, params: { path: { 'name': 'x' } } as never }).then((r) => r.response)],
   ['data-plane POST /codec/decode', () => data_plane.POST('/codec/decode', { body: {} as never }).then((r) => r.response)],
   ['data-plane POST /codec/encode', () => data_plane.POST('/codec/encode', { body: {} as never }).then((r) => r.response)],
+  ['data-plane POST /hooks/{automation_id}', () => data_plane.POST('/hooks/{automation_id}', { body: {} as never, params: { path: { 'automation_id': 'x' } } as never }).then((r) => r.response)],
 ]
 
 describe('generated MSW coverage', () => {
@@ -1072,6 +1073,11 @@ describe('generated MSW coverage', () => {
     const response = await data_plane.POST('/codec/encode', { body: {} as never }).then((r) => r.response)
     expect(response.status, 'data-plane codec_encodePayloads').toBeGreaterThanOrEqual(200)
     expect(response.status, 'data-plane codec_encodePayloads').toBeLessThan(300)
+  })
+  it('data-plane hooks_receiveWebhook', async () => {
+    const response = await data_plane.POST('/hooks/{automation_id}', { body: {} as never, params: { path: { 'automation_id': 'x' } } as never }).then((r) => r.response)
+    expect(response.status, 'data-plane hooks_receiveWebhook').toBeGreaterThanOrEqual(200)
+    expect(response.status, 'data-plane hooks_receiveWebhook').toBeLessThan(300)
   })
   it('selects 401 with x-kroker-example', async () => {
     const response = await control_plane.GET('/me', { headers: { 'x-kroker-example': '401' } }).then((r) => r.response)
@@ -3605,6 +3611,10 @@ describe('generated MSW coverage', () => {
     const response = await data_plane.PATCH('/runs/{run_id}/board/tasks/{task_id}', { body: {} as never, params: { path: { 'run_id': 'x', 'task_id': 'x' }, header: { 'If-Match': 'x' } } as never, headers: { 'x-kroker-example': 'validation-failed-422' } }).then((r) => r.response)
     expect(response.status).toBe(422)
   })
+  it('selects verdict-refused-422 with x-kroker-example', async () => {
+    const response = await data_plane.PATCH('/runs/{run_id}/board/tasks/{task_id}', { body: {} as never, params: { path: { 'run_id': 'x', 'task_id': 'x' }, header: { 'If-Match': 'x' } } as never, headers: { 'x-kroker-example': 'verdict-refused-422' } }).then((r) => r.response)
+    expect(response.status).toBe(422)
+  })
   it('selects not-found-404 with x-kroker-example', async () => {
     const response = await data_plane.GET('/runs/{run_id}/board/events', { params: { path: { 'run_id': 'x' } } as never, headers: { 'x-kroker-example': 'not-found-404' } }).then((r) => r.response)
     expect(response.status).toBe(404)
@@ -3880,6 +3890,14 @@ describe('generated MSW coverage', () => {
   it('selects validation-failed-422 with x-kroker-example', async () => {
     const response = await data_plane.POST('/codec/encode', { body: {} as never, headers: { 'x-kroker-example': 'validation-failed-422' } }).then((r) => r.response)
     expect(response.status).toBe(422)
+  })
+  it('selects not-found-404 with x-kroker-example', async () => {
+    const response = await data_plane.POST('/hooks/{automation_id}', { body: {} as never, params: { path: { 'automation_id': 'x' } } as never, headers: { 'x-kroker-example': 'not-found-404' } }).then((r) => r.response)
+    expect(response.status).toBe(404)
+  })
+  it('selects unauthenticated-401 with x-kroker-example', async () => {
+    const response = await data_plane.POST('/hooks/{automation_id}', { body: {} as never, params: { path: { 'automation_id': 'x' } } as never, headers: { 'x-kroker-example': 'unauthenticated-401' } }).then((r) => r.response)
+    expect(response.status).toBe(401)
   })
   it('answers an unknown case with 501 and the case list', async () => {
     const { error, response } = await control_plane.GET('/decisions/{decision_id}', { params: { path: { 'decision_id': 'x' } } as never, headers: { 'x-kroker-example': 'not-a-case' } })

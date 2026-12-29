@@ -420,3 +420,5 @@ pseudo_permissions:
     what: "no authentication. The operation carries `x-kroker-public: true`."
   dataplane.ingest:
     what: the data-plane principal calling the outbound ingest API. It is not a role, and no person holds it.
+  webhook.signature:
+    what: "a caller authenticated by a webhook trigger's signing secret (X-Kroker-Signature); it reaches hooks_receiveWebhook alone. Not a person, not a role, not the data-plane principal."

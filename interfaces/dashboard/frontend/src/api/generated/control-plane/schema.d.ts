@@ -4281,6 +4281,14 @@ export interface components {
              */
             published_at: string;
         };
+        /** @description The connection's id (CONVENTIONS, ids) - the conventions' own prefix. */
+        "id-11": string;
+        WebhookTrigger: {
+            /** @description The reference of the webhook's signing secret - the name of a secret held in the data plane, whose value never reaches the control plane. */
+            secret_ref: string;
+            /** @description The connection the sender is bound under, where the trigger needs one (FR-AUT-007). */
+            connection?: components["schemas"]["id-11"];
+        };
         Automation: {
             /** @description The automation's id (CONVENTIONS, ids) - the data model's own prefix. */
             id: string;
@@ -4292,7 +4300,7 @@ export interface components {
                  * @description The open set - a schedule, a tracker, a webhook; never a closed list (FR-AUT-003).
                  * @enum {string}
                  */
-                kind: "schedule" | "tracker";
+                kind: "schedule" | "tracker" | "webhook";
                 /**
                  * @description The tracker a tracker-kind trigger listens to; it enters through the issue-intake step and needs a bound connection (FR-AUT-003) - go-live without one is refused (FR-AUT-007).
                  * @enum {string}
@@ -4300,6 +4308,7 @@ export interface components {
                 tracker?: "linear" | "github" | "slack" | "sentry";
                 /** @description A schedule-kind trigger's cadence in plain words - "Every Monday", "Every night" (FR-AUT-003). */
                 schedule?: string;
+                webhook?: components["schemas"]["WebhookTrigger"];
             };
             /** @description What runs - a pipeline or a single agent (FR-AUT-001), the kind the discriminator. */
             action: {
@@ -4342,7 +4351,7 @@ export interface components {
                  * @description The open set - a schedule, a tracker, a webhook; never a closed list (FR-AUT-003).
                  * @enum {string}
                  */
-                kind: "schedule" | "tracker";
+                kind: "schedule" | "tracker" | "webhook";
                 /**
                  * @description The tracker a tracker-kind trigger listens to; it enters through the issue-intake step and needs a bound connection (FR-AUT-003) - go-live without one is refused (FR-AUT-007).
                  * @enum {string}
@@ -4350,6 +4359,7 @@ export interface components {
                 tracker?: "linear" | "github" | "slack" | "sentry";
                 /** @description A schedule-kind trigger's cadence in plain words - "Every Monday", "Every night" (FR-AUT-003). */
                 schedule?: string;
+                webhook?: components["schemas"]["WebhookTrigger"];
             };
             /** @description What runs - a pipeline or a single agent (FR-AUT-001), the kind the discriminator. */
             action: {
@@ -4396,7 +4406,7 @@ export interface components {
             page: components["schemas"]["PageInfo"];
         };
         /** @description The automation's id (CONVENTIONS, ids) - the data model's own prefix. */
-        "id-11": string;
+        "id-12": string;
         AutomationPatch: {
             /** @description The automation's label - the person's own words for what it does (class B). */
             name?: string;
@@ -4406,7 +4416,7 @@ export interface components {
                  * @description The open set - a schedule, a tracker, a webhook; never a closed list (FR-AUT-003).
                  * @enum {string}
                  */
-                kind: "schedule" | "tracker";
+                kind: "schedule" | "tracker" | "webhook";
                 /**
                  * @description The tracker a tracker-kind trigger listens to; it enters through the issue-intake step and needs a bound connection (FR-AUT-003) - go-live without one is refused (FR-AUT-007).
                  * @enum {string}
@@ -4414,6 +4424,7 @@ export interface components {
                 tracker?: "linear" | "github" | "slack" | "sentry";
                 /** @description A schedule-kind trigger's cadence in plain words - "Every Monday", "Every night" (FR-AUT-003). */
                 schedule?: string;
+                webhook?: components["schemas"]["WebhookTrigger"];
             };
             /** @description What runs - a pipeline or a single agent (FR-AUT-001), the kind the discriminator. */
             action?: {
@@ -4496,8 +4507,6 @@ export interface components {
              */
             status: "not_connected";
         };
-        /** @description The connection's id (CONVENTIONS, ids) - the conventions' own prefix. */
-        "id-12": string;
         ConnectionPatch: {
             /** @description The scopes the connection holds - the review shows them before the connect takes effect (FR-CON-003). */
             scopes?: string[];
@@ -10668,7 +10677,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The automation, by reference to the Automation's id pattern - never retyped. */
-                automation_id: components["schemas"]["id-11"];
+                automation_id: components["schemas"]["id-12"];
             };
             cookie?: never;
         };
@@ -10711,7 +10720,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The automation, by reference to the Automation's id pattern - never retyped. */
-                automation_id: components["schemas"]["id-11"];
+                automation_id: components["schemas"]["id-12"];
             };
             cookie?: never;
         };
@@ -10762,7 +10771,7 @@ export interface operations {
             };
             path: {
                 /** @description The automation, by reference to the Automation's id pattern - never retyped. */
-                automation_id: components["schemas"]["id-11"];
+                automation_id: components["schemas"]["id-12"];
             };
             cookie?: never;
         };
@@ -10837,7 +10846,7 @@ export interface operations {
             };
             path: {
                 /** @description The automation, by reference to the Automation's id pattern - never retyped. */
-                automation_id: components["schemas"]["id-11"];
+                automation_id: components["schemas"]["id-12"];
             };
             cookie?: never;
         };
@@ -10912,7 +10921,7 @@ export interface operations {
             };
             path: {
                 /** @description The automation, by reference to the Automation's id pattern - never retyped. */
-                automation_id: components["schemas"]["id-11"];
+                automation_id: components["schemas"]["id-12"];
             };
             cookie?: never;
         };
@@ -10980,7 +10989,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The automation, by reference to the Automation's id pattern - never retyped. */
-                automation_id: components["schemas"]["id-11"];
+                automation_id: components["schemas"]["id-12"];
             };
             cookie?: never;
         };
@@ -11024,7 +11033,7 @@ export interface operations {
             };
             path: {
                 /** @description The automation, by reference to the Automation's id pattern - never retyped. */
-                automation_id: components["schemas"]["id-11"];
+                automation_id: components["schemas"]["id-12"];
             };
             cookie?: never;
         };
@@ -11175,7 +11184,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The connection, by reference to the Connection's id pattern - never retyped. */
-                connection_id: components["schemas"]["id-12"];
+                connection_id: components["schemas"]["id-11"];
             };
             cookie?: never;
         };
@@ -11218,7 +11227,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The connection, by reference to the Connection's id pattern - never retyped. */
-                connection_id: components["schemas"]["id-12"];
+                connection_id: components["schemas"]["id-11"];
             };
             cookie?: never;
         };
@@ -11269,7 +11278,7 @@ export interface operations {
             };
             path: {
                 /** @description The connection, by reference to the Connection's id pattern - never retyped. */
-                connection_id: components["schemas"]["id-12"];
+                connection_id: components["schemas"]["id-11"];
             };
             cookie?: never;
         };

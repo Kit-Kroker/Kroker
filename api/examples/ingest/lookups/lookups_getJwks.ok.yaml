@@ -1,0 +1,10 @@
+summary: "lookups_getJwks answered with the signing key set"
+value:
+  keys:
+  - kty: EC
+    crv: P-256
+    x: MKBCTBNr1s6kRDULX3VSeCg6SVV3vDz2UPJVpWbXg
+    y: 4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM
+    use: sig
+    kid: kroker-2026-12
+    alg: ES256

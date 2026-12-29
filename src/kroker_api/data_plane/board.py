@@ -135,7 +135,7 @@ class TaskPatch(BaseModel):
     status: Annotated[
         Status | None,
         Field(
-            description="The new column - optional; omitted, the status stands (FR-SWM-034's five)."
+            description="The new column - optional; omitted, the status stands (FR-SWM-034's five). A person sets open alone from this operation: it returns the task to Open by releasing the caller's live claim. verified and rejected are Kroker's columns (FR-SWM-010, FR-SWM-034); a person writes Verified by <person> only by answering swarm.checks_undecided. claimed is board_claimTaskAsPerson and evidence_posted an agent's board.evidence. The four are refused 422 validation_failed."
         ),
     ] = None
 

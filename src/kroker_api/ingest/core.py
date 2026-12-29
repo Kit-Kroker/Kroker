@@ -24,6 +24,7 @@ from ._internal import (
     Problem404NotFound,
     Problem422ValidationFailed,
     ProblemCode,
+    ProjectRef,
     QuotaSetting,
 )
 
@@ -48,5 +49,6 @@ __all__ = [
     "Problem404NotFound",
     "Problem422ValidationFailed",
     "ProblemCode",
+    "ProjectRef",
     "QuotaSetting",
 ]

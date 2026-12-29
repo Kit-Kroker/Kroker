@@ -118,6 +118,9 @@ SCENARIO_FILES: dict[str, str] = {
 STREAM_KINDS = 4
 # D8, D2: the query names a row takes, read from the inventory (the two rows that name one).
 QUERY_ROWS = ("artifacts_listArtifacts", "memory_listRecall")
+# CR-P3-02 §4.3: the board's 422 gains a second example for the code it already has (the verdict
+# a person may not set), so one code may name two examples, for this one response and no other.
+TWO_EXAMPLES = frozenset({("board_updateTaskAsPerson", "422", "validation_failed")})
 # D1 (b), F-T63-7: the words of a scenario's example case: a status token at the case's end.
 STATUS_TOKEN = re.compile(r"(\d{3})(?:\.|$|-)")
 # D7: the example directories, by tag, and the named blocks no example of this task may hold.
@@ -447,9 +450,8 @@ def _examples(failures: list[str]) -> None:
                 value = example.get("value")
                 if status.startswith("4"):
                     seen[str(value.get("code") if isinstance(value, dict) else None)] += 1
-            if status.startswith("4") and (
-                set(seen) != codes or any(count != 1 for count in seen.values())
-            ):
+            want = {code: 2 if (oid, status, code) in TWO_EXAMPLES else 1 for code in codes}
+            if status.startswith("4") and dict(seen) != want:
                 failures.append(
                     f"{oid} {status} holds codes {sorted(seen)} once each, "
                     f"the response admits {sorted(codes)}"

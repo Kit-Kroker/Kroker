@@ -924,6 +924,14 @@ def test_main_with_named_planes(case: Path, tmp_path: Path, monkeypatch, capsys)
     assert len(left) == 12
 
 
+def test_the_real_oracle_declares_four_pseudo_permissions():
+    # CR-P3-02 e3: webhook.signature joins self, public and dataplane.ingest in the real oracle.
+    oracle = read(pm.ORACLE_FILE)
+    assert sorted(oracle["pseudo_permissions"]) == sorted(
+        ["self", "public", "dataplane.ingest", "webhook.signature"]
+    )
+
+
 # --- addendum 2: mutation survivors ---------------------------------------------------------
 
 

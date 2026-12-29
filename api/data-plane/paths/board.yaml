@@ -147,7 +147,7 @@
     x-kroker-editable: true
     security:
     - gatewayJwt: []
-    description: "A person's update of a task of the run - a patch of title and status alone (FR-SWM-034's card); every other property is refused. Person principals only - another principal is 403 not_a_person. The If-Match header carries the task's current ETag - any other is 412 stale_if_match. The run and the task are the REQUIRED path parameters run_id and task_id - a run or task of no such id is 404."
+    description: "A person's update of a task of the run - a patch of title and status alone (FR-SWM-034's card); every other property is refused. Of the five statuses a person sets open alone from here, which returns the task to Open by releasing the caller's live claim; verified and rejected are Kroker's columns (FR-SWM-010), claimed is board_claimTaskAsPerson and evidence_posted an agent's board.evidence - the four are refused 422 validation_failed. Person principals only - another principal is 403 not_a_person. The If-Match header carries the task's current ETag - any other is 412 stale_if_match. The run and the task are the REQUIRED path parameters run_id and task_id - a run or task of no such id is 404."
     parameters:
     - name: run_id
       in: path
@@ -229,7 +229,7 @@
               stale-if-match-412:
                 $ref: ../../examples/data-plane/board/board_updateTaskAsPerson.stale-if-match-412.yaml
       '422':
-        description: "Unprocessable - an invalid patch body: a property outside title and status, or a value of the wrong form."
+        description: "Unprocessable - an invalid patch body: a property outside title and status, a value of the wrong form, or a status a person may not set from here (verified, rejected, claimed, evidence_posted)."
         content:
           application/problem+json:
             schema:
@@ -237,6 +237,8 @@
             examples:
               validation-failed-422:
                 $ref: ../../examples/data-plane/board/board_updateTaskAsPerson.validation-failed-422.yaml
+              verdict-refused-422:
+                $ref: ../../examples/data-plane/board/board_updateTaskAsPerson.verdict-refused-422.yaml
 /runs/{run_id}/board/events:
   get:
     operationId: board_listEvents

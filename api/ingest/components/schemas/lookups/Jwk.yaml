@@ -1,0 +1,46 @@
+# One public signing key of the JWK Set (RFC 7517, RFC 7518): its family, use, algorithm and id,
+# and by its family its public parameters, each base64url without padding.
+Jwk:
+  type: object
+  required: [kty, use, alg, kid]
+  properties:
+    kty:
+      type: string
+      enum: [RSA, EC]
+      x-open-enum: true
+      description: The key's family.
+    use:
+      type: string
+      const: sig
+      description: A signing key alone.
+    alg:
+      type: string
+      enum: [RS256, ES256]
+      x-open-enum: true
+      description: The algorithm the key signs with.
+    kid:
+      type: string
+      pattern: '^[A-Za-z0-9_-]+$'
+      x-kroker-content-class: D
+      description: The key's id; the token's `kid` header names it.
+    n:
+      type: string
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: An RSA key's modulus.
+    e:
+      type: string
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: An RSA key's public exponent.
+    crv:
+      type: string
+      enum: [P-256]
+      x-open-enum: true
+      description: An EC key's curve.
+    x:
+      type: string
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: An EC key's x coordinate.
+    y:
+      type: string
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: An EC key's y coordinate.

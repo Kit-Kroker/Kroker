@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kroker Data-Plane Gateway API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Content for the browser, channel C (concept.md §6.2): artifacts, memory
     and recall, the board, swarm activity, live harness sessions, Brain, Lab
@@ -53,6 +53,8 @@ tags:
     description: Secret values, write-only; the control plane holds references only (FR-CON-011)
   - name: codec
     description: Class-B decode and encode for hybrid (FR-HYB-003, FR-HYB-004)
+  - name: hooks
+    description: The receiver of a webhook trigger's calls - one start per external event (FR-AUT-003)
 paths:
   # artifacts — paths/artifacts.yaml
   /artifacts:
@@ -128,6 +130,9 @@ paths:
     $ref: './paths/codec.yaml#/~1codec~1decode'
   /codec/encode:
     $ref: './paths/codec.yaml#/~1codec~1encode'
+  # hooks — paths/hooks.yaml
+  /hooks/{automation_id}:
+    $ref: './paths/hooks.yaml#/~1hooks~1{automation_id}'
 components:
   securitySchemes:
     gatewayJwt:
@@ -141,3 +146,12 @@ components:
         The gateway checks each operation's `x-kroker-permission` against
         those claims. Lifetime 10 minutes (FR-PLT-004); the SPA refreshes it
         before expiry.
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-Kroker-Signature
+      description: >-
+        A webhook call's signature: `sha256=<hex>`, HMAC-SHA256 over the raw request body with
+        the trigger's signing secret (`trigger.webhook.secret_ref`), a value the data plane
+        alone holds (FR-CON-011). Not a principal: the caller is the sender of an automation's
+        webhook, and it reaches `hooks_receiveWebhook` alone.

@@ -272,6 +272,12 @@ class QuotaSetting(BaseModel):
     ]
 
 
+class ProjectRef(BaseModel):
+    id: Annotated[str, Field(description='prj_ prefixed.')]
+    name: str
+    colour: str | None = None
+
+
 class DisplayName(RootModel[str]):
     root: Annotated[str, Field(pattern='(?s).*\\S.*')]
 
@@ -470,7 +476,9 @@ class PublishedProposalCreated(BaseModel):
     ]
     state: Annotated[
         Literal['open'],
-        Field(description='Initial proposal state awaiting measurement and decision.'),
+        Field(
+            description="The proposal's state on creation. `open` is this acknowledgement's own word, kept from 1.0.0 for the clients built on it; the stored state it names is the control plane's not_measured, the first of the data model's five (Proposal.state)."
+        ),
     ]
     definition_change: Annotated[
         str,

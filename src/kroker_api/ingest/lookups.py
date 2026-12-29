@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
 
-from ._internal import AccessGrant, QuotaSetting
+from ._internal import AccessGrant, ProjectRef, QuotaSetting
 
 
 class AgentAccessLookup(BaseModel):
@@ -251,5 +251,74 @@ class QuotaSettingsLookup(BaseModel):
         list[QuotaSetting],
         Field(
             description='Control-plane quota settings for the project (no live usage counters).'
+        ),
+    ]
+
+
+class Kty(StrEnum):
+    RSA = 'RSA'
+    EC = 'EC'
+
+
+class Alg(StrEnum):
+    RS256 = 'RS256'
+    ES256 = 'ES256'
+
+
+class Crv(StrEnum):
+    P_256 = 'P-256'
+
+
+class Jwk(BaseModel):
+    kty: Annotated[Kty, Field(description="The key's family.")]
+    use: Annotated[Literal['sig'], Field(description='A signing key alone.')]
+    alg: Annotated[Alg, Field(description='The algorithm the key signs with.')]
+    kid: Annotated[
+        str,
+        Field(
+            description="The key's id; the token's `kid` header names it.",
+            pattern='^[A-Za-z0-9_-]+$',
+        ),
+    ]
+    n: Annotated[
+        str | None,
+        Field(description="An RSA key's modulus.", pattern='^[A-Za-z0-9_-]+$'),
+    ] = None
+    e: Annotated[
+        str | None,
+        Field(description="An RSA key's public exponent.", pattern='^[A-Za-z0-9_-]+$'),
+    ] = None
+    crv: Annotated[Crv | None, Field(description="An EC key's curve.")] = None
+    x: Annotated[
+        str | None,
+        Field(description="An EC key's x coordinate.", pattern='^[A-Za-z0-9_-]+$'),
+    ] = None
+    y: Annotated[
+        str | None,
+        Field(description="An EC key's y coordinate.", pattern='^[A-Za-z0-9_-]+$'),
+    ] = None
+
+
+class JwkSet(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    keys: Annotated[
+        list[Jwk],
+        Field(
+            description='The public signing keys - at least one, each named by its `kid`.',
+            min_length=1,
+        ),
+    ]
+
+
+class ProjectRefsLookup(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: Annotated[
+        list[ProjectRef],
+        Field(
+            description='The project refs found, in the order asked for; an id that does not exist is absent.'
         ),
     ]

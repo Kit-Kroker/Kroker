@@ -11,9 +11,29 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import core, work
 
 
+class WebhookTrigger(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    secret_ref: Annotated[
+        str,
+        Field(
+            description="The reference of the webhook's signing secret - the name of a secret held in the data plane, whose value never reaches the control plane.",
+            pattern='^(?:company/[a-z0-9][a-z0-9_-]*|project/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*)$',
+        ),
+    ]
+    connection: Annotated[
+        core.Id11 | None,
+        Field(
+            description='The connection the sender is bound under, where the trigger needs one (FR-AUT-007).'
+        ),
+    ] = None
+
+
 class Kind(StrEnum):
     schedule = 'schedule'
     tracker = 'tracker'
+    webhook = 'webhook'
 
 
 class Tracker(StrEnum):
@@ -45,6 +65,7 @@ class Trigger(BaseModel):
             description='A schedule-kind trigger\'s cadence in plain words - "Every Monday", "Every night" (FR-AUT-003).'
         ),
     ] = None
+    webhook: WebhookTrigger | None = None
 
 
 class KindModel(StrEnum):
@@ -147,6 +168,7 @@ class AutomationPage(BaseModel):
 class KindModel1(StrEnum):
     schedule = 'schedule'
     tracker = 'tracker'
+    webhook = 'webhook'
 
 
 class KindModel2(StrEnum):
@@ -199,6 +221,30 @@ class KindModel3(StrEnum):
     tracker = 'tracker'
 
 
+class TriggerModel(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: Annotated[
+        KindModel3,
+        Field(
+            description='The open set - a schedule, a tracker, a webhook; never a closed list (FR-AUT-003).'
+        ),
+    ]
+    tracker: Annotated[
+        Tracker | None,
+        Field(
+            description='The tracker a tracker-kind trigger listens to; it enters through the issue-intake step and needs a bound connection (FR-AUT-003) - go-live without one is refused (FR-AUT-007).'
+        ),
+    ] = None
+    schedule: Annotated[
+        str | None,
+        Field(
+            description='A schedule-kind trigger\'s cadence in plain words - "Every Monday", "Every night" (FR-AUT-003).'
+        ),
+    ] = None
+
+
 class AutomationTemplate(BaseModel):
     name: Annotated[
         str,
@@ -209,7 +255,7 @@ class AutomationTemplate(BaseModel):
         ),
     ]
     trigger: Annotated[
-        Trigger,
+        TriggerModel,
         Field(
             description='What starts the automation (FR-AUT-003) - the envelope closed, its kind open: a schedule ("Every Monday", "Every night"), a tracker (Linear, GitHub, Slack, Sentry - each enters through the issue-intake step and needs a bound connection), a webhook.'
         ),
@@ -235,6 +281,37 @@ class AutomationTemplatePage(BaseModel):
 
 
 class KindModel4(StrEnum):
+    schedule = 'schedule'
+    tracker = 'tracker'
+    webhook = 'webhook'
+
+
+class TriggerModel1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: Annotated[
+        KindModel4,
+        Field(
+            description='The open set - a schedule, a tracker, a webhook; never a closed list (FR-AUT-003).'
+        ),
+    ]
+    tracker: Annotated[
+        Tracker | None,
+        Field(
+            description='The tracker a tracker-kind trigger listens to; it enters through the issue-intake step and needs a bound connection (FR-AUT-003) - go-live without one is refused (FR-AUT-007).'
+        ),
+    ] = None
+    schedule: Annotated[
+        str | None,
+        Field(
+            description='A schedule-kind trigger\'s cadence in plain words - "Every Monday", "Every night" (FR-AUT-003).'
+        ),
+    ] = None
+    webhook: WebhookTrigger | None = None
+
+
+class KindModel5(StrEnum):
     pipeline = 'pipeline'
     agent = 'agent'
 
@@ -252,7 +329,7 @@ class AutomationPatch(BaseModel):
         ),
     ] = None
     trigger: Annotated[
-        Trigger | None,
+        TriggerModel1 | None,
         Field(
             description='What starts the automation (FR-AUT-003) - the envelope closed, its kind open: a schedule ("Every Monday", "Every night"), a tracker (Linear, GitHub, Slack, Sentry - each enters through the issue-intake step and needs a bound connection), a webhook.'
         ),

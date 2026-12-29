@@ -35,7 +35,7 @@ from tests.contracts.test_ingest import (
     schema_file,
 )
 
-# D8's table, by operationId: the response sets the twelve documents, verbatim.
+# D8's table, by operationId: the response sets of the fifteen documents, verbatim.
 STATUSES: dict[str, set[str]] = {
     "hints_postHints": {"202", "401", "403", "422"},
     "hints_postHeartbeat": {"200", "401", "403", "422"},
@@ -46,9 +46,12 @@ STATUSES: dict[str, set[str]] = {
     "lookups_getAgentSession": {"200", "401", "403", "404"},
     "lookups_getBrainSpacePermissions": {"200", "401", "403", "404"},
     "lookups_getQuotaSettings": {"200", "401", "403", "404"},
+    "lookups_getJwks": {"200", "401", "403"},
+    "lookups_listProjects": {"200", "401", "403"},
     "published_postMessage": {"201", "401", "403", "404", "422"},
     "published_postCard": {"201", "401", "403", "404", "422"},
     "published_postProposal": {"201", "401", "403", "404", "422"},
+    "published_postProjectProposal": {"201", "401", "403", "404", "422"},
 }
 # D6: the code each problem status pins. Four statuses only - no 409, 412 or 429 anywhere.
 PROBLEM_CODE = {
@@ -76,9 +79,9 @@ PROBLEMS: dict[str, dict[str, str]] = {
         "Problem422ValidationFailed": "422",
     },
 }
-# D7: the example files each tag's directory holds - 12 + 25 + 15 = 52.
-EXAMPLE_COUNTS: dict[str, int] = {"hints": 12, "lookups": 25, "published": 15}
-TOTAL_EXAMPLES = 52
+# D7: the example files each tag's directory holds - 12 + 31 + 20 = 63.
+EXAMPLE_COUNTS: dict[str, int] = {"hints": 12, "lookups": 31, "published": 20}
+TOTAL_EXAMPLES = 63
 EXAMPLE_KEYS = {"summary", "description", "x-kroker-scenario", "value"}
 REVOKED = "lookups_getAgentSession.revoked-200.yaml"
 SCENARIO_KEY = "x-kroker-scenario"
@@ -147,7 +150,7 @@ def _example_files() -> list[Path]:
 
 
 def _schema_paths() -> list[Path]:
-    """The 32 schema files, as the three tag directories name them."""
+    """The 35 schema files, as the three tag directories name them."""
     return [SCHEMAS_DIRS[tag] / f"{name}.yaml" for tag in TAGS for name in SCHEMA_FILES[tag]]
 
 
@@ -205,7 +208,7 @@ def _item_ref(node: Any) -> str | None:
     return ref if isinstance(ref, str) else None
 
 
-# H07 - D8: the declared response code sets of the twelve operations EQUAL the D8 table, verbatim,
+# H07 - D8: the declared response code sets of the fifteen operations EQUAL the D8 table, verbatim,
 # read by operationId; no operation is outside the table, and none of the table is absent.
 def test_h07_the_response_sets_are_the_d8_table() -> None:
     failures: list[str] = []
@@ -229,7 +232,7 @@ def test_h07_the_response_sets_are_the_d8_table() -> None:
 
 # H08 - D1 (c), D6: each tag MINTS its own problem schemas, the ones PROBLEMS names; each is an
 # allOf that references core.yaml#/Problem, and its `code` admits exactly the one value its status
-# pins. Every `$ref` in the root and in the 32 schema files resolves; a dangling ref fails.
+# pins. Every `$ref` in the root and in the 35 schema files resolves; a dangling ref fails.
 def test_h08_each_domain_mints_its_problem_schemas_and_they_register() -> None:
     failures: list[str] = []
     for tag, names in PROBLEMS.items():
@@ -266,7 +269,7 @@ def test_h08_each_domain_mints_its_problem_schemas_and_they_register() -> None:
     assert failures == []
 
 
-# H09 - D8, D4, D6: the 32 schema files exist, and carry their members. SecretRefMetadata is closed
+# H09 - D8, D4, D6: the 35 schema files exist, and carry their members. SecretRefMetadata is closed
 # and never declares `value`; QuotaSettingsLookup's items are QuotaSetting (no usage); the
 # AgentAccessLookup's items are AccessGrant; AuditEntryWrite refs core Principal and Channel and is
 # closed; the three published identity schemas are closed; RunAsLookup pins automation_context
@@ -361,7 +364,7 @@ def _hints_and_published(failures: list[str]) -> None:
 
 
 # H10 - D7, D6: the examples are referenced, counted and valid. Every file under the three
-# directories is referenced by exactly one response, and the counts per tag are 12, 25 and 15 (52
+# directories is referenced by exactly one response, and the counts per tag are 12, 31 and 20 (63
 # in all); each operation's references cover its D8 statuses one each, with two 200s on
 # lookups_getAgentSession; each referenced example carries only the five keys and a `value`, and
 # that value validates against its response's schema; no example holds an unquoted date.

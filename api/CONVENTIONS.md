@@ -102,6 +102,23 @@ never rename or add a path file without changing the root too.**
   content) never appears in the control-plane contract** — it is read from
   the data-plane gateway through the codec endpoint in hybrid.
 
+### Probes (outside the contract)
+
+Each HTTP service answers two routes that no OpenAPI document lists, and no others:
+
+| Route          | Answers                                                                             | Means     |
+| -------------- | ----------------------------------------------------------------------------------- | --------- |
+| `GET /healthz` | `200`, or `503` when the process cannot serve                                       | liveness  |
+| `GET /readyz`  | `200`, or `503` while a store, the engine or the identity provider is not reachable | readiness |
+
+- `GET` alone, and no `operationId`, tag or `x-kroker-permission`: they are not operations.
+- No credential is asked: a probe is called by the container runtime, which holds none.
+- The body is empty at either status: no version, no store name, no error text, nothing a
+  caller could learn from.
+- They are the whole allowlist of routes outside the documents. A test fails on any other
+  (T401), and the emitted-vs-contract comparison and the permission oracle leave these two
+  paths out by name, and by name alone.
+
 ### Kroker extensions (`x-kroker-*`)
 
 | Extension | Means | Enforced by |

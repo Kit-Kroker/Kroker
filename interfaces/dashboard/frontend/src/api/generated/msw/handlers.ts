@@ -3756,6 +3756,7 @@ handlers.push(
       'stale-if-match-412': { status: 412, body: {"type": "about:blank", "title": "Precondition Failed", "status": 412, "detail": "The If-Match header is not the task's current ETag; the task is read again for its ETag first - the task was not updated.", "code": "stale_if_match"} },
       'unauthenticated-401': { status: 401, body: {"type": "about:blank", "title": "Unauthenticated", "status": 401, "detail": "Updating the task needs the root's gatewayJwt scheme - a gateway token minted for the caller; a cookie session or a PAT is not accepted.", "code": "unauthenticated"} },
       'validation-failed-422': { status: 422, body: {"type": "about:blank", "title": "Unprocessable Entity", "status": 422, "detail": "An invalid patch body: a property outside title and status, or a value of the wrong form. Nothing was written.", "code": "validation_failed"} },
+      'verdict-refused-422': { status: 422, body: {"type": "about:blank", "title": "Unprocessable Entity", "status": 422, "code": "validation_failed", "detail": "status verified is Kroker's column (FR-SWM-010): a person writes a verdict only by answering swarm.checks_undecided. Nothing was written."} },
     }
     const example = request.headers.get('x-kroker-example') ?? 'ok'
     const selected = cases[example]
@@ -4371,6 +4372,29 @@ handlers.push(
       'ok': { status: 200, body: {"payloads": [{"metadata": {"encoding": "ZW5jcnlwdGVkL2tyb2tlci12MQ==", "key_id": "Y3VzdC1rbXMta2V5LTAx"}, "data": "a3Jva2VyLXYxOm5vbmNlMDE6Y2lwaGVydGV4dC13b3JrLWl0ZW0tdGl0bGUtMDAwMQ=="}, {"metadata": {"encoding": "ZW5jcnlwdGVkL2tyb2tlci12MQ==", "key_id": "Y3VzdC1rbXMta2V5LTAx"}, "data": "a3Jva2VyLXYxOm5vbmNlMDI6Y2lwaGVydGV4dC1jaGF0LW1lc3NhZ2UtMDAwMg=="}]} },
       'unauthenticated-401': { status: 401, body: {"type": "about:blank", "title": "Unauthenticated", "status": 401, "detail": "A valid gatewayJwt bearer token is required to encode payloads.", "code": "unauthenticated"} },
       'validation-failed-422': { status: 422, body: {"type": "about:blank", "title": "Validation failed", "status": 422, "detail": "Request body must contain a payloads array of valid Temporal protojson Payload objects.", "code": "validation_failed"} },
+    }
+    const example = request.headers.get('x-kroker-example') ?? 'ok'
+    const selected = cases[example]
+    if (!selected) {
+      return HttpResponse.json(        { case: example, cases: Object.keys(cases) },        { status: 501 },      )
+    }
+    if (selected.headers) {
+      return new HttpResponse(null, { status: selected.status, headers: selected.headers })
+    }
+    return HttpResponse.json(selected.body as never, { status: selected.status })
+  }),
+)
+
+// hooks_receiveWebhook — POST /hooks/{automation_id}
+const route_hooks_receiveWebhook = '/hooks/{automation_id}' satisfies keyof DataPlanePaths
+const pattern_hooks_receiveWebhook = route_hooks_receiveWebhook.replace(/\{([^}]+)\}/g, ':$1').replace(/^\//, '')
+
+handlers.push(
+  http.post('*/data/v1/' + pattern_hooks_receiveWebhook, ({ request }) => {
+    const cases: Record<string, { status: number; headers?: Record<string, string>; body: unknown }> = {
+      'not-found-404': { status: 404, body: {"type": "about:blank", "title": "Not Found", "status": 404, "code": "not_found", "detail": "No automation found with id aut_missing.", "instance": "/data/v1/hooks/aut_missing"} },
+      'ok': { status: 202, body: {"accepted": true, "event_id": "9f2c4b1e7d3a6c8f0b5e2d1a4c7f9e3b6d8a0c2f5e1d4b7a9c6e3f0d2b5a8c1e"} },
+      'unauthenticated-401': { status: 401, body: {"type": "about:blank", "title": "Unauthorized", "status": 401, "code": "unauthenticated", "detail": "X-Kroker-Signature is missing or does not verify against the trigger's signing secret.", "instance": "/data/v1/hooks/aut_nightly_build"} },
     }
     const example = request.headers.get('x-kroker-example') ?? 'ok'
     const selected = cases[example]

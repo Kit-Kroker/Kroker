@@ -771,3 +771,143 @@ def test_c40_a_tag_that_names_no_commit_is_not_the_release(tmp_path, monkeypatch
     assert mod().mode(root=root) == "report"
     assert mod().main([], root=root, tool=stand_in(tmp_path, monkeypatch)) == 0
     assert capsys.readouterr().out.splitlines()[-1] == REPORT_OK
+
+
+# --- CR-P3-02 §6.2 option 1: a response-property-enum-value-added finding on a property that
+# carries x-open-enum: true is not breaking; any other finding stays breaking. ---------------------
+
+
+def _enum(name: str, values: list[str], open_enum: bool) -> str:
+    extension = "\n          x-open-enum: true" if open_enum else ""
+    return (
+        f"        {name}:\n          type: string\n          enum: [{', '.join(values)}]{extension}"
+    )
+
+
+def _widget(*properties: str) -> str:
+    body = "\n".join(properties)
+    return f"""openapi: 3.0.3
+info: {{title: T, version: 1.0.0}}
+paths:
+  /widgets/{{id}}:
+    get:
+      operationId: widgets_getWidget
+      parameters:
+        - {{name: id, in: path, required: true, schema: {{type: string}}}}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Widget'
+components:
+  schemas:
+    Widget:
+      type: object
+      properties:
+{body}
+"""
+
+
+def _compare_head(tmp_path: Path, tool, base: str, head: str) -> tuple[bool, str]:
+    root = repo(tmp_path, {DOCUMENT: base})
+    (root / DOCUMENT).write_text(head, encoding="utf-8")
+    return mod().compare(tool, "HEAD", DOCUMENT, root=root)
+
+
+def test_s62_a_growth_of_an_open_enum_on_a_response_is_not_breaking(tmp_path, real_oasdiff):
+    base = _widget(_enum("kind", ["a", "b"], open_enum=True))
+    head = _widget(_enum("kind", ["a", "b", "c"], open_enum=True))
+    breaking, report = _compare_head(tmp_path, real_oasdiff, base, head)
+    assert breaking is False, report
+
+
+def test_s62_b_growth_of_a_closed_enum_on_a_response_stays_breaking(tmp_path, real_oasdiff):
+    base = _widget(_enum("kind", ["a", "b"], open_enum=False))
+    head = _widget(_enum("kind", ["a", "b", "c"], open_enum=False))
+    breaking, report = _compare_head(tmp_path, real_oasdiff, base, head)
+    assert breaking is True
+    assert "response-property-enum-value-added" in report
+
+
+def test_s62_c_open_growth_beside_closed_growth_is_still_breaking(tmp_path, real_oasdiff):
+    base = _widget(_enum("kind", ["a", "b"], True), _enum("size", ["s", "m"], False))
+    head = _widget(_enum("kind", ["a", "b", "c"], True), _enum("size", ["s", "m", "l"], False))
+    breaking, report = _compare_head(tmp_path, real_oasdiff, base, head)
+    assert breaking is True
+    assert "the `size` response property" in report
+
+
+# --- T424 review blockers: _open_enum_at / _only_open_growth -------------------------------------
+
+
+def _block(name: str, values: list[str], open_enum: bool) -> str:
+    """An enum written as a block sequence: the layout whose lines revisionSource points into."""
+    marker = "\n          x-open-enum: true" if open_enum else ""
+    items = "".join(f"\n            - {value}" for value in values)
+    return f"        {name}:\n          type: string{marker}\n          enum:{items}"
+
+
+def _marked(name: str, values: list[str], marker: str) -> str:
+    """A flow enum whose ``x-open-enum`` is written exactly as `marker` (its YAML spelling)."""
+    return (
+        f"        {name}:\n          type: string\n"
+        f"          enum: [{', '.join(values)}]\n          x-open-enum: {marker}"
+    )
+
+
+def test_t01_a_closed_response_enum_that_the_head_marks_open_stays_breaking(tmp_path, real_oasdiff):
+    """A closed enum does not turn open because the head marks it so: consumers were promised the
+    closed set, and growing it is breaking whatever the head now says."""
+    base = _widget(_enum("kind", ["a", "b"], open_enum=False))
+    head = _widget(_enum("kind", ["a", "b", "c"], open_enum=True))
+    breaking, report = _compare_head(tmp_path, real_oasdiff, base, head)
+    assert breaking is True, report
+    assert "response-property-enum-value-added" in report
+
+
+def test_t02_an_open_enum_in_block_style_in_both_documents_stays_non_breaking(
+    tmp_path, real_oasdiff
+):
+    """Guard: the block layout of an open enum, unchanged in both documents, still grows freely."""
+    base = _widget(_block("kind", ["a", "b"], open_enum=True))
+    head = _widget(_block("kind", ["a", "b", "c"], open_enum=True))
+    breaking, report = _compare_head(tmp_path, real_oasdiff, base, head)
+    assert breaking is False, report
+
+
+def test_t03_a_block_open_marker_does_not_reach_a_closed_enum_on_the_next_line(tmp_path):
+    """A block enum's range runs to the next key. The flow enum on that line is closed: it must
+    not take the open marker of the block above it."""
+    document = tmp_path / "openapi.yaml"
+    document.write_text(
+        "kind:\n  type: string\n  x-open-enum: true\n  enum:\n    - a\n    - b\n"
+        "  extras: {enum: [x, y]}\n",
+        encoding="utf-8",
+    )
+    assert mod()._open_enum_at(document, 4) is True  # the open enum itself: the guard
+    assert mod()._open_enum_at(document, 7) is False
+
+
+def test_t04_a_quoted_marker_in_the_head_is_not_open(tmp_path, real_oasdiff):
+    """x-open-enum: "true" is a string, not the marker. The head's growth of an enum that is open
+    in the base, with the head's marker quoted, is breaking."""
+    base = _widget(_enum("kind", ["a", "b"], open_enum=True))
+    head = _widget(_marked("kind", ["a", "b", "c"], '"true"'))
+    breaking, report = _compare_head(tmp_path, real_oasdiff, base, head)
+    assert breaking is True, report
+    assert "response-property-enum-value-added" in report
+
+
+@pytest.mark.parametrize(
+    ("marker", "open_enum"),
+    [("true", True), ("True", True), ('"true"', False), ("'true'", False)],
+    ids=["bool", "capitalised-bool", "double-quoted", "single-quoted"],
+)
+def test_t05_only_the_yaml_boolean_marks_an_enum_open(tmp_path, marker, open_enum):
+    """The marker is the YAML boolean (true, or True as YAML 1.1 resolves it); a quoted string is
+    not. The check reads the scalar's resolved tag, not its text."""
+    document = tmp_path / "openapi.yaml"
+    document.write_text(f"kind:\n  x-open-enum: {marker}\n  enum: [a, b]\n", encoding="utf-8")
+    assert mod()._open_enum_at(document, 3) is open_enum

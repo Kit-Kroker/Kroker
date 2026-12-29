@@ -298,7 +298,7 @@ Each item changes how Kroker trusts a result, so each is single-track work with 
 **Goal**: the two services stand on the frozen contract, and every caller is somebody. **Independent test**: every implemented
 operation refuses an anonymous caller, obeys the permission oracle, and answers as the contract says.
 
-- [ ] T424 [BE] [US1] **Land the signed parts of CR-P3-02**: edit the documents, regenerate both clients and the mocks, add the version entry, and note the JWKS read in ADR-30. A part still undecided blocks only the task that names it.
+- [x] T424 [BE] [US1] **Land the signed parts of CR-P3-02**: edit the documents, regenerate both clients and the mocks, add the version entry, and note the JWKS read in ADR-30. A part still undecided blocks only the task that names it.
   - Files: `api/ingest/openapi.yaml`, `api/data-plane/`, `api/control-plane/`, `api/examples/`, `api/CONVENTIONS.md`, `api/CHANGELOG.md`, `docs/adr.md`, `src/sdlc/contracts/published.py`, `src/kroker_api/`, `interfaces/dashboard/frontend/src/api/generated/`, `tests/contracts/`, `docs/data-model/{roles.sql,zones.md}` (only if part (f) grants a write)
   - After: T118, T119
   - Verify: `cc && pytest tests/contracts -q && pytest tests/data_model -q`
@@ -335,7 +335,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_server/apps/identity/{auth,services,api}.py`, `docker-compose.prod.yml`, `deploy/idp/`, `tests/kroker_server/identity/test_sign_in.py`
   - After: T406
   - Verify: `pytest tests/kroker_server/identity/test_sign_in.py -q && python scripts/check_conformance.py`
-- [ ] T408 [BE] [US1] **Permissions**: `ROLE_PERMISSIONS` tested equal to `api/permissions.yaml`: 37 permissions, 3 pseudo-permissions, 7 roles (FR-ID-031, gate2-signoff §2 item 2). One guard reads each operation's declared permission; a role change takes effect on the next request; `not_a_person` and `automation_context` refusals.
+- [ ] T408 [BE] [US1] **Permissions**: `ROLE_PERMISSIONS` tested equal to `api/permissions.yaml`: 37 permissions, 4 pseudo-permissions, 7 roles (FR-ID-031, gate2-signoff §2 item 2). One guard reads each operation's declared permission; a role change takes effect on the next request; `not_a_person` and `automation_context` refusals.
   - Files: `src/kroker_server/apps/identity/permissions.py`, `src/kroker_server/http/guard.py`, `tests/kroker_server/identity/test_permissions_equal_oracle.py`, `tests/kroker_server/identity/test_guard.py`
   - After: T407
   - Verify: `pytest tests/kroker_server/identity/test_permissions_equal_oracle.py tests/kroker_server/identity/test_guard.py -q`
@@ -381,7 +381,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_server/run_gateway/{__init__,client,starts,signals,queries}.py`, `tests/kroker_server/test_run_gateway.py`
   - After: T401, T416
   - Verify: `pytest tests/kroker_server/test_run_gateway.py -q`
-- [ ] T418 [P] [BE] [US1] **Ingest service**: the plane token; hints stored with a sequence number and kept 24 hours; heartbeat; audit rows; the seven lookups: six read from the control store, and the JWKS read of T424.
+- [ ] T418 [P] [BE] [US1] **Ingest service**: the plane token; hints stored with a sequence number and kept 24 hours; heartbeat; audit rows; the eight lookups: the six read from the control store, the JWKS read and the project refs read of CR-P3-02 (a) and (d).
   - Operations: every `hints_*` and `lookups_*`
   - Files: `src/kroker_server/apps/ingest/{auth,services,api}.py`, `tests/kroker_server/ingest/`
   - After: T409, T424
@@ -471,7 +471,7 @@ by role and answered by a named person (exit part 1, against the API alone).
   - Files: `src/kroker_server/apps/work/pull.py`, `src/sdlc/workflows/task_host.py`, `src/sdlc/stages/code/step.py`, `tests/kroker_server/work/test_pull.py`, `tests/graph_workflow/test_pull_lock.py`
   - After: T508
   - Verify: `pytest tests/kroker_server/work/test_pull.py -q && pytest -m "temporal or not temporal" tests/graph_workflow/test_pull_lock.py tests/replay -q && python scripts/check_conformance.py`
-- [ ] T511 [BE] [US1] **Published text**: messages, cards and proposals from the data plane. Test(BE) row: ingest refuses a message over 4,000 characters (FR-CHT-012); class-A detail is linked by reference. The engine's ingest client gains the three calls.
+- [ ] T511 [BE] [US1] **Published text**: messages, cards and proposals from the data plane. Test(BE) row: ingest refuses a message over 4,000 characters (FR-CHT-012); class-A detail is linked by reference. The engine's ingest client gains the three calls; the proposal call goes to `published_postProjectProposal` (the unscoped path is deprecated, CR-P3-02 c).
   - Operations: every `published_*`
   - Files: `src/kroker_server/apps/ingest/published.py`, `src/sdlc/ingest/activities.py`, `tests/kroker_server/ingest/test_published.py`, `src/sdlc/ingest/client.py`, `tests/platform/test_ingest_client.py`
   - After: T214, T418, T501, T503

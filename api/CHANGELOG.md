@@ -59,6 +59,24 @@ document changes and no generated client moves.
   `cleanup_stale_branches` stay planned (T210, T211). Line anchors and counts were moved by the
   crew's script.
 
+### HTTP (CR-P3-02, landed by T424)
+
+Signed 2026-12-14 (BE, FE, QA — all parts approved: `a`, `b`, `c-3`, `d`, `e1 e2 e3`,
+`f`, `g`). All three documents move to `info.version: 1.1.0`.
+
+- **Operations**: ingest 12 → 15 (12 → 15 paths): `lookups_getJwks`, `lookups_listProjects`,
+  `published_postProjectProposal`; `published_postProposal` is deprecated. Data plane 34 → 35
+  (32 → 33 paths): `hooks_receiveWebhook` with the `webhookSignature` scheme. In all 187 → 191
+  operations and 151 → 155 paths.
+- **Permissions**: 3 → 4 pseudo-permissions (`webhook.signature`).
+- **Schemas**: `trigger.kind` gains `webhook` with `WebhookTrigger`; a person sets only `open`
+  through `board_updateTaskAsPerson` (descriptions and a 422 example; the enum is unchanged).
+- **Conventions**: the two probes, `GET /healthz` and `GET /readyz`, are the only routes
+  outside the documents.
+- **Gate**: `scripts/contracts/oasdiff.py` does not count the growth of an enum marked
+  `x-open-enum: true` on a response as breaking.
+- **Examples**: 926 → 941.
+
 ## 1.0.0 — 2026-12-13 (Gate 2 Freeze)
 
 Initial frozen contract baseline for the P7 Console & Hybrid platform. Every

@@ -877,8 +877,8 @@ class Id11(RootModel[str]):
     root: Annotated[
         str,
         Field(
-            description="The automation's id (CONVENTIONS, ids) - the data model's own prefix.",
-            pattern='^aut_',
+            description="The connection's id (CONVENTIONS, ids) - the conventions' own prefix.",
+            pattern='^con_',
         ),
     ]
 
@@ -887,8 +887,8 @@ class Id12(RootModel[str]):
     root: Annotated[
         str,
         Field(
-            description="The connection's id (CONVENTIONS, ids) - the conventions' own prefix.",
-            pattern='^con_',
+            description="The automation's id (CONVENTIONS, ids) - the data model's own prefix.",
+            pattern='^aut_',
         ),
     ]
 

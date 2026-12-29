@@ -20,7 +20,7 @@ AutomationCreate:
       properties:
         kind:
           type: string
-          enum: [schedule, tracker]
+          enum: [schedule, tracker, webhook]
           x-open-enum: true
           description: "The open set - a schedule, a tracker, a webhook; never a closed list (FR-AUT-003)."
         tracker:
@@ -32,6 +32,8 @@ AutomationCreate:
           type: string
           x-kroker-content-class: D
           description: "A schedule-kind trigger's cadence in plain words - \"Every Monday\", \"Every night\" (FR-AUT-003)."
+        webhook:
+          $ref: 'WebhookTrigger.yaml#/WebhookTrigger'
     action:
       type: object
       required: [kind]

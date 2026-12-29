@@ -11,7 +11,7 @@ PublishedProposalCreated:
     state:
       type: string
       const: open
-      description: Initial proposal state awaiting measurement and decision.
+      description: The proposal's state on creation. `open` is this acknowledgement's own word, kept from 1.0.0 for the clients built on it; the stored state it names is the control plane's not_measured, the first of the data model's five (Proposal.state).
     definition_change:
       type: string
       pattern: '^\S+$'

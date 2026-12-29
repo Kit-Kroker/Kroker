@@ -1,0 +1,8 @@
+summary: "hooks_receiveWebhook refused with 401 (unauthenticated)"
+value:
+  type: 'about:blank'
+  title: 'Unauthorized'
+  status: 401
+  code: 'unauthenticated'
+  detail: 'X-Kroker-Signature is missing or does not verify against the trigger''s signing secret.'
+  instance: '/data/v1/hooks/aut_nightly_build'

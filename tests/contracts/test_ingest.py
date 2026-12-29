@@ -1,7 +1,7 @@
-"""The ingest gateway (T067): the root `api/ingest/openapi.yaml`, its twelve operations and the
+"""The ingest gateway (T067): the root `api/ingest/openapi.yaml`, its fifteen operations and the
 engine's five pairs, the rows H01 to H06 of `.workspace/tmp/2026-12-11-p7-T067-contract.md`, Part D.
 
-The twelve operations live INLINE in the root (F-T67-d): there are no path files. The reader walks
+The fifteen operations live INLINE in the root (F-T67-d): there are no path files. The reader walks
 them from the root's `paths` and takes the generic helpers of `tests/contracts/test_data_plane.py`
 by name. The module-level constants below (`ROOT`, `OPENAPI`, `SCHEMAS_DIRS`, `EXAMPLES_DIRS`,
 `INVENTORY`, ...) are read at call time, so `test_ingest_chaos.py` may monkeypatch them.
@@ -45,7 +45,7 @@ INVENTORY = (
 HEADING = "## Ingest ("
 ROW_PREFIX = re.compile(r"^\| (?:hints|lookups|published)_")
 UNESCAPED_PIPE = re.compile(r"(?<!\\)\|")
-OPERATIONS = 12
+OPERATIONS = 15
 PERMISSION = "dataplane.ingest"
 SERVERS: list[dict[str, str]] = [{"url": "/ingest/v1"}]
 SECURITY: list[dict[str, list[str]]] = [{"dataPlaneToken": []}]
@@ -63,7 +63,7 @@ CLASSES = frozenset({"B", "C", "D"})
 PROBLEM_MEDIA = "application/problem+json"
 JSON_MEDIA = "application/json"
 MAX_DEPTH = 128
-# D1 (c), D6 - the schema files each tag holds, by name, 8 + 10 + 14 = 32.
+# D1 (c), D6 - the schema files each tag holds, by name, 8 + 13 + 14 = 35.
 SCHEMA_FILES: dict[str, tuple[str, ...]] = {
     "hints": (
         "HintsAccepted",
@@ -83,6 +83,9 @@ SCHEMA_FILES: dict[str, tuple[str, ...]] = {
         "BrainSpacePermissionItem",
         "BrainSpacePermissionsLookup",
         "QuotaSettingsLookup",
+        "JwkSet",
+        "Jwk",
+        "ProjectRefsLookup",
         "Problem401Unauthenticated",
         "Problem403Forbidden",
         "Problem404NotFound",
@@ -251,7 +254,8 @@ def inventory_rows() -> list[dict[str, str]]:
             {
                 "operation_id": cells[0],
                 "method": method,
-                "path": route.split(" (")[0].strip(),
+                # cut at the parenthetical, or at the em dash that marks a deprecated row (CR-P3-02)
+                "path": re.split(r" \(| —", route)[0].strip(),
             }
         )
     return rows
@@ -274,7 +278,7 @@ def operations() -> list[tuple[str, str, dict[str, Any], Path]]:
 
 
 def _premise(failures: list[str], found: list[Any]) -> None:
-    """The premise of a row that walks the twelve operations: a walk over the wrong count fails."""
+    """The premise of a row that walks the fifteen operations: a walk over the wrong count fails."""
     if len(found) != OPERATIONS:
         failures.append(f"premise: the root holds {len(found)} operations, expected {OPERATIONS}")
 
@@ -305,7 +309,7 @@ def _registered() -> set[str]:
 
 
 def _schema_paths() -> list[Path]:
-    """The 32 schema files the three tag directories hold, as their names say."""
+    """The 35 schema files the three tag directories hold, as their names say."""
     return [SCHEMAS_DIRS[tag] / f"{name}.yaml" for tag in TAGS for name in SCHEMA_FILES[tag]]
 
 
@@ -321,8 +325,8 @@ def _root_nodes() -> list[tuple[Path, str, dict[str, Any]]]:
 
 
 # H01 - D1 (a), D2, D8, F-T67-d: the root keeps its metadata (servers, security, the three tags);
-# it holds all twelve path items INLINE, none a `$ref`; it stays under the 1,000-line ceiling; its
-# twelve (operationId, METHOD, path) EQUAL the Ingest section's twelve rows, verbatim.
+# it holds all fifteen path items INLINE, none a `$ref`; it stays under the 1,000-line ceiling; its
+# fifteen (operationId, METHOD, path) EQUAL the Ingest section's fifteen rows, verbatim.
 def test_h01_the_root_holds_twelve_inline_items_equal_to_the_inventory() -> None:
     failures: list[str] = []
     if not OPENAPI.is_file():
@@ -423,6 +427,10 @@ def test_h03_all_twelve_declare_dataplane_ingest_and_no_other() -> None:
     assert failures == []
 
 
+# CR-P3-02 §4.1: the JWK Set and the project list name no resource, so they document no 404.
+NO_NOT_FOUND = frozenset({"lookups_getJwks", "lookups_listProjects"})
+
+
 # H04 - D6, D8: every operation documents its 401 (`unauthenticated`) and 403
 # (`not_in_mapped_role`); the six lookups and the three published POSTs document 404 (`not_found`);
 # the three hints POSTs and the three published POSTs document 422 (`validation_failed`). Each of
@@ -437,7 +445,7 @@ def test_h04_every_operation_documents_its_problem_responses() -> None:
         oid = _oid(op)
         tag = oid.split("_")[0]
         wanted = {"401", "403"}
-        if tag in ("lookups", "published"):
+        if tag in ("lookups", "published") and oid not in NO_NOT_FOUND:
             wanted.add("404")
         if tag in ("hints", "published"):
             wanted.add("422")
@@ -585,7 +593,7 @@ def test_h05_the_engine_pairs_are_equal_and_the_wrapper_is_declared() -> None:
 
 
 # H06 - D6, D1 (c), D5: the content classes and the open enums, over the files that exist. First
-# the premise: the twelve operations and the 32 schema files. Then no Class A anywhere in
+# the premise: the fifteen operations and the 35 schema files. Then no Class A anywhere in
 # api/ingest; every free-text string schema of the schema files and the root's bodies declares a
 # class in {B, C, D}, and the published text fields are B; every enum declares a boolean
 # `x-open-enum`; core.yaml#/Principal is byte-for-byte the pinned digest.
@@ -594,8 +602,8 @@ def test_h06_no_class_a_free_text_is_classed_and_enums_are_open() -> None:
     found = operations()
     _premise(failures, found)
     present = [path for path in _schema_paths() if path.is_file()]
-    if len(present) != 32:
-        failures.append(f"the schema directories hold {len(present)} of the 32 schema files")
+    if len(present) != 35:
+        failures.append(f"the schema directories hold {len(present)} of the 35 schema files")
     for file in sorted(INGEST.rglob("*.yaml")):
         if _document(file) is None:
             failures.append(f"{_rel(file)} does not load as a mapping")

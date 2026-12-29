@@ -587,7 +587,9 @@ gate 1 (`.specify/assessments/production-console/open-questions.md`).
   (ADR-26). Every query is project-scoped through the principal's
   memberships. Planes trust each other by credential: a data-plane token
   (mTLS in hybrid) on ingest, a minutes-long JWT verified against the API's
-  JWKS on the gateway, mTLS to Temporal in `prod`. **Decided (owner
+  JWKS on the gateway, mTLS to Temporal in `prod`. The gateway reads the key
+  set through ingest (`lookups_getJwks`), the only road from the data plane to
+  the control plane (CR-P3-02 a). **Decided (owner
   2026-11-24):** installs without an IdP use Keycloak from an optional `idp`
   compose profile (**P7-OQ-3**); the CLI always goes through the API, and
   the compose `dev` profile signs in a dev principal for local use

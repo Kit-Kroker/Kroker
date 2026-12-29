@@ -1,0 +1,15 @@
+# A webhook-kind trigger (FR-AUT-003): the secret its calls are signed with. The signing secret is a
+# REFERENCE alone, never a value (FR-CON-011): the value lives in the data plane's secret store
+# (FR-PLT-040), written through secrets_setSecret, and the receiver checks every call against it.
+WebhookTrigger:
+  type: object
+  additionalProperties: false
+  required: [secret_ref]
+  properties:
+    secret_ref:
+      type: string
+      pattern: '^(?:company/[a-z0-9][a-z0-9_-]*|project/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*)$'
+      description: The reference of the webhook's signing secret - the name of a secret held in the data plane, whose value never reaches the control plane.
+    connection:
+      $ref: '../connections/Connection.yaml#/Connection/properties/id'
+      description: The connection the sender is bound under, where the trigger needs one (FR-AUT-007).

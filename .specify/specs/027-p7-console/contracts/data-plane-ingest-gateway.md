@@ -46,6 +46,7 @@ minted by `identity_mintGatewayToken` (CR-05); every operation declares
 | secrets_setSecret | PUT /secrets/{name} (write-only value) | connection.manage | P | FR-CON-011, FR-PLT-040/041, AS-CON-04 | |
 | codec_decodePayloads | POST /codec/decode | project.read | | FR-HYB-003/004, AS-HYB-04 | |
 | codec_encodePayloads | POST /codec/encode | project.read | | FR-HYB-004 | |
+| hooks_receiveWebhook | POST /hooks/{automation_id} (body signature, no token) | webhook.signature | | FR-AUT-003 | CR-P3-02 |
 
 Hidden scores and gaps are served to agent principals as `hidden` (the
 schema's explicit sentinel), never omitted silently (AS-LAB-01).
@@ -68,7 +69,10 @@ Authenticated by the data-plane credential (`dataPlaneToken`); permission
 | lookups_getQuotaSettings | GET /projects/{project_id}/quotas | FR-GW-009 | CR-14 |
 | published_postMessage | POST /chat/threads/{thread_id}/messages (kind `kroker` \| `agent`, principal, text ≤ 4,000 characters `x-kroker-content-class: B`, artifact references) | FR-CHT-012, FR-PLT-003, AS-EXIT1-01 | |
 | published_postCard | POST /chat/threads/{thread_id}/cards (typed action, rows ≤ 4,000 characters each, payload hash) | FR-CHT-002, FR-CHT-004, concept §18.1 | |
-| published_postProposal | POST /proposals (now, proposed, why ≤ 4,000 each; definition change by reference) | FR-DEC-045, FR-PLT-003 | CR-11 |
+| published_postProposal | POST /proposals — **deprecated** since 1.1.0: names no project, answers 422 | FR-DEC-045, FR-PLT-003 | CR-11 |
+| published_postProjectProposal | POST /projects/{project_id}/proposals (now, proposed, why ≤ 4,000 each; definition change by reference) | FR-DEC-042/045, FR-PLT-003 | CR-P3-02 |
+| lookups_getJwks | GET /jwks (the gateway token's public keys) | ADR-30, FR-PLT-003 | CR-P3-02 |
+| lookups_listProjects | GET /projects (project refs by id, `ids` in the query) | FR-ID-005 | CR-P3-02 |
 
 ## Agent gateway (`api/agent-gateway/`)
 

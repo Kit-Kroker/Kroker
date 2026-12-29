@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kroker Ingest API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Channel B — data plane → control plane, outbound HTTPS only
     (concept.md §6.2). The data plane posts run event hints, heartbeats and
@@ -26,7 +26,7 @@ tags:
   - name: hints
     description: Run event hints, heartbeat and audit rows posted by the data plane (ADR-31, FR-ID-061, FR-ID-071)
   - name: lookups
-    description: What an activity or the agent gateway asks of the control plane — agent access, secret references, run-as identity, agent sessions, Brain space permissions, quota settings
+    description: What an activity, the agent gateway or the data-plane gateway asks of the control plane — agent access, secret references, run-as identity, agent sessions, Brain space permissions, quota settings, the API's signing keys, project refs
   - name: published
     description: Chat messages, proposed cards and proposals published on behalf of a run; text is bounded and customer content is linked, never embedded (FR-PLT-003)
 paths:
@@ -494,6 +494,94 @@ paths:
               examples:
                 not-found-404:
                   $ref: '../examples/ingest/lookups/lookups_getQuotaSettings.not-found-404.yaml'
+  /jwks:
+    get:
+      operationId: lookups_getJwks
+      summary: Read the API's signing keys
+      description: Returns the control plane's public signing keys as a JWK Set (RFC 7517) - the keys the gateway verifies the gateway token against (GatewayToken.access_token; ADR-30, concept.md §10.5). The data plane reaches the control plane only through this interface (FR-PLT-003), so the gateway reads the key set here and nowhere else. Public keys alone are served; a key stays in the set until every token it signed has expired.
+      tags: [lookups]
+      x-kroker-permission: dataplane.ingest
+      responses:
+        '200':
+          description: The signing keys, as a JWK Set.
+          headers:
+            Cache-Control:
+              description: How long the key set may be cached; on a token whose `kid` the cached set does not hold, the gateway fetches again before it refuses the token.
+              schema:
+                type: string
+                pattern: '^max-age=[0-9]+$'
+          content:
+            application/json:
+              schema:
+                $ref: './components/schemas/lookups/JwkSet.yaml#/JwkSet'
+              examples:
+                ok:
+                  $ref: '../examples/ingest/lookups/lookups_getJwks.ok.yaml'
+        '401':
+          description: Unauthenticated — missing or invalid dataPlaneToken credential.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+              examples:
+                unauthenticated-401:
+                  $ref: '../examples/ingest/lookups/lookups_getJwks.unauthenticated-401.yaml'
+        '403':
+          description: Forbidden — caller does not hold the dataplane.ingest permission.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem403Forbidden.yaml#/Problem403Forbidden'
+              examples:
+                forbidden-403:
+                  $ref: '../examples/ingest/lookups/lookups_getJwks.forbidden-403.yaml'
+  /projects:
+    get:
+      operationId: lookups_listProjects
+      summary: Look up project refs by id
+      description: Returns the project refs - id, name and colour - of the ids asked for, each the control plane's own (FR-ID-005). The data-plane gateway asks when an operation answers a ProjectRef and holds ids alone (board_listProjects); an id that does not exist is absent from the answer, never a 404.
+      tags: [lookups]
+      x-kroker-permission: dataplane.ingest
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          description: The project ids (`prj_` prefixed), comma-separated, at most 100.
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items: {type: string, pattern: '^prj_[A-Za-z0-9_-]+$'}
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: The project refs found.
+          content:
+            application/json:
+              schema:
+                $ref: './components/schemas/lookups/ProjectRefsLookup.yaml#/ProjectRefsLookup'
+              examples:
+                ok:
+                  $ref: '../examples/ingest/lookups/lookups_listProjects.ok.yaml'
+        '401':
+          description: Unauthenticated — missing or invalid dataPlaneToken credential.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+              examples:
+                unauthenticated-401:
+                  $ref: '../examples/ingest/lookups/lookups_listProjects.unauthenticated-401.yaml'
+        '403':
+          description: Forbidden — caller does not hold the dataplane.ingest permission.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/lookups/Problem403Forbidden.yaml#/Problem403Forbidden'
+              examples:
+                forbidden-403:
+                  $ref: '../examples/ingest/lookups/lookups_listProjects.forbidden-403.yaml'
   /chat/threads/{thread_id}/messages:
     post:
       operationId: published_postMessage
@@ -629,8 +717,9 @@ paths:
   /proposals:
     post:
       operationId: published_postProposal
+      deprecated: true
       summary: Publish a retro proposal
-      description: Publishes a retro proposal with bounded class-B fields and definition change by reference, refusing class-A fields (FR-DEC-045, FR-PLT-003, CR-11).
+      description: Publishes a retro proposal with bounded class-B fields and definition change by reference, refusing class-A fields (FR-DEC-045, FR-PLT-003, CR-11). DEPRECATED since 1.1.0 (CR-P3-02 c) - a proposal is stored per project and this path names none, so the service answers 422 validation_failed to every call. Use published_postProjectProposal.
       tags: [published]
       x-kroker-permission: dataplane.ingest
       requestBody:
@@ -686,6 +775,72 @@ paths:
               examples:
                 validation-failed-422:
                   $ref: '../examples/ingest/published/published_postProposal.validation-failed-422.yaml'
+  /projects/{project_id}/proposals:
+    post:
+      operationId: published_postProjectProposal
+      summary: Publish a retro proposal for a project
+      description: Publishes a retro proposal of the project (FR-DEC-042) with bounded class-B fields and definition change by reference, refusing class-A fields (FR-DEC-045, FR-PLT-003, CR-11). The project is the REQUIRED path parameter project_id - the stored proposal's project, which no body field carries; a project of no such id is 404.
+      tags: [published]
+      x-kroker-permission: dataplane.ingest
+      parameters:
+        - name: project_id
+          in: path
+          required: true
+          description: The project the retro pass ran for (`prj_` prefixed).
+          schema: {type: string, pattern: '^prj_[A-Za-z0-9_-]+$'}
+      requestBody:
+        required: true
+        description: Closed PublishedProposal matching sdlc.contracts.published.PublishedProposal.
+        content:
+          application/json:
+            schema:
+              $ref: './components/schemas/published/PublishedProposal.yaml#/PublishedProposal'
+      responses:
+        '201':
+          description: Published proposal created.
+          content:
+            application/json:
+              schema:
+                $ref: './components/schemas/published/PublishedProposalCreated.yaml#/PublishedProposalCreated'
+              examples:
+                ok:
+                  $ref: '../examples/ingest/published/published_postProjectProposal.ok.yaml'
+        '401':
+          description: Unauthenticated — missing or invalid dataPlaneToken credential.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+              examples:
+                unauthenticated-401:
+                  $ref: '../examples/ingest/published/published_postProjectProposal.unauthenticated-401.yaml'
+        '403':
+          description: Forbidden — caller does not hold the dataplane.ingest permission.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem403Forbidden.yaml#/Problem403Forbidden'
+              examples:
+                forbidden-403:
+                  $ref: '../examples/ingest/published/published_postProjectProposal.forbidden-403.yaml'
+        '404':
+          description: Not found — target project, thread, automation, session or secret ref does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem404NotFound.yaml#/Problem404NotFound'
+              examples:
+                not-found-404:
+                  $ref: '../examples/ingest/published/published_postProjectProposal.not-found-404.yaml'
+        '422':
+          description: Validation failed — payload violates schema, length, or class-A refusal constraints.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/schemas/published/Problem422ValidationFailed.yaml#/Problem422ValidationFailed'
+              examples:
+                validation-failed-422:
+                  $ref: '../examples/ingest/published/published_postProjectProposal.validation-failed-422.yaml'
 components:
   securitySchemes:
     dataPlaneToken:

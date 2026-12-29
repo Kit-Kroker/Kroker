@@ -1,0 +1,12 @@
+# Project refs by id (lookups_listProjects, FR-ID-005): each the core's ProjectRef by `$ref`, never
+# retyped. The gateway asks for the ids its token carries when an operation answers a ProjectRef.
+ProjectRefsLookup:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items:
+      type: array
+      description: The project refs found, in the order asked for; an id that does not exist is absent.
+      items:
+        $ref: '../../../../control-plane/components/schemas/core/core.yaml#/ProjectRef'

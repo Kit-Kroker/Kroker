@@ -277,3 +277,13 @@ class Name(RootModel[str]):
             pattern='^(?:company/[a-z0-9][a-z0-9_-]*|project/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*)$',
         ),
     ]
+
+
+class Id11(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="The automation's id (CONVENTIONS, ids) - the data model's own prefix.",
+            pattern='^aut_',
+        ),
+    ]

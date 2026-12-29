@@ -143,7 +143,7 @@ export interface paths {
         head?: never;
         /**
          * Update a task as a person
-         * @description A person's update of a task of the run - a patch of title and status alone (FR-SWM-034's card); every other property is refused. Person principals only - another principal is 403 not_a_person. The If-Match header carries the task's current ETag - any other is 412 stale_if_match. The run and the task are the REQUIRED path parameters run_id and task_id - a run or task of no such id is 404.
+         * @description A person's update of a task of the run - a patch of title and status alone (FR-SWM-034's card); every other property is refused. Of the five statuses a person sets open alone from here, which returns the task to Open by releasing the caller's live claim; verified and rejected are Kroker's columns (FR-SWM-010), claimed is board_claimTaskAsPerson and evidence_posted an agent's board.evidence - the four are refused 422 validation_failed. Person principals only - another principal is 403 not_a_person. The If-Match header carries the task's current ETag - any other is 412 stale_if_match. The run and the task are the REQUIRED path parameters run_id and task_id - a run or task of no such id is 404.
          */
         patch: operations["board_updateTaskAsPerson"];
         trace?: never;
@@ -652,6 +652,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hooks/{automation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a webhook call for an automation
+         * @description Receives one call of a webhook-kind trigger (FR-AUT-003) and hands it to the issue-intake step, as a schedule or a tracker hands its event: one start per external event. The body is the sender's and is opaque here. The X-Kroker-Signature header carries HMAC-SHA256 of the raw body, sha256=<hex>, with the secret the automation's trigger names (trigger.webhook.secret_ref); a call whose signature does not verify is 401, whatever its body says. A call already received - the same body under the same automation - is answered 202 again and starts nothing more. The automation is the REQUIRED path parameter automation_id - an automation of no such id, or one whose trigger is not a webhook, is 404.
+         */
+        post: operations["hooks_receiveWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -819,7 +839,7 @@ export interface components {
             /** @description The new title - optional; omitted, the title stands. */
             title?: string;
             /**
-             * @description The new column - optional; omitted, the status stands (FR-SWM-034's five).
+             * @description The new column - optional; omitted, the status stands (FR-SWM-034's five). A person sets open alone from this operation: it returns the task to Open by releasing the caller's live claim. verified and rejected are Kroker's columns (FR-SWM-010, FR-SWM-034); a person writes Verified by <person> only by answering swarm.checks_undecided. claimed is board_claimTaskAsPerson and evidence_posted an agent's board.evidence. The four are refused 422 validation_failed.
              * @enum {string}
              */
             status?: "open" | "claimed" | "evidence_posted" | "verified" | "rejected";
@@ -1424,6 +1444,17 @@ export interface components {
             /** @description Ordered list of Temporal protojson Payloads to decode or encode. */
             payloads: components["schemas"]["CodecPayload"][];
         };
+        /** @description The automation's id (CONVENTIONS, ids) - the data model's own prefix. */
+        "id-11": string;
+        WebhookAccepted: {
+            /**
+             * @description The call is accepted; one run starts for its event.
+             * @constant
+             */
+            accepted: true;
+            /** @description The external event's id - the SHA-256 of the call's body. One start per event: a call re-sent with the same body carries the same id. */
+            event_id: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -1802,7 +1833,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem412StaleIfMatch"];
                 };
             };
-            /** @description Unprocessable - an invalid patch body: a property outside title and status, or a value of the wrong form. */
+            /** @description Unprocessable - an invalid patch body: a property outside title and status, a value of the wrong form, or a status a person may not set from here (verified, rejected, claimed, evidence_posted). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -3051,6 +3082,54 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed"];
+                };
+            };
+        };
+    };
+    hooks_receiveWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The automation whose webhook is called - its id by $ref to the Automation's; an automation of no such id is 404. */
+                automation_id: components["schemas"]["id-11"];
+            };
+            cookie?: never;
+        };
+        /** @description The sender's event, opaque to Kroker - a JSON document of at most 1 MiB. */
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The call is accepted and starts one run; a call received before starts nothing more (FR-AUT-003). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookAccepted"];
+                };
+            };
+            /** @description Unauthenticated - the signature is missing or does not verify against the trigger's signing secret. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem401Unauthenticated"];
+                };
+            };
+            /** @description Not found - no automation of the id the path addresses, or one whose trigger is not a webhook. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem404NotFound"];
                 };
             };
         };

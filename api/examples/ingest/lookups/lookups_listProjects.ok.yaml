@@ -1,0 +1,9 @@
+summary: "lookups_listProjects answered with the project refs asked for"
+value:
+  items:
+  - id: prj_billing
+    name: Billing
+    colour: '#2f6fed'
+  - id: prj_search
+    name: Search
+    colour: '#8a5cd6'
