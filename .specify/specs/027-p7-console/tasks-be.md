@@ -220,7 +220,7 @@ complete while one host is lost, and an agent inside a sandbox can reach nothing
   - Files: `src/sdlc/sandbox/checkpoint.py`, `src/sdlc/harness/session.py`, `src/sdlc/crew/activities.py`, `tests/sandbox/test_checkpoint_restore.py`
   - After: T209, T108
   - Verify: `pytest tests/sandbox/test_checkpoint_restore.py tests/test_crew_checkpoint.py -q && pytest -m docker tests/sandbox/test_checkpoint_restore.py -q`
-- [ ] T211 [P] [BE] [US1] **A restart under the same id leaves no stale branch** (FR-PLT-026, AS-PLT-04; card `2026-09-12-restart-same-workflow-id-keeps-stale-branches`).
+- [x] T211 [P] [BE] [US1] **A restart under the same id leaves no stale branch** (FR-PLT-026, AS-PLT-04; card `2026-09-12-restart-same-workflow-id-keeps-stale-branches`).
   - Files: `src/sdlc/vcs/{integration,janitor}.py`, `tests/platform/test_restart_same_id.py`
   - After: T210
   - Verify: `pytest tests/platform/test_restart_same_id.py tests/test_integration_activities.py tests/test_janitor_lock.py -q`

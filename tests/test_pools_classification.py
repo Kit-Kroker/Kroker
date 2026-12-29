@@ -73,15 +73,15 @@ def test_janitor_is_not_an_activity(registered_names: set[str]) -> None:
 # ------------------------------------------------- chaos pass (024 T004, anti-vacuous / drift)
 
 
-def test_harness_activities_has_exactly_33_names() -> None:
+def test_harness_activities_has_exactly_34_names() -> None:
     # R2: the harness rows are 28 names; 027 T209 adds the three of a coding task's sandbox
     # (sandbox_create, sandbox_attach, sandbox_stop), called in-process by the harness activity;
-    # 027 T210 adds sandbox_checkpoint and sandbox_restore.
+    # 027 T210 adds sandbox_checkpoint and sandbox_restore; T211 adds cleanup_stale_branches.
     # A name added or dropped without a matching update must fail loudly, not slide through the
     # subset checks.
     from sdlc.pools import HARNESS_ACTIVITIES
 
-    assert len(HARNESS_ACTIVITIES) == 33, sorted(HARNESS_ACTIVITIES)
+    assert len(HARNESS_ACTIVITIES) == 34, sorted(HARNESS_ACTIVITIES)
     assert {"sandbox_create", "sandbox_attach", "sandbox_stop"} <= HARNESS_ACTIVITIES
 
 

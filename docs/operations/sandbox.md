@@ -166,6 +166,21 @@ So a tidy-up of a repository without an `origin`, whose fix runs skip the pull r
 cloned there; where the sandbox was made anew for a later attempt, the session files go back into
 its HOME. A crew round's checkpoint carries no harness session.
 
+## Restarting a run under the same id (027 T211)
+
+A restart supersedes the earlier attempt (FR-PLT-026). Before the integration branch is cut,
+`cleanup_stale_branches` (called in-process by `setup_integration_branch`; a retry of the same
+execution does nothing) moves the attempt's branches out of the way:
+
+- local `sdlc/<run>/*`: the tip is kept as `refs/sdlc-archive/<run>/<sha>/<name>` and the branch and
+  its worktree are removed. Uncommitted work is committed first, so it is kept too.
+- `origin`'s `sdlc/<run>/*` and `sdlc-checkpoint/<run>/*`: fetched under
+  `refs/sdlc-archive/<run>/origin/`, then deleted. **An open pull request from such a branch is
+  closed.** The warning in the worker's log names each branch and its old SHA.
+
+To bring work back: `git branch <name> <archive ref>`. A stale branch that is checked out outside
+the worktrees root stops the restart (`StaleBranchCheckedOut`): switch that checkout, then restart.
+
 ## How the `container` tier is delivered
 
 The engine is whatever CLI answers to the engine's name, Docker's by default; Podman takes the same

@@ -25,6 +25,7 @@ def test_vcs_owns_the_plumbing():
         "check_test_drift",
         "read_committed_bytes",
         "cleanup_run_worktrees",
+        "cleanup_stale_branches",
     }
 
 

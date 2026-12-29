@@ -154,7 +154,11 @@ AS-HYB-01…04 in spec.md complete the hybrid acceptance.
 - **FR-PLT-025** A third-party remote sandbox service MUST NOT be a
   default (it would move class A out of the data plane).
 - **FR-PLT-026** Restarting a run under the same id MUST leave no stale
-  branch (deterministic checkpoint branches).
+  branch (deterministic checkpoint branches). A restart supersedes the earlier
+  attempt: its `sdlc/<run>/*` branches, on `origin` too, and its checkpoint
+  branches are removed after their tips are kept under `refs/sdlc-archive/` in
+  the run's repository. A pull request still open from the earlier attempt is
+  closed by this (T211, ruled 2026-12-29).
 - **FR-PLT-027** Multi-host scaling and per-task sandboxes are Community
   features (FR-X-015).
 - **FR-PLT-028** The P5 clone and git-environment defects absorbed by M3

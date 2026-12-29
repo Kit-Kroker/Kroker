@@ -71,6 +71,7 @@ HARNESS_ACTIVITIES: frozenset[str] = frozenset(
         "prepare_base_worktree",
         "remove_verification_tree",
         "cleanup_run_worktrees",
+        "cleanup_stale_branches",
         "prepare_crew",
         "checkpoint_round",
         "check_test_drift",

@@ -3,15 +3,21 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
+import re
 import subprocess
-from dataclasses import dataclass
+import tempfile
+from dataclasses import dataclass, field
 
 from temporalio import activity
+from temporalio.exceptions import ApplicationError
 
 from ..harness.base import heartbeat_while
 from .git import _git
 from .worktree import _clear_worktree_dir, _ensure_worktree, _worktrees_root
+
+_log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -56,6 +62,183 @@ def integration_branch_head(repo_path: str, run_id: str) -> str | None:
     return proc.stdout.strip() or None
 
 
+@dataclass
+class StaleBranchesInput:
+    repo_path: str
+    run_id: str
+    execution_id: str  # the Temporal run id: a new one under the same run_id is a restart
+
+
+@dataclass
+class StaleBranchesReport:
+    archived: list[str] = field(default_factory=list)  # local branches, now only archive refs
+    removed_checkpoints: list[str] = field(default_factory=list)  # on origin
+    removed_on_origin: list[str] = field(default_factory=list)  # every origin branch removed
+
+
+ARCHIVE_REFS = "refs/sdlc-archive"
+ATTEMPT_REFS = "refs/sdlc/attempts"
+
+
+def _cleanup_failed(what: str, proc) -> ApplicationError:
+    detail = re.sub(r"(\w+://)[^/\s'\"]+@", r"\1", proc.stderr.strip() or proc.stdout.strip())
+    return ApplicationError(f"{what}: {detail[-2000:]}", type="StaleBranchCleanupFailed")
+
+
+def _checked(repo: str, args: list[str], what: str) -> str:
+    proc = _git(args, repo)
+    if proc.returncode != 0:
+        raise _cleanup_failed(what, proc)
+    return proc.stdout
+
+
+def _worktrees_of(repo: str) -> dict[str, str]:
+    """branch ref -> the worktree it is checked out in."""
+    out = _checked(repo, ["worktree", "list", "--porcelain"], "git worktree list failed")
+    found: dict[str, str] = {}
+    path = ""
+    for line in out.splitlines():
+        if line.startswith("worktree "):
+            path = line[len("worktree ") :]
+        elif line.startswith("branch "):
+            found[line[len("branch ") :]] = path
+    return found
+
+
+def _marker_ref(run_id: str) -> str:
+    """Where the attempt under a run id is recorded. A run id that is no plain ref component is
+    folded and hashed, so ``a`` and ``a/b`` can both have one."""
+    from ..sandbox.checkpoint import checkpoint_branch  # it imports this package's git
+
+    return f"{ATTEMPT_REFS}/{checkpoint_branch(run_id, 'x').split('/')[1]}"
+
+
+def _of_this_run(repo: str, run_id: str, rest: str) -> bool:
+    """Whether ``sdlc/<run_id>/<rest>`` is this run's: not when a run whose id continues this
+    one's (``a`` and ``a/b``) has marked it as its own."""
+    parts = rest.split("/")
+    return not any(
+        _git(["rev-parse", "--verify", "--quiet", _marker_ref(other)], repo).returncode == 0
+        for other in (f"{run_id}/{'/'.join(parts[:i])}" for i in range(1, len(parts)))
+    )
+
+
+def _archive_local(repo: str, run_id: str, key: str, report: StaleBranchesReport) -> None:
+    prefix = f"refs/heads/sdlc/{run_id}/"
+    out = _checked(repo, ["for-each-ref", "--format=%(refname)", prefix], "git for-each-ref failed")
+    stale = [ref for ref in out.splitlines() if _of_this_run(repo, run_id, ref[len(prefix) :])]
+    held = {ref: path for ref, path in _worktrees_of(repo).items() if ref in stale}
+    root = os.path.realpath(_worktrees_root())
+    for ref, path in held.items():
+        if os.path.commonpath([root, os.path.realpath(path)]) != root:
+            raise ApplicationError(
+                f"{ref} of an earlier attempt is checked out at {path!r}, outside the worktrees "
+                "root: switch that checkout to another branch, then restart",
+                type="StaleBranchCheckedOut",
+                non_retryable=True,
+            )
+    for ref in stale:
+        if ref in held:
+            _drop_worktree(repo, held[ref])
+        sha = _checked(repo, ["rev-parse", ref], f"cannot read {ref}").strip()
+        archive = f"{ARCHIVE_REFS}/{key}/{sha[:12]}/{ref[len(prefix) :]}"
+        _checked(repo, ["update-ref", archive, sha], f"cannot archive {ref}")
+        _checked(repo, ["update-ref", "-d", ref, sha], f"cannot remove {ref}")
+        report.archived.append(ref.removeprefix("refs/heads/"))
+        _log.warning("restart: branch %s (%s) archived as %s", ref, sha, archive)
+
+
+def _drop_worktree(repo: str, path: str) -> None:
+    """Remove a dead attempt's worktree, first committing what it had not committed."""
+    if os.path.isdir(path):
+        status = _checked(path, ["status", "--porcelain"], f"git status failed in {path}")
+        if status.strip():
+            _checked(path, ["add", "-A"], f"git add failed in {path}")
+            _checked(
+                path,
+                [
+                    "-c",
+                    "user.name=sdlc",
+                    "-c",
+                    "user.email=sdlc@localhost",
+                    "commit",
+                    "--no-verify",
+                    "-m",
+                    "sdlc: uncommitted work of a restarted run",
+                ],
+                f"cannot keep the uncommitted work in {path}",
+            )
+    _git(["worktree", "unlock", path], repo)  # fails on an unlocked one, which is fine
+    if os.path.isdir(path):
+        _checked(repo, ["worktree", "remove", "--force", path], f"cannot remove {path}")
+    else:
+        _checked(repo, ["worktree", "prune"], "git worktree prune failed")
+
+
+def _archive_origin(repo: str, run_id: str, key: str, report: StaleBranchesReport) -> None:
+    if _git(["remote", "get-url", "origin"], repo).returncode != 0:
+        return
+    from ..sandbox.checkpoint import checkpoint_branch  # it imports this package's git
+
+    checkpoints = f"refs/heads/{checkpoint_branch(run_id, 'x').rsplit('/', 1)[0]}/"
+    prefixes = (f"refs/heads/sdlc/{run_id}/", checkpoints)
+    listed = _checked(repo, ["ls-remote", "--heads", "origin"], "cannot list origin's branches")
+    for line in listed.splitlines():
+        sha, _, ref = line.partition("\t")
+        prefix = next((p for p in prefixes if ref.startswith(p)), None)
+        if prefix is None or not _of_this_run(repo, run_id, ref[len(prefix) :]):
+            continue
+        archive = f"{ARCHIVE_REFS}/{key}/origin/{sha[:12]}/{ref.removeprefix('refs/heads/')}"
+        _checked(repo, ["fetch", "--quiet", "origin", f"+{ref}:{archive}"], f"cannot keep {ref}")
+        # The lease: a branch that moved since it was listed is not the one that was kept.
+        _checked(
+            repo,
+            ["push", "--quiet", f"--force-with-lease={ref}:{sha}", "origin", f":{ref}"],
+            f"cannot delete {ref} on origin",
+        )
+        name = ref.removeprefix("refs/heads/")
+        report.removed_on_origin.append(name)
+        if prefix == checkpoints:
+            report.removed_checkpoints.append(name)
+        _log.warning(
+            "restart: origin branch %s (was %s) removed, kept as %s; an open pull request "
+            "from it is closed",
+            name,
+            sha,
+            archive,
+        )
+
+
+def _cleanup_stale_branches(inp: StaleBranchesInput) -> StaleBranchesReport:
+    """What an earlier execution under this run id left, moved out of the branches' way
+    (FR-PLT-026). The marker says which execution owns them: a retry finds its own."""
+    from ..sandbox.checkpoint import checkpoint_branch
+
+    report = StaleBranchesReport()
+    key = checkpoint_branch(inp.run_id, "x").split("/")[1]
+    marker = _marker_ref(inp.run_id)
+    seen = _git(["cat-file", "blob", marker], inp.repo_path)
+    if seen.returncode == 0 and seen.stdout.strip() == inp.execution_id:
+        return report
+    _git(["worktree", "prune"], inp.repo_path)
+    _archive_local(inp.repo_path, inp.run_id, key, report)
+    _archive_origin(inp.repo_path, inp.run_id, key, report)
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as handle:
+        handle.write(inp.execution_id)
+    try:
+        blob = _checked(inp.repo_path, ["hash-object", "-w", handle.name], "cannot mark").strip()
+        _checked(inp.repo_path, ["update-ref", marker, blob], "cannot mark the attempt")
+    finally:
+        os.unlink(handle.name)
+    return report
+
+
+@activity.defn
+async def cleanup_stale_branches(inp: StaleBranchesInput) -> StaleBranchesReport:
+    async with heartbeat_while(activity.heartbeat):
+        return await asyncio.to_thread(_cleanup_stale_branches, inp)
+
+
 def _setup_integration_branch(inp: IntegrationInput) -> IntegrationHandle:
     """Create sdlc/<run>/integration from base in its own worktree;
     return its head SHA + worktree path. Task worktrees branch from this
@@ -77,7 +260,15 @@ def _setup_integration_branch(inp: IntegrationInput) -> IntegrationHandle:
 async def setup_integration_branch(inp: IntegrationInput) -> IntegrationHandle:
     """O2 (T224): the blocking body runs in a thread under `heartbeat_while`,
     so the 30 s heartbeat bound measures a dead worker, not a slow git call."""
+    try:
+        execution_id = activity.info().workflow_run_id
+    except RuntimeError:
+        execution_id = None  # a direct call: there is no execution to tell apart
     async with heartbeat_while(activity.heartbeat):
+        if execution_id:
+            await cleanup_stale_branches(
+                StaleBranchesInput(inp.repo_path, inp.run_id, execution_id)
+            )
         return await asyncio.to_thread(_setup_integration_branch, inp)
 
 
