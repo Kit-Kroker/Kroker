@@ -36,6 +36,7 @@ SERVICES = (
     "worker-core",
     "worker-harness",
     "kroker-server",
+    "kroker-gateway",  # 027 T403, beside the server it fronts
     "edge",
     "sandbox-egress",  # 027 T208: the sandboxes' one way out, healthy when it refuses
 )

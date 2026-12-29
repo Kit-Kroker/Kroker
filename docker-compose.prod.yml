@@ -565,6 +565,34 @@ services:
     restart: unless-stopped
     networks: [kroker-internal]
 
+  kroker-gateway:
+    # 027 T403 (stage BE-4): the data-plane gateway, behind the edge. It runs as uid 10002, which
+    # owns its pair's key in the pki volume and no other.
+    image: ghcr.io/kit-kroker/kroker-gateway:${KROKER_IMAGE_TAG:-latest}
+    build:
+      context: .
+      target: gateway
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      KROKER_PROFILE: prod
+      KROKER_DATA_DSN_GATEWAY: 'postgresql://kroker_gateway_login@postgres:5432/${KROKER_DATA_DB:-kroker_data}?sslmode=verify-full&sslrootcert=/pki/ca.crt&sslcert=/pki/gateway/gateway.crt&sslkey=/pki/gateway/gateway.key'
+    volumes:
+      - pki:/pki:ro
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:8001/healthz']
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+    networks: [kroker-internal]
+
   edge:
     # 027 T114 (stage BE-1): pinned Caddy edge proxy terminating TLS for one origin (SPA,
     # /api/v1, /ingest/v1, /data/v1, /agent-gateway) and redirecting plain HTTP to HTTPS.

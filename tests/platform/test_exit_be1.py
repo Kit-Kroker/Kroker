@@ -207,10 +207,10 @@ def _reference(failed: tuple[dict[str, str], ...] = ()) -> dict[str, Any]:
     return _history(run, child)
 
 
-def test_h01_services_are_the_nine_with_a_healthcheck_in_compose_order():
+def test_h01_services_are_the_ten_with_a_healthcheck_in_compose_order():
     spec = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["services"]
     healthy = tuple(name for name, svc in spec.items() if "healthcheck" in svc)
-    assert SERVICES == healthy and len(SERVICES) == 9, healthy
+    assert SERVICES == healthy and len(SERVICES) == 10, healthy
 
 
 def test_h02_demo_arguments_are_python_u_m_and_the_parser_takes_timeout():
@@ -401,13 +401,13 @@ def test_d02_the_reference_run_has_the_shape_the_drill_compares_against(
 
 @pytest.mark.docker
 @DOCKER_ROW
-def test_d01_the_stack_has_eight_healthy_services_and_fifteen_containers(stack: Install) -> None:
+def test_d01_the_stack_has_ten_healthy_services_and_seventeen_containers(stack: Install) -> None:
     for service in SERVICES:
         assert state_of(stack, service) == ("running", "healthy"), service
     labelled = docker(
         "ps", "-aq", "--filter", f"label=com.docker.compose.project={stack.project}"
     ).stdout.split()
-    assert len(labelled) == 15, len(labelled)
+    assert len(labelled) == 17, len(labelled)
 
 
 @pytest.mark.docker

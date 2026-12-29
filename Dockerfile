@@ -112,6 +112,14 @@ RUN uv sync --frozen --no-editable --extra server --extra logfire
 EXPOSE 8000
 CMD ["uvicorn", "kroker_server.asgi:application", "--host", "0.0.0.0", "--port", "8000"]
 
+# The data-plane gateway (027 T403): the same exact sync, and a user of its own, so that of the
+# mounted certificates it can read its own key alone.
+FROM base AS gateway
+RUN uv sync --frozen --no-editable --extra server --extra logfire
+USER 10002:10002
+EXPOSE 8001
+CMD ["uvicorn", "kroker_gateway.asgi:application", "--host", "0.0.0.0", "--port", "8001"]
+
 FROM base AS runtime
 
 ENV TEMPORAL_HOST=temporal:7233

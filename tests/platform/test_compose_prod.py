@@ -14,20 +14,30 @@ import json
 import os
 import re
 import secrets
-import shutil
 import ssl
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.request
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
+from compose_kit import (  # the Docker and PKI helpers the docker rows share
+    ISSUE_SH,
+    PG_IMAGE,
+    TAG,
+    VOLUMES,
+    _docker,
+    _in_pki,
+    _poll,
+    needs_docker,
+    pki_volume,  # noqa: F401 (registered as the fixture `pki`)
+)
 from temporalio.api.workflowservice.v1 import ListNamespacesRequest
 from temporalio.client import Client
 from temporalio.service import RPCError
@@ -35,16 +45,15 @@ from temporalio.service import RPCError
 ROOT = Path(__file__).resolve().parents[2]
 COMPOSE = ROOT / "docker-compose.prod.yml"
 ENV_EXAMPLE = ROOT / ".env.prod.example"
-ISSUE_SH = ROOT / "deploy" / "pki" / "issue.sh"
 RUSTFS_LOGINS = ROOT / "deploy" / "rustfs" / "logins.sh"
 PG_LOGINS = ROOT / "deploy" / "postgres" / "logins.sh"
-PG_IMAGE = "pgvector/pgvector:1.0.0-pg16"
 KROKER = "ghcr.io/kit-kroker/kroker-worker:${KROKER_IMAGE_TAG:-latest}"
 ADMIN_IMAGE = "temporalio/admin-tools:1.32.3"
 SERVER_IMAGE = "temporalio/server:1.32.3"
 # 027 T216: the service builds that server with its authorizer (deploy/temporal/authorizer).
 KROKER_TEMPORAL = "ghcr.io/kit-kroker/kroker-temporal:${KROKER_IMAGE_TAG:-latest}"
 KROKER_SERVER = "ghcr.io/kit-kroker/kroker-server:${KROKER_IMAGE_TAG:-latest}"  # 027 T401
+KROKER_GATEWAY = "ghcr.io/kit-kroker/kroker-gateway:${KROKER_IMAGE_TAG:-latest}"  # 027 T403
 RUSTFS_IMAGE = "rustfs/rustfs:1.0.7"
 HINDSIGHT_IMAGE = (
     "ghcr.io/vectorize-io/hindsight@sha256:"
@@ -80,10 +89,11 @@ EXPECTED = {
     "hindsight": HINDSIGHT_IMAGE, "worker-core": KROKER, "worker-harness": KROKER,
     "edge": CADDY_IMAGE,
     "sandbox-egress": EGRESS_IMAGE, "kroker-server": KROKER_SERVER,
+    "kroker-gateway": KROKER_GATEWAY,
 }
 BUILT = ("migrate", "temporal-setup", "worker-core", "worker-harness")
 LONG = ("postgres", "temporal", "rustfs", "hindsight", "worker-core", "worker-harness", "edge",
-        "sandbox-egress", "kroker-server")
+        "sandbox-egress", "kroker-server", "kroker-gateway")
 ONE_SHOT = ("pki", "postgres-init", "migrate", "temporal-schema", "temporal-namespace",
             "temporal-setup", "rustfs-init")
 DONE, HEALTHY = "service_completed_successfully", "service_healthy"
@@ -99,6 +109,7 @@ WAITS = {
     "worker-core": {"temporal-setup": DONE, "rustfs-init": DONE, "hindsight": HEALTHY},
     "worker-harness": {"temporal-setup": DONE, "rustfs-init": DONE, "hindsight": HEALTHY},
     "sandbox-egress": {},  # 027 T208: on nothing of the system zone
+    "kroker-gateway": {"postgres": HEALTHY, "postgres-init": DONE, "migrate": DONE},  # 027 T403
 }
 S3 = {
     "SDLC_S3_ENDPOINT": "https://s3.example.invalid", "SDLC_S3_ACCESS_KEY": "AKIA-QA",
@@ -251,7 +262,9 @@ def test_h02_the_sixteen_services_with_their_images_and_build_targets():
     assert set(services) == set(EXPECTED), set(services) ^ set(EXPECTED)
     for name, image in EXPECTED.items():
         assert services[name]["image"] == image, name
-    for name, target in {**dict.fromkeys(BUILT, "runtime"), "kroker-server": "server"}.items():
+    targets = {**dict.fromkeys(BUILT, "runtime"), "kroker-server": "server",
+               "kroker-gateway": "gateway"}
+    for name, target in targets.items():
         assert services[name]["build"]["target"] == target, name
 
 
@@ -337,6 +350,7 @@ def test_h08_no_two_long_running_services_share_a_login_a_key_or_a_certificate()
         "temporal": env["temporal"]["POSTGRES_USER"],
         "worker-core": _dsn_user(env["worker-core"]["KROKER_DATA_DSN_SYSTEM"]),
         "hindsight": _dsn_user(env["hindsight"]["HINDSIGHT_API_DATABASE_URL"]),
+        "kroker-gateway": _dsn_user(env["kroker-gateway"]["KROKER_DATA_DSN_GATEWAY"]),
     }
     assert len(set(logins.values())) == len(logins), logins
     # the harness worker runs repository code and opens no store: it holds no database login
@@ -584,23 +598,6 @@ def test_h17_the_five_connect_sites_pass_the_tls_config_and_nothing_else_builds_
 
 # --- Round B (qa-chaos): the example, the issued PKI, the stack and the docker legs ------------
 # fmt: off
-TAG = f"kroker-test-t113-{os.getpid()}"
-VOLUMES: list[str] = []
-needs_docker = pytest.mark.skipif(shutil.which("docker") is None, reason="docker not on PATH")
-PKI_CERTS = (
-    "ca.crt", "admin/admin.crt", "postgres/postgres.crt", "temporal/temporal.crt",
-    "temporal-namespace/temporal-namespace.crt", "temporal-setup/temporal-setup.crt",
-    "hindsight/hindsight.crt", "worker-core/worker-core.crt", "worker-harness/worker-harness.crt",
-    "rustfs/rustfs_cert.pem",
-)
-KEY_UID = {  # each key's owner (section 5); every other key belongs to root
-    "ca.key": 0, "admin/admin.key": 0, "postgres/postgres.key": 999, "temporal/temporal.key": 1000,
-    "temporal-namespace/temporal-namespace.key": 1000,  # the admin-tools image runs as uid 1000
-    "temporal-setup/temporal-setup.key": 0,
-    "hindsight/hindsight.key": 1000, "worker-core/worker-core.key": 0,
-    "worker-harness/worker-harness.key": 0, "rustfs/rustfs_key.pem": 10001,
-}
-PKI_FILES = {*PKI_CERTS, *KEY_UID, "postgres/pg_hba.conf", "postgres/pg_ident.conf"}
 SETUP_SH = ROOT / "deploy/temporal/setup.sh"
 DYN_CONFIG = SETUP_SH.with_name("dynamicconfig.yaml")
 DYN_MOUNT = f"{DYN_CONFIG}:/etc/temporal/config/dynamicconfig.yaml:ro"
@@ -628,33 +625,12 @@ SCHEMA_TLS = [  # what the compose's temporal-schema job hands temporal-sql-tool
 ]
 
 
-def _docker(*args: str, env: Mapping[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    """One docker command with this process's environment plus env; the caller asserts."""
-    merged = {**os.environ, **(env or {})}
-    cmd = ["docker", *args]
-    return subprocess.run(cmd, env=merged, capture_output=True, text=True, check=False)
 
 
-def _poll(ready: Callable[[], bool], what: str) -> None:
-    for _ in range(120):
-        if ready():
-            return
-        time.sleep(0.5)
-    pytest.fail(f"{what} never became ready")
 
 
-def _in_pki(vol: str, script: str) -> subprocess.CompletedProcess[str]:
-    """A shell script in the postgres image, the volume at /pki (openssl and psql are there)."""
-    mount = f"{vol}:/pki"
-    return _docker("run", "--rm", "-v", mount, "--entrypoint", "sh", PG_IMAGE, "-c", script)
 
 
-def _issue(vol: str, writable: bool = True) -> subprocess.CompletedProcess[str]:
-    mount = f"{vol}:/pki" if writable else f"{vol}:/pki:ro"
-    return _docker(
-        "run", "--rm", "-v", f"{ISSUE_SH}:/deploy/pki/issue.sh:ro", "-v", mount,
-        "-e", "KROKER_PKI_DIR=/pki", "--entrypoint", "sh", PG_IMAGE, "/deploy/pki/issue.sh",
-    )
 
 
 def _dsn_with(pair: str) -> str:  # as the superuser, over TLS, with the given pair
@@ -673,18 +649,6 @@ def _no_leaked_volume() -> Iterator[None]:
             pytest.fail(f"volume outlived its fixture: {vol}")
 
 
-@pytest.fixture(scope="module")
-def pki() -> Iterator[str]:
-    """deploy/pki/issue.sh run in the postgres image into one named volume."""
-    assert ISSUE_SH.is_file(), f"missing {ISSUE_SH}"
-    vol = f"{TAG}-pki"
-    VOLUMES.append(vol)
-    try:
-        issued = _issue(vol)
-        assert issued.returncode == 0, issued.stderr
-        yield vol
-    finally:
-        _docker("volume", "rm", "-f", vol)
 
 
 @dataclass
@@ -790,45 +754,6 @@ def test_c02_a_reference_the_example_lacks_is_found_by_the_rule(tmp_path):
     assert example and done.returncode == 1 and "KROKER_QA_UNLISTED" in done.stdout, done.stdout
 
 
-@needs_docker
-@pytest.mark.docker
-def test_d01_issue_writes_the_layout_with_owners_modes_and_a_verifying_chain(pki):
-    listing = _in_pki(pki, "cd /pki && find . -type f -exec stat -c '%a %u %n' {} +")
-    assert listing.returncode == 0, listing.stderr
-    rows = (line.split(" ", 2) for line in listing.stdout.splitlines())
-    modes = {name[2:]: (mode, int(uid)) for mode, uid, name in rows}
-    assert set(modes) == PKI_FILES, set(modes) ^ set(PKI_FILES)
-    for path, uid in KEY_UID.items():
-        assert modes[path] == ("600", uid), path
-    for path in PKI_CERTS:
-        assert modes[path][0] == "644", path
-    chain = " && ".join(f"openssl verify -CAfile ca.crt {c}" for c in PKI_CERTS)
-    verified = _in_pki(pki, f"cd /pki && {chain}")
-    assert verified.returncode == 0, verified.stdout + verified.stderr
-    dump = " ; ".join(
-        f'echo "== {c}"; openssl x509 -noout -subject -ext subjectAltName -in {c}'
-        for c in PKI_CERTS
-    )
-    text = _in_pki(pki, f"cd /pki && {dump}").stdout
-    blocks = {part.split("\n", 1)[0]: part for part in text.split("== ")[1:]}
-    for path in PKI_CERTS:
-        cn = "kroker" if path == "ca.crt" else path.split("/")[0]
-        assert f"CN={cn}" in blocks[path].replace(" ", ""), path  # any OpenSSL's spacing
-    assert "DNS:postgres" in blocks["postgres/postgres.crt"]
-    assert "DNS:temporal" in blocks["temporal/temporal.crt"]
-    assert "DNS:rustfs" in blocks["rustfs/rustfs_cert.pem"]
-    conf = _in_pki(pki, "cat /pki/postgres/pg_hba.conf /pki/postgres/pg_ident.conf").stdout
-    for line in (
-        "hostssl all all all cert map=kroker",
-        "host all all all reject",
-        "local all all trust",
-        "kroker admin postgres",
-        "kroker temporal temporal_login",
-        "kroker hindsight hindsight_login",
-        "kroker worker-core kroker_system_login",
-        "kroker worker-harness kroker_harness_login",
-    ):
-        assert line in conf, line
 
 
 @needs_docker
@@ -920,28 +845,6 @@ async def test_d06_the_engine_lists_namespaces_with_its_pair_and_fails_without_t
         await asyncio.wait_for(Client.connect(f"127.0.0.1:{temporal}"), 30)
 
 
-@needs_docker
-@pytest.mark.docker
-def test_d02_a_second_issue_keeps_every_byte_and_refills_a_deleted_key(pki):
-    def sums() -> dict[str, str]:
-        out = _in_pki(pki, "cd /pki && find . -type f -exec sha256sum {} +").stdout
-        rows = (line.split("  ", 1) for line in out.splitlines())
-        return {path[2:]: digest for digest, path in rows}
-
-    before = sums()
-    assert _in_pki(pki, "rm /pki/admin/admin.key").returncode == 0
-    again = _issue(pki)
-    assert again.returncode == 0, again.stderr
-    after = sums()
-    # a lost key means a new certificate: the pair is issued again, and it verifies
-    assert {"admin/admin.key", "admin/admin.crt"} <= set(after)
-    assert after["admin/admin.crt"] != before["admin/admin.crt"]
-    reissued = _in_pki(pki, "cd /pki && openssl verify -CAfile ca.crt admin/admin.crt")
-    assert reissued.returncode == 0, reissued.stderr
-    for path in before.keys() - {"admin/admin.key", "admin/admin.crt"}:
-        assert after[path] == before[path], path
-    refused = _issue(pki, writable=False)
-    assert refused.returncode != 0 and "KROKER_PKI_DIR" in refused.stdout + refused.stderr
 
 
 @pytest.fixture(scope="module")

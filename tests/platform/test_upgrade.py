@@ -444,6 +444,8 @@ LONG = (
     "worker-harness",
     "edge",
     "sandbox-egress",  # 027 T208
+    "kroker-server",  # 027 T401
+    "kroker-gateway",  # 027 T403
 )
 WRITERS = ("temporal", "hindsight", "worker-core", "worker-harness")
 PG_IMAGE = "pgvector/pgvector:1.0.0-pg16"

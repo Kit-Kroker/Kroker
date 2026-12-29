@@ -1,0 +1,84 @@
+"""027 T113 (stage BE-1) and T403: the issued PKI's layout, owners, modes and the pg_hba/pg_ident.
+
+The two rows here run deploy/pki/issue.sh into a named volume (docker), then read the layout back:
+every pair the authority writes is there with the owner and mode the compose file relies on, each
+certificate verifies against ca.crt, and the Postgres rules name each login. The helpers and the
+pair lists are in compose_kit.py; the rest of the compose rows are in test_compose_prod.py.
+"""
+
+import pytest
+from compose_kit import (
+    KEY_UID,
+    PKI_CERTS,
+    PKI_FILES,
+    _in_pki,
+    _issue,
+    needs_docker,
+    pki_volume,  # noqa: F401 (registered as the fixture `pki`)
+)
+
+
+@needs_docker
+@pytest.mark.docker
+def test_d01_issue_writes_the_layout_with_owners_modes_and_a_verifying_chain(pki):
+    listing = _in_pki(pki, "cd /pki && find . -type f -exec stat -c '%a %u %n' {} +")
+    assert listing.returncode == 0, listing.stderr
+    rows = (line.split(" ", 2) for line in listing.stdout.splitlines())
+    modes = {name[2:]: (mode, int(uid)) for mode, uid, name in rows}
+    assert set(modes) == PKI_FILES, set(modes) ^ set(PKI_FILES)
+    for path, uid in KEY_UID.items():
+        assert modes[path] == ("600", uid), path
+    for path in PKI_CERTS:
+        assert modes[path][0] == "644", path
+    chain = " && ".join(f"openssl verify -CAfile ca.crt {c}" for c in PKI_CERTS)
+    verified = _in_pki(pki, f"cd /pki && {chain}")
+    assert verified.returncode == 0, verified.stdout + verified.stderr
+    dump = " ; ".join(
+        f'echo "== {c}"; openssl x509 -noout -subject -ext subjectAltName -in {c}'
+        for c in PKI_CERTS
+    )
+    text = _in_pki(pki, f"cd /pki && {dump}").stdout
+    blocks = {part.split("\n", 1)[0]: part for part in text.split("== ")[1:]}
+    for path in PKI_CERTS:
+        cn = "kroker" if path == "ca.crt" else path.split("/")[0]
+        assert f"CN={cn}" in blocks[path].replace(" ", ""), path  # any OpenSSL's spacing
+    assert "DNS:postgres" in blocks["postgres/postgres.crt"]
+    assert "DNS:temporal" in blocks["temporal/temporal.crt"]
+    assert "DNS:rustfs" in blocks["rustfs/rustfs_cert.pem"]
+    conf = _in_pki(pki, "cat /pki/postgres/pg_hba.conf /pki/postgres/pg_ident.conf").stdout
+    for line in (
+        "hostssl all all all cert map=kroker",
+        "host all all all reject",
+        "local all all trust",
+        "kroker admin postgres",
+        "kroker temporal temporal_login",
+        "kroker hindsight hindsight_login",
+        "kroker worker-core kroker_system_login",
+        "kroker worker-harness kroker_harness_login",
+        "kroker gateway kroker_gateway_login",  # T403: the gateway's login, by its pair
+    ):
+        assert line in conf, line
+
+
+@needs_docker
+@pytest.mark.docker
+def test_d02_a_second_issue_keeps_every_byte_and_refills_a_deleted_key(pki):
+    def sums() -> dict[str, str]:
+        out = _in_pki(pki, "cd /pki && find . -type f -exec sha256sum {} +").stdout
+        rows = (line.split("  ", 1) for line in out.splitlines())
+        return {path[2:]: digest for digest, path in rows}
+
+    before = sums()
+    assert _in_pki(pki, "rm /pki/admin/admin.key").returncode == 0
+    again = _issue(pki)
+    assert again.returncode == 0, again.stderr
+    after = sums()
+    # a lost key means a new certificate: the pair is issued again, and it verifies
+    assert {"admin/admin.key", "admin/admin.crt"} <= set(after)
+    assert after["admin/admin.crt"] != before["admin/admin.crt"]
+    reissued = _in_pki(pki, "cd /pki && openssl verify -CAfile ca.crt admin/admin.crt")
+    assert reissued.returncode == 0, reissued.stderr
+    for path in before.keys() - {"admin/admin.key", "admin/admin.crt"}:
+        assert after[path] == before[path], path
+    refused = _issue(pki, writable=False)
+    assert refused.returncode != 0 and "KROKER_PKI_DIR" in refused.stdout + refused.stderr
