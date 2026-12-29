@@ -10,3 +10,6 @@ upgrade is its own change), served by uvicorn from `kroker_server.asgi:applicati
 - Controllers stay thin and call services.
 - `KROKER_PROFILE` picks the settings; response validation is on in `dev`.
 - Tests: `pytest tests/kroker_server -q`.
+- A new operation joins its plane's router in `urls.py` and leaves
+  `tests/conformance/pending_operations.yaml` in the same change; `openapi.emit(plane)` must equal
+  the contract (`scripts/contracts/diff_emitted.py --pending`).

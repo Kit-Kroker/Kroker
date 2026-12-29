@@ -314,7 +314,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_gateway/{__init__,asgi,urls,settings,probes,http}.py`, `src/kroker_gateway/AGENTS.md`, `Dockerfile` (target `gateway`), `docker-compose.prod.yml`, `tests/kroker_gateway/test_gateway_skeleton.py`
   - After: T401
   - Verify: `pytest tests/kroker_gateway/test_gateway_skeleton.py -q && lint-imports`
-- [ ] T404 [BE] [US1] **Emitted documents and the ratchet** (gate2-signoff §2 item 4): each server emits its OpenAPI document; `diff_emitted.py` gains an option that leaves out the operations of `pending_operations.yaml`, and brings the emitted document to the bundle's form before comparing. A test fails if an implemented operation is still listed or if the list grows against `main`.
+- [x] T404 [BE] [US1] **Emitted documents and the ratchet** (gate2-signoff §2 item 4): each server emits its OpenAPI document; `diff_emitted.py` gains an option that leaves out the operations of `pending_operations.yaml`, and brings the emitted document to the bundle's form before comparing. A test fails if an implemented operation is still listed or if the list grows against `main`.
   - Files: `scripts/contracts/diff_emitted.py`, `tests/conformance/{test_emitted.py,test_pending.py,pending_operations.yaml}`, `tests/contracts/test_diff_emitted.py`
   - After: T401, T403
   - Verify: `pytest tests/conformance tests/contracts/test_diff_emitted.py -q`

@@ -8,15 +8,23 @@ A route here is either an operation of ``api/control-plane`` (``/api/v1``) or ``
 from __future__ import annotations
 
 from django.http import HttpRequest, HttpResponse
-from django.urls import path
+from django.urls import include, path
+from dmr.routing import Router
 
 from .probes import healthz, readyz
 
 OUTSIDE_THE_CONTRACT = ("/healthz", "/readyz")
 
+# The two planes this service answers. No controller yet: the rows that port and build the
+# operations add them here, and take them off tests/conformance/pending_operations.yaml.
+control_router = Router("api/v1/", [])
+ingest_router = Router("ingest/v1/", [])
+
 urlpatterns = [
     path("healthz", healthz),
     path("readyz", readyz),
+    path(control_router.prefix, include(control_router.urls)),
+    path(ingest_router.prefix, include(ingest_router.urls)),
 ]
 
 
