@@ -18,7 +18,7 @@ from ...artifacts.generated import GENERATED_DIRS
 from ...change_scope import FindingKey, delta, normalize_line, normalize_path, rename_map
 from ...harness.base import heartbeat_while
 from ...measurement import CollectionState
-from ...process import kill_process_tree
+from ...process import base_env, kill_process_tree
 from ...toolchain.adapters import ToolchainKind, detect
 from ...toolchain.lint_scope import ScopedLintReport, scoped_lint
 from ...vcs.git import _git
@@ -90,14 +90,14 @@ async def _bounded_shell(
     On timeout: kill and return (-1, message). See run_test_suite's docstring
     for why an unbounded shell command is dangerous in an activity.
 
-    env=None inherits the activity process's own environment (the prior,
-    only behaviour); passing an override (e.g. a worktree-local venv's PATH
-    from _ensure_python_env) does NOT merge with it automatically — callers
-    must pass a full environment dict."""
+    env=None gives the command the worker's ``BASE_ENV`` variables and no other
+    (027 T215, FR-CON-006: it runs repository code). An override (e.g. a
+    worktree-local venv's PATH from _ensure_python_env) is passed as given, not
+    merged — callers must pass a full environment dict."""
     proc = await asyncio.create_subprocess_shell(
         cmd,
         cwd=cwd,
-        env=env,
+        env=base_env() if env is None else env,
         stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,

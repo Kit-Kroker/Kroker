@@ -55,6 +55,11 @@ BASE_ENV: tuple[str, ...] = (
 agent socket, which is one."""
 
 
+def base_env() -> dict[str, str]:
+    """The worker's ``BASE_ENV`` variables: a spawned command's environment when it names none."""
+    return {k: os.environ[k] for k in BASE_ENV if k in os.environ}
+
+
 async def kill_process_tree(proc: asyncio.subprocess.Process) -> None:
     """Kill `proc` and every process it (transitively) started. Tolerates
     a process that has already exited. Never raises -- always called from
@@ -138,7 +143,7 @@ async def _bounded_shell(
     proc = await asyncio.create_subprocess_shell(
         cmd,
         cwd=cwd,
-        env={k: os.environ[k] for k in BASE_ENV if k in os.environ} if env is None else env,
+        env=base_env() if env is None else env,
         stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,

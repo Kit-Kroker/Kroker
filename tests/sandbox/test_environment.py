@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import threading
 from typing import Any
 
@@ -408,3 +409,47 @@ def test_docker_a_sandbox_made_from_the_granted_env_shows_the_grants_and_none_of
     assert "SSH_AUTH_SOCK" not in inside
     assert WORKER_SECRET not in result.stdout
     assert AGENT_SOCK not in result.stdout
+
+
+# ---------------------------------------------------------------------------- QA shell
+
+QA_API_KEY = "sk-ant-worker-canary-t215-qa"
+
+
+@pytest.fixture
+def qa_worker(monkeypatch: pytest.MonkeyPatch) -> str:
+    """The worker carries an API key, a canary and an agent socket. Returns the worker's PATH."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", QA_API_KEY)
+    monkeypatch.setenv(CANARY, WORKER_SECRET)
+    monkeypatch.setenv("SSH_AUTH_SOCK", AGENT_SOCK)
+    return os.environ["PATH"]
+
+
+def test_q01_the_qa_shell_without_an_env_drops_the_worker_secrets_and_keeps_path(
+    qa_worker: str, tmp_path: Any
+) -> None:
+    """sdlc.stages.qa.activities has its own shell runner, and its env=None inherits the worker's
+    environment. The command gets PATH and none of the worker's secrets."""
+    from sdlc.stages.qa.activities import _bounded_shell
+
+    cmd = (
+        'printf "%s|%s|%s|%s" "${ANTHROPIC_API_KEY-unset}" "${T215_WORKER_CANARY-unset}" '
+        '"${SSH_AUTH_SOCK-unset}" "${PATH-unset}"'
+    )
+    code, out = asyncio.run(_bounded_shell(cmd, str(tmp_path), 30))
+    assert code == 0
+    assert out == f"unset|unset|unset|{qa_worker}", out
+
+
+def test_q02_the_qa_shell_with_an_explicit_env_passes_it_as_given(
+    qa_worker: str, tmp_path: Any
+) -> None:
+    """Guard: an explicit env reaches the command as given, with none of the worker's variables.
+    HOME is the probe: /bin/sh supplies its own default PATH when none is set, so PATH would not
+    show what the env carried."""
+    from sdlc.stages.qa.activities import _bounded_shell
+
+    cmd = 'printf "%s|%s|%s" "${ONLY-unset}" "${ANTHROPIC_API_KEY-unset}" "${HOME-unset}"'
+    code, out = asyncio.run(_bounded_shell(cmd, str(tmp_path), 30, env={"ONLY": "x"}))
+    assert code == 0
+    assert out == "x|unset|unset"
