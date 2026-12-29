@@ -334,10 +334,14 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_server/http/{problems,paging,etag,idempotency}.py`, `tests/kroker_server/test_http_behaviour.py`
   - After: T405, T425
   - Verify: `pytest tests/kroker_server/test_http_behaviour.py -q`
+- [ ] T427 [BE] [US1] **The emitted document is contract-exact from generated metadata** (R-07, ADR-27; ruled 2026-12-30): a server's emitted OpenAPI equals its contract with no relaxing of `diff_emitted.py`, no emitted operation altered or dropped, no `api/**` read at runtime and nothing hand-annotated per operation. Codegen adds to the committed `kroker_api` package a per-operation metadata table taken from the contract (`operationId`, tags, summary, description, `x-kroker-*`, security, response descriptions, examples and media types) and any generic schema helper; a controller attaches that metadata, and schema composition is fixed generically (a problem variant is `allOf: [Problem, variant]`, served as `application/problem+json`). The document is still built from the routes and DTOs; `cc` checks the generated table for drift. Proven on `identity_logoutSession` first. A piece `django-modern-rest` cannot express without a hack is reported with its evidence and options, never faked.
+  - Files: `scripts/contracts/codegen_python.py`, `scripts/contracts/codegen.py`, `src/kroker_api/`, `src/kroker_server/`, `src/kroker_gateway/`, `tests/contracts/test_codegen_metadata.py`, `tests/conformance/test_emitted_exact.py`
+  - After: T404, T405, T406
+  - Verify: `cc && pytest tests/contracts/test_codegen_metadata.py tests/conformance/test_emitted_exact.py -q`
 - [ ] T407 [BE] [US1] **Sign-in**: OIDC code flow with PKCE, session, logout, the one-time Owner link, CSRF on every unsafe method, and the development person in `dev` only. Test(BE) row: no token reaches page scripts, and a write without the CSRF header is refused (FR-ID-001). Keycloak in the optional `idp` profile.
   - Operations: `identity_startLogin`, `identity_completeLogin`, `identity_logoutSession`, `identity_bootstrapOwner`
   - Files: `src/kroker_server/apps/identity/{auth,services,api}.py`, `docker-compose.prod.yml`, `deploy/idp/`, `tests/kroker_server/identity/test_sign_in.py`
-  - After: T406
+  - After: T406, T427
   - Verify: `pytest tests/kroker_server/identity/test_sign_in.py -q && python scripts/check_conformance.py`
 - [ ] T408 [BE] [US1] **Permissions**: `ROLE_PERMISSIONS` tested equal to `api/permissions.yaml`: 37 permissions, 4 pseudo-permissions, 7 roles (FR-ID-031, gate2-signoff §2 item 2). One guard reads each operation's declared permission; a role change takes effect on the next request; `not_a_person` and `automation_context` refusals.
   - Files: `src/kroker_server/apps/identity/permissions.py`, `src/kroker_server/http/guard.py`, `tests/kroker_server/identity/test_permissions_equal_oracle.py`, `tests/kroker_server/identity/test_guard.py`
