@@ -35,6 +35,21 @@ def _metadata(plane: str) -> dict[str, Any]:
     return {**read("_contract.json"), "components": components}
 
 
+def operation_rule(plane: str, operation_id: str) -> tuple[dict[str, Any], frozenset[str]]:
+    """An operation as the contract declares it, and the problem codes its 403 gives examples of.
+    An unknown plane or operation is a KeyError."""
+    meta = _metadata(plane)
+    operation = meta["operations"][operation_id]["operation"]
+    examples = meta["components"].get("examples", {})
+    codes = set()
+    for media in operation.get("responses", {}).get("403", {}).get("content", {}).values():
+        for example in media.get("examples", {}).values():
+            if "$ref" in example:
+                example = examples[example["$ref"].rsplit("/", 1)[-1]]
+            codes.add(example.get("value", {}).get("code"))
+    return operation, frozenset(codes - {None})
+
+
 def _norm(name: str) -> str:
     return re.sub(r"[^0-9A-Za-z]", "", name).lower()
 

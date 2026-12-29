@@ -344,7 +344,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_server/apps/identity/{auth,services,api}.py`, `docker-compose.prod.yml`, `deploy/idp/`, `tests/kroker_server/identity/test_sign_in.py`
   - After: T406, T427
   - Verify: `pytest tests/kroker_server/identity/test_sign_in.py -q && python scripts/check_conformance.py`
-- [ ] T408 [BE] [US1] **Permissions**: `ROLE_PERMISSIONS` tested equal to `api/permissions.yaml`: 37 permissions, 4 pseudo-permissions, 7 roles (FR-ID-031, gate2-signoff §2 item 2). One guard reads each operation's declared permission; a role change takes effect on the next request; `not_a_person` and `automation_context` refusals.
+- [x] T408 [BE] [US1] **Permissions**: `ROLE_PERMISSIONS` tested equal to `api/permissions.yaml`: 37 permissions, 4 pseudo-permissions, 7 roles (FR-ID-031, gate2-signoff §2 item 2). One guard reads each operation's declared permission; a role change takes effect on the next request; `not_a_person` and `automation_context` refusals.
   - Files: `src/kroker_server/apps/identity/permissions.py`, `src/kroker_server/http/guard.py`, `tests/kroker_server/identity/test_permissions_equal_oracle.py`, `tests/kroker_server/identity/test_guard.py`
   - After: T407
   - Verify: `pytest tests/kroker_server/identity/test_permissions_equal_oracle.py tests/kroker_server/identity/test_guard.py -q`

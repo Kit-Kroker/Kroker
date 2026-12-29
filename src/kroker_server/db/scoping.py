@@ -221,6 +221,17 @@ class IdentityField(models.BigIntegerField):
         return True
 
 
+def memberships_of(company_id: str, person_id: str) -> list[tuple[str, str]]:
+    """``(project, role)`` of every membership of a person: the one read that cannot take the
+    caller's projects, because it is what says which projects those are (T408)."""
+    from ..apps.identity.models import Membership
+
+    if not isinstance(company_id, str) or not company_id:
+        raise ValueError("a membership read names its company")
+    queryset = models.QuerySet(Membership).filter(company_id=company_id, person=person_id)
+    return list(queryset.values_list("project", "role"))
+
+
 class ControlModel(models.Model):
     """The base of every control-store model."""
 

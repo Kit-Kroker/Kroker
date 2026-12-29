@@ -48,13 +48,15 @@ def child(
     env: dict[str, str] | None = None,
     *,
     settings: str = "kroker_server.settings.dev",
+    module: str = "sign_in_probes",
 ) -> dict:
-    """Run sign_in_probes.<probe>() in a child interpreter; return the JSON it printed last.
+    """Run <module>.<probe>() in a child interpreter (sign_in_probes unless the module says
+    otherwise); return the JSON it printed last.
 
     A child that exits non-zero or prints nothing returns {"crash": <its stderr tail>}, so the test
     that reads it fails with the reason rather than with a KeyError.
     """
-    command = f"import sign_in_probes as probes; probes._setup(); probes.{probe}(); probes._emit()"
+    command = f"import {module} as probes; probes._setup(); probes.{probe}(); probes._emit()"
     environment = {
         key: value
         for key, value in os.environ.items()

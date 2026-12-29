@@ -25,6 +25,11 @@ upgrade is its own change), served by uvicorn from `kroker_server.asgi:applicati
   `operation_id`, its statuses and its DTOs, and nothing else about the contract. The diff with the
   contract proves routes, statuses and bindings; `tests/contracts/test_codegen_metadata.py` proves
   the DTOs' shape.
+- **One guard**: `http.guard.authorize(principal, operation_id, project=...)`. The rule is the
+  contract's (`x-kroker-permission`, person-only, `automation_context`); who holds a permission is
+  `apps/identity/permissions.py`, held equal to `api/permissions.yaml`. Conditional cells (`own`,
+  `not_owner`, `unprotected`) refuse unless the service states the condition. Build a query scope
+  from `guard.projects_of`, which never holds the company-wide `""`.
 - `KROKER_PROFILE` picks the settings; response validation is on in `dev`.
 - Tests: `pytest tests/kroker_server -q`.
 - A new operation joins its plane's router in `urls.py` and leaves
