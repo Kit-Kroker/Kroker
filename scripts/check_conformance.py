@@ -10,6 +10,11 @@ plane (``KROKER_CONFORMANCE_TOKEN_<PLANE>``) and the stack's own CA (``KROKER_CO
 
 A plane whose every operation is pending has nothing to exercise, and says so.
 
+Once a plane has an implemented operation, the API server needs the control store: the run takes
+``KROKER_CONTROL_DSN`` (a migrated database, used as given), else it starts a throwaway Postgres in
+Docker, applies ``docs/data-model/control.sql`` and removes it on the way out. The data-plane
+gateway is never given that credential.
+
 Exit status: 0, all held; 1, a difference or a schemathesis failure; 2, a step could not run.
 Every plane is checked even after one fails.
 """
@@ -17,6 +22,8 @@ Every plane is checked even after one fails.
 from __future__ import annotations
 
 import os
+import secrets
+import shutil
 import signal
 import socket
 import subprocess
@@ -26,10 +33,11 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import psycopg
 import yaml
 
 if __package__ in (None, ""):
@@ -53,6 +61,11 @@ SETTINGS = {
 METHODS = ("get", "put", "post", "delete", "patch", "head", "options", "trace")
 READY_SECONDS = 60
 STEP_SECONDS = 600
+PG_IMAGE = "postgres:16.16"
+NO_DATABASE = (
+    "an operation is implemented, so the run needs the control store: make docker usable, or set "
+    "KROKER_CONTROL_DSN to a migrated control database"
+)
 
 
 class StepError(RuntimeError):
@@ -65,7 +78,7 @@ def _environment(module: str | None = None) -> dict[str, str]:
         key: value
         for key, value in os.environ.items()
         if not key.startswith(("KROKER_CONTRACT_", "KROKER_CONFORMANCE_", "DJANGO_"))
-        and key != "KROKER_ALLOWED_HOSTS"
+        and key not in ("KROKER_ALLOWED_HOSTS", "KROKER_CONTROL_DSN")
     }
     held["PYTHONPATH"] = str(REPO / "src")
     held["KROKER_PROFILE"] = "dev"
@@ -214,8 +227,73 @@ def _stop(process: subprocess.Popen) -> None:
         process.wait()
 
 
+def _docker(
+    *args: str, env: dict[str, str] | None = None, detached: bool = False
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["docker", *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=STEP_SECONDS,
+        start_new_session=detached,  # a second Ctrl-C does not reach a clean-up in progress
+    )
+
+
+def _migrate(name: str, dsn: str) -> None:
+    """Wait for the server over TCP (its first start listens on the socket alone), then apply the
+    control store's DDL."""
+    deadline = time.monotonic() + READY_SECONDS
+    while _docker("exec", name, "pg_isready", "-h", "127.0.0.1", "-U", "postgres").returncode:
+        if time.monotonic() > deadline:
+            raise StepError(f"the throwaway Postgres was not ready within {READY_SECONDS}s")
+        time.sleep(0.5)
+    ddl = (REPO / "docs" / "data-model" / "control.sql").read_text(encoding="utf-8")
+    try:
+        with psycopg.connect(dsn, autocommit=True, connect_timeout=10) as connection:
+            connection.execute(ddl)
+    except psycopg.Error as error:
+        raise StepError(f"could not apply control.sql: {_last_line(str(error))}") from error
+
+
 @contextmanager
-def service(module: str, held: Path) -> Iterator[str]:
+def database() -> Iterator[str]:
+    """The control store for the length of the block: the caller's, or a throwaway Postgres."""
+    given = os.environ.get("KROKER_CONTROL_DSN", "").strip()
+    if given:
+        print("conformance database: KROKER_CONTROL_DSN")
+        yield given
+        return
+    if shutil.which("docker") is None:
+        raise StepError(f"docker is not on PATH; {NO_DATABASE}")
+    name = f"kroker-conformance-pg-{os.getpid()}-{secrets.token_hex(4)}"
+    password = secrets.token_urlsafe(24)
+    try:
+        started = _docker(
+            "run", "-d", "--name", name, "-e", "POSTGRES_PASSWORD", "-p", "127.0.0.1:0:5432",
+            PG_IMAGE,
+            env={**os.environ, "POSTGRES_PASSWORD": password},  # by name, never on the line
+        )  # fmt: skip
+        if started.returncode != 0:
+            raise StepError(f"docker run failed: {_last_line(started.stderr)}; {NO_DATABASE}")
+        published = _docker("port", name, "5432").stdout.split()
+        if not published:
+            raise StepError("the throwaway Postgres published no port")
+        port = published[0].rsplit(":", 1)[1]
+        dsn = f"postgresql://postgres:{password}@127.0.0.1:{port}/postgres"
+        _migrate(name, dsn)
+        print(f"conformance database: throwaway {PG_IMAGE}")
+        yield dsn
+    finally:
+        removed = _docker("rm", "-f", "-v", name, detached=True)
+        if removed.returncode != 0 and "No such container" not in removed.stderr:
+            said = f"could not remove the container {name}: {_last_line(removed.stderr)}"
+            print(f"check conformance: warning: {said}", file=sys.stderr)
+
+
+@contextmanager
+def service(module: str, held: Path, dsn: str = "") -> Iterator[str]:
     """`module` served by uvicorn on a loopback port for the length of the block: its origin."""
     port = _free_port()
     log = held / f"{module}.log"
@@ -224,7 +302,7 @@ def service(module: str, held: Path) -> Iterator[str]:
         process = subprocess.Popen(
             [*command, "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning"],
             cwd=REPO,
-            env=_environment(module),
+            env={**_environment(module), **({"KROKER_CONTROL_DSN": dsn} if dsn else {})},
             stdout=sink,
             stderr=subprocess.STDOUT,
         )
@@ -282,18 +360,39 @@ def local(held: Path) -> int:
             print(f"conformance {plane}: could not compare")
             print(f"check conformance: error: {error}", file=sys.stderr)
             statuses.append(2)
-    for module in SETTINGS:
-        planes = [plane for plane in PLANES if SERVICE[plane] == module]
+    implemented: set[str] = set()
+    for plane in PLANES:
         try:
-            with service(module, held) as origin:
-                for plane in planes:
-                    if has_implemented(plane, held):
-                        statuses.append(exercise(plane, origin, held))
-                    else:
-                        _nothing_to_run(plane)
-        except (StepError, OSError, subprocess.TimeoutExpired) as error:
+            if has_implemented(plane, held):
+                implemented.add(plane)
+        except StepError as error:
             print(f"check conformance: error: {error}", file=sys.stderr)
             statuses.append(2)
+    try:
+        with database() if implemented else nullcontext("") as dsn:
+            for module in SETTINGS:
+                statuses.append(serve(module, implemented, held, dsn))
+    except (StepError, OSError, subprocess.TimeoutExpired) as error:
+        print(f"check conformance: error: {error}", file=sys.stderr)
+        statuses.append(2)
+    return max(statuses)
+
+
+def serve(module: str, implemented: set[str], held: Path, dsn: str) -> int:
+    """Start `module` and run the harness over its planes that have something to run."""
+    statuses = [0]
+    planes = [plane for plane in PLANES if SERVICE[plane] == module]
+    try:
+        # the control store's credential is the API server's alone, never the data plane's
+        with service(module, held, dsn if module == "kroker_server" else "") as origin:
+            for plane in planes:
+                if plane in implemented:
+                    statuses.append(exercise(plane, origin, held))
+                else:
+                    _nothing_to_run(plane)
+    except (StepError, OSError, subprocess.TimeoutExpired) as error:
+        print(f"check conformance: error: {error}", file=sys.stderr)
+        statuses.append(2)
     return max(statuses)
 
 
@@ -335,7 +434,10 @@ def _arguments(argv: Sequence[str]) -> tuple[str, str] | None:
 
 
 def _interrupted(signum: int, frame: object) -> None:
-    raise SystemExit(2)  # unwinds, so every service is stopped
+    # once: a second signal would cut the clean-up that the first one started
+    for each in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(each, signal.SIG_IGN)
+    raise SystemExit(2)  # unwinds, so every service is stopped and the database removed
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -346,7 +448,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     option, value = given
     if option == "--emit":
         return emit_into(Path(value))
-    signal.signal(signal.SIGTERM, _interrupted)
+    for each in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(each, _interrupted)
     with tempfile.TemporaryDirectory(prefix="kroker-conformance-") as scratch:
         held = Path(scratch)
         try:

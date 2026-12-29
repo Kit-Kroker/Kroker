@@ -31,6 +31,8 @@ REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "check_conformance.py"
 PENDING = REPO / "tests" / "conformance" / "pending_operations.yaml"
 UNREACHABLE = "http://127.0.0.1:9"
+# A DSN nothing answers: no row of x01 is about the database, so none is provisioned for it.
+INJECTED = "postgresql://conformance@127.0.0.1:9/kroker_control"
 TOKEN = "t425-bearer-token-value"
 CREDENTIAL = {"KROKER_CONFORMANCE_TOKEN_INGEST": TOKEN}
 IGNORE = shutil.ignore_patterns(
@@ -128,6 +130,8 @@ def tree(tmp_path: Path) -> Path:
     for name in ("scripts", "api", "src", "tests"):
         shutil.copytree(REPO / name, root / name, ignore=IGNORE)
     shutil.copy2(REPO / "pyproject.toml", root / "pyproject.toml")
+    # The control store's DDL: a copy that provisions a database reads it from the copy.
+    shutil.copytree(REPO / "docs" / "data-model", root / "docs" / "data-model", ignore=IGNORE)
     # The installed tools and the oasdiff binary cache, linked rather than copied: bundling and
     # oasdiff run from the copy with no network.
     for name in ("node_modules", ".cache"):
@@ -410,13 +414,14 @@ def test_x01_a_data_plane_that_cannot_emit_does_not_hide_the_ingest_difference(
 ):
     assert healthy_default.code == 0, (healthy_default.out, healthy_default.err)
     control_root = ingest_tree(tmp_path / "control")
-    control = script(tree=control_root, cwd=tmp_path)  # control: unbroken, ingest differs
+    # control: unbroken, ingest differs
+    control = script(tree=control_root, cwd=tmp_path, env={"KROKER_CONTROL_DSN": INJECTED})
     assert control.code == 1, (control.out, control.err)
     assert "equals the data-plane contract" in control.out, control.out
 
     root = ingest_tree(tmp_path / "broken")
     (root / "src" / "kroker_gateway" / "openapi.py").write_text(BROKEN_EMITTER, encoding="utf-8")
-    result = script(tree=root, cwd=tmp_path)
+    result = script(tree=root, cwd=tmp_path, env={"KROKER_CONTROL_DSN": INJECTED})
     assert result.code != 0, (result.out, result.err)
     assert "equals the control-plane contract" in result.out, result.out
     assert "data-plane" in result.out + result.err, (result.out, result.err)
