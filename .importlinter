@@ -22,6 +22,7 @@ root_packages =
     kroker_api
     kroker_migrate
     kroker_server
+    kroker_gateway
 include_external_packages = True
 
 [importlinter:contract:sdlc-does-not-import-kroker-api]
@@ -82,3 +83,24 @@ forbidden_modules =
     sdlc.memory
     sdlc.board
     sdlc.harness
+
+# Enabled in T402 (BE-4): the engine knows nothing of the web stack or the services around it
+# (kroker_api has its own contract above), and the data plane never imports the control plane.
+[importlinter:contract:sdlc-does-not-import-django-or-services]
+name = sdlc does not import django or a kroker service
+type = forbidden
+source_modules =
+    sdlc
+forbidden_modules =
+    django
+    kroker_server
+    kroker_gateway
+    kroker_migrate
+
+[importlinter:contract:kroker-gateway-does-not-import-kroker-server]
+name = kroker_gateway does not import kroker_server
+type = forbidden
+source_modules =
+    kroker_gateway
+forbidden_modules =
+    kroker_server

@@ -306,7 +306,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_server/{__init__,asgi,urls,probes}.py`, `src/kroker_server/settings/`, `src/kroker_server/AGENTS.md`, `pyproject.toml`, `uv.lock`, `Dockerfile` (target `server`), `docker-compose.prod.yml`, `tests/kroker_server/test_skeleton.py`, `.importlinter`, `tests/contracts/test_import_boundaries.py`
   - After: T118, T424
   - Verify: `uv sync --frozen --extra dev && pytest tests/kroker_server/test_skeleton.py -q && lint-imports && pytest tests/contracts/test_import_boundaries.py -q`
-- [ ] T402 [BE] [US1] **Two more import contracts**: `sdlc` imports neither Django nor any `kroker_*` service, and `kroker_gateway` never imports `kroker_server`. `sdlc.activities` joins the engine contract only if that package is ever created (`test_h17`).
+- [x] T402 [BE] [US1] **Two more import contracts**: `sdlc` imports neither Django nor any `kroker_*` service, and `kroker_gateway` never imports `kroker_server`. `sdlc.activities` joins the engine contract only if that package is ever created (`test_h17`).
   - Files: `.importlinter`, `tests/contracts/test_import_boundaries.py`
   - After: T403
   - Verify: `lint-imports && pytest tests/contracts/test_import_boundaries.py -q`

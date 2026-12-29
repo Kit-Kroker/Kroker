@@ -1,7 +1,7 @@
-"""P7 import contracts (T027): the tests of `.importlinter`, which `lint-imports` reads.
+"""P7 import contracts (T027, T402): the tests of `.importlinter`, which `lint-imports` reads.
 
-The file holds five contracts: four live, one staged as a commented block until
-its source package exists. Every test reads the real file through
+The file holds seven contracts (T402 adds the last two): each is live once its source package
+exists, and a staged one is a commented block until then. Every test reads the real file through
 `config_text()`; the copy in `make_copy` is built from the same contracts, with
 one import planted, so each forbidden module is shown to be caught.
 """
@@ -37,6 +37,13 @@ FORBIDDEN = {
         "sdlc.board",
         "sdlc.harness",
     ],
+    "sdlc-does-not-import-django-or-services": [
+        "django",
+        "kroker_server",
+        "kroker_gateway",
+        "kroker_migrate",
+    ],
+    "kroker-gateway-does-not-import-kroker-server": ["kroker_server"],
 }
 SOURCES = {
     "kroker-api-does-not-import-sdlc": "kroker_api",
@@ -44,6 +51,8 @@ SOURCES = {
     "sdlc-contracts-does-not-import-engine-runtime": "sdlc.contracts",
     "kroker-migrate-does-not-import-app-code": "kroker_migrate",
     "control-plane-does-not-import-content-modules": "kroker_server",
+    "sdlc-does-not-import-django-or-services": "sdlc",
+    "kroker-gateway-does-not-import-kroker-server": "kroker_gateway",
 }
 
 
@@ -178,10 +187,11 @@ def make_copy(tmp_path: Path, *, plant=None, contracts=None) -> Path:
             (package / "__init__.py").touch()
     if plant is not None:
         cid, module = plant
-        source = _as_list(contracts[cid]["source_modules"])[0]
-        (root.joinpath(*source.split("."), "planted.py")).write_text(
-            f"import {module}\n", encoding="utf-8"
-        )
+        # the planted file lives in the contract's source, as SOURCES names it: a contract the
+        # file does not hold yet is then shown kept or missing by its result, not by a KeyError
+        package = root.joinpath(*SOURCES[cid].split("."))
+        package.mkdir(parents=True, exist_ok=True)
+        (package / "planted.py").write_text(f"import {module}\n", encoding="utf-8")
     return root
 
 
@@ -220,12 +230,16 @@ def test_h03_external_packages_are_included_while_a_forbidden_top_is_not_a_root(
         assert session_options()["include_external_packages"] == "True"
 
 
-def test_h04_the_five_contracts_have_the_five_ids_and_different_names():
+def test_h18_root_packages_gains_kroker_gateway():
+    assert "kroker_gateway" in _list(session_options()["root_packages"])
+
+
+def test_h04_the_seven_contracts_have_the_seven_ids_and_different_names():
     contracts = all_contracts()
     assert set(contracts) == set(FORBIDDEN)
     names = [contract["name"] for contract in contracts.values()]
     assert all(isinstance(name, str) and name and name.strip() == name for name in names)
-    assert len(set(names)) == 5
+    assert len(set(names)) == 7
 
 
 def test_h05_a_contract_is_live_exactly_when_its_source_package_exists():
@@ -377,10 +391,10 @@ import shutil
 
 import pytest
 
-# The ids of I05-I08 (the four live contracts, in that order) and _I09 (the staged one); and every
-# (contract, forbidden module) pair. Both are built from the constant: a read of the file at
-# collection would raise while it is missing.
-I05, I06, I07, I08, _I09 = FORBIDDEN
+# The ids of I05-I09 (the five contracts of T027 and its amendments, in that order) and I10, I11
+# (the two T402 contracts); and every (contract, forbidden module) pair. Both are built from the
+# constant: a read of the file at collection would raise while it is missing.
+I05, I06, I07, I08, _I09, I10, I11 = FORBIDDEN
 CASES = [(cid, module) for cid, modules in FORBIDDEN.items() for module in modules]
 
 
@@ -396,10 +410,10 @@ def test_c01_each_forbidden_import_breaks_its_contract_and_no_other(tmp_path, ci
     for other, contract in contracts.items():
         if other != cid:
             assert any(contract["name"] in x and x.endswith("KEPT") for x in lines), other
-    assert sum(x.endswith(("KEPT", "BROKEN")) for x in lines) == len(FORBIDDEN), result.stdout
+    assert sum(x.endswith(("KEPT", "BROKEN")) for x in lines) == len(contracts), result.stdout
 
 
-def test_c02_a_copy_with_nothing_planted_keeps_all_five_contracts(tmp_path):
+def test_c02_a_copy_with_nothing_planted_keeps_all_seven_contracts(tmp_path):
     contracts = all_contracts()
     result = run_lint(make_copy(tmp_path))
     assert result.returncode == 0, result.stdout + result.stderr
@@ -467,6 +481,35 @@ def test_c07_a_contract_whose_source_is_missing_stops_the_tool(tmp_path):
     result = run_lint(copy)
     assert result.returncode == 1, result.stdout + result.stderr
     assert f"Module '{SOURCES[I07]}' does not exist." in result.stdout, result.stdout
+
+
+def test_c08_the_gateway_may_import_the_data_plane_dtos_and_breaks_no_contract(tmp_path):
+    copy = make_copy(tmp_path)
+    dto = copy / "kroker_api" / "data_plane"
+    dto.mkdir()
+    (dto / "__init__.py").write_text("", encoding="utf-8")
+    (dto / "core.py").write_text("", encoding="utf-8")
+    planted = copy.joinpath(*SOURCES[I11].split("."))
+    planted.mkdir(parents=True, exist_ok=True)
+    (planted / "planted.py").write_text("import kroker_api.data_plane.core\n", encoding="utf-8")
+    result = run_lint(copy)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert summary(result.stdout) == f"Contracts: {len(FORBIDDEN)} kept, 0 broken."
+
+
+def test_c09_a_child_of_django_breaks_the_sdlc_contract(tmp_path):
+    assert I10 in all_contracts(), f"{I10} is not in .importlinter"
+    name = all_contracts()[I10]["name"]
+    copy = make_copy(tmp_path)
+    (copy / "django" / "conf.py").write_text("", encoding="utf-8")
+    planted = copy.joinpath(*SOURCES[I10].split("."))
+    planted.mkdir(parents=True, exist_ok=True)
+    (planted / "planted.py").write_text("import django.conf\n", encoding="utf-8")
+    result = run_lint(copy)
+    assert result.returncode == 1, result.stdout + result.stderr
+    lines = result.stdout.splitlines()
+    assert f"{name} BROKEN" in lines, result.stdout
+    assert any(x.endswith("-> django.conf (l.1)") for x in lines), result.stdout
 
 
 # --- T032: H17, appended by qa-happy after Amendment 7 (the un-staging of T027's block) ---
