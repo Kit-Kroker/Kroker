@@ -180,6 +180,17 @@ class ToolEscalation(BaseModel):
     round: int = 0  # the (gate, round) identity; 0 = no gate
 
 
+class CheckpointRecord(BaseModel):
+    """What one checkpoint left behind (027 T210): the pushed branch, or why there is none, and
+    the session snapshot. Beside the result that carries it, as SandboxRecord is."""
+
+    branch: str | None
+    commit_sha: str | None
+    pushed: bool
+    skipped_reason: str | None
+    snapshot: ArtifactRef | None
+
+
 class HarnessRunResult(BaseModel):
     """Normalized result from any coding harness invocation."""
 
@@ -214,6 +225,8 @@ class HarnessRunResult(BaseModel):
     # 027 T209: the sandbox the CLI ran in, when the task had one; None where it ran on the
     # worker.
     sandbox: SandboxRecord | None = None
+    # 027 T210: the checkpoint of this attempt.
+    checkpoint: CheckpointRecord | None = None
     _raw_stdout: str = PrivateAttr(default="")
 
     def near_context_ceiling(self, fraction: float = 0.75) -> bool:

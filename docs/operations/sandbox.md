@@ -94,7 +94,7 @@ says so):
 
 1. It ensures the sandbox: `sandbox_create` on a first attempt, `sandbox_attach` on a later one.
    Both are one ensure, which makes the sandbox if it is absent, attaches to it if it is the one
-   the spec asks for, and makes it again if it is not. The three activities are registered on the
+   the spec asks for, and makes it again if it is not. The sandbox activities are registered on the
    sandbox class and called in-process; no workflow schedules them.
 2. In a tier through an engine the task's tree goes in: the worker's worktree as a tar, unpacked
    by the sandbox's own user (a tree copied in root-owned would be one that user could not write),
@@ -122,11 +122,10 @@ is unset: it names the image a sandbox is made from, the Dockerfile's `sandbox` 
 
 **Session resume (FR-802).** A harness CLI keeps its session in its HOME. In the `process` tier
 that is the worker's, and an attempt resumes the session of the one before it as it always did. In
-a tier through an engine the HOME is the sandbox's own and lives as long as the container: an
-attempt resumes the session before it only while the same sandbox lives. A failed attempt leaves
-the sandbox for that; a timeout, a cancellation or a success ends it. Under T209, then, FR-802 is
-the `process` tier's alone; making a session outlive its sandbox is 027 T210's, and whether it
-must is the owner's decision (carded).
+a tier through an engine the HOME is the sandbox's own and lives as long as the container. A
+sandbox made anew for a later attempt gets the session files of the last checkpoint back (see
+"Checkpoints and session snapshots"); an attempt that was cancelled or timed out made no
+checkpoint, so it resumes from the one before it, if there is one.
 
 **One network, still.** A sandbox per task changes nothing here yet: every sandbox sits on the one
 network (see Egress below). A network per sandbox needs an address pool in the engine's
@@ -137,6 +136,35 @@ it is ruled the side stays open and this page says so.
 `sandbox` image there, and `KROKER_SANDBOX_IMAGE` is unset. A coding task under `prod` is refused
 by name at its sandbox until the owner's card lands (the engine's reach, the image's build, the
 install scripts), sequenced with 027 T217. The dev stack names the `process` tier.
+
+## Checkpoints and session snapshots (027 T210)
+
+After an attempt's checkpoint commit, and after a crew round's, the worker makes a checkpoint
+(`sandbox_checkpoint`, called in-process; `src/sdlc/sandbox/checkpoint.py`):
+
+- **The branch.** HEAD is force-pushed to `origin` as `sdlc-checkpoint/<run>/<task>`. The worker
+  pushes from its own worktree, with its own git credentials; the sandbox gets none.
+- **The snapshot.** One gzip tar per task in the `sessions` bucket, overwritten at each checkpoint:
+  a manifest, the transcript compacted, and, in a tier through an engine, the files the harness CLI
+  keeps of its session under HOME (`.claude/projects`, `.local/share/opencode/storage`,
+  `.cursor/chats`). Credential files and files that are not text are left out, what is kept is
+  scrubbed, and at most 50 MB of them are kept.
+
+**A failed checkpoint push fails the run** (FR-PLT-021): three tries, then `CheckpointPushFailed`.
+
+**A repository without an `origin`** depends on the profile (`KROKER_PROFILE`):
+
+| Profile      | What happens                                                                            |
+| ------------ | --------------------------------------------------------------------------------------- |
+| `dev`        | A warning; the snapshot is stored, no branch is pushed, and the record says why         |
+| `prod`, `idp` | The run fails with `CheckpointNoOrigin`: a lost host's work could not be made again    |
+
+So a tidy-up of a repository without an `origin`, whose fix runs skip the pull request
+(`pr_without_github`, FR-PLT-028), completes under `dev` only.
+
+**The way back** (`sandbox_restore`). Where the worktree path is gone, the checkpoint branch is
+cloned there; where the sandbox was made anew for a later attempt, the session files go back into
+its HOME. A crew round's checkpoint carries no harness session.
 
 ## How the `container` tier is delivered
 
@@ -565,7 +593,6 @@ The rows of `tests/sandbox/test_script_tier.py` name the modules and hold each o
 | Piece                                                                    | Task     |
 | ------------------------------------------------------------------------ | -------- |
 | the wiring of `prod`: an engine the sandbox process reaches, the `sandbox` image's build, `KROKER_SANDBOX_IMAGE` in the install | the owner's card, with 027 T217 |
-| checkpoints and session snapshots                                        | 027 T210 |
 | a sandbox gets exactly its task's secrets                                | 027 T215 |
 
 A sandbox per code task is built (027 T209) and runs wherever a worker has its tier: the `process`

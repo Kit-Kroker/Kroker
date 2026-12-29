@@ -134,7 +134,9 @@ AS-HYB-01…04 in spec.md complete the hybrid acceptance.
   deterministic id; no task needs a particular worker.
 - **FR-PLT-021** A sandbox MUST push a checkpoint branch and a session
   snapshot at each checkpoint; after host loss it MUST be re-created on
-  another host from them (AS-PLT-02).
+  another host from them (AS-PLT-02). A repository without an `origin` has
+  no checkpoint branch: under the `dev` profile that is a recorded warning,
+  under any other profile the run fails (T210, ruled 2026-12-29).
 - **FR-PLT-022** Sandbox tiers: `script` (language-level, for agent-written
   orchestration code and the builder's dry-run), `container` (the
   Community default, a user-space kernel runtime; rootless with a syscall

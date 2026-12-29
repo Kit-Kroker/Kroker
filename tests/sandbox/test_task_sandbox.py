@@ -237,6 +237,8 @@ def test_create_attach_and_stop_are_activities_that_call_the_runtime(
     assert [activity.__name__ for activity in ACTIVITIES] == [
         "sandbox_create",
         "sandbox_attach",
+        "sandbox_checkpoint",
+        "sandbox_restore",
         "sandbox_stop",
     ]
     for defined in ACTIVITIES:

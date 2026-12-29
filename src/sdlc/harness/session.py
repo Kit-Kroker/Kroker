@@ -81,6 +81,24 @@ def scrub_session(session: HarnessSession) -> HarnessSession:
     return session.model_copy(update={"events": events})
 
 
+def compact_session(session: HarnessSession, limit: int = 4000) -> HarnessSession:
+    """What a checkpoint keeps of the raw events (NFR-P7-11): a payload past ``limit`` is cut and
+    says so, and a run of identical events is one. The input is left as it is."""
+
+    def cut(value: str | None) -> str | None:
+        if value is None or len(value) <= limit:
+            return value
+        return f"{value[:limit]} [cut {len(value) - limit} chars]"
+
+    events: list[SessionEvent] = []
+    previous: SessionEvent | None = None
+    for ev in session.events:
+        if ev != previous:
+            events.append(ev.model_copy(update={"text": cut(ev.text), "target": cut(ev.target)}))
+        previous = ev
+    return session.model_copy(update={"events": events})
+
+
 def session_to_jsonl(session: HarnessSession) -> str:
     """Header line (session metadata, no events) + one event per line —
     same idiom as events.jsonl (E-32)."""

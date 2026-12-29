@@ -59,7 +59,9 @@ HARNESS_ACTIVITIES: frozenset[str] = frozenset(
         # (a, 027 T209) the sandbox a coding task runs in: made, attached to or made again,
         # and ended -- by the harness activity in-process, and by the run's cleanup
         "sandbox_attach",
+        "sandbox_checkpoint",
         "sandbox_create",
+        "sandbox_restore",
         "sandbox_stop",
         # (c) create/mutate/remove a run's worktree or branches
         "create_worktree",
@@ -92,7 +94,7 @@ HARNESS_ACTIVITIES: frozenset[str] = frozenset(
         "smoke_check",
     }
 )
-"""The 31 activity names in the harness class: research R2's 28, and the three of a coding
+"""The 33 activity names in the harness class: research R2's 28, and the three of a coding
 task's sandbox (027 T209)."""
 
 LIGHT_QUEUE_DEFAULT = "kroker-light"

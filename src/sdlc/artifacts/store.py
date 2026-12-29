@@ -32,6 +32,7 @@ from ..core.models import (
 _SUBDIRS = {
     "harness_session": "sessions",
     "harness_session_digest": "sessions",
+    "harness_snapshot": "sessions",  # 027 T210: a checkpoint's session snapshot
     "board_artifact": "artifacts",
     "board_evidence": "evidence",
     # 021 FR-402: content-addressed recall snapshots, one hash-named file
@@ -73,6 +74,7 @@ class StoreConfigError(ValueError):
 
 class ArtifactStore(Protocol):
     def put(self, kind: str, run_id: str, name: str, data: bytes) -> ArtifactRef: ...
+    def ref_for(self, kind: str, run_id: str, name: str) -> ArtifactRef: ...
     def get(self, ref: ArtifactRef) -> bytes: ...
     def delete(self, ref: ArtifactRef) -> None: ...
 
@@ -106,6 +108,11 @@ class LocalFileStore:
         return ArtifactRef(
             kind=kind, uri=path.resolve().as_uri(), sha256=hashlib.sha256(data).hexdigest()
         )
+
+    def ref_for(self, kind: str, run_id: str, name: str) -> ArtifactRef:
+        """The ref a ``put`` under these names answers, for a reader that was handed none."""
+        path = self.root / run_id / _SUBDIRS.get(kind, kind) / name
+        return ArtifactRef(kind=kind, uri=path.resolve().as_uri())
 
     def get(self, ref: ArtifactRef) -> bytes:
         """The stored bytes; FileNotFoundError when the file is gone."""

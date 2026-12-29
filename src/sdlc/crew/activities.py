@@ -479,7 +479,30 @@ async def checkpoint_round(inp: CheckpointInput) -> str | None:
     )
     if commit.returncode != 0:
         return None
-    return _git(["rev-parse", "HEAD"], inp.worktree).stdout.strip()
+    sha = _git(["rev-parse", "HEAD"], inp.worktree).stdout.strip()
+    _push_checkpoint(inp)
+    return sha
+
+
+def _push_checkpoint(inp: CheckpointInput) -> None:
+    """The round's commit, checkpointed like a harness attempt's (FR-PLT-021)."""
+    # Imported here: the sandbox package reads the environment as it loads, which the workflow
+    # that imports this module may not.
+    from ..sandbox.activities import sandbox_checkpoint
+    from ..sandbox.checkpoint import SandboxCheckpointInput, task_of_worktree
+
+    named = task_of_worktree(inp.worktree)
+    if named is None:
+        try:
+            run_id = activity.info().workflow_id or "local"
+        except RuntimeError:
+            run_id = "local"
+        named = (run_id, os.path.basename(inp.worktree.rstrip("/")))
+    sandbox_checkpoint(
+        SandboxCheckpointInput(
+            run_id=named[0], task_id=named[1], worktree=inp.worktree, in_sandbox=False
+        )
+    )
 
 
 @dataclass

@@ -22,8 +22,8 @@ Where the install has not wired the tier a worker is configured with — no imag
 ``process`` tier for root — a coding task outside ``prod`` runs on the worker, with a warning and
 no sandbox on its result (:func:`open_task_sandbox_for_run`); under ``prod`` it is refused by name.
 In a tier through an engine the session a harness CLI keeps in its HOME lives only as long as the
-container: an attempt resumes the session of the one before it only while the same sandbox lives
-(FR-802 is the ``process`` tier's alone under T209)."""
+container: a sandbox made anew for a later attempt gets the session files of the last checkpoint
+back (:mod:`sdlc.sandbox.checkpoint`)."""
 
 from __future__ import annotations
 

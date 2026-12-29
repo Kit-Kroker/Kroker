@@ -216,7 +216,7 @@ complete while one host is lost, and an agent inside a sandbox can reach nothing
   - Files: `src/sdlc/sandbox/activities.py`, `src/sdlc/harness/{base,claude_code,opencode,cursor,hook}.py`, `src/sdlc/stages/code/activities.py`, `src/sdlc/vcs/worktree.py`, `src/sdlc/worker.py`, `tests/sandbox/test_task_sandbox.py`
   - After: T205, T220
   - Verify: `pytest tests/sandbox/test_task_sandbox.py tests/code tests/test_containment_hook.py -q && pytest -m docker tests/sandbox/test_task_sandbox.py -q && pytest tests/replay -m "temporal or not temporal" -q`
-- [ ] T210 [BE] [US1] **Checkpoints and session snapshots** (FR-PLT-021; raw session events are compacted at checkpoints, NFR-P7-11): at each checkpoint push a deterministic branch and store the harness session in the `sessions` bucket; a lost host's sandbox is re-created elsewhere from both. A failed checkpoint push is an error in the run, not a log line.
+- [x] T210 [BE] [US1] **Checkpoints and session snapshots** (FR-PLT-021; raw session events are compacted at checkpoints, NFR-P7-11): at each checkpoint push a deterministic branch and store the harness session in the `sessions` bucket; a lost host's sandbox is re-created elsewhere from both. A failed checkpoint push is an error in the run, not a log line.
   - Files: `src/sdlc/sandbox/checkpoint.py`, `src/sdlc/harness/session.py`, `src/sdlc/crew/activities.py`, `tests/sandbox/test_checkpoint_restore.py`
   - After: T209, T108
   - Verify: `pytest tests/sandbox/test_checkpoint_restore.py tests/test_crew_checkpoint.py -q && pytest -m docker tests/sandbox/test_checkpoint_restore.py -q`

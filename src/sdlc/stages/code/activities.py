@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
@@ -23,6 +24,8 @@ from ...harness.containment import (
 from ...harness.models import HarnessRunResult, ToolGrant
 from ...harness.registry import HARNESSES
 from ...observability.logfire_setup import span
+from ...sandbox.activities import sandbox_checkpoint, sandbox_restore
+from ...sandbox.checkpoint import SandboxCheckpointInput, SandboxRestoreInput
 from ...sandbox.runtime import sandbox_id_for
 from ...sandbox.task import TaskSandbox, open_task_sandbox_for_run, sandbox_lock
 from ...toolchain.adapters import detect
@@ -177,6 +180,11 @@ async def _coding_task(inp: CodingTaskInput, run_id: str) -> HarnessRunResult:
     checkpoint commit."""
     harness = HARNESSES[inp.harness]
     task_sandbox: TaskSandbox | None = None
+    restore = SandboxRestoreInput(run_id=run_id, task_id=inp.task_id, worktree=inp.worktree)
+    if not os.path.isdir(inp.worktree):
+        # A lost host's worktree is re-made from the task's checkpoint (FR-PLT-021).
+        async with heartbeat_while(activity.heartbeat):
+            await asyncio.to_thread(sandbox_restore, restore)
     if inp.in_sandbox:
         task_sandbox = await asyncio.to_thread(
             open_task_sandbox_for_run,
@@ -202,6 +210,10 @@ async def _coding_task(inp: CodingTaskInput, run_id: str) -> HarnessRunResult:
         # goes in before the CLI starts.
         async with heartbeat_while(activity.heartbeat):
             await asyncio.to_thread(task_sandbox.send_tree)
+            # A sandbox that was made now has no session to resume: put the checkpoint's back.
+            resumes = inp.attempt > 1 or inp.session_id is not None
+            if resumes and task_sandbox.made != "attached":
+                await asyncio.to_thread(sandbox_restore, restore)
     with span("harness.run", harness=inp.harness.value, task_id=inp.task_id, attempt=inp.attempt):
         result = await harness.run(req, heartbeat=activity.heartbeat)
     if task_sandbox is not None:
@@ -284,6 +296,19 @@ async def _coding_task(inp: CodingTaskInput, run_id: str) -> HarnessRunResult:
                 commit.returncode,
                 commit.stderr.strip() or commit.stdout.strip(),
             )
+        result.checkpoint = await asyncio.to_thread(
+            sandbox_checkpoint,
+            SandboxCheckpointInput(
+                run_id=run_id,
+                task_id=inp.task_id,
+                worktree=inp.worktree,
+                harness=inp.harness.value,
+                session_id=result.session_id,
+                session_ref=result.session_ref,
+                attempt=inp.attempt,
+                in_sandbox=task_sandbox is not None,
+            ),
+        )
         if task_sandbox is not None:
             result.sandbox = task_sandbox.record
             if result.exit_code == 0:

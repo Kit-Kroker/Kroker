@@ -15,6 +15,13 @@ from __future__ import annotations
 
 from temporalio import activity
 
+from sdlc.harness.models import CheckpointRecord
+from sdlc.sandbox import checkpoint
+from sdlc.sandbox.checkpoint import (
+    RestoreRecord,
+    SandboxCheckpointInput,
+    SandboxRestoreInput,
+)
 from sdlc.sandbox.policy import worker_runtime
 from sdlc.sandbox.runtime import Sandbox, sandbox_id_for
 from sdlc.sandbox.task import (
@@ -23,7 +30,14 @@ from sdlc.sandbox.task import (
     ensure_task_sandbox,
 )
 
-__all__ = ["ACTIVITIES", "sandbox_attach", "sandbox_create", "sandbox_stop"]
+__all__ = [
+    "ACTIVITIES",
+    "sandbox_attach",
+    "sandbox_checkpoint",
+    "sandbox_create",
+    "sandbox_restore",
+    "sandbox_stop",
+]
 
 
 @activity.defn
@@ -49,4 +63,22 @@ def sandbox_stop(inp: SandboxTaskInput) -> None:
     runtime.stop(Sandbox(sandbox_id_for(inp.run_id, inp.task_id), runtime.tier, ""))
 
 
-ACTIVITIES = [sandbox_create, sandbox_attach, sandbox_stop]
+@activity.defn
+def sandbox_checkpoint(inp: SandboxCheckpointInput) -> CheckpointRecord:
+    """Push the task's checkpoint branch and store its session snapshot (FR-PLT-021)."""
+    return checkpoint.checkpoint(inp)
+
+
+@activity.defn
+def sandbox_restore(inp: SandboxRestoreInput) -> RestoreRecord:
+    """Re-make a lost worktree and the harness session from the checkpoint (FR-PLT-021)."""
+    return checkpoint.restore(inp)
+
+
+ACTIVITIES = [
+    sandbox_create,
+    sandbox_attach,
+    sandbox_checkpoint,
+    sandbox_restore,
+    sandbox_stop,
+]

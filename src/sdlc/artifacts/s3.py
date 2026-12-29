@@ -201,6 +201,11 @@ class S3Store:
             sha256=hashlib.sha256(data).hexdigest(),
         )
 
+    def ref_for(self, kind: str, run_id: str, name: str) -> ArtifactRef:
+        """The ref a ``put`` under these names answers, for a reader that was handed none."""
+        key = relative_path(kind, run_id, name)
+        return ArtifactRef(kind=kind, uri=f"{_SCHEME}{self.bucket}{quote('/' + key, safe='/')}")
+
     def get(self, ref: ArtifactRef) -> bytes:
         """The stored bytes; FileNotFoundError when the object is gone."""
         key = self._key(ref)

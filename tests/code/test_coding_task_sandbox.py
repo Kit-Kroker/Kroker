@@ -232,7 +232,8 @@ def test_the_tree_goes_in_the_harness_runs_inside_and_the_tree_comes_back(
         "exec",
         "put_tree",
         "exec",
-        "get_tree",
+        "get_tree",  # the tree comes back
+        "get_tree",  # 027 T210: the checkpoint reads HOME before the sandbox ends
         "stop",
     ]
     (sent,) = _puts(runtime, WORKSPACE)
