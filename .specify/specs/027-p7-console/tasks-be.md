@@ -326,7 +326,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `scripts/check_conformance.py`, `tests/schemathesis/test_schemathesis.py`, `scripts/verify.py`, `.github/workflows/ci.yml`, `tests/test_verify.py`, `tests/conformance/test_check_conformance.py`
   - After: T404
   - Verify: `python scripts/check_conformance.py && pytest tests/conformance/test_check_conformance.py tests/test_verify.py -q`
-- [ ] T405 [BE] [US1] **Control-store models**: unmanaged Django models for every table of `control.sql`; a test introspects the migrated database and finds no difference. Every query goes through a manager that requires the company and the caller's projects (FR-X-006, FR-PLT-016).
+- [x] T405 [BE] [US1] **Control-store models**: unmanaged Django models for every table of `control.sql`; a test introspects the migrated database and finds no difference. Every query goes through a manager that requires the company and the caller's projects (FR-X-006, FR-PLT-016).
   - Files: `src/kroker_server/db/{__init__,scoping}.py`, `src/kroker_server/db/models.py` (idempotency key), `src/kroker_server/apps/{identity,projects,chat,factory,decisions,automations,connections,agent_access,capabilities,audit,events,ingest}/models.py`, `tests/kroker_server/test_models_match_ddl.py`, `tests/kroker_server/test_scoping.py`
   - After: T104, T401
   - Verify: `pytest tests/kroker_server/test_scoping.py -q && pytest -m docker tests/kroker_server/test_models_match_ddl.py -q`

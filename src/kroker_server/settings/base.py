@@ -6,15 +6,47 @@ import os
 
 from django.core.management.utils import get_random_secret_key
 from dmr.settings import Settings
+from psycopg.conninfo import conninfo_to_dict
 
 # Nothing is signed yet, so a process may make its own key; sign-in (T407) makes it required.
 SECRET_KEY = os.environ.get("KROKER_SECRET_KEY") or get_random_secret_key()
 
 DEBUG = False
 ROOT_URLCONF = "kroker_server.urls"
-INSTALLED_APPS: list[str] = []
+APPS = (
+    "identity",
+    "projects",
+    "decisions",
+    "chat",
+    "factory",
+    "automations",
+    "connections",
+    "agent_access",
+    "capabilities",
+    "audit",
+    "events",
+    "ingest",
+)
+INSTALLED_APPS = ["kroker_server.db", *(f"kroker_server.apps.{app}" for app in APPS)]
 MIDDLEWARE: list[str] = ["django.middleware.common.CommonMiddleware"]
-DATABASES: dict[str, dict[str, str]] = {}
+
+
+def _databases() -> dict[str, dict[str, object]]:
+    """The control store from ``KROKER_CONTROL_DSN`` (a libpq URL or key=value); none unset."""
+    dsn = os.environ.get("KROKER_CONTROL_DSN", "").strip()
+    if not dsn:
+        return {}
+    given = conninfo_to_dict(dsn)
+    named = {"dbname": "NAME", "user": "USER", "password": "PASSWORD", "host": "HOST"}
+    held: dict[str, object] = {"ENGINE": "django.db.backends.postgresql"}
+    held["PORT"] = str(given.pop("port", ""))
+    for key, setting in named.items():
+        held[setting] = str(given.pop(key, ""))
+    held["OPTIONS"] = given  # what is left: sslmode, the certificates, the timeouts
+    return {"default": held}
+
+
+DATABASES = _databases()
 APPEND_SLASH = False
 USE_TZ = True
 

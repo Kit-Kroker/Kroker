@@ -8,6 +8,10 @@ upgrade is its own change), served by uvicorn from `kroker_server.asgi:applicati
 - **No content modules.** `sdlc.artifacts`, `sdlc.memory`, `sdlc.board`, `sdlc.harness` and their
   like are never imported here (`.importlinter`).
 - Controllers stay thin and call services.
+- **Every query is scoped** (`db/scoping.py`): `Model.objects.scoped(Scope(company, projects))` or
+  `create_in`. Anything else raises, `instance.save()` and `delete()` included. A new table's model
+  declares `scope_project` or `scope_thread` as its columns require; the models are unmanaged and
+  `docs/data-model/control.sql` is their authority (`tests/kroker_server/test_models_match_ddl.py`).
 - `KROKER_PROFILE` picks the settings; response validation is on in `dev`.
 - Tests: `pytest tests/kroker_server -q`.
 - A new operation joins its plane's router in `urls.py` and leaves
