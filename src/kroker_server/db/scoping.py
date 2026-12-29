@@ -123,7 +123,9 @@ class ScopedQuerySet(models.QuerySet):
             if model.scope_company_rows is not None:
                 allowed.add(model.scope_company_rows)
             value = values[column]
-            if not isinstance(value, str) or value not in allowed:
+            # no project is a company-wide row, where the column can hold none (audit_entry)
+            company_wide = value is None and model._meta.get_field(column).null
+            if not company_wide and (not isinstance(value, str) or value not in allowed):
                 raise OutOfScope("a project outside the scope")
         if model.scope_thread and "thread" in values:
             thread = values["thread"]

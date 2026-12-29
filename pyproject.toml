@@ -83,6 +83,7 @@ kroker_migrate = ["**/*.sql"]
 server = [
     "django>=5.2",
     "django-modern-rest==0.17.0",
+    "pyjwt[crypto]>=2.10",
     "uvicorn>=0.30",
 ]
 dev = [

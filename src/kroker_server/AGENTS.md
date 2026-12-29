@@ -15,6 +15,10 @@ upgrade is its own change), served by uvicorn from `kroker_server.asgi:applicati
 - **Use `kroker_server.http`**: raise `ApiProblem` (a registered code; no input in `detail`), list
   with `paging.page`, guard edits with `etag.require_if_match`, and run a work-starting operation
   through `idempotency.run` (it keeps a reference, never a body).
+- **Sign-in** is `apps/identity` (`auth.py` the OIDC protocol, `services.py` the store). A route
+  that needs a person calls `services.require_session`, which also checks `X-CSRF-Token` on writes.
+  The company Owner is a membership of role `owner` with project `""`. The development person
+  exists only under `dev` with no `KROKER_OIDC_ISSUER`.
 - `KROKER_PROFILE` picks the settings; response validation is on in `dev`.
 - Tests: `pytest tests/kroker_server -q`.
 - A new operation joins its plane's router in `urls.py` and leaves

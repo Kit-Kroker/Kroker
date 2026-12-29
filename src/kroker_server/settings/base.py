@@ -63,6 +63,14 @@ def allowed_hosts() -> list[str]:
 
 ALLOWED_HOSTS = allowed_hosts()
 
+# Sign-in (ADR-30). The company is one per install (FR-ID-010).
+COMPANY_ID = os.environ.get("KROKER_COMPANY_ID") or "company"
+OIDC_ISSUER = os.environ.get("KROKER_OIDC_ISSUER", "")
+OIDC_CLIENT_ID = os.environ.get("KROKER_OIDC_CLIENT_ID", "")
+OIDC_CLIENT_SECRET = os.environ.get("KROKER_OIDC_CLIENT_SECRET", "")
+PUBLIC_URL = os.environ.get("KROKER_PUBLIC_URL", "")
+DEV_PERSON = False  # settings.dev alone turns it on
+
 
 def dmr_settings(*, validate_responses: bool) -> dict[Settings, object]:
     return {
