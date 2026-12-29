@@ -78,7 +78,18 @@ sdlc = ["**/*.yaml", "**/*.yml", "**/*.md"]
 kroker_migrate = ["**/*.sql"]
 
 [project.optional-dependencies]
+# The API services (027 BE-4). django-modern-rest is alpha and breaks between minors: an exact
+# pin, upgraded as its own change.
+server = [
+    "django>=5.2",
+    "django-modern-rest==0.17.0",
+    "uvicorn>=0.30",
+]
 dev = [
+    "kroker[server]",
+    # django-modern-rest registers a pytest plugin that imports pytest-django: without it no
+    # pytest run starts. It stays inert where no Django settings are named.
+    "pytest-django>=4.9",
     "pytest>=8",
     "pytest-asyncio>=1.4.0",
     "pytest-cov>=5",

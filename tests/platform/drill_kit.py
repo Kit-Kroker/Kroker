@@ -35,6 +35,7 @@ SERVICES = (
     "hindsight",
     "worker-core",
     "worker-harness",
+    "kroker-server",
     "edge",
     "sandbox-egress",  # 027 T208: the sandboxes' one way out, healthy when it refuses
 )

@@ -207,10 +207,10 @@ def _reference(failed: tuple[dict[str, str], ...] = ()) -> dict[str, Any]:
     return _history(run, child)
 
 
-def test_h01_services_are_the_eight_with_a_healthcheck_in_compose_order():
+def test_h01_services_are_the_nine_with_a_healthcheck_in_compose_order():
     spec = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["services"]
     healthy = tuple(name for name, svc in spec.items() if "healthcheck" in svc)
-    assert SERVICES == healthy and len(SERVICES) == 8, healthy
+    assert SERVICES == healthy and len(SERVICES) == 9, healthy
 
 
 def test_h02_demo_arguments_are_python_u_m_and_the_parser_takes_timeout():

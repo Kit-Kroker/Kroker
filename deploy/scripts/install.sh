@@ -288,7 +288,7 @@ states() {
   docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Status}} {{.State.ExitCode}} {{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' $ids
 }
 
-LONG="postgres temporal rustfs hindsight worker-core worker-harness edge sandbox-egress"
+LONG="postgres temporal rustfs hindsight worker-core worker-harness kroker-server edge sandbox-egress"
 
 show_status() { # the states, one line each: a long-running service with its health, a one-shot with its code
   printf '%s\n' "$STATES" | LC_ALL=C sort |
@@ -332,6 +332,10 @@ else
     awk '/^  temporal:/{f=1;next} f && /^  [^ ]/{exit} f && /^    image:/{print $2; exit}')
   [ -n "$TEMPORAL_IMAGE" ] ||
     die "the Temporal server's image cannot be read from the compose file (the temporal service's image)"
+  API_IMAGE=$(compose config 2>/dev/null |
+    awk '/^  kroker-server:/{f=1;next} f && /^  [^ ]/{exit} f && /^    image:/{print $2; exit}')
+  [ -n "$API_IMAGE" ] ||
+    die "the API server's image cannot be read from the compose file (the kroker-server service's image)"
   # The egress proxy's image as the compose names it: the sandbox-egress service's. It is this
   # checkout's own (deploy/sandbox/egress/Dockerfile) and no registry has it, so it is built
   # wherever anything is fetched (027 T208); with --no-pull it must be on the host.
@@ -350,10 +354,10 @@ else
         show_log
         die "the kroker image could not be pulled: $KROKER_IMAGE; nothing was changed (a private registry needs docker login; an image built from this checkout needs --build)"
       fi
-      # first, and alone (027 T216): a long build from source, and its own message
-      if ! compose build --quiet temporal >"$LOG" 2>&1; then
+      # first, and apart (027 T216, T401): a long build from source, and its own message
+      if ! compose build --quiet temporal kroker-server >"$LOG" 2>&1; then
         show_log
-        die "the Temporal server image could not be built from this checkout; nothing was changed"
+        die "the Temporal server image, or the API server image, could not be built from this checkout; nothing was changed"
       fi
       # the proxy's image is nobody's to pull: built here, after everything that was pulled
       if ! compose build --quiet sandbox-egress >"$LOG" 2>&1; then
@@ -366,10 +370,10 @@ else
         show_log
         die "the pinned images could not be pulled; nothing was changed"
       fi
-      # first, and alone (027 T216): a long build from source, and its own message
-      if ! compose build --quiet temporal >"$LOG" 2>&1; then
+      # first, and apart (027 T216, T401): a long build from source, and its own message
+      if ! compose build --quiet temporal kroker-server >"$LOG" 2>&1; then
         show_log
-        die "the Temporal server image could not be built from this checkout; nothing was changed"
+        die "the Temporal server image, or the API server image, could not be built from this checkout; nothing was changed"
       fi
       if ! compose build --quiet migrate sandbox-egress >"$LOG" 2>&1; then
         show_log
@@ -381,6 +385,8 @@ else
         die "the kroker image is not on this host: $KROKER_IMAGE (pull it, or build it with --build); nothing was changed"
       docker image inspect "$TEMPORAL_IMAGE" >/dev/null 2>&1 ||
         die "the Temporal server image is not on this host: $TEMPORAL_IMAGE (it is built from this checkout: docker compose --env-file .env.prod -f docker-compose.prod.yml build temporal); nothing was changed"
+      docker image inspect "$API_IMAGE" >/dev/null 2>&1 ||
+        die "the API server image is not on this host: $API_IMAGE (it is built from this checkout: docker compose --env-file .env.prod -f docker-compose.prod.yml build kroker-server); nothing was changed"
       docker image inspect "$EGRESS_IMAGE" >/dev/null 2>&1 ||
         die "the egress proxy image is not on this host: $EGRESS_IMAGE (it is built from this checkout: docker compose --env-file .env.prod -f docker-compose.prod.yml build sandbox-egress); nothing was changed"
       ;;

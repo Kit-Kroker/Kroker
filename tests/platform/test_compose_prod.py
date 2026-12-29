@@ -44,6 +44,7 @@ ADMIN_IMAGE = "temporalio/admin-tools:1.32.3"
 SERVER_IMAGE = "temporalio/server:1.32.3"
 # 027 T216: the service builds that server with its authorizer (deploy/temporal/authorizer).
 KROKER_TEMPORAL = "ghcr.io/kit-kroker/kroker-temporal:${KROKER_IMAGE_TAG:-latest}"
+KROKER_SERVER = "ghcr.io/kit-kroker/kroker-server:${KROKER_IMAGE_TAG:-latest}"  # 027 T401
 RUSTFS_IMAGE = "rustfs/rustfs:1.0.7"
 HINDSIGHT_IMAGE = (
     "ghcr.io/vectorize-io/hindsight@sha256:"
@@ -78,11 +79,11 @@ EXPECTED = {
     "temporal-setup": KROKER, "rustfs": RUSTFS_IMAGE, "rustfs-init": RUSTFS_IMAGE,
     "hindsight": HINDSIGHT_IMAGE, "worker-core": KROKER, "worker-harness": KROKER,
     "edge": CADDY_IMAGE,
-    "sandbox-egress": EGRESS_IMAGE,
+    "sandbox-egress": EGRESS_IMAGE, "kroker-server": KROKER_SERVER,
 }
 BUILT = ("migrate", "temporal-setup", "worker-core", "worker-harness")
 LONG = ("postgres", "temporal", "rustfs", "hindsight", "worker-core", "worker-harness", "edge",
-        "sandbox-egress")
+        "sandbox-egress", "kroker-server")
 ONE_SHOT = ("pki", "postgres-init", "migrate", "temporal-schema", "temporal-namespace",
             "temporal-setup", "rustfs-init")
 DONE, HEALTHY = "service_completed_successfully", "service_healthy"
@@ -239,19 +240,19 @@ def _dsn_user(dsn: str) -> str:
     return match.group(1)
 
 
-def test_h01_the_file_validates_with_no_environment_and_names_the_fifteen():
+def test_h01_the_file_validates_with_no_environment_and_names_the_sixteen():
     done = _compose_cli("config", "-q")
     assert done.returncode == 0, done.stderr
     assert set(configured()["services"]) == set(EXPECTED)
 
 
-def test_h02_the_fifteen_services_with_their_images_and_build_targets():
+def test_h02_the_sixteen_services_with_their_images_and_build_targets():
     services = compose()["services"]
     assert set(services) == set(EXPECTED), set(services) ^ set(EXPECTED)
     for name, image in EXPECTED.items():
         assert services[name]["image"] == image, name
-    for name in BUILT:
-        assert services[name]["build"]["target"] == "runtime", name
+    for name, target in {**dict.fromkeys(BUILT, "runtime"), "kroker-server": "server"}.items():
+        assert services[name]["build"]["target"] == target, name
 
 
 def test_h03_long_running_services_restart_and_heal_and_one_shots_do_not():
@@ -287,8 +288,9 @@ def test_h04_no_service_mounts_a_local_path_as_a_store():
             assert is_script and "ro" in opts.split(","), (name, source)
         if name == "sandbox-egress":
             assert set(svc["volumes"]) == EGRESS_MOUNTS  # T208's: pinned the same way, no pki
-            continue
-        if name not in ("pki", "edge"):  # edge is T114's: its volumes are pinned exactly
+        elif name == "kroker-server":  # 027 T401, beside pki and edge: no store, faces the edge
+            assert not _mounts(svc), name  # no certificate yet; the row that gives one removes this
+        elif name not in ("pki", "edge"):  # edge is T114's: its volumes are pinned exactly
             assert ("pki", "/pki", "ro") in _mounts(svc), name
 
 
@@ -316,7 +318,7 @@ def test_h06_both_workers_carry_exactly_the_section_three_entries():
 def test_h07_the_edge_is_t114s_service_and_the_only_publisher_of_ports():
     spec = compose()
     services = spec["services"]
-    assert set(services) == set(EXPECTED), "the fifteen services are not all here"
+    assert set(services) == set(EXPECTED), "the sixteen services are not all here"
     edge = services["edge"]
     assert edge["image"] == CADDY_IMAGE and set(edge["ports"]) == EDGE_PORTS
     assert set(edge["volumes"]) == EDGE_VOLUMES

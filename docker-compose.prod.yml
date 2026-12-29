@@ -547,6 +547,24 @@ services:
     restart: unless-stopped
     networks: [kroker-internal]
 
+  kroker-server:
+    # 027 T401 (stage BE-4): the control-plane API and ingest, behind the edge. Its stores and
+    # their credentials arrive with the rows that use them.
+    image: ghcr.io/kit-kroker/kroker-server:${KROKER_IMAGE_TAG:-latest}
+    build:
+      context: .
+      target: server
+    environment:
+      KROKER_PROFILE: prod
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:8000/healthz']
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+    networks: [kroker-internal]
+
   edge:
     # 027 T114 (stage BE-1): pinned Caddy edge proxy terminating TLS for one origin (SPA,
     # /api/v1, /ingest/v1, /data/v1, /agent-gateway) and redirecting plain HTTP to HTTPS.

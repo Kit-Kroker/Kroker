@@ -105,6 +105,13 @@ ENV PATH="/app/.venv/bin:${PATH}"
 
 
 # --- production worker image (what docker-compose builds) ---------------------
+# The control-plane API and ingest service (027 T401). The sync is exact: it drops the base's
+# test tools from this image.
+FROM base AS server
+RUN uv sync --frozen --no-editable --extra server --extra logfire
+EXPOSE 8000
+CMD ["uvicorn", "kroker_server.asgi:application", "--host", "0.0.0.0", "--port", "8000"]
+
 FROM base AS runtime
 
 ENV TEMPORAL_HOST=temporal:7233

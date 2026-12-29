@@ -60,6 +60,8 @@ The Temporal server with its authorizer (`deploy/temporal/authorizer/`, 027 T216
 the checkout the same way, and no registry has it either. Its first build compiles the server from
 source: expect tens of minutes, a few gigabytes of build cache and access to the Go module proxy.
 Later builds reuse the cache.
+The API server's image (`kroker-server`, the `Dockerfile` target `server`, 027 T401) is built from
+the checkout too; no registry has it yet.
 
 **For the daily backup**, which is not scheduled until you schedule it: a directory on storage
 you encrypt, and a certificate made off the stack, to which the backup seals the environment
@@ -86,9 +88,9 @@ The script goes in this order, and stops at the first thing that is wrong.
    Docker.
 2. On a stack that is already installed and healthy it stops here, before any image is fetched.
 3. It pulls the images, or builds the kroker image with `--build`, or with `--no-pull` uses the
-   images already on the host and pulls nothing. In the first two it builds the egress proxy's
-   and the Temporal server's images from the checkout; with `--no-pull` both must be on the host
-   too, and the script names the command that builds each. It also reads that the workers are told of the sandboxes'
+   images already on the host and pulls nothing. In the first two it builds the egress proxy's,
+   the Temporal server's and the API server's images from the checkout; with `--no-pull` they must
+   be on the host too, and the script names the command that builds each. It also reads that the workers are told of the sandboxes'
    network under the name the engine gives it in this project (`KROKER_SANDBOX_EGRESS_NETWORK`):
    told another name, they would refuse every sandbox.
 4. It asks the image whether the agent keys are in place (above). A refusal here starts nothing

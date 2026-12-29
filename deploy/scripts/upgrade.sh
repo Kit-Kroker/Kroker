@@ -268,6 +268,10 @@ TEMPORAL_IMAGE=$(compose config 2>/dev/null |
   awk '/^  temporal:/{f=1;next} f && /^  [^ ]/{exit} f && /^    image:/{print $2; exit}')
 [ -n "$TEMPORAL_IMAGE" ] ||
   die "the Temporal server's image cannot be read from the compose file (the temporal service's image)"
+API_IMAGE=$(compose config 2>/dev/null |
+  awk '/^  kroker-server:/{f=1;next} f && /^  [^ ]/{exit} f && /^    image:/{print $2; exit}')
+[ -n "$API_IMAGE" ] ||
+  die "the API server's image cannot be read from the compose file (the kroker-server service's image)"
 # The egress proxy's image as the compose names it: the sandbox-egress service's. It is this
 # checkout's own (deploy/sandbox/egress/Dockerfile) and no registry has it, so it is built
 # wherever anything is fetched (027 T208); with --no-pull it must be on the host.
@@ -347,12 +351,12 @@ case $MODE in
       [ "$TAGGED" != 1 ] || docker image rm "$ROLLBACK" >/dev/null 2>&1 || true
       die "the kroker image could not be pulled: $KROKER_IMAGE; nothing was changed: the stack runs as before (a private registry needs docker login; an image built from this checkout needs --build)"
     fi
-    # first, and alone (027 T216): if it fails, no other image has taken its name yet
-    if ! compose build --quiet temporal >"$LOG" 2>&1; then
+    # first, and apart (027 T216, T401): if it fails, no other image has taken its name yet
+    if ! compose build --quiet temporal kroker-server >"$LOG" 2>&1; then
       show_log
       [ "$TAGGED" != 1 ] || docker image rm "$ROLLBACK" >/dev/null 2>&1 || true
       forget_egress_rollback
-      die "the Temporal server image could not be built from this checkout; nothing was changed: the stack runs as before"
+      die "the Temporal server image, or the API server image, could not be built from this checkout; nothing was changed: the stack runs as before"
     fi
     # the proxy image is nobody's to pull: built here, after everything that was pulled
     if ! compose build --quiet sandbox-egress >"$LOG" 2>&1; then
@@ -369,12 +373,12 @@ case $MODE in
       [ "$TAGGED" != 1 ] || docker image rm "$ROLLBACK" >/dev/null 2>&1 || true
       die "the pinned images could not be pulled; nothing was changed: the stack runs as before"
     fi
-    # first, and alone (027 T216): if it fails, no other image has taken its name yet
-    if ! compose build --quiet temporal >"$LOG" 2>&1; then
+    # first, and apart (027 T216, T401): if it fails, no other image has taken its name yet
+    if ! compose build --quiet temporal kroker-server >"$LOG" 2>&1; then
       show_log
       [ "$TAGGED" != 1 ] || docker image rm "$ROLLBACK" >/dev/null 2>&1 || true
       forget_egress_rollback
-      die "the Temporal server image could not be built from this checkout; nothing was changed: the stack runs as before"
+      die "the Temporal server image, or the API server image, could not be built from this checkout; nothing was changed: the stack runs as before"
     fi
     if ! compose build --quiet migrate sandbox-egress >"$LOG" 2>&1; then
       show_log
@@ -394,6 +398,11 @@ case $MODE in
       [ "$TAGGED" != 1 ] || docker image rm "$ROLLBACK" >/dev/null 2>&1 || true
       forget_egress_rollback
       die "the Temporal server image is not on this host: $TEMPORAL_IMAGE (it is built from this checkout: docker compose --env-file .env.prod -f docker-compose.prod.yml build temporal); nothing was changed: the stack runs as before"
+    fi
+    if ! docker image inspect "$API_IMAGE" >/dev/null 2>&1; then
+      [ "$TAGGED" != 1 ] || docker image rm "$ROLLBACK" >/dev/null 2>&1 || true
+      forget_egress_rollback
+      die "the API server image is not on this host: $API_IMAGE (it is built from this checkout: docker compose --env-file .env.prod -f docker-compose.prod.yml build kroker-server); nothing was changed: the stack runs as before"
     fi
     if ! docker image inspect "$EGRESS_IMAGE" >/dev/null 2>&1; then
       [ "$TAGGED" != 1 ] || docker image rm "$ROLLBACK" >/dev/null 2>&1 || true

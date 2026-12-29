@@ -1,0 +1,12 @@
+# `kroker_server`
+
+The control-plane API and ingest service: Django with django-modern-rest (pinned; alpha, so an
+upgrade is its own change), served by uvicorn from `kroker_server.asgi:application`.
+
+- **Contract first.** A route is an operation of `api/control-plane` or `api/ingest`, bound to the
+  generated DTOs of `kroker_api`, or it is one of the two probes. Nothing else.
+- **No content modules.** `sdlc.artifacts`, `sdlc.memory`, `sdlc.board`, `sdlc.harness` and their
+  like are never imported here (`.importlinter`).
+- Controllers stay thin and call services.
+- `KROKER_PROFILE` picks the settings; response validation is on in `dev`.
+- Tests: `pytest tests/kroker_server -q`.
