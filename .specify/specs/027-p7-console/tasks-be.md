@@ -244,13 +244,17 @@ complete while one host is lost, and an agent inside a sandbox can reach nothing
   - Files: `deploy/temporal/authorizer/`, `docker-compose.prod.yml`, `deploy/rustfs/policies/`, `tests/platform/test_system_zone_closed.py`
   - After: T113, T203
   - Verify: `pytest -m docker tests/platform/test_system_zone_closed.py -q`
+- [ ] T221 [BE] [US1] **Every sandbox activity re-makes what it needs from `origin`** (FR-PLT-021, FR-PLT-033; ADR-29 "no activity needs a particular worker"): no sandbox-class activity assumes the host that ran the one before it. The integration and task branches are pushed at each step that moves them and fetched on demand, and a missing clone, worktree or branch is re-made: `setup_integration_branch`, `create_worktree`, the QA and measure activities, `merge_into_integration` and `open_pull_request` each work on a host B that has never seen the run. A branch that moved on `origin` is never overwritten blindly. Under `prod` and `idp` a repository without an `origin` is a non-retryable error (as T210's checkpoint); `dev` is unchanged. No shared volume and no host affinity. Workflow histories recorded before the change still replay. (Ruled 2026-12-29: option 1 of the T217 card.)
+  - Files: `src/sdlc/vcs/`, `src/sdlc/stages/{code,qa,merge}/activities.py`, `src/sdlc/sandbox/checkpoint.py`, `docs/operations/worker-pools.md`, `tests/platform/test_stateless_activities.py`
+  - After: T210, T211, T215
+  - Verify: `pytest tests/platform/test_stateless_activities.py tests/platform/test_restart_same_id.py tests/qa tests/test_vcs_activities.py tests/replay -q`
 - [ ] T217 [BE] [US1] **Harness workers on two hosts** (FR-PLT-033; AS-PLT-02, AS-PLT-03): an overlay that adds a second sandbox host with its own cap and no other configuration; five runs spread over both; losing one host loses no run.
   - Files: `docker-compose.hosts.yml`, `docs/operations/worker-pools.md`, `tests/platform/test_two_hosts.py`
-  - After: T210, T215
+  - After: T210, T215, T221
   - Verify: `pytest -m docker tests/platform/test_two_hosts.py -q`
 - [ ] T218 [BE] [US1] **Stage exit**: the whole sandbox and platform tier green on the `prod` stack.
   - Files: `tests/platform/test_exit_be2.py`
-  - After: T201–T217, T220
+  - After: T201–T217, T220, T221
   - Verify: `pytest -m docker tests/platform tests/sandbox -q && sv`
 - [ ] T219 [BE] [US1] **Re-run P5's tidy-up demonstration** (AS-PLT-10; paid, announced first) on a repository without a GitHub origin; record run ids and the before/after delta in `.specify/specs/027-p7-console/verification.md`.
   - Files: `.specify/specs/027-p7-console/verification.md`
@@ -937,7 +941,7 @@ is the FE track's; the row gives the task that serves its data.
 | FR-PLT-001, 005, 006 | T401, T405, T426 |
 | FR-PLT-002, 003 | T214, T417, T418 |
 | FR-PLT-010, 011, 015, 016 | T104, T106, T108, T405 |
-| FR-PLT-025, 027 | T205, T217 |
+| FR-PLT-025, 027 | T205, T217, T221 |
 | FR-PLT-041 | T421 |
 | FR-X-004, 005 | T620, T705 (shadow); T614, T712, T725 (model families) |
 | FR-X-006, 010 | T405, T409 |
