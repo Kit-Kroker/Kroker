@@ -322,7 +322,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `scripts/contracts/diff_emitted.py`, `tests/conformance/{test_emitted.py,test_pending.py,pending_operations.yaml}`, `tests/contracts/test_diff_emitted.py`
   - After: T401, T403
   - Verify: `pytest tests/conformance tests/contracts/test_diff_emitted.py -q`
-- [ ] T425 [BE] [US1] **Conformance in one command**: `check_conformance.py` runs T404's comparison and schemathesis against the running services, without the pending operations; `--emit <dir>` writes the three documents; `--live <url>` targets a running stack with a minted credential per plane and the stack's own CA. New CI job `conformance`; its gate in `verify.py` follows `contracts`.
+- [x] T425 [BE] [US1] **Conformance in one command**: `check_conformance.py` runs T404's comparison and schemathesis against the running services, without the pending operations; `--emit <dir>` writes the three documents; `--live <url>` targets a running stack with a minted credential per plane and the stack's own CA. New CI job `conformance`; its gate in `verify.py` follows `contracts`.
   - Files: `scripts/check_conformance.py`, `tests/schemathesis/test_schemathesis.py`, `scripts/verify.py`, `.github/workflows/ci.yml`, `tests/test_verify.py`, `tests/conformance/test_check_conformance.py`
   - After: T404
   - Verify: `python scripts/check_conformance.py && pytest tests/conformance/test_check_conformance.py tests/test_verify.py -q`

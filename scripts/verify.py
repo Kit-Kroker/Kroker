@@ -53,6 +53,8 @@ GATES: tuple[tuple[str, list[str]], ...] = (
     # P7's contract checks (T030's wrapper). Its install step is `npm ci` at the
     # root, every workspace, so what the gates after it need is still installed.
     ("contracts", [sys.executable, "scripts/check_contracts.py"]),
+    # 027 T425: the services answer the contract; after the contract itself holds.
+    ("conformance", [sys.executable, "scripts/check_conformance.py"]),
     # The Rust + parity tier (022): must run AFTER the fast tier so its
     # pytest step reuses nothing the fast tier failed to build.
     ("mcp", [sys.executable, "scripts/check_mcp.py"]),

@@ -13,7 +13,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
+      # main comes too: the pending-operations ratchet (tests/conformance) compares against it.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v7
         with:
@@ -175,6 +178,32 @@ jobs:
       # red until the contract set is written, at the step that is red.
       - name: Contracts gate
         run: uv run --no-sync python scripts/check_contracts.py
+
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      # main and the tags, as for the contracts job (and the ratchet compares with main).
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: interfaces/dashboard/frontend/.nvmrc
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Install dependencies (from uv.lock)
+        run: uv sync --frozen --extra dev
+
+      # One command line: the npm install and oasdiff live inside the wrapper.
+      - name: Conformance gate
+        run: uv run --no-sync python scripts/check_conformance.py
 
   core-without-ee:
     runs-on: ubuntu-latest

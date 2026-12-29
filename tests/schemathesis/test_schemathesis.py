@@ -12,6 +12,13 @@ Two environment variables:
 - `KROKER_CONTRACT_PLANE` — the targets to run, comma-separated: `fixture`, `control-plane`,
   `data-plane`, `ingest`. All four by default; the three planes when a base URL is given.
 
+And for a real stack (027 T425, `scripts/check_conformance.py`):
+
+- `KROKER_CONTRACT_PENDING` — a YAML file mapping each plane to the operationIds no server has
+  yet; they are not exercised.
+- `KROKER_CONTRACT_TOKEN` — sent as `Authorization: Bearer`.
+- `KROKER_CONTRACT_CA` — the bundle the server's certificate is verified against.
+
 A value that cannot be honoured stops the run with exit code 4 before any test runs. The check
 is made when the first test of this module runs, never at import: the default tier collects
 this module and deselects it, and is never touched by either variable. No request goes through
@@ -46,6 +53,9 @@ PLANES = ("control-plane", "data-plane", "ingest")
 TARGETS = (FIXTURE, *PLANES)
 BASE_URL = "KROKER_CONTRACT_BASE_URL"
 PLANE = "KROKER_CONTRACT_PLANE"
+PENDING = "KROKER_CONTRACT_PENDING"
+TOKEN = "KROKER_CONTRACT_TOKEN"
+CA = "KROKER_CONTRACT_CA"
 FIXTURES = Path(__file__).parent / "fixtures"
 EXAMPLES = Path(__file__).resolve().parents[2] / "api" / "examples"
 STATELESS_EXAMPLES = 25
@@ -88,7 +98,27 @@ def _problem() -> str | None:
             return f"{PLANE}: unknown target '{unknown[0]}' (expected one of {', '.join(TARGETS)})"
         if not known:
             return f"{PLANE} names no target"
+    if os.environ.get(PENDING):
+        try:
+            _pending()
+        except (OSError, ValueError, yaml.YAMLError, AttributeError, TypeError) as error:
+            return f"{PENDING}: {error}"
+    ca = os.environ.get(CA)
+    if ca and not Path(ca).is_file():
+        return f"{CA}: {ca} is no file"
     return None
+
+
+def _pending() -> dict[str, list[str]]:
+    """What `KROKER_CONTRACT_PENDING` lists, per plane; empty when it is not set."""
+    named = os.environ.get(PENDING)
+    if not named:
+        return {}
+    held = yaml.safe_load(Path(named).read_text(encoding="utf-8"))
+    for ids in held.values():
+        if not isinstance(ids, list):
+            raise TypeError("each plane lists its operationIds")
+    return {plane: [str(item) for item in ids] for plane, ids in held.items()}
 
 
 def _selected() -> tuple[str, ...]:
@@ -147,13 +177,18 @@ def _load(target: str, directory: Path):
     config = schemathesis.Config()
     config.projects.default.update(base_url=_base_url(target, document, examples))
     config.projects.default.checks = ChecksConfig.from_dict(ONLY_TWO_CHECKS)
+    if os.environ.get(CA):
+        # schemathesis passes its own `verify` with every request, over the session's
+        config.projects.default.tls_verify = os.environ[CA]
     if not _given_base_url():
         # The examples stub validates no request input, so negative mutations do not exercise
         # input validation while adding runtime and triggering Schemathesis 4.34.2's
         # filter_too_much rejections at mutations.py:476/506. Live KROKER_CONTRACT_BASE_URL
         # runs keep full POSITIVE + NEGATIVE generation.
         config.projects.default.generation.modes = [GenerationMode.POSITIVE]
-    return schemathesis.openapi.from_path(path, config=config)
+    schema = schemathesis.openapi.from_path(path, config=config)
+    pending = _pending().get(target)
+    return schema.exclude(operation_id=pending) if pending else schema
 
 
 def _schema_name(target: str) -> str:
@@ -190,6 +225,8 @@ def _environment() -> Iterator[None]:
     problem = _problem()
     if problem is not None:
         pytest.exit(problem, returncode=4)
+    if os.environ.get(TOKEN):
+        SESSION.headers["Authorization"] = f"Bearer {os.environ[TOKEN]}"
     yield
     for stub in _STUBS.values():
         stub.close()

@@ -241,7 +241,8 @@ def test_s15_with_no_variable_set_the_run_passes_against_the_stubs():
     code, output = run_harness("-o", "addopts=")
     assert code == 0, output
     assert "6 passed, 2 skipped" in output, output
-    assert "192 subtests passed" in output, output
+    # 196, not 192: T424 added four operations to the planes, and their subtests are counted here.
+    assert "196 subtests passed" in output, output
 
 
 def test_s17_a_base_url_of_only_slashes_counts_as_unset():

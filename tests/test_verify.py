@@ -315,3 +315,53 @@ def test_h18_the_restore_job_line_has_the_parity_key_of_the_restore_gate():
     line = "python scripts/check_restore.py"
     assert [run for run in _runs("restore") if run == line] == [line]
     assert _gate_key(" ".join(_gate_command("restore"))) == _gate_key(line)
+
+
+# --- T425's conformance gate and job: H19-H26, appended for the one-command conformance check ---
+
+
+# H19 - T425: the conformance gate runs the interpreter that runs verify.py, and the script alone.
+def test_h19_the_conformance_gate_is_the_running_interpreter_and_the_script():
+    assert _gate_command("conformance") == [sys.executable, "scripts/check_conformance.py"]
+
+
+# H20 - T425: conformance is the gate right after contracts, and before mcp.
+def test_h20_the_conformance_gate_follows_contracts_directly_and_precedes_mcp():
+    names = [name for name, _ in GATES]
+    assert names.index("contracts") + 1 == names.index("conformance") < names.index("mcp")
+
+
+# H21 - T425: the workflow has a conformance job.
+def test_h21_the_workflow_has_a_conformance_job():
+    assert "conformance" in _workflow()["jobs"]
+
+
+# H22 - T425: the conformance job checks out with fetch-depth 0, so main and the tags come too.
+def test_h22_the_conformance_job_checks_out_with_fetch_depth_zero():
+    first = _steps("conformance")[0]
+    assert first["uses"].split("@")[0] == "actions/checkout"
+    assert first.get("with") == {"fetch-depth": 0}
+
+
+# H23 - T425: the conformance job sets up the same Python, Node and uv as the contracts job.
+def test_h23_the_conformance_job_sets_up_what_the_contracts_job_sets_up():
+    for action in ("actions/setup-python", "actions/setup-node"):
+        assert _uses("conformance", action) == _uses("contracts", action), action
+    setup = [run for run in _runs("conformance") if _is_setup(run)]
+    assert setup == [run for run in _runs("contracts") if _is_setup(run)]
+
+
+# H24 - T425: the conformance job has exactly one gate line, through uv run --no-sync python.
+def test_h24_the_conformance_job_runs_exactly_one_gate_line_with_the_gate_key():
+    line = "uv run --no-sync python scripts/check_conformance.py"
+    gates = [run for run in _runs("conformance") if not _is_setup(run)]
+    assert gates == [line]
+    assert _gate_key(" ".join(_gate_command("conformance"))) == _gate_key(line)
+
+
+# H25 - T425, T404's ratchet: the test job fetches main too, since its pytest run collects
+# tests/conformance, where test_q06 compares the pending list against main or origin/main.
+def test_h25_the_test_job_checks_out_with_fetch_depth_zero_for_the_pending_ratchet():
+    first = _steps("test")[0]
+    assert first["uses"].split("@")[0] == "actions/checkout"
+    assert first.get("with") == {"fetch-depth": 0}
