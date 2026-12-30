@@ -39,8 +39,10 @@ def record(
     policy_diff: dict[str, Any] | None = None,
     agent_role: str | None = None,
     on_behalf_of: str | None = None,
+    at: datetime | None = None,
 ) -> int:
-    """Append one entry, inside the caller's transaction, and answer its id."""
+    """Append one entry, inside the caller's transaction, and answer its id. `at` is for a write
+    made elsewhere (the data plane's): else it is now."""
     if not connection.in_atomic_block:
         raise RuntimeError("an audit entry is written in the transaction of its write")
     if principal.kind not in _KINDS:
@@ -62,7 +64,7 @@ def record(
         action=action,
         object=object,
         project=project,
-        at=timezone.now(),
+        at=at or timezone.now(),
         policy_diff=policy_diff,
     ).id
 

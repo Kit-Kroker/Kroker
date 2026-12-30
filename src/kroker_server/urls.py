@@ -15,6 +15,18 @@ from dmr.routing import path as route
 from .apps.audit.api import AuditLog
 from .apps.capabilities.api import CapabilitiesRoute, PlaneHealthRoute
 from .apps.identity.api import Callback, Login, Logout, MeRoute, PreferencesRoute
+from .apps.ingest.api import (
+    AgentAccessRoute,
+    AgentSessionRoute,
+    AuditRoute,
+    BrainSpacesRoute,
+    HeartbeatRoute,
+    HintsRoute,
+    JwksRoute,
+    ProjectRefsRoute,
+    QuotasRoute,
+    RunAsRoute,
+)
 from .apps.projects.api import (
     CompanyRoute,
     DecidersRoute,
@@ -50,7 +62,21 @@ control_router = Router(
         route("projects/<str:project_id>/members/<str:member_id>", MemberRoute.as_view()),
     ],
 )
-ingest_router = Router("ingest/v1/", [])
+ingest_router = Router(
+    "ingest/v1/",
+    [
+        route("events", HintsRoute.as_view()),
+        route("heartbeat", HeartbeatRoute.as_view()),
+        route("audit", AuditRoute.as_view()),
+        route("projects/<str:project_id>/agent-access", AgentAccessRoute.as_view()),
+        route("automations/<str:automation_id>/run-as", RunAsRoute.as_view()),
+        route("agent-sessions/<str:session_id>", AgentSessionRoute.as_view()),
+        route("projects/<str:project_id>/brain-spaces", BrainSpacesRoute.as_view()),
+        route("projects/<str:project_id>/quotas", QuotasRoute.as_view()),
+        route("jwks", JwksRoute.as_view()),
+        route("projects", ProjectRefsRoute.as_view()),
+    ],
+)
 
 urlpatterns = [
     path("healthz", healthz),

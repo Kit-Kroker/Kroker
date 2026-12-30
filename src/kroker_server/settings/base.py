@@ -71,6 +71,15 @@ OIDC_CLIENT_SECRET = os.environ.get("KROKER_OIDC_CLIENT_SECRET", "")
 PUBLIC_URL = os.environ.get("KROKER_PUBLIC_URL", "")
 DEV_PERSON = False  # settings.dev alone turns it on
 
+# The data plane's credential for ingest (027 T418): the same variable the data plane sends.
+INGEST_TOKEN = os.environ.get("KROKER_INGEST_TOKEN", "").strip()
+# PEM private keys that sign gateway tokens, the signing one first (apps/ingest/keys.py).
+SIGNING_KEY_FILES = [
+    name.strip()
+    for name in os.environ.get("KROKER_SIGNING_KEY_FILES", "").split(",")
+    if name.strip()
+]
+
 
 def _self_hosted() -> bool:
     """``KROKER_DEPLOYMENT``: self_hosted (the default) or hybrid. In hybrid a run's title is never

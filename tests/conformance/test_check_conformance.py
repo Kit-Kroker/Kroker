@@ -228,17 +228,17 @@ def test_e05_emit_starts_no_service(tmp_path):
 
 
 @pytest.mark.docker
-def test_d01_the_default_run_on_the_checkout_passes_with_the_control_plane_run():
-    """The checkout's control plane has implemented operations, so it is run against a control
-    store; the data plane and the ingest plane have none, and say so."""
+def test_d01_the_default_run_on_the_checkout_passes_with_the_implemented_planes_run():
+    """The checkout's control plane and ingest have implemented operations, so both are run against
+    a control store; the data plane has none, and says so."""
     result = run()
     assert result.code == 0, (result.out, result.err)
     assert result.out.splitlines()[-1] == "check conformance ok", result.out
     for plane in PLANES:
         assert f"equals the {plane} contract" in result.out, plane
-    assert "conformance control-plane: schemathesis passed" in result.out, result.out
-    for plane in ("data-plane", "ingest"):
-        assert f"conformance {plane}: every operation is pending" in result.out, plane
+    for plane in ("control-plane", "ingest"):
+        assert f"conformance {plane}: schemathesis passed" in result.out, result.out
+    assert "conformance data-plane: every operation is pending" in result.out, result.out
     assert not result.group_alive
 
 
