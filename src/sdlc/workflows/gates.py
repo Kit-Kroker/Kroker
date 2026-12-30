@@ -20,13 +20,20 @@ on the concrete class (_definition.py:128).
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
+from temporalio.exceptions import ApplicationError
 
 with workflow.unsafe.imports_passed_through():
     from .. import pools
+    from ..contracts import ids
+    from ..contracts.answers import AnswerResult
+    from ..contracts.principals import Principal
+    from ..contracts.queries import PendingDecisions
+    from ..contracts.signals import Decide
     from ..core.models import (
         GateConfig,
         GateDecision,
@@ -40,7 +47,15 @@ with workflow.unsafe.imports_passed_through():
     from ..notify.activities import notify
     from ..notify.contract import NotifyInput, NotifyReason, Results
     from ..notify.schedule import build_schedule
-    from ..pending import GateContext, PendingDecision, gate_pending
+    from ..pending import (
+        GateContext,
+        PendingDecision,
+        address_key,
+        decision_card,
+        decision_kind,
+        gate_pending,
+        offered_answers,
+    )
 
 # E-9: delivery is best-effort and must never delay a gate. A single attempt:
 # the notify activity already attempts every configured route internally, and
@@ -64,6 +79,22 @@ class GateWithdrawnError(Exception):
     itself offers this cooperative exit instead."""
 
 
+_WHOLE_ID = re.compile(r"\S+")
+_SYSTEM = Principal(id="kroker", kind="kroker")
+
+
+def _winner_of(decision: GateDecision) -> Principal:
+    """Who a `GateDecision` says decided."""
+    if decision.decided_by != "human":
+        return _SYSTEM
+    named = decision.reviewer or ""
+    return Principal(id=named if _WHOLE_ID.fullmatch(named) else "unknown", kind="person")
+
+
+def _refused(code: str, message: str) -> ApplicationError:
+    return ApplicationError(message, type=code, non_retryable=True)
+
+
 class GateHost:
     """Mixin. Subclasses must call super().__init__() and define their own
     @workflow.run."""
@@ -81,6 +112,11 @@ class GateHost:
         # E-75 §4.3: pending key -> the graph activation that opened it (None
         # outside one). Joined onto _pending, never iterated on its own.
         self._pending_activation: dict[str, str | None] = {}
+        # 027 T416: by pending key, who decided it (the first answer wins), the kind of card it
+        # was, and the channel of a Decide.
+        self._winners: dict[str, Principal] = {}
+        self._card_kinds: dict[str, str] = {}
+        self._channels: dict[str, str] = {}
 
     # ------------------------- hooks (no-op) ---------------------------
 
@@ -128,9 +164,78 @@ class GateHost:
         if key not in self._gate_decisions:
             decision.decided_at = workflow.now()
             self._gate_decisions[key] = decision
+            self._winners.setdefault(key, _winner_of(decision))
         # _pending means "not yet decided" for every variant (E-7).
         self._pending.pop(key, None)
         self._pending_activation.pop(key, None)
+
+    def _decided_key(self, d: Decide) -> str:
+        """The pending key `d` addresses in this run, open or decided."""
+        address = ids.decode_decision_id(d.decision_id)
+        if address.workflow_id == workflow.info().workflow_id:
+            for held in (self._pending, self._winners):
+                for key in held:
+                    if address_key(key) == address.pending_key:
+                        return key
+        raise _refused("decision_unknown", "this run has no such decision")
+
+    @workflow.update
+    def decide(self, d: Decide) -> AnswerResult:
+        """Answer a decision and learn at once whether it won (CR-03; FR-DEC-006)."""
+        key = self._decided_key(d)
+        winner = self._winners.get(key)
+        if winner is not None:
+            return AnswerResult(result="late", winner=winner)
+        pending = self._pending[key]
+        self._winners[key] = d.principal
+        self._channels[key] = d.channel
+        if pending.kind == "clarify":
+            self._question_answers.setdefault(key, d.guidance)  # type: ignore[attr-defined]
+            self._pending.pop(key, None)
+            self._pending_activation.pop(key, None)
+        else:
+            self.submit_gate_decision(
+                GateDecision(
+                    gate=pending.gate,
+                    round=pending.round,
+                    outcome=GateOutcome(d.outcome),
+                    decided_by="human",
+                    reviewer=d.principal.id,
+                    comments=d.guidance,
+                    guidance=d.guidance,
+                )
+            )
+        return AnswerResult(result="won", winner=d.principal)
+
+    @decide.validator
+    def _validate_decide(self, d: Decide) -> None:
+        """A refused answer is no history event. Who may answer is the API's to say; that it is a
+        person is checked here too (FR-DEC)."""
+        if d.principal.kind != "person":
+            raise _refused("not_a_person", "only a person answers a decision")
+        key = self._decided_key(d)
+        if d.decision_version != 1:
+            raise _refused("decision_stale", "the card shown is not the decision's version")
+        kind = self._card_kinds.get(key)
+        if kind is None:  # decided without ever opening a card: the answer is late anyway
+            return
+        offered = {a.outcome: a.requires_text for a in offered_answers(kind)}
+        if d.outcome not in offered or (offered[d.outcome] and not d.guidance):
+            raise _refused("decision_invalid", "the card offers no such answer")
+
+    @workflow.query
+    def decision_cards(self) -> list[PendingDecisions]:
+        """One card per open decision (contracts.queries)."""
+        start = getattr(self, "_start", None)
+        cfg = getattr(self, "_cfg", None)
+        project = start.project_id if start else getattr(cfg, "project_key", None)
+        if not project or not _WHOLE_ID.fullmatch(project):
+            project = "default"
+        cards = [
+            decision_card(p, workflow_id=workflow.info().workflow_id, project_id=project)
+            for p in self._pending.values()
+        ]
+        return sorted(cards, key=lambda card: card.decision_id)
 
     @workflow.query
     def status(self) -> str:
@@ -199,6 +304,11 @@ class GateHost:
             try:
                 await workflow.wait_condition(settled, timeout=at - workflow.now())
             except TimeoutError:
+                if reason is NotifyReason.EXPIRE:
+                    # 027 T416: the timeout has won before anyone is told, so a Decide that lands
+                    # while the notification runs is late. The pending entry stays until the gate
+                    # closes: removing it here would move the stall watchdog's timer.
+                    self._winners.setdefault(key, _SYSTEM)
                 await self._notify(pending, reason, opened_at, expires)
                 continue
             if key in self._gate_decisions:
@@ -241,6 +351,7 @@ class GateHost:
             )
             self._pending[key] = pending
             self._pending_activation[key] = ACTIVATION.get()
+            self._card_kinds[key] = decision_kind(pending)
             self._status = f"awaiting:{name}"
             await self._on_gate_awaited(name, round)
             schedule, expires = build_schedule(
@@ -274,6 +385,7 @@ class GateHost:
         # was already stamped at signal time (submit_gate_decision) — the
         # guard keeps that, more accurate, stamp.
         decision.decided_at = decision.decided_at or workflow.now()
+        self._winners.setdefault(key, _winner_of(decision))
         await self._on_gate_decided(name, round, policy, decision, confidence, author_model)
         return decision
 

@@ -15,7 +15,7 @@ def test_gate_settings_defaults_are_conservative():
     s = GateSettings()
     assert s.gates == {}
     assert s.default_gate_policy is GatePolicy.HARD
-    assert s.gate_timeout_hours == 48
+    assert s.gate_timeout_hours == 168  # NFR-P7-01: seven days
 
 
 def test_pipeline_config_projects_its_three_gate_fields():

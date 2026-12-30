@@ -12,11 +12,15 @@ All four variants collapse to just two FR-302 signals on reply:
 
 from __future__ import annotations
 
+import base64
+import re
 from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from .contracts import ids
+from .contracts.queries import OfferedAnswer, PendingDecisions
 from .core.models import (
     gate_key,
 )
@@ -160,4 +164,97 @@ def gate_pending(
         spec_summary=ctx.spec_summary or "",
         opened_at=opened_at,
         parent_run_id=parent_run_id,
+    )
+
+
+# --- the P7 decision contract (027 T416) -------------------------------------------------------
+
+# gate name to decision kind (core.yaml DecisionKind); any other gate is "gate.<name>"
+_GATE_KINDS = {
+    "merge": "gate.merge",
+    "deploy": "gate.deploy",
+    "deploy_failed": "gate.deploy",
+    "tool_approval": "tool.escalation",
+    "budget": "budget",
+    "design.review": "design.review",
+}
+# the catalogue's default role (spec-decisions.md, P7-OQ-4); "Who decides" is the API's to read
+_ROLES = {"clarify": "product_owner", "budget": "owner", "design.review": "designer"}
+_LABELS = {
+    "clarify": "Question",
+    "gate.task": "Tests still failing",
+    "tool.escalation": "Needs permission",
+    "design.review": "Design review",
+    "gate.merge": "Merge",
+    "gate.deploy": "Deploy",
+    "budget": "Over budget",
+}
+_TEXT_BOUND = 4000
+_KIND = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*")  # contracts.queries
+APPROVE, REVISE, REJECT, ANSWER = "approve", "revise", "reject", "answer"
+_YES_NO = ("gate.merge", "gate.deploy", "budget", "tool.escalation")
+
+
+def address_key(pending_key: str) -> str:
+    """The pending key as a ``dec_`` id may carry it: engine keys such as ``plan#1`` or
+    ``task:T1#1`` are not legal there."""
+    return base64.urlsafe_b64encode(pending_key.encode("utf-8")).decode("ascii").rstrip("=")
+
+
+def decision_kind(pending: PendingDecision) -> str:
+    """The catalogue kind of an open decision."""
+    if pending.kind == "clarify":
+        return "clarify"
+    # "task:T1", "repair:2", "detect_escalation:secrets:1": what follows the colon is the instance
+    name = pending.gate.partition(":")[0]
+    kind = _GATE_KINDS.get(name, f"gate.{name}")
+    return kind if _KIND.fullmatch(kind) else "gate.other"
+
+
+def offered_answers(kind: str) -> list[OfferedAnswer]:
+    if kind == "clarify":
+        outcomes = [(ANSWER, True)]
+    elif kind in _YES_NO:
+        outcomes = [(APPROVE, False), (REJECT, False)]
+    else:
+        outcomes = [(APPROVE, False), (REVISE, True), (REJECT, False)]
+    return [OfferedAnswer(outcome=outcome, requires_text=text) for outcome, text in outcomes]
+
+
+def _bounded(text: str, fallback: str) -> str:
+    return (text.strip() or fallback)[:_TEXT_BOUND]
+
+
+def decision_card(
+    pending: PendingDecision, *, workflow_id: str, project_id: str
+) -> PendingDecisions:
+    """The card of an open decision, as a surface shows it (FR-DEC-020). It never changes while
+    it is open, so its version is 1."""
+    if pending.opened_at is None:
+        raise ValueError(f"the decision {pending.key} was never opened")
+    kind = decision_kind(pending)
+    label = _LABELS.get(kind, "Review")
+    if pending.kind == "clarify":
+        lead, facts = pending.question, pending.why_it_matters
+    elif pending.kind == "merge_gate":
+        lead = pending.verdict or ""
+        facts = "\n".join(
+            f"{check.name}: {'passed' if check.passed else 'failed'}" for check in pending.checks
+        )
+    elif pending.kind == "task_escalation":
+        lead = pending.analysis
+        facts = f"Task {pending.task_id}, {pending.attempts} attempts."
+    else:
+        lead, facts = pending.spec_summary, f"Gate {pending.gate}, round {pending.round}."
+    return PendingDecisions(
+        decision_id=ids.encode_decision_id(workflow_id, address_key(pending.key)),
+        version=1,
+        kind=kind,
+        project_id=project_id,
+        role=_ROLES.get(kind, "tech_lead"),
+        opened_at=pending.opened_at,
+        title=label,
+        lead=_bounded(lead, label),
+        facts=_bounded(facts, "No facts recorded."),
+        answers=offered_answers(kind),
     )

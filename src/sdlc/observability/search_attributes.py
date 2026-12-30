@@ -17,21 +17,13 @@ from temporalio.common import (
 )
 
 from ..contracts.search_attributes import SEARCH_ATTRIBUTES
-from ..pending import PendingDecision
+from ..pending import decision_kind  # noqa: F401 -- its home since 027 T416
 
 _KEY: dict[str, Callable[[str], SearchAttributeKey[Any]]] = {
     "Keyword": SearchAttributeKey.for_keyword,
     "KeywordList": SearchAttributeKey.for_keyword_list,
     "Text": SearchAttributeKey.for_text,
     "Int": SearchAttributeKey.for_int,
-}
-# gate name to decision kind (core.yaml DecisionKind); any other gate is "gate.<name>"
-_GATE_KINDS = {
-    "merge": "gate.merge",
-    "deploy": "gate.deploy",
-    "deploy_failed": "gate.deploy",
-    "tool_approval": "tool.escalation",
-    "budget": "budget",
 }
 
 
@@ -77,12 +69,3 @@ def at_start(values: Mapping[str, object]) -> TypedSearchAttributes:
     return TypedSearchAttributes(
         [SearchAttributePair(update.key, update.value) for update in updates(values)]
     )
-
-
-def decision_kind(pending: PendingDecision) -> str:
-    """The catalogue kind of an open decision."""
-    if pending.kind == "clarify":
-        return "clarify"
-    if pending.gate.startswith("task:"):
-        return "gate.task"
-    return _GATE_KINDS.get(pending.gate, f"gate.{pending.gate}")

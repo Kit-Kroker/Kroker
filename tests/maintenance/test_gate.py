@@ -39,7 +39,7 @@ CORNERS = list(
 def _cfg(
     *,
     threshold: float = 0.8,
-    gate_timeout_hours: int = 48,
+    gate_timeout_hours: int | None = None,
     build_probe: bool = True,
     advisory_source: str = "none",
 ) -> MaintenanceConfig:
@@ -51,7 +51,7 @@ def _cfg(
         ack_unattended_build_probe=build_probe,
         advisory_source=advisory_source,
         threshold=threshold,
-        gate_timeout_hours=gate_timeout_hours,
+        **({} if gate_timeout_hours is None else {"gate_timeout_hours": gate_timeout_hours}),
     )
 
 
@@ -335,7 +335,7 @@ def test_config_cannot_smuggle_gate_policy_into_the_builder() -> None:
 
 
 def test_happy_repair_gate_default_config_pins_soft_reject_at_0_8_under_repair_1() -> None:
-    cfg = _cfg()  # defaults: threshold 0.8, timeout 48
+    cfg = _cfg()  # defaults: threshold 0.8, the production timeout default
 
     settings = repair_gate_settings(cfg, "repair:1", human_only=False)
 
@@ -346,7 +346,7 @@ def test_happy_repair_gate_default_config_pins_soft_reject_at_0_8_under_repair_1
             on_timeout=TimeoutAction.REJECT,
         )
     }
-    assert settings.gate_timeout_hours == 48
+    assert settings.gate_timeout_hours == 168  # NFR-P7-01: seven days
 
 
 @pytest.mark.parametrize("threshold", [0.5, 0.75, 1.0])

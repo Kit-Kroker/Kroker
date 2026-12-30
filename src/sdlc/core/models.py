@@ -89,7 +89,7 @@ class GateSettings(BaseModel):
 
     gates: dict[str, GateConfig] = Field(default_factory=dict)
     default_gate_policy: GatePolicy = GatePolicy.HARD
-    gate_timeout_hours: int = 48
+    gate_timeout_hours: int = 168  # NFR-P7-01: never under 7 days
 
 
 class ArtifactRef(BaseModel):
@@ -440,7 +440,7 @@ class PipelineConfig(BaseModel):
     max_gate_rounds: int = 2  # FR-301: bounded revision loop;
     # exhaustion escalates to a hard
     # human gate
-    gate_timeout_hours: int = 48
+    gate_timeout_hours: int = 168  # NFR-P7-01: never under 7 days
     # O4 (be2-owner-gate.md, 027 T226): a run with no completed step and no open human
     # gate for stall_timeout_s fails with RunStalled; execution_timeout_hours is the
     # absolute backstop on the workflow execution. A stalled step is R9's finding: a

@@ -27,6 +27,7 @@ with workflow.unsafe.imports_passed_through():
         PipelineConfig,
         RunState,
         RunSummary,
+        gate_key,
     )
     from ..memory.models import MemoryKind
     from ..notify.contract import NotifyReason
@@ -120,6 +121,11 @@ class RunHost:
             approved=("true" if decision.approved else "false"),
             outcome=decision.outcome.value,
             **({"reviewer": decision.reviewer} if decision.reviewer else {}),
+            **(
+                {"channel": channel}
+                if (channel := getattr(self, "_channels", {}).get(gate_key(name, round)))
+                else {}
+            ),
             **({"comments": decision.comments} if decision.comments else {}),
             **(
                 {"decided_at": decision.decided_at.isoformat()}

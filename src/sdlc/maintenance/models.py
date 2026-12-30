@@ -110,7 +110,7 @@ class MaintenanceConfig(BaseModel):
     ack_unattended_build_probe: bool = False
     advisory_source: Literal["none", "osv"] = "none"
     threshold: float = Field(default=0.8, ge=0.5, le=1.0)
-    gate_timeout_hours: int = Field(default=48, ge=1, le=168)
+    gate_timeout_hours: int = Field(default=168, ge=1, le=168)  # NFR-P7-01
     max_plan_attempts: int = Field(default=2, ge=1, le=3)
     max_new_incidents_per_cycle: int = Field(default=10, ge=1, le=50)
     max_cycles_per_history: int = Field(default=50, ge=1)

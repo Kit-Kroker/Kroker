@@ -382,7 +382,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/sdlc/graph/start.py`, `src/sdlc/workflows/{graph,run_host,models}.py`, `src/sdlc/observability/search_attributes.py`, `tests/graph_workflow/test_start_contract.py`
   - After: T118
   - Verify: `pytest -m "temporal or not temporal" tests/graph_workflow/test_start_contract.py tests/replay -q`
-- [ ] T416 [BE] [US1] **Engine decision contract**: workflows accept the `Decide` signal (principal, channel, decision version) beside `GateDecision`, answer through `AnswerResult`, keep a default gate deadline of at least 7 days (NFR-P7-01), and serve `PendingDecisions`. Old histories replay unchanged.
+- [x] T416 [BE] [US1] **Engine decision contract**: workflows accept the `Decide` signal (principal, channel, decision version) beside `GateDecision`, answer through `AnswerResult`, keep a default gate deadline of at least 7 days (NFR-P7-01), and serve `PendingDecisions`. Old histories replay unchanged.
   - Files: `src/sdlc/workflows/{gates,question_host,run_host}.py`, `src/sdlc/pending.py`, `tests/graph_workflow/test_decide_contract.py`
   - After: T415
   - Verify: `pytest -m "temporal or not temporal" tests/graph_workflow/test_decide_contract.py tests/test_gate_host.py tests/replay -q`

@@ -50,7 +50,7 @@ def test_minimal_config_is_valid_and_takes_every_default():
     assert cfg.build_probe is True
     assert cfg.advisory_source == "none"
     assert cfg.threshold == 0.8
-    assert cfg.gate_timeout_hours == 48
+    assert cfg.gate_timeout_hours == 168  # NFR-P7-01: seven days
     assert cfg.max_plan_attempts == 2
     assert cfg.max_new_incidents_per_cycle == 10
     assert cfg.max_cycles_per_history == 50

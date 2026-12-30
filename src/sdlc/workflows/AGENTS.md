@@ -162,3 +162,14 @@ found by and records no new command. The namespace must have the attributes regi
 of such a run fails and retries. The start's config must be complete: a defaulted field would read
 the worker's environment inside the workflow. `KrokerTitle` is the starter's to set
 (`graph.start.start_p7_run`, self-hosted only); company and repository wait on CR-P3-05.
+
+## Answering a decision (027 T416)
+
+Every gate host takes the `decide` update (`contracts.signals.Decide` to
+`contracts.answers.AnswerResult`) beside the `GateDecision` and `answer_question` signals: the
+first answer wins, and `_winners` holds who won by pending key, so every later answer is `late`.
+An address carries `pending.address_key(key)`: engine keys (`plan#1`) are not legal in a `dec_` id.
+`GateHost` owns `_winners`, `_card_kinds` and `_channels`; `QuestionHost` writes the first two, and
+`GateHost.decide` writes `QuestionHost._question_answers`; `RunHost` reads `_channels`.
+`decision_cards` is the query a surface reads; `pending_decisions` is unchanged. A decision's
+version is always 1. The gate default is seven days (NFR-P7-01).

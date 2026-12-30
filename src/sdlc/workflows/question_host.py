@@ -14,6 +14,7 @@ from datetime import timedelta
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
+    from ..contracts.principals import Principal
     from ..graph.run_view import ACTIVATION
     from ..observability.trace import RunEventKind
     from ..pending import clarify_pending
@@ -35,6 +36,9 @@ class QuestionHost:
     @workflow.signal
     def answer_question(self, question_id: str, answer: str) -> None:
         self._question_answers.setdefault(question_id, answer)
+        winners = getattr(self, "_winners", None)
+        if winners is not None:  # 027 T416: the signal names nobody
+            winners.setdefault(question_id, Principal(id="unknown", kind="person"))
         pending = getattr(self, "_pending", None)
         if pending is not None:
             pending.pop(question_id, None)
@@ -45,7 +49,7 @@ class QuestionHost:
         questions: Sequence[OpenQuestion],
         *,
         stage: str = "clarify",
-        timeout_hours: int = 72,
+        timeout_hours: int = 168,
     ) -> dict[str, str]:
         """Emit CLARIFICATION_ASKED per question, set the run status, register
         the pending questions, then block on workflow.wait_condition until
@@ -74,6 +78,9 @@ class QuestionHost:
         if pending is not None:
             for p in clarify_pending(list(questions), set(), opened_at=workflow.now()):
                 pending[p.key] = p
+                kinds = getattr(self, "_card_kinds", None)
+                if kinds is not None:
+                    kinds[p.key] = "clarify"
                 if attribution is not None:
                     attribution[p.key] = ACTIVATION.get()
         sync = getattr(self, "_sync_search_attributes", None)
@@ -86,6 +93,9 @@ class QuestionHost:
         answers: dict[str, str] = {}
         for q in questions:
             ans = self._question_answers.get(q.id)
+            winners = getattr(self, "_winners", None)
+            if winners is not None:  # timed out or answered by the suggestion: nobody's answer
+                winners.setdefault(q.id, Principal(id="kroker", kind="kroker"))
             if ans is not None:
                 answers[q.id] = ans
             if pending is not None:
