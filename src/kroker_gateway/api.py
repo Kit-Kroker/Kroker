@@ -30,8 +30,13 @@ from kroker_api.data_plane.core import (
     Problem412StaleIfMatch,
     Problem422ValidationFailed,
 )
+from kroker_api.data_plane.secrets import (
+    Problem403Forbidden,
+    SecretMetadata,
+    SecretWrite,
+)
 
-from . import board
+from . import board, secrets
 from .auth import GatewayAuth
 from .http import problem
 
@@ -170,3 +175,24 @@ class ClaimRoute(Controller[PydanticSerializer]):
                 parsed_headers.key,
             )
         )
+
+
+class SecretPath(pydantic.BaseModel):
+    name: str
+
+
+class SecretRoute(Controller[PydanticSerializer]):
+    auth = [GatewayAuth()]
+
+    @modify(
+        operation_id="secrets_setSecret",
+        status_code=HTTPStatus.OK,
+        extra_responses=[
+            _UNAUTHENTICATED,
+            ResponseSpec(Problem403Forbidden, status_code=HTTPStatus.FORBIDDEN),
+            ResponseSpec(Problem422ValidationFailed, status_code=HTTPStatus.UNPROCESSABLE_ENTITY),
+        ],
+    )
+    def put(self, parsed_path: Path[SecretPath], parsed_body: Body[SecretWrite]) -> SecretMetadata:
+        held = secrets.set_secret(self.request.claims, parsed_path.name, parsed_body.value)
+        return SecretMetadata.model_validate(held)

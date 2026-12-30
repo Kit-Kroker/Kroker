@@ -110,6 +110,7 @@ def mint(
     name: str = "Ann Martin",
     projects: tuple[tuple[str, str], ...] = ((BILLING, "tech_lead"),),
     age: int = 0,
+    company_owner: bool = False,
 ) -> str:
     """A gateway token signed by the test key; `age` seconds before now is an expired one."""
     issued = int(time.time()) - age
@@ -117,7 +118,7 @@ def mint(
         "iss": ISS, "aud": AUD, "sub": sub, "iat": issued, "exp": issued + 600,
         "principal": {"id": sub, "kind": kind, "display_name": name},
         "projects": [{"project_id": p, "role": r} for p, r in projects],
-        "brain_space_grants": [], "company_owner": False,
+        "brain_space_grants": [], "company_owner": company_owner,
     }  # fmt: skip
     return jwt.encode(payload, keys.private, algorithm="ES256", headers={"kid": KID})
 
@@ -207,11 +208,11 @@ def _poll(check, what: str, seconds: float = 90) -> None:
 
 
 @contextmanager
-def store() -> Iterator[Store]:
+def store(tag: str = "t420") -> Iterator[Store]:
     """One container of the pinned image, the three DDL files applied in one pass, a login role."""
     if shutil.which("docker") is None:
         pytest.skip("docker not on PATH")
-    name = f"kroker-t420-{secrets.token_hex(4)}"
+    name = f"kroker-{tag}-{secrets.token_hex(4)}"
     password, login_password = secrets.token_urlsafe(18), secrets.token_urlsafe(18)
     started = _docker("run", "-d", "--name", name, "-e", f"POSTGRES_PASSWORD={password}",
                       "-p", "127.0.0.1::5432", IMAGE)  # fmt: skip

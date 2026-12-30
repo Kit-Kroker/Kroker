@@ -150,7 +150,6 @@ data-plane:
 - lab_listIslands
 - memory_listRecall
 - quotas_getUsage
-- secrets_setSecret
 - sessions_streamEvents
 - swarm_listActivity
 ingest:

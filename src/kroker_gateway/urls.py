@@ -11,7 +11,7 @@ from django.urls import include, path
 from dmr.routing import Router
 from dmr.routing import path as route
 
-from .api import BoardProjects, ClaimRoute, Events, OneTask, Stats, Tasks
+from .api import BoardProjects, ClaimRoute, Events, OneTask, SecretRoute, Stats, Tasks
 from .probes import healthz, readyz
 
 OUTSIDE_THE_CONTRACT = ("/healthz", "/readyz")
@@ -21,6 +21,7 @@ data_router = Router(
     "data/v1/",
     [
         route("board/projects", BoardProjects.as_view()),
+        route("secrets/<path:name>", SecretRoute.as_view()),
         route("runs/<str:run_id>/board/tasks", Tasks.as_view()),
         route("runs/<str:run_id>/board/tasks/<str:task_id>", OneTask.as_view()),
         route("runs/<str:run_id>/board/tasks/<str:task_id>/claim", ClaimRoute.as_view()),

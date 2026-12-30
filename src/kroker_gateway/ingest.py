@@ -9,12 +9,12 @@ from typing import Any
 from sdlc.ingest.client import IngestClient
 
 
-def read(method: str, *args: Any) -> Any:
-    """``IngestClient.<method>(*args)`` with the client the environment names."""
+def read(method: str, *args: Any, **kwargs: Any) -> Any:
+    """``IngestClient.<method>`` with the client the environment names."""
 
     async def call() -> Any:
         async with IngestClient.from_env(attempts=1, timeout_s=5.0) as client:
-            return await getattr(client, method)(*args)
+            return await getattr(client, method)(*args, **kwargs)
 
     try:
         asyncio.get_running_loop()

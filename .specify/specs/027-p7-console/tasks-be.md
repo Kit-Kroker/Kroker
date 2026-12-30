@@ -424,7 +424,8 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_gateway/artifacts.py`, `tests/kroker_gateway/test_artifacts.py`
   - After: T108, T411
   - Verify: `pytest tests/kroker_gateway/test_artifacts.py -q && python scripts/check_conformance.py`
-- [ ] T421 [P] [BE] [US3] **Secret write route**: the value goes to `SecretsBackend`; the gateway answers with metadata and a masked hint, and posts an audit row through `hints_postAudit`. The control plane's references are written by T711 and T712. The value appears in no answer, log or audit row (FR-CON-011).
+- [x] T421 [P] [BE] [US3] **Secret write route**: the value goes to `SecretsBackend`; the gateway answers with metadata and a masked hint, and posts an audit row through `hints_postAudit`. The control plane's references are written by T711 and T712. The value appears in no answer, log or audit row (FR-CON-011).
+  - As landed (2026-12-30): the audit row is posted before the value is stored, so no value is stored unaudited (a store failure can leave an entry for a write that did not happen). Needs `KROKER_DATA_DSN_SECRETS` and `KROKER_SECRETS_KEY` on the gateway: not yet wired in the prod compose.
   - Operations: `secrets_setSecret`
   - Files: `src/kroker_gateway/secrets.py`, `tests/kroker_gateway/test_secrets.py`
   - After: T213, T411, T418
