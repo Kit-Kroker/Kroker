@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from ..core.models import ArtifactRef
 
 __all__ = [
+    "CheckoutSource",
     "CodeArtifact",
     "as_code_artifact",
 ]
@@ -45,3 +46,12 @@ def as_code_artifact(value: CodeArtifact | dict[str, Any]) -> CodeArtifact:
     if isinstance(value, dict):
         return CodeArtifact.model_validate(value)
     raise TypeError(f"expected CodeArtifact or dict, got {type(value).__name__}")
+
+
+class CheckoutSource(BaseModel):
+    """Where a host that never saw a run finds one of its branches (027 T221): the host's own
+    base clone, the origin it is re-made from (no userinfo), and the branch."""
+
+    repo_path: str
+    origin_url: str
+    branch: str

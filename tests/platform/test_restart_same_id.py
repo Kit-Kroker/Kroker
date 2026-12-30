@@ -402,14 +402,19 @@ def test_checkpoint_branches_are_archived_locally_and_deleted_on_origin(
 def test_the_earlier_attempts_branches_are_deleted_on_origin_and_archived(
     git_repo: str, origin: Path
 ) -> None:
-    integration_sha = _head(_setup(git_repo, EXEC1).worktree_path)
+    first = _setup(git_repo, EXEC1)
+    # A merge on the first attempt's integration branch, so its head is not main's: the fresh
+    # integration branch the restart cuts is then a different commit from the one it replaces.
+    _commit(first.worktree_path, "merged.txt", "the first attempt's merge\n")
+    integration_sha = _head(first.worktree_path)
     path = _task(git_repo, "A")
     task_sha = _head(path)
     _push_run_branches(git_repo, origin, task_sha, integration_sha)
     _setup(git_repo, EXEC2)
     origin_now = _origin_refs(origin)
     assert f"refs/heads/sdlc/{RUN}/A" not in origin_now
-    assert f"refs/heads/{INTEGRATION}" not in origin_now
+    # The new setup pushes a fresh integration branch: the ref may name it, but never the old head.
+    assert origin_now.get(f"refs/heads/{INTEGRATION}") != integration_sha
     targets = _origin_archive_targets(git_repo)
     assert task_sha in targets.values()
     assert integration_sha in targets.values()

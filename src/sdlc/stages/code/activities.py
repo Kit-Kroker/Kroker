@@ -6,11 +6,12 @@ import asyncio
 import logging
 import os
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
 from temporalio import activity
+from temporalio.exceptions import ApplicationError
 
 from ...artifacts.capture import capture_session
 from ...core.models import HarnessKind
@@ -30,7 +31,9 @@ from ...sandbox.runtime import sandbox_id_for
 from ...sandbox.task import TaskSandbox, open_task_sandbox_for_run, sandbox_lock
 from ...toolchain.adapters import detect
 from ...toolchain.lint_scope import LintAutofix, autofix_files, changed_python_files
+from ...vcs.checkout import ensure_checkout, push_branch
 from ...vcs.git import _git
+from ...vcs.models import CheckoutSource
 
 if TYPE_CHECKING:
     from ...crew.activities import CrewTurnInput
@@ -67,6 +70,8 @@ class CodingTaskInput:
     # sets it for every coding task; a caller that leaves it out runs the CLI on
     # the worker, as before the sandbox per task.
     in_sandbox: bool = False
+    # 027 T221: the task branch, for a host that never saw it, and where the commit is pushed
+    source: CheckoutSource | None = None
 
 
 def _resolve_containment(
@@ -180,6 +185,14 @@ async def _coding_task(inp: CodingTaskInput, run_id: str) -> HarnessRunResult:
     checkpoint commit."""
     harness = HARNESSES[inp.harness]
     task_sandbox: TaskSandbox | None = None
+    if inp.source is not None:
+        try:
+            async with heartbeat_while(activity.heartbeat):
+                made = await asyncio.to_thread(ensure_checkout, inp.source, inp.worktree)
+            inp = replace(inp, worktree=made)
+        except ApplicationError as error:
+            if error.type != "BranchMissing":
+                raise  # a branch origin never got is the checkpoint's to restore (T210)
     restore = SandboxRestoreInput(run_id=run_id, task_id=inp.task_id, worktree=inp.worktree)
     if not os.path.isdir(inp.worktree):
         # A lost host's worktree is re-made from the task's checkpoint (FR-PLT-021).
@@ -296,6 +309,8 @@ async def _coding_task(inp: CodingTaskInput, run_id: str) -> HarnessRunResult:
                 commit.returncode,
                 commit.stderr.strip() or commit.stdout.strip(),
             )
+        if inp.source is not None:
+            await asyncio.to_thread(push_branch, inp.worktree, inp.source.branch)
         result.checkpoint = await asyncio.to_thread(
             sandbox_checkpoint,
             SandboxCheckpointInput(

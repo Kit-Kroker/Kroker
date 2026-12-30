@@ -26,7 +26,7 @@ with workflow.unsafe.imports_passed_through():
     from ...artifacts.read import LoadDiffInput, LoadSessionInput, load_diff, load_session
     from ...benchmarks.models import BenchmarkOutcome, WasteBag
     from ...benchmarks.record_builder import stage_record
-    from ...core.context import StageContext
+    from ...core.context import StageContext, checkout_of
     from ...core.models import (
         ArtifactRef,
         GateOutcome,
@@ -39,10 +39,8 @@ with workflow.unsafe.imports_passed_through():
     from ...crew.activities import LoadCrewInput, load_crew
     from ...fairness import workflow_priority  # 027 T204
     from ...harness.models import (
-        DeferredToolUse,
         EscalationOutcome,
         HarnessRunResult,
-        ToolDenial,
         ToolEscalation,
         ToolGrant,
     )
@@ -71,6 +69,13 @@ with workflow.unsafe.imports_passed_through():
         _long_act,
     )
     from .attempt_failure import _lint_input, _lint_ok, _qa_failure, attempt_failure
+    from .contract import (
+        _contract_shell_cmd,
+        _contract_stack_directive,
+        _escalation_summary,
+        _should_resume_session,
+        escalations_from_denials,
+    )
     from .freeze import _drift_note, _is_repair_attempt, _next_anchor
     from .models import HandoffSummary
     from .usage import _record_attempt_usage
@@ -91,56 +96,7 @@ def _workflow_id() -> str:
         return "local"
 
 
-def _contract_stack_directive(contract: Any) -> str:
-    """Surface the frozen stack as a standalone, non-negotiable line —
-    not just one bullet among the assertions. A coding agent on a
-    greenfield (empty) worktree has no existing scaffolding to anchor
-    it to the required language/runtime, so the constraint needs to be
-    unmissable rather than buried in prose."""
-    if not contract or not getattr(contract, "stack", None):
-        return ""
-    return f"MANDATORY STACK (do not deviate, even when revising): {contract.stack}\n"
-
-
-def _contract_shell_cmd(commands: list[str] | None, default: str) -> str:
-    """Join a contract's test commands into one shell line. Since 029 the
-    commands run one by one (`QAInput.commands`); the joined line still
-    rides `test_cmd` for an older worker. `default` (a Python toolchain
-    command) fills in only when the contract carries none."""
-    if not commands:
-        return default
-    return " && ".join(commands)
-
-
 _TEST_OUTPUT_MAX = 1500
-
-
-def _should_resume_session(qa: Any, resumes: int, max_resumes: int, near_ceiling: bool) -> bool:
-    if qa is not None and getattr(qa, "stack_mismatch", False):
-        return False
-    if near_ceiling:
-        return False
-    return resumes < max_resumes
-
-
-def escalations_from_denials(denials: list[ToolDenial]) -> list[ToolEscalation]:
-    return [
-        ToolEscalation(
-            tool=d.tool,
-            rule_id=d.rule_id,
-            target=d.target,
-            outcome=EscalationOutcome.BATCHED,
-        )
-        for d in denials
-        if d.escalation_declined
-    ]
-
-
-def _escalation_summary(task_id: str, title: str, deferred: DeferredToolUse) -> str:
-    return (
-        f"Task {task_id} ({title}) suspended at {deferred.tool}({deferred.target}): "
-        f"matched rule {deferred.rule_id}"
-    )
 
 
 async def _record_escalation(
@@ -230,6 +186,7 @@ async def _execute_coding_task(
     crew_protocol: str = "",
     crew_sessions: dict[str, str] | None = None,
     repair: bool = False,
+    source: Any = None,  # 027 T221: the task branch's checkout source
 ) -> tuple[HarnessRunResult, dict[str, str], list[ArtifactRef]]:
     if role_cfg.harness is HarnessKind.CREW:
         assert crew_layout is not None
@@ -281,6 +238,7 @@ async def _execute_coding_task(
                 grants=grants,
                 repair=repair,
                 in_sandbox=True,
+                source=source,
             ),
             **pools.on_class(_long_act(role_cfg), run_coding_task),
         )
@@ -528,6 +486,7 @@ async def step(
                     role_cfg=role_cfg,
                     prompt=prompt,
                     worktree=worktree,
+                    source=checkout_of(ctx, worktree),
                     session_id=session_id,
                     task_id=task.id,
                     attempt=attempt,
@@ -695,7 +654,13 @@ async def step(
         lint_in = _lint_input(_workflow_id(), task.id, branch_point, report_only)
         qa_raw = await workflow.execute_activity(
             run_test_suite,
-            QAInput(worktree=worktree, test_cmd=test_cmd, commands=test_commands, **lint_in),
+            QAInput(
+                worktree=worktree,
+                test_cmd=test_cmd,
+                commands=test_commands,
+                source=checkout_of(ctx, worktree),
+                **lint_in,
+            ),
             **pools.on_class(_long_act(cfg.roles.get("test", role_cfg)), run_test_suite),
         )
         # FR-702: the diff is claim-checked — get_task_diff stores git's FULL output
@@ -704,7 +669,12 @@ async def step(
         # (json/plain): as_code_artifact() normalizes it — no read-back, no legacy patch.
         art = await workflow.execute_activity(
             get_task_diff,
-            DiffInput(worktree=worktree, branch_point=branch_point, label=f"{task.id}-a{attempt}"),
+            DiffInput(
+                worktree=worktree,
+                branch_point=branch_point,
+                label=f"{task.id}-a{attempt}",
+                source=checkout_of(ctx, worktree),
+            ),
             **pools.on_class(pools.store_act(ACT), get_task_diff),
         )
         art = as_code_artifact(art)

@@ -14,7 +14,19 @@ from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 from ..harness.base import heartbeat_while
+from ..profile import DEV, profile
+from .checkout import (
+    SAFE,
+    ensure_checkout,
+    ensure_clone,
+    has_origin,
+    on_origin,
+    origin_url,
+    push_branch,
+    sync_branch,
+)
 from .git import _git
+from .models import CheckoutSource
 from .worktree import _clear_worktree_dir, _ensure_worktree, _worktrees_root
 
 _log = logging.getLogger(__name__)
@@ -40,6 +52,9 @@ class IntegrationHandle:
 
     head_sha: str
     worktree_path: str
+    # 027 T221: the origin without userinfo, from which another host re-makes the run's branches.
+    # None in histories recorded before it, and where the repository has no origin.
+    origin_url: str | None = None
 
 
 def integration_branch_for(run_id: str) -> str:
@@ -113,12 +128,15 @@ def _marker_ref(run_id: str) -> str:
     return f"{ATTEMPT_REFS}/{checkpoint_branch(run_id, 'x').split('/')[1]}"
 
 
-def _of_this_run(repo: str, run_id: str, rest: str) -> bool:
+def _of_this_run(
+    repo: str, run_id: str, rest: str, elsewhere: frozenset[str] = frozenset()
+) -> bool:
     """Whether ``sdlc/<run_id>/<rest>`` is this run's: not when a run whose id continues this
-    one's (``a`` and ``a/b``) has marked it as its own."""
+    one's (``a`` and ``a/b``) has marked it as its own, here or (``elsewhere``) on origin."""
     parts = rest.split("/")
     return not any(
-        _git(["rev-parse", "--verify", "--quiet", _marker_ref(other)], repo).returncode == 0
+        _marker_ref(other) in elsewhere
+        or _git(["rev-parse", "--verify", "--quiet", _marker_ref(other)], repo).returncode == 0
         for other in (f"{run_id}/{'/'.join(parts[:i])}" for i in range(1, len(parts)))
     )
 
@@ -182,18 +200,26 @@ def _archive_origin(repo: str, run_id: str, key: str, report: StaleBranchesRepor
 
     checkpoints = f"refs/heads/{checkpoint_branch(run_id, 'x').rsplit('/', 1)[0]}/"
     prefixes = (f"refs/heads/sdlc/{run_id}/", checkpoints)
-    listed = _checked(repo, ["ls-remote", "--heads", "origin"], "cannot list origin's branches")
+    listed = _checked(
+        repo, [*SAFE, "ls-remote", "--heads", "origin"], "cannot list origin's branches"
+    )
+    marked = _checked(
+        repo, [*SAFE, "ls-remote", "origin", f"{ATTEMPT_REFS}/*"], "cannot list origin's markers"
+    )
+    elsewhere = frozenset(line.partition("\t")[2] for line in marked.splitlines())
     for line in listed.splitlines():
         sha, _, ref = line.partition("\t")
         prefix = next((p for p in prefixes if ref.startswith(p)), None)
-        if prefix is None or not _of_this_run(repo, run_id, ref[len(prefix) :]):
+        if prefix is None or not _of_this_run(repo, run_id, ref[len(prefix) :], elsewhere):
             continue
         archive = f"{ARCHIVE_REFS}/{key}/origin/{sha[:12]}/{ref.removeprefix('refs/heads/')}"
-        _checked(repo, ["fetch", "--quiet", "origin", f"+{ref}:{archive}"], f"cannot keep {ref}")
+        _checked(
+            repo, [*SAFE, "fetch", "--quiet", "origin", f"+{ref}:{archive}"], f"cannot keep {ref}"
+        )
         # The lease: a branch that moved since it was listed is not the one that was kept.
         _checked(
             repo,
-            ["push", "--quiet", f"--force-with-lease={ref}:{sha}", "origin", f":{ref}"],
+            [*SAFE, "push", "--quiet", f"--force-with-lease={ref}:{sha}", "origin", f":{ref}"],
             f"cannot delete {ref} on origin",
         )
         name = ref.removeprefix("refs/heads/")
@@ -209,28 +235,81 @@ def _archive_origin(repo: str, run_id: str, key: str, report: StaleBranchesRepor
         )
 
 
+def _local_owner(repo: str, marker: str) -> str | None:
+    seen = _git(["cat-file", "blob", marker], repo)
+    return seen.stdout.strip() if seen.returncode == 0 else None
+
+
+def _origin_owner(repo: str, marker: str) -> str | None:
+    if not has_origin(repo) or not on_origin(repo, marker):
+        return None
+    held = marker.replace(ATTEMPT_REFS, f"{ATTEMPT_REFS}-origin")
+    _checked(repo, [*SAFE, "fetch", "--quiet", "origin", f"+{marker}:{held}"], "cannot read it")
+    return _checked(repo, ["cat-file", "blob", held], "cannot read it").strip()
+
+
+def _write_marker(repo: str, marker: str, execution_id: str) -> None:
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as handle:
+        handle.write(execution_id)
+    try:
+        blob = _checked(repo, ["hash-object", "-w", handle.name], "cannot mark").strip()
+        _checked(repo, ["update-ref", marker, blob], "cannot mark the attempt")
+    finally:
+        os.unlink(handle.name)
+
+
 def _cleanup_stale_branches(inp: StaleBranchesInput) -> StaleBranchesReport:
     """What an earlier execution under this run id left, moved out of the branches' way
-    (FR-PLT-026). The marker says which execution owns them: a retry finds its own."""
+    (FR-PLT-026). The marker says which execution owns them: a retry finds its own. This host's
+    branches and origin's are judged each by its own marker (027 T221): a retry on another host,
+    or after a marker that never reached origin, must neither keep stale branches here nor
+    remove the run's own there."""
     from ..sandbox.checkpoint import checkpoint_branch
 
     report = StaleBranchesReport()
     key = checkpoint_branch(inp.run_id, "x").split("/")[1]
     marker = _marker_ref(inp.run_id)
-    seen = _git(["cat-file", "blob", marker], inp.repo_path)
-    if seen.returncode == 0 and seen.stdout.strip() == inp.execution_id:
+    here = _local_owner(inp.repo_path, marker) == inp.execution_id
+    travels = has_origin(inp.repo_path)
+    there = not travels or _origin_owner(inp.repo_path, marker) == inp.execution_id
+    if here and there:
         return report
-    _git(["worktree", "prune"], inp.repo_path)
-    _archive_local(inp.repo_path, inp.run_id, key, report)
-    _archive_origin(inp.repo_path, inp.run_id, key, report)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as handle:
-        handle.write(inp.execution_id)
-    try:
-        blob = _checked(inp.repo_path, ["hash-object", "-w", handle.name], "cannot mark").strip()
-        _checked(inp.repo_path, ["update-ref", marker, blob], "cannot mark the attempt")
-    finally:
-        os.unlink(handle.name)
+    if not here:
+        _git(["worktree", "prune"], inp.repo_path)
+        _archive_local(inp.repo_path, inp.run_id, key, report)
+    if not there:
+        _archive_origin(inp.repo_path, inp.run_id, key, report)
+    _write_marker(inp.repo_path, marker, inp.execution_id)
+    if not there:
+        # the marker travels: another host must not take this execution for a restart and
+        # remove the run's branches. It is no run branch, so it is replaced.
+        _checked(
+            inp.repo_path,
+            [*SAFE, "push", "--quiet", "--force", "origin", f"{marker}:{marker}"],
+            "cannot mark the attempt on origin",
+        )
     return report
+
+
+def adopt_run(repo: str, run_id: str) -> None:
+    """For a host other than the one that set the run up (027 T221): where origin says the
+    branches belong to this execution and this host's still belong to an earlier one, archive this
+    host's before anything is fetched over, or pushed from, them. Nothing on origin changes."""
+    try:
+        execution_id = activity.info().workflow_run_id
+    except RuntimeError:
+        return  # a direct call: there is no execution to tell apart
+    marker = _marker_ref(run_id)
+    if not execution_id or _local_owner(repo, marker) == execution_id:
+        return
+    if _origin_owner(repo, marker) != execution_id:
+        return
+    from ..sandbox.checkpoint import checkpoint_branch
+
+    key = checkpoint_branch(run_id, "x").split("/")[1]
+    _git(["worktree", "prune"], repo)
+    _archive_local(repo, run_id, key, StaleBranchesReport())
+    _write_marker(repo, marker, execution_id)
 
 
 @activity.defn
@@ -251,15 +330,28 @@ def _setup_integration_branch(inp: IntegrationInput) -> IntegrationHandle:
     returned path as authoritative."""
     branch = integration_branch_for(inp.run_id)
     path = os.path.join(_worktrees_root(), inp.run_id, "integration")
+    sync_branch(inp.repo_path, branch)  # a retry, or another host: take it, never cut it again
     actual = _ensure_worktree(inp.repo_path, branch, path, inp.base_branch)
+    push_branch(inp.repo_path, branch)
     head = _git(["rev-parse", "HEAD"], actual).stdout.strip()
-    return IntegrationHandle(head_sha=head, worktree_path=actual)
+    return IntegrationHandle(
+        head_sha=head, worktree_path=actual, origin_url=origin_url(inp.repo_path)
+    )
 
 
 @activity.defn
 async def setup_integration_branch(inp: IntegrationInput) -> IntegrationHandle:
     """O2 (T224): the blocking body runs in a thread under `heartbeat_while`,
     so the 30 s heartbeat bound measures a dead worker, not a slow git call."""
+    current = profile()
+    if current != DEV and not has_origin(inp.repo_path):
+        # before anything is written: a run that cannot move between hosts does not start
+        raise ApplicationError(
+            f"profile {current!r} needs an origin remote in {inp.repo_path!r}: a run's branches "
+            "travel through it",
+            type="NoOrigin",
+            non_retryable=True,
+        )
     try:
         execution_id = activity.info().workflow_run_id
     except RuntimeError:
@@ -284,6 +376,7 @@ class MergeInput:
     # histories recorded before this field existed deserialize without it,
     # and we fall back to the canonical path (the pre-fix behavior).
     integration_path: str | None = None
+    origin_url: str | None = None  # 027 T221: re-make this host's clone and branches from it
 
 
 @dataclass
@@ -310,6 +403,16 @@ def _merge_into_integration(inp: MergeInput) -> MergeResult:
     canonical path only for replay of histories recorded before this
     field existed."""
     ipath = inp.integration_path or os.path.join(_worktrees_root(), inp.run_id, "integration")
+    integration = integration_branch_for(inp.run_id)
+    if inp.origin_url:
+        source = CheckoutSource(
+            repo_path=inp.repo_path, origin_url=inp.origin_url, branch=integration
+        )
+        ensure_clone(inp.repo_path, inp.origin_url)
+        adopt_run(inp.repo_path, inp.run_id)
+        ipath = ensure_checkout(source, ipath)
+        sync_branch(inp.repo_path, inp.task_branch)
+    before = _git(["rev-parse", "HEAD"], ipath).stdout.strip()
     merge = _git(["merge", "--no-ff", "-m", f"merge {inp.task_branch}", inp.task_branch], ipath)
     if merge.returncode != 0:
         # Distinguish a real conflict from an infra/config failure via the
@@ -322,6 +425,13 @@ def _merge_into_integration(inp: MergeInput) -> MergeResult:
         head = _git(["rev-parse", "HEAD"], ipath).stdout.strip()
         return MergeResult(merged=False, conflict=True, integration_head=head)
     head = _git(["rev-parse", "HEAD"], ipath).stdout.strip()
+    if inp.origin_url:
+        try:
+            push_branch(inp.repo_path, integration)
+        except ApplicationError:
+            # our own unpublished merge: undone, so the retry starts from what origin has
+            _git(["reset", "--quiet", "--hard", before], ipath)
+            raise
     return MergeResult(merged=True, conflict=False, integration_head=head)
 
 
@@ -429,6 +539,7 @@ class BaseWorktreeInput:
     integration_wt: str  # any worktree of the repository; git worktree add runs here
     run_id: str
     base_sha: str  # the run's _base_sha, pinned at setup (DS2)
+    source: CheckoutSource | None = None
 
 
 @dataclass
@@ -498,7 +609,8 @@ def _prepare_base_worktree(inp: BaseWorktreeInput) -> BaseWorktree:
     if not inp.base_sha:
         return BaseWorktree(None, "no pinned base_sha was supplied to the merge gate")
     root = os.path.join(_worktrees_root(), inp.run_id or "local", "base")
-    return materialize_base(inp.integration_wt, inp.base_sha, root)
+    integration_wt = ensure_checkout(inp.source, inp.integration_wt)
+    return materialize_base(integration_wt, inp.base_sha, root)
 
 
 @activity.defn

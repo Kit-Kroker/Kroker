@@ -16,7 +16,7 @@ fail that test (spec §3.4).
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
@@ -74,7 +74,7 @@ class StageContext(Protocol):
     ) -> Awaitable[dict[str, str]]: ...
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)  # no slots: it holds the checkout map, which is no field
 class StageServices:
     """The Protocol's only production implementation. Constructed once, in
     the workflow's __init__ (GraphWorkflow, since 020 deleted the legacy workflow),
@@ -97,3 +97,17 @@ class StageServices:
     retain: Callable[..., Awaitable[None]]
     gate: Callable[..., Awaitable[Any]]
     ask_and_wait: Callable[..., Awaitable[dict[str, str]]]
+
+    # 027 T221: where another host finds the branch of a worktree. Not a twelfth service (the
+    # protocol is frozen), so no field: a host whose runs move between machines hands its map over.
+    def hold_checkouts(self, checkouts: Mapping[str, Any]) -> None:
+        object.__setattr__(self, "_checkouts", checkouts)
+
+    def checkout(self, worktree: str) -> Any:
+        return getattr(self, "_checkouts", {}).get(worktree)
+
+
+def checkout_of(ctx: Any, worktree: str) -> Any:
+    """``ctx.checkout(worktree)``, for a context that has it (027 T221)."""
+    checkout = getattr(ctx, "checkout", None)
+    return checkout(worktree) if callable(checkout) else None

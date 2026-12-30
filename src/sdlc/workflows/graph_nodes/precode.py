@@ -35,7 +35,8 @@ with workflow.unsafe.imports_passed_through():
     from ...stages.plan.step import produce as plan_produce
     from ...stages.requirements.step import step as requirements_step
     from ...stages.research.models import ResearchBrief
-    from ...vcs import IntegrationInput, setup_integration_branch
+    from ...vcs import IntegrationInput, integration_branch_for, setup_integration_branch
+    from ...vcs.models import CheckoutSource
     from .base import NodeContext, NodeResult, guidance_text, input_model
 
 ACT = workflow.ActivityConfig(
@@ -68,6 +69,13 @@ async def intake_node(nc: NodeContext, act: Activation, cfg: PipelineConfig) -> 
     nc.host._integration_head = integration.head_sha
     nc.host._base_sha = integration.head_sha
     nc.host._integration_wt = integration.worktree_path
+    nc.host._origin_url = integration.origin_url
+    if integration.origin_url:
+        nc.host._checkouts[integration.worktree_path] = CheckoutSource(
+            repo_path=nc.facts.repo_path,
+            origin_url=integration.origin_url,
+            branch=integration_branch_for(nc.facts.run_id),
+        )
     return NodeResult(port=port)
 
 

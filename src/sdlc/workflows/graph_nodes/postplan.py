@@ -11,6 +11,7 @@ with workflow.unsafe.imports_passed_through():
     from ... import pools
     from ...agents.roles import STAGE_MODELS, resolve_role_model, t_analyst, t_merge_verdict
     from ...artifacts.read import LoadDiffInput, load_diff
+    from ...core.context import checkout_of
     from ...core.models import GateDecision, GateOutcome, PipelineConfig
     from ...graph.router import Activation
     from ...stages import analyze, deploy, merge
@@ -141,6 +142,7 @@ async def analyze_node(nc: NodeContext, act: Activation, cfg: PipelineConfig) ->
             worktree=integration.worktree_path,
             branch_point=nc.facts.base_sha or "",
             label="integration",
+            source=checkout_of(nc.ctx, integration.worktree_path),
         ),
         **pools.on_class(pools.store_act(ACT), get_task_diff),
     )

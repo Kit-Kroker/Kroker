@@ -19,6 +19,7 @@ from temporalio import activity
 # test fakes), never a second copy.
 from ..artifacts.store import safe_name as _safe
 from ..harness.base import heartbeat_while
+from .models import CheckoutSource
 from .models import CodeArtifact as CodeArtifact  # re-export: FR-702 code-stage consumer
 
 
@@ -109,23 +110,27 @@ class DiffInput:
     worktree: str
     branch_point: str  # SHA the task branched from — NOT base_branch
     label: str | None = None  # artifact name; None -> branch_point[:12]
+    source: CheckoutSource | None = None  # 027 T221
 
 
 def _get_task_diff(inp: DiffInput) -> CodeArtifact:
     """The blocking body of `get_task_diff` (T224): git subprocesses and the
     artifact-store put are sync, so they run in a worker thread under
     `heartbeat_while` — the loop stays free and the beat fires."""
+    from .checkout import ensure_checkout  # it builds on this module's _git
+
+    worktree = ensure_checkout(inp.source, inp.worktree)
     rng = f"{inp.branch_point}...HEAD"
-    stat = _git(["diff", "--stat", rng], inp.worktree).stdout
-    patch = _git(["diff", rng], inp.worktree).stdout
-    files = _git(["diff", "--name-only", rng], inp.worktree).stdout.splitlines()
+    stat = _git(["diff", "--stat", rng], worktree).stdout
+    patch = _git(["diff", rng], worktree).stdout
+    files = _git(["diff", "--name-only", rng], worktree).stdout.splitlines()
     # DS2: [old, new] for every rename git detected, so base-side finding
     # paths can be mapped before the multiset delta (change_scope.rename_map).
     renames = [
         [parts[1], parts[2]]
         for parts in (
             ln.split("\t")
-            for ln in _git(["diff", "-M", "--name-status", rng], inp.worktree).stdout.splitlines()
+            for ln in _git(["diff", "-M", "--name-status", rng], worktree).stdout.splitlines()
         )
         if len(parts) == 3 and parts[0].startswith("R")
     ]

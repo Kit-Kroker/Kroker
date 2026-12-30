@@ -24,7 +24,6 @@ import tarfile
 import time
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from urllib.parse import urlsplit, urlunsplit
 
 from temporalio.exceptions import ApplicationError
 
@@ -37,6 +36,7 @@ from sdlc.profile import DEV, profile
 from sdlc.sandbox.engine import HOME
 from sdlc.sandbox.policy import worker_runtime_if_any
 from sdlc.sandbox.runtime import ENGINE_TIERS, Sandbox, SandboxError, sandbox_id_for
+from sdlc.vcs.checkout import without_userinfo
 from sdlc.vcs.git import _git
 
 _log = logging.getLogger(__name__)
@@ -110,19 +110,6 @@ def _current_branch(worktree: str) -> str | None:
     return done.stdout.strip() or None if done.returncode == 0 else None
 
 
-def _without_userinfo(url: str) -> str:
-    """An http(s) url loses its userinfo, any other url its password; an ssh login stays."""
-    if "://" not in url:
-        return url
-    parts = urlsplit(url)
-    userinfo, at, host = parts.netloc.rpartition("@")
-    if not at:
-        return url
-    if parts.scheme not in ("http", "https"):
-        host = f"{userinfo.partition(':')[0]}@{host}"
-    return urlunsplit(parts._replace(netloc=host))
-
-
 def _clean(text: str) -> str:
     return scrub(re.sub(r"(\w+://)[^/\s'\"]+@", r"\1", text)).strip()
 
@@ -161,7 +148,7 @@ def checkpoint(inp: SandboxCheckpointInput) -> CheckpointRecord:
         "branch": branch,
         "task_branch": _current_branch(inp.worktree),
         "commit_sha": sha,
-        "origin": _without_userinfo(origin.stdout.strip()) if branch else None,
+        "origin": without_userinfo(origin.stdout.strip()) if branch else None,
         "session_id": inp.session_id,
         "harness": inp.harness,
         "attempt": inp.attempt,

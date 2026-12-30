@@ -25,7 +25,9 @@ from ...harness.base import heartbeat_while
 from ...measurement import CollectionState, Measurement
 from ...stages.qa.activities import _ensure_python_env
 from ...toolchain.adapters import ToolchainKind, detect
+from ...vcs.checkout import on_this_host
 from ...vcs.git import _git
+from ...vcs.models import CheckoutSource
 from .models import CoverageReport, ScopedLintReport, ScopedTestReport
 from .scoping import scoped_lint, scoped_tests
 
@@ -34,6 +36,7 @@ from .scoping import scoped_lint, scoped_tests
 class CoverageInput:
     worktree: str
     changed_files: list[str]
+    source: CheckoutSource | None = None  # 027 T221
 
 
 def _measure_coverage(inp: CoverageInput) -> CoverageReport:
@@ -107,6 +110,7 @@ def _measure_coverage(inp: CoverageInput) -> CoverageReport:
 async def measure_coverage(inp: CoverageInput) -> CoverageReport:
     """O2 (T233): the blocking body runs in a thread under `heartbeat_while`,
     so the 30 s heartbeat bound measures a dead worker, not a large coverage.xml."""
+    inp = await on_this_host(inp)
     async with heartbeat_while(activity.heartbeat):
         return await asyncio.to_thread(_measure_coverage, inp)
 
@@ -122,6 +126,7 @@ class IntegrationChecksInput:
     test_timeout_s: int = 600
     lint_timeout_s: int = 300
     setup_timeout_s: int = 300
+    source: CheckoutSource | None = None  # 027 T221
 
 
 class IntegrationChecks(BaseModel):
@@ -190,6 +195,7 @@ async def _run_integration_checks(inp: IntegrationChecksInput) -> IntegrationChe
 async def run_integration_checks(inp: IntegrationChecksInput) -> IntegrationChecks:
     """O2 (T233): the body beats between its awaits (`heartbeat_while`), so the
     30 s heartbeat bound measures a dead worker, not a slow suite."""
+    inp = await on_this_host(inp)
     async with heartbeat_while(activity.heartbeat):
         return await _run_integration_checks(inp)
 
@@ -202,6 +208,7 @@ class PROpenInput:
     base_branch: str
     # False (a tidy-up fix run, FR-PLT-028): with no GitHub origin the PR is skipped.
     require_github: bool = True
+    source: CheckoutSource | None = None  # 027 T221
 
 
 NO_GITHUB_ORIGIN = "skipped:no-github-origin"
@@ -287,6 +294,7 @@ def _open_pull_request(inp: PROpenInput) -> str:
 async def open_pull_request(inp: PROpenInput) -> str:
     """O2 (T233): the blocking body runs in a thread under `heartbeat_while`,
     so the 30 s heartbeat bound measures a dead worker, not a slow push."""
+    inp = await on_this_host(inp)
     async with heartbeat_while(activity.heartbeat):
         return await asyncio.to_thread(_open_pull_request, inp)
 

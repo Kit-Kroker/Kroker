@@ -23,7 +23,7 @@ with workflow.unsafe.imports_passed_through():
     from ...artifacts.read import LoadDiffInput, load_diff
     from ...benchmarks.models import BenchmarkOutcome, TraceBag
     from ...benchmarks.record_builder import stage_record
-    from ...core.context import StageContext
+    from ...core.context import StageContext, checkout_of
     from ...core.models import PipelineConfig, RoleUsage
     from ...memory.models import MemoryKind
     from ...vcs.git import CodeArtifact, DiffInput, get_task_diff
@@ -150,7 +150,12 @@ async def step(
     if diff is None and integration_wt:
         diff = await _exec_activity(
             get_task_diff,
-            DiffInput(worktree=integration_wt, branch_point=base_branch, label="integration"),
+            DiffInput(
+                worktree=integration_wt,
+                branch_point=base_branch,
+                label="integration",
+                source=checkout_of(ctx, integration_wt),
+            ),
             **pools.on_class(pools.store_act(_ACT), get_task_diff),
         )
         if diff.patch_ref is not None:

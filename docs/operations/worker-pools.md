@@ -302,3 +302,21 @@ Not fixed in 024; the fleet round owns them:
 
 The protocol that consumes these pools — pre-flight, freeze, announce, stop rules, scoring — is
 [fleet-runs.md](fleet-runs.md).
+
+## More than one sandbox host (027 T221)
+
+No activity needs a particular sandbox host. What that asks of each host:
+
+- **Its own base clone** of every repository a run uses, at the same path as the run's
+  `repo_path`, on a volume of its own. A host that has never seen a run has only that path at
+  setup, so it cannot clone from nothing. (A clone missing later is re-made from the `origin`
+  recorded at setup.) CR-P3-05, extended to carry the repository's URL in the start, would remove
+  this prerequisite.
+- **Fetch and push rights** (push rights above all) to that `origin`, from the host's own git configuration or credential
+  helper: the recorded URL carries no credential. Run branches (`sdlc/<run>/…`) and the marker
+  `refs/sdlc/attempts/<run>` are pushed there; a run branch is never force-pushed.
+- Under `prod` and `idp` a repository without an `origin` fails the run at setup (`NoOrigin`).
+
+What does not travel: files a test run leaves in a worktree, such as `coverage.xml`. Coverage
+measured on another host than the tests reads NOT_COLLECTED. Crew turns, assessment, triage and
+deploy activities are not yet re-made this way.

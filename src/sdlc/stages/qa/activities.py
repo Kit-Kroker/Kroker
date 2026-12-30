@@ -21,8 +21,10 @@ from ...measurement import CollectionState
 from ...process import base_env, kill_process_tree
 from ...toolchain.adapters import ToolchainKind, detect
 from ...toolchain.lint_scope import ScopedLintReport, scoped_lint
+from ...vcs.checkout import on_this_host
 from ...vcs.git import _git
 from ...vcs.integration import materialize_base
+from ...vcs.models import CheckoutSource
 from ...vcs.worktree import _clear_worktree_dir
 from .collector import CollectorInput, collect
 
@@ -69,6 +71,7 @@ class QAInput:
     # as one command (an older workflow sends no `commands`; `test_cmd`
     # then still holds the joined line, so it runs as before).
     commands: list[str] = field(default_factory=list)
+    source: CheckoutSource | None = None  # 027 T221
 
 
 @dataclass
@@ -76,6 +79,7 @@ class LintInput:
     worktree: str
     lint_cmd: str = "ruff check ."
     timeout_s: int = 600
+    source: CheckoutSource | None = None  # 027 T221
 
 
 # Matches an explicit Windows `py -X.Y` launcher pin, e.g. the `py -3.11
@@ -427,6 +431,7 @@ async def run_test_suite(inp: QAInput) -> QAReport:
     bench-cat-cafe-monitoring-1785186777: 45/45 code-stage attempts failed
     this way while the same worktrees passed cleanly once re-run against a
     real venv)."""
+    inp = await on_this_host(inp)
     # O2 (T224): beat across the whole body — venv provisioning, the suite itself and
     # the scoped lint — so LONG_ACT's 30 s heartbeat bound measures a dead worker.
     async with heartbeat_while(_safe_heartbeat):
@@ -567,6 +572,7 @@ async def _run_lint(inp: LintInput) -> tuple[bool, str]:
 async def run_lint(inp: LintInput) -> tuple[bool, str]:
     """O2 (T233): the body beats between its awaits (`heartbeat_while`), so the
     30 s heartbeat bound measures a dead worker, not a slow lint."""
+    inp = await on_this_host(inp)
     async with heartbeat_while(_safe_heartbeat):
         return await _run_lint(inp)
 
@@ -671,6 +677,8 @@ class ScopedSecurityScanInput:
     base_worktree: str | None  # prepare_base_worktree's path; None = not materialized
     renames: list[list[str]] = field(default_factory=list)
     base_reason: str = ""  # why base_worktree is None
+    source: CheckoutSource | None = None  # 027 T221
+    base_sha: str = ""  # 027 T221: to re-make base_worktree on another host
 
 
 def _tracked(worktree: str) -> list[str] | None:
@@ -720,6 +728,7 @@ def _scoped_security_scan(inp: ScopedSecurityScanInput) -> ScopedSecurityReport:
 async def scoped_security_scan(inp: ScopedSecurityScanInput) -> ScopedSecurityReport:
     """O2 (T233): the blocking body runs in a thread under `heartbeat_while`,
     so the 30 s heartbeat bound measures a dead worker, not a slow scan."""
+    inp = await on_this_host(inp)
     async with heartbeat_while(_safe_heartbeat):
         return await asyncio.to_thread(_scoped_security_scan, inp)
 

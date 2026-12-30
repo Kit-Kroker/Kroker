@@ -46,6 +46,7 @@ with workflow.unsafe.imports_passed_through():
         create_worktree,
         merge_into_integration,
     )
+    from ..vcs.models import CheckoutSource
     from .models import TaskResult
 
 ACT = workflow.ActivityConfig(
@@ -191,6 +192,7 @@ class TaskHost:
                 run_id=workflow.info().workflow_id,
                 task_branch=tr.branch,
                 integration_path=getattr(self, "_integration_wt", ""),
+                origin_url=getattr(self, "_origin_url", None),
             ),
             **pools.on_class(ACT, merge_into_integration),
         )
@@ -269,9 +271,16 @@ class TaskHost:
                 run_id=workflow.info().workflow_id,
                 task_id=task.id,
                 from_ref=from_ref,
+                origin_url=getattr(self, "_origin_url", None),
             ),
             **pools.on_class(ACT, create_worktree),
         )
+        if getattr(self, "_origin_url", None):
+            self._checkouts[handle.path] = CheckoutSource(  # type: ignore[attr-defined]
+                repo_path=repo_path,
+                origin_url=self._origin_url,  # type: ignore[attr-defined]
+                branch=handle.branch,
+            )
         handoff_notes = _handoff_notes(prior_handoffs)
         result = await code_step(
             self._ctx,  # type: ignore[attr-defined]

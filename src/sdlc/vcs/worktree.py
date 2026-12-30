@@ -15,6 +15,7 @@ from pathlib import Path, PurePosixPath
 from temporalio import activity
 
 from ..harness.base import heartbeat_while
+from .checkout import ensure_clone, push_branch, sync_branch
 from .git import _git, _rmtree_with_retry
 
 
@@ -233,6 +234,7 @@ class WorktreeInput:
     run_id: str
     task_id: str
     from_ref: str  # integration head SHA (ADR-14) — NOT base_branch
+    origin_url: str | None = None  # 027 T221: re-make this host's clone and branches from it
 
 
 @dataclass
@@ -252,6 +254,14 @@ def _create_worktree(inp: WorktreeInput) -> WorktreeHandle:
     returned path as authoritative."""
     path = os.path.join(_worktrees_root(), inp.run_id, inp.task_id)
     branch = f"sdlc/{inp.run_id}/{inp.task_id}"
+    if inp.origin_url:
+        ensure_clone(inp.repo_path, inp.origin_url)
+        from .integration import adopt_run  # integration builds on this module
+
+        adopt_run(inp.repo_path, inp.run_id)
+        # from_ref is an integration head this host may never have seen
+        sync_branch(inp.repo_path, f"sdlc/{inp.run_id}/integration")
+        sync_branch(inp.repo_path, branch)
     actual = _ensure_worktree(inp.repo_path, branch, path, inp.from_ref)
     point = subprocess.run(
         ["git", "rev-parse", inp.from_ref],
@@ -260,6 +270,8 @@ def _create_worktree(inp: WorktreeInput) -> WorktreeHandle:
         encoding="utf-8",
         errors="replace",
     ).stdout.strip()
+    if inp.origin_url:
+        push_branch(inp.repo_path, branch)
     return WorktreeHandle(path=actual, branch=branch, branch_point=point)
 
 

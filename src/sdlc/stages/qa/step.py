@@ -17,7 +17,7 @@ from temporalio.common import RetryPolicy
 
 from ... import pools
 from ...agents.loader import model_id
-from ...core.context import StageContext
+from ...core.context import StageContext, checkout_of
 from ...core.models import PipelineConfig, RoleConfig, RoleUsage
 from .activities import QAInput, run_test_suite
 from .models import QAReport, _how_it_ended
@@ -186,7 +186,12 @@ async def step(
                 run_test_suite,
                 # 029: the commands go one by one; the joined line stays for
                 # an older worker.
-                QAInput(worktree=worktree, test_cmd=test_cmd, commands=test_commands),
+                QAInput(
+                    worktree=worktree,
+                    test_cmd=test_cmd,
+                    commands=test_commands,
+                    source=checkout_of(ctx, worktree),
+                ),
                 **pools.on_class(_long_act(cfg.roles.get("test", role_cfg)), run_test_suite),
             ),
         )

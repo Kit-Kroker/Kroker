@@ -35,6 +35,7 @@ with workflow.unsafe.imports_passed_through():
     from ..graph.validate import InvalidGraph, from_graph
     from ..memory.activities import WatermarkInput, capture_watermark
     from ..vcs import CleanupWorktreesInput, cleanup_run_worktrees
+    from ..vcs.models import CheckoutSource
     from .benchmark_host import BenchmarkHost
     from .board_host import BoardHost
     from .gates import GateHost
@@ -68,6 +69,9 @@ class GraphWorkflow(
         self._integration_head: str = ""
         self._base_sha: str = ""
         self._integration_wt: str = ""
+        # 027 T221: by worktree path, where another host finds its branch
+        self._origin_url: str | None = None
+        self._checkouts: dict[str, CheckoutSource] = {}
         self._codebase_map = None
         # E-75 §4.2: read by graph_view / run_state only; set once by run().
         self._graph: PipelineGraph | None = None
@@ -87,6 +91,7 @@ class GraphWorkflow(
             gate=self._gate,
             ask_and_wait=self.ask_and_wait,
         )
+        self._ctx.hold_checkouts(self._checkouts)
 
     @workflow.query
     def run_summary(self) -> RunSummary | None:

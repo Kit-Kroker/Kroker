@@ -26,7 +26,7 @@ with workflow.unsafe.imports_passed_through():
     from ...calibration.activities import VerdictInput, calibration_verdict
     from ...calibration.decision import auto_decision_for
     from ...calibration.models import INSUFFICIENT, LabelSource
-    from ...core.context import StageContext
+    from ...core.context import StageContext, checkout_of
     from ...core.models import (
         GateConfig,
         GatePolicy,
@@ -343,7 +343,10 @@ async def step(
     base: BaseWorktree = await _exec_activity(
         prepare_base_worktree,
         BaseWorktreeInput(
-            integration_wt=integration_wt, run_id=_workflow_id() or "local", base_sha=base_sha
+            integration_wt=integration_wt,
+            run_id=_workflow_id() or "local",
+            base_sha=base_sha,
+            source=checkout_of(ctx, integration_wt),
         ),
         **pools.on_class(_ACT, prepare_base_worktree),
     )
@@ -359,6 +362,7 @@ async def step(
             base_reason=base_reason,
             base_sha=base_sha,
             renames=renames,
+            source=checkout_of(ctx, integration_wt),
         ),
         **pools.on_class(_INTEG_ACT, run_integration_checks),
     )
@@ -398,7 +402,11 @@ async def step(
         lint_cmd = _contract_shell_cmd(lint_commands, DEFAULT_LINT_CMD)
         l_clean, l_detail = await _exec_activity(
             run_lint,
-            LintInput(worktree=integration_wt, lint_cmd=lint_cmd),
+            LintInput(
+                worktree=integration_wt,
+                lint_cmd=lint_cmd,
+                source=checkout_of(ctx, integration_wt),
+            ),
             **pools.on_class(_ACT, run_lint),
         )
         absolute = [
@@ -418,7 +426,11 @@ async def step(
 
     cov: CoverageReport = await _exec_activity(
         measure_coverage,
-        CoverageInput(worktree=integration_wt, changed_files=changed_files),
+        CoverageInput(
+            worktree=integration_wt,
+            changed_files=changed_files,
+            source=checkout_of(ctx, integration_wt),
+        ),
         **pools.on_class(_ACT, measure_coverage),
     )
 
@@ -429,6 +441,8 @@ async def step(
             base_worktree=base_path,
             renames=renames,
             base_reason=base_reason,
+            source=checkout_of(ctx, integration_wt),
+            base_sha=base_sha,
         ),
         **pools.on_class(_ACT, scoped_security_scan),
     )
@@ -693,6 +707,7 @@ async def step(
             body=pr_body,
             base_branch=idea.base_branch,
             require_github=not cfg.pr_without_github,
+            source=checkout_of(ctx, integration_wt),
         ),
         **pools.on_class(_ACT, open_pull_request),
     )
