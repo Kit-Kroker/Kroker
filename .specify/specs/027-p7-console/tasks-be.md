@@ -381,6 +381,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - After: T412
   - Verify: `pytest tests/kroker_server/projects/test_deciders.py -q && python scripts/check_conformance.py`
 - [ ] T414 [P] [BE] [US1] **Capabilities, licence, plane health, extension points** (FR-ID-040…044): an offline check of the signed licence file; the registry that `ee/` plugs into, with the Community implementation of each point in core.
+  - Part 1 (2026-12-30): `getCapabilities` (every install is Community) and `getPlaneHealth` (stale after 90 s). Open: `uploadLicense` (no licence file format, signature or vendor key is specified anywhere) and the extension-point registry with its Community implementations (FR-ID-044).
   - Operations: every `capabilities_*`
   - Files: `src/kroker_server/apps/capabilities/{services,licence,api}.py`, `src/kroker_server/extensions.py`, `ee/README.md`, `tests/kroker_server/capabilities/`
   - After: T409

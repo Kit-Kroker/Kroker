@@ -13,6 +13,7 @@ from dmr.routing import Router
 from dmr.routing import path as route
 
 from .apps.audit.api import AuditLog
+from .apps.capabilities.api import CapabilitiesRoute, PlaneHealthRoute
 from .apps.identity.api import Callback, Login, Logout, MeRoute, PreferencesRoute
 from .apps.projects.api import (
     CompanyRoute,
@@ -36,6 +37,8 @@ control_router = Router(
         route("auth/callback", Callback.as_view()),
         route("auth/logout", Logout.as_view()),
         route("audit", AuditLog.as_view()),
+        route("capabilities", CapabilitiesRoute.as_view()),
+        route("health/planes", PlaneHealthRoute.as_view()),
         route("me", MeRoute.as_view()),
         route("me/preferences", PreferencesRoute.as_view()),
         route("company", CompanyRoute.as_view()),

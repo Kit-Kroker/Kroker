@@ -38,8 +38,6 @@ control-plane:
 - automations_runNow
 - automations_setEnabled
 - automations_updateAutomation
-- capabilities_getCapabilities
-- capabilities_getPlaneHealth
 - capabilities_uploadLicense
 - chat_addParticipant
 - chat_cancelCard
