@@ -652,6 +652,7 @@ def test_p02_a_write_between_two_pages_is_not_repeated_and_skips_no_row(paging) 
     assert paging["late"] not in result["second"], "a row written after the first page came back"
 
 
+@pytest.mark.docker
 def test_v08_a_developer_is_refused_the_listing_whatever_it_asks(listing) -> None:
     """Only a company owner, or a per-project owner or tech lead, may list (the contract)."""
     view = _view(listing, "dev_full")

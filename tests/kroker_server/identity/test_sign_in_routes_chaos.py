@@ -137,6 +137,7 @@ def _no_session(summary: dict[str, Any]) -> None:
 # --------------------------------------------------------------------------------- login (OIDC)
 
 
+@pytest.mark.docker
 def test_o01_login_redirects_to_the_provider_with_pkce_and_the_state_the_cookie_holds(oidc) -> None:
     summary = _got(oidc, "login_ok")
     assert summary["status"] == 302, summary["body"][:300]
@@ -148,6 +149,7 @@ def test_o01_login_redirects_to_the_provider_with_pkce_and_the_state_the_cookie_
     assert "code_verifier" not in json.dumps(summary), "a verifier is in the login response"
 
 
+@pytest.mark.docker
 def test_o02_the_login_cookie_is_httponly_secure_lax_and_ten_minutes(oidc) -> None:
     cookie = _got(oidc, "login_ok")["login_cookie"]
     assert cookie is not None, "the login sets no kroker_login cookie"
@@ -157,6 +159,7 @@ def test_o02_the_login_cookie_is_httponly_secure_lax_and_ten_minutes(oidc) -> No
     assert str(cookie["max_age"]) == "600", cookie
 
 
+@pytest.mark.docker
 def test_o03_each_login_gets_its_own_state_of_at_least_43_characters(oidc) -> None:
     states = _got(oidc, "login_states")["states"]
     assert len(states) == 2 and states[0] and states[1], states
