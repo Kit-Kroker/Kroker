@@ -435,6 +435,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - After: T424
   - Verify: `pytest tests/contracts/test_parity_fixture.py tests/contracts/test_parity.py -q && cc --only parity`
 - [ ] T423 [BE] [US1] **Stage exit** (M1): an anonymous caller gets 401 on every implemented operation that is not public; two people in different roles each see only their projects; a decision endpoint refuses an agent principal.
+  - Written (2026-12-30), not ticked: the anonymous 401 sweep and the two-people isolation pass over what is implemented. No decision endpoint exists yet, so the agent refusal is proven at the guard only; and T407, T410, T412, T414, T418, T419, T426 are still open.
   - Files: `tests/kroker_server/test_exit_be4.py`
   - After: T401–T422, T424–T426
   - Verify: `pytest tests/kroker_server tests/kroker_gateway tests/conformance -q && sv`
