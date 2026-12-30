@@ -358,6 +358,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - After: T408
   - Verify: `pytest tests/kroker_server/audit -q && python scripts/check_conformance.py`
 - [ ] T410 [BE] [US1] **Me, preferences, personal access tokens**: hashed, scoped to projects, expiring, decision scope off by default. Test(BE) row: theme and pins persist across two sessions (FR-ID-050).
+  - Part 1 (2026-12-30): `identity_getMe` and `identity_updatePreferences`. The three PAT operations and bearer sign-in wait on CR-P3-07 (the `pat` table has no `name` or `created_at`). The preferences' ETag is of their content, so a write that changes nothing leaves it as it was.
   - Operations: `identity_getMe`, `identity_updatePreferences`, `identity_listPats`, `identity_createPat`, `identity_revokePat`
   - Files: `src/kroker_server/apps/identity/{pats,preferences,api}.py`, `tests/kroker_server/identity/test_me_and_pats.py`
   - After: T409

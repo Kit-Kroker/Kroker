@@ -6,27 +6,35 @@
 from __future__ import annotations
 
 from http import HTTPStatus
-from typing import Any
+from typing import Annotated, Any
 
 import pydantic
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse
 from django.utils.encoding import iri_to_uri
-from dmr import Controller, ResponseSpec, validate
-from dmr.components import Query
+from dmr import Controller, HeaderSpec, ResponseSpec, modify, validate
+from dmr.components import Body, Headers, Query
 from dmr.endpoint import Endpoint
 from dmr.exceptions import RequestSerializationError, ValidationError
 from dmr.plugins.pydantic import PydanticSerializer
 
-from kroker_api.control_plane.core import Problem401Unauthenticated, Problem403CsrfRejected
+from kroker_api.control_plane.core import (
+    Problem401Unauthenticated,
+    Problem403CsrfRejected,
+    Problem412StaleIfMatch,
+)
 from kroker_api.control_plane.identity import (
+    Me,
+    Preferences,
+    PreferencesPatch,
     Problem400ValidationFailed,
     Problem403ProviderRefused,
 )
 
 from ...http.guard import Principal, authorize
 from ...http.problems import ApiProblem, problem_response
-from . import services
+from . import preferences, services
+from .principals import SessionAuth
 
 
 class LoginQuery(pydantic.BaseModel):
@@ -121,3 +129,53 @@ class Logout(Controller[PydanticSerializer]):
         response = HttpResponse(status=HTTPStatus.NO_CONTENT)
         services.clear_cookies(response)
         return response
+
+
+class MeRoute(Controller[PydanticSerializer]):
+    auth = [SessionAuth()]
+
+    @validate(
+        ResponseSpec(Me, status_code=HTTPStatus.OK, headers={"ETag": HeaderSpec()}),
+        ResponseSpec(Problem401Unauthenticated, status_code=HTTPStatus.UNAUTHORIZED),
+        operation_id="identity_getMe",
+    )
+    def get(self) -> HttpResponse:
+        authorize(self.request.principal, "identity_getMe")
+        held = preferences.me(self.request.principal.id)
+        return self.to_response(
+            Me.model_validate(held), headers={"ETag": preferences.tag_of(held["preferences"])}
+        )
+
+
+class IfMatch(pydantic.BaseModel):
+    if_match: Annotated[str, pydantic.Field(alias="If-Match")]
+
+
+class PreferencesRoute(Controller[PydanticSerializer]):
+    auth = [SessionAuth()]
+
+    def handle_error(self, endpoint: Endpoint, controller: Any, exc: Exception) -> HttpResponse:
+        # a write that names no tag is a stale one: the contract has no other answer for it
+        missing = "If-Match" not in controller.request.headers
+        if missing and isinstance(exc, (ValidationError, RequestSerializationError)):
+            stale = ApiProblem(412, "stale_if_match", "If-Match is required.")
+            return problem_response(stale)
+        return super().handle_error(endpoint, controller, exc)
+
+    @modify(
+        operation_id="identity_updatePreferences",
+        status_code=HTTPStatus.OK,
+        extra_responses=[
+            ResponseSpec(Problem401Unauthenticated, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(Problem403CsrfRejected, status_code=HTTPStatus.FORBIDDEN),
+            ResponseSpec(Problem412StaleIfMatch, status_code=HTTPStatus.PRECONDITION_FAILED),
+        ],
+    )
+    def patch(
+        self, parsed_body: Body[PreferencesPatch], parsed_headers: Headers[IfMatch]
+    ) -> Preferences:
+        authorize(self.request.principal, "identity_updatePreferences")
+        changes = parsed_body.model_dump(mode="json", exclude_unset=True, exclude_none=True)
+        return Preferences.model_validate(
+            preferences.update(self.request.principal, parsed_headers.if_match, changes)
+        )

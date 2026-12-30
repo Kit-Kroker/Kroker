@@ -13,7 +13,7 @@ from dmr.routing import Router
 from dmr.routing import path as route
 
 from .apps.audit.api import AuditLog
-from .apps.identity.api import Callback, Login, Logout
+from .apps.identity.api import Callback, Login, Logout, MeRoute, PreferencesRoute
 from .probes import healthz, readyz
 
 OUTSIDE_THE_CONTRACT = ("/healthz", "/readyz")
@@ -27,6 +27,8 @@ control_router = Router(
         route("auth/callback", Callback.as_view()),
         route("auth/logout", Logout.as_view()),
         route("audit", AuditLog.as_view()),
+        route("me", MeRoute.as_view()),
+        route("me/preferences", PreferencesRoute.as_view()),
     ],
 )
 ingest_router = Router("ingest/v1/", [])
