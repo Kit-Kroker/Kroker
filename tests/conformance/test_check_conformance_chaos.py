@@ -25,8 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-import yaml
-from emit_kit import PLANES, all_pending, emitted
+from emit_kit import PLANES, all_pending, emitted, isolate_one
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "check_conformance.py"
@@ -142,16 +141,11 @@ def tree(tmp_path: Path) -> Path:
 
 
 def ingest_tree(tmp_path: Path) -> Path:
-    """A copy with one ingest operation implemented: that plane is the one that gets exercised.
-
-    The control plane is all pending in the copy (its own operations are implemented on the
-    checkout), so the plane under test is the only one with something to run."""
+    """A copy in which ingest is the only plane with something to run, and differs from its contract
+    by one operation (`isolate_one`): that plane is the one the rows exercise, and no other plane
+    needs a credential or a database, whichever planes the checkout implements."""
     root = tree(tmp_path)
-    path = root / "tests" / "conformance" / "pending_operations.yaml"
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    data["ingest"].pop(0)
-    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
-    all_pending(root, "control-plane")
+    isolate_one(root, "ingest")
     return root
 
 

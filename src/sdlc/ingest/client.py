@@ -240,6 +240,13 @@ class IngestClient:
         """The public keys of the API's gateway tokens (ADR-30; CR-P3-02 a)."""
         return await self._get("get_jwks", "/jwks")
 
+    async def list_projects(self, ids: Sequence[str]) -> dict[str, Any]:
+        """The refs of the projects that exist among `ids`, 1 to 100 of them (CR-P3-02 d)."""
+        if not 0 < len(ids) <= 100:
+            raise ValueError("list_projects takes 1 to 100 project ids")
+        wanted = ",".join(_path_value(value, _PROJECT_ID, "project_id") for value in ids)
+        return await self._get("list_projects", f"/projects?ids={wanted}")
+
     async def _get(self, what: str, path: str) -> dict[str, Any]:
         return await self._call(what, "GET", path, None, 200, repeatable=True)
 

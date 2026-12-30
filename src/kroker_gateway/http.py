@@ -9,6 +9,7 @@ from typing import Any
 
 from django.http import HttpRequest, HttpResponse
 from dmr.errors import global_error_handler
+from dmr.exceptions import RequestSerializationError, ValidationError
 
 
 class GatewayProblem(Exception):
@@ -23,6 +24,9 @@ def handle_error(endpoint: Any, controller: Any, exc: Exception) -> HttpResponse
     """dmr's global error handler (``Settings.global_error_handler``)."""
     if isinstance(exc, GatewayProblem):
         return problem(exc.status, exc.code, exc.detail)
+    if isinstance(exc, (ValidationError, RequestSerializationError)):
+        # the serializer's own message can quote the request: it stays here
+        return problem(422, "validation_failed", "The request is not valid.")
     return global_error_handler(endpoint, controller, exc)
 
 

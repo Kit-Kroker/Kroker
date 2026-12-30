@@ -1,0 +1,172 @@
+"""The gateway's routes: thin controllers over the modules that read and write (027 T420)."""
+
+from __future__ import annotations
+
+from http import HTTPStatus
+from typing import Annotated, Any
+
+import pydantic
+from django.http import HttpResponse
+from dmr import Controller, HeaderSpec, ResponseSpec, modify, validate
+from dmr.components import Body, Headers, Path
+from dmr.endpoint import Endpoint
+from dmr.exceptions import RequestSerializationError, ValidationError
+from dmr.plugins.pydantic import PydanticSerializer
+
+from kroker_api.data_plane.board import (
+    BoardEventList,
+    BoardStats,
+    Claim,
+    Problem409ClaimConflict,
+    ProjectList,
+    Task,
+    TaskList,
+    TaskPatch,
+)
+from kroker_api.data_plane.core import (
+    Problem401Unauthenticated,
+    Problem403NotAPerson,
+    Problem404NotFound,
+    Problem412StaleIfMatch,
+    Problem422ValidationFailed,
+)
+
+from . import board
+from .auth import GatewayAuth
+from .http import problem
+
+_UNAUTHENTICATED = ResponseSpec(Problem401Unauthenticated, status_code=HTTPStatus.UNAUTHORIZED)
+_NOT_FOUND = ResponseSpec(Problem404NotFound, status_code=HTTPStatus.NOT_FOUND)
+_NOT_A_PERSON = ResponseSpec(Problem403NotAPerson, status_code=HTTPStatus.FORBIDDEN)
+
+
+class RunPath(pydantic.BaseModel):
+    run_id: str
+
+
+class TaskPath(RunPath):
+    task_id: str
+
+
+class IfMatch(pydantic.BaseModel):
+    if_match: Annotated[str, pydantic.Field(alias="If-Match")]
+
+
+class IdempotencyHeader(pydantic.BaseModel):
+    key: Annotated[str, pydantic.Field(alias="Idempotency-Key")]
+
+
+class BoardProjects(Controller[PydanticSerializer]):
+    auth = [GatewayAuth()]
+
+    @modify(operation_id="board_listProjects", extra_responses=[_UNAUTHENTICATED])
+    def get(self) -> ProjectList:
+        return ProjectList.model_validate(board.list_projects(self.request.claims))
+
+
+class Tasks(Controller[PydanticSerializer]):
+    auth = [GatewayAuth()]
+
+    @modify(operation_id="board_listTasks", extra_responses=[_UNAUTHENTICATED, _NOT_FOUND])
+    def get(self, parsed_path: Path[RunPath]) -> TaskList:
+        return TaskList.model_validate(board.list_tasks(self.request.claims, parsed_path.run_id))
+
+
+class OneTask(Controller[PydanticSerializer]):
+    auth = [GatewayAuth()]
+
+    def handle_error(self, endpoint: Endpoint, controller: Any, exc: Exception) -> HttpResponse:
+        # a write that names no tag is a stale one: the contract has no other answer for it
+        request = controller.request
+        unread = isinstance(exc, (ValidationError, RequestSerializationError))
+        if unread and request.method == "PATCH" and "If-Match" not in request.headers:
+            return problem(412, "stale_if_match", "If-Match is required.")
+        return super().handle_error(endpoint, controller, exc)
+
+    def _tagged(self, task: dict[str, Any]) -> HttpResponse:
+        return self.to_response(
+            Task.model_validate(task),
+            status_code=HTTPStatus.OK,
+            headers={"ETag": task["etag"]},
+        )
+
+    @validate(
+        ResponseSpec(Task, status_code=HTTPStatus.OK, headers={"ETag": HeaderSpec()}),
+        _UNAUTHENTICATED,
+        _NOT_FOUND,
+        operation_id="board_getTask",
+    )
+    def get(self, parsed_path: Path[TaskPath]) -> HttpResponse:
+        return self._tagged(
+            board.get_task(self.request.claims, parsed_path.run_id, parsed_path.task_id)
+        )
+
+    @validate(
+        ResponseSpec(Task, status_code=HTTPStatus.OK, headers={"ETag": HeaderSpec()}),
+        _UNAUTHENTICATED,
+        _NOT_A_PERSON,
+        _NOT_FOUND,
+        ResponseSpec(Problem412StaleIfMatch, status_code=HTTPStatus.PRECONDITION_FAILED),
+        ResponseSpec(Problem422ValidationFailed, status_code=HTTPStatus.UNPROCESSABLE_ENTITY),
+        operation_id="board_updateTaskAsPerson",
+    )
+    def patch(
+        self,
+        parsed_path: Path[TaskPath],
+        parsed_body: Body[TaskPatch],
+        parsed_headers: Headers[IfMatch],
+    ) -> HttpResponse:
+        changes = parsed_body.model_dump(mode="json", exclude_unset=True, exclude_none=True)
+        return self._tagged(
+            board.update_task(
+                self.request.claims,
+                parsed_path.run_id,
+                parsed_path.task_id,
+                parsed_headers.if_match,
+                changes,
+            )
+        )
+
+
+class Events(Controller[PydanticSerializer]):
+    auth = [GatewayAuth()]
+
+    @modify(operation_id="board_listEvents", extra_responses=[_UNAUTHENTICATED, _NOT_FOUND])
+    def get(self, parsed_path: Path[RunPath]) -> BoardEventList:
+        return BoardEventList.model_validate(
+            board.list_events(self.request.claims, parsed_path.run_id)
+        )
+
+
+class Stats(Controller[PydanticSerializer]):
+    auth = [GatewayAuth()]
+
+    @modify(operation_id="board_getStats", extra_responses=[_UNAUTHENTICATED, _NOT_FOUND])
+    def get(self, parsed_path: Path[RunPath]) -> BoardStats:
+        return BoardStats.model_validate(board.stats(self.request.claims, parsed_path.run_id))
+
+
+class ClaimRoute(Controller[PydanticSerializer]):
+    auth = [GatewayAuth()]
+
+    @modify(
+        operation_id="board_claimTaskAsPerson",
+        status_code=HTTPStatus.CREATED,
+        extra_responses=[
+            _UNAUTHENTICATED,
+            _NOT_A_PERSON,
+            _NOT_FOUND,
+            ResponseSpec(Problem409ClaimConflict, status_code=HTTPStatus.CONFLICT),
+        ],
+    )
+    def post(
+        self, parsed_path: Path[TaskPath], parsed_headers: Headers[IdempotencyHeader]
+    ) -> Claim:
+        return Claim.model_validate(
+            board.claim_task(
+                self.request.claims,
+                parsed_path.run_id,
+                parsed_path.task_id,
+                parsed_headers.key,
+            )
+        )

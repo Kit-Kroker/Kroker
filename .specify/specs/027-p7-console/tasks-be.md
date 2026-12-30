@@ -412,7 +412,8 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_server/apps/factory/{graphs,api}.py`, `src/sdlc/graph/wire.py`, `src/sdlc/dashboard/{graph_wire,catalog_wire,compare_wire,interfaces_wire}.py` (re-exports until T521), `tests/kroker_server/factory/test_graph_routes.py`, `tests/test_graph_wire_validation_edge_cases.py` (imports the new module)
   - After: T409
   - Verify: `pytest tests/kroker_server/factory/test_graph_routes.py tests/test_dashboard_graph_wire.py tests/test_graph_wire_validation_edge_cases.py tests/test_dashboard_compare.py tests/test_dashboard_interfaces.py -q && python scripts/check_conformance.py`
-- [ ] T420 [P] [BE] [US1] **Port the board routes to the gateway** (parity), scoped to the token's projects, with person claims and patches as CR-P3-01 and CR-P3-02 settled them, and the gateway's own idempotency store.
+- [x] T420 [P] [BE] [US1] **Port the board routes to the gateway** (parity), scoped to the token's projects, with person claims and patches as CR-P3-01 and CR-P3-02 settled them, and the gateway's own idempotency store.
+  - As landed (2026-12-30): all seven operations. A task's column is derived from verdict, evidence and live claim; a person's claim holds a 20-minute lease (FR-SWM-007). Only runs whose project is a `prj_` id are visible. The gateway's prod env still needs the data DSN wired to these routes' ingest URL and token (with T423's wiring).
   - Operations: every `board_*`
   - Files: `src/kroker_gateway/{board,idempotency}.py`, `tests/kroker_gateway/test_board.py`, `tests/kroker_gateway/test_idempotency.py`
   - After: T106, T411

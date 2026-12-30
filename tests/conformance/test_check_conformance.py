@@ -3,11 +3,13 @@
 The contract is the command's observable behaviour, so every row runs the script as a command and
 reads its exit code and output; nothing here imports the script. No network: the rows that start
 the services run them on loopback from a copy of the tree, and the live rows point at a port nothing
-listens on. The control plane is implemented now, so a run of the checkout starts its API server
-with a control store (docker-marked rows); the rows about a plane with nothing to run build that
-situation in their own copy (`all_pending`), never from the checkout. A run starts the script as a
-process-group leader and checks afterwards that its group is empty: a service it started and did not
-stop is a failure in every outcome.
+listens on. Which planes are implemented is a fact of the checkout that changes as operations land:
+a run of the checkout runs the planes that have an implemented operation (docker-marked rows, for
+the control store), and a row that needs a plane to have nothing to run, or only one plane to run,
+builds that state in its own copy (`all_pending`, `isolate_one`), never from the checkout. A row
+that asserts about the checkout derives its expectation from the pending list and the contract
+(`implemented`). A run starts the script as a process-group leader and checks afterwards that its
+group is empty: a service it started and did not stop is a failure in every outcome.
 
 Each row is RED until `scripts/check_conformance.py` exists. The message shapes the contract does
 not fix (the usage line, the variable names in errors, the exit code of a live step that cannot
@@ -31,8 +33,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
-import yaml
-from emit_kit import PLANES, all_pending, emitted
+from emit_kit import PLANES, all_pending, emitted, implement_one, implemented, isolate_one
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "check_conformance.py"
@@ -123,15 +124,6 @@ def tree(tmp_path: Path) -> Path:
         if (REPO / name).exists():
             (root / name).symlink_to(REPO / name, target_is_directory=True)
     return root
-
-
-def implement_one(root: Path, plane: str) -> str:
-    """Take one operation off the copy's pending list: that plane now has one to implement."""
-    path = root / "tests" / "conformance" / "pending_operations.yaml"
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    operation = data[plane].pop(0)
-    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
-    return operation
 
 
 def break_service(root: Path, module: str) -> None:
@@ -229,16 +221,16 @@ def test_e05_emit_starts_no_service(tmp_path):
 
 @pytest.mark.docker
 def test_d01_the_default_run_on_the_checkout_passes_with_the_implemented_planes_run():
-    """The checkout's control plane and ingest have implemented operations, so both are run against
-    a control store; the data plane has none, and says so."""
+    """Every plane of the checkout is compared with its contract, and each one is run if the
+    contract has an operation its pending list does not name, and says it is pending otherwise. The
+    expectation for each plane is read from the list and the contract (`implemented`), not named."""
     result = run()
     assert result.code == 0, (result.out, result.err)
     assert result.out.splitlines()[-1] == "check conformance ok", result.out
     for plane in PLANES:
         assert f"equals the {plane} contract" in result.out, plane
-    for plane in ("control-plane", "ingest"):
-        assert f"conformance {plane}: schemathesis passed" in result.out, result.out
-    assert "conformance data-plane: every operation is pending" in result.out, result.out
+        held = "schemathesis passed" if implemented(plane) else "every operation is pending"
+        assert f"conformance {plane}: {held}" in result.out, (plane, result.out)
     assert not result.group_alive
 
 
@@ -283,8 +275,7 @@ def test_l01_live_with_nothing_to_run_passes_without_contacting_the_url(tmp_path
 
 def test_l02_live_with_an_implemented_plane_and_no_credential_names_the_variable(tmp_path):
     root = tree(tmp_path)
-    implement_one(root, "ingest")
-    all_pending(root, "control-plane")
+    isolate_one(root, "ingest")
     result = run("--live", UNREACHABLE, tree=root, cwd=tmp_path)
     assert result.code == 2, (result.out, result.err)
     assert "KROKER_CONFORMANCE_TOKEN_INGEST" in result.err, result.err
@@ -296,7 +287,7 @@ def test_l02_live_with_an_implemented_plane_and_no_credential_names_the_variable
 def test_l03_a_credential_is_never_printed(tmp_path):
     secret = "s3cret-token-value-l03"
     root = tree(tmp_path)
-    implement_one(root, "ingest")
+    isolate_one(root, "ingest")
     result = run(
         "--live",
         UNREACHABLE,
@@ -316,7 +307,7 @@ def test_l03_a_credential_is_never_printed(tmp_path):
 
 def test_l04_a_ca_bundle_that_does_not_exist_is_exit_2_and_names_it(tmp_path):
     root = tree(tmp_path)
-    implement_one(root, "ingest")
+    isolate_one(root, "ingest")
     missing = tmp_path / "absent-ca.pem"
     result = run(
         "--live",
@@ -850,6 +841,7 @@ def _sample_run(
 def test_b06_kroker_server_is_handed_the_throwaway_dsn_and_the_gateway_holds_none(tmp_path):
     root = tree(tmp_path)
     implement_one(root, "ingest")
+    implement_one(root, "data-plane")  # both services must run for the rows below to hold
     sampled = _sample_run(root, tmp_path)
     assert sampled.container, ("control: no container while the services ran", sampled.out)
     assert set(sampled.services) == {"kroker_server", "kroker_gateway"}, (

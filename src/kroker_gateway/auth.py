@@ -7,13 +7,11 @@ claims. Whatever cannot be shown is refused.
 
 from __future__ import annotations
 
-import asyncio
 import contextlib
 import re
 import threading
 import time
 from collections.abc import Callable, Mapping
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any
@@ -23,6 +21,7 @@ from dmr.security import SyncAuth
 
 from kroker_api._emit import operation_rule
 
+from . import ingest
 from .http import GatewayProblem
 
 ISSUER = "kroker"
@@ -33,6 +32,7 @@ KEPT = 300  # seconds a key set is used before it is read again
 REFETCH_EVERY = 30  # seconds between reads caused by an unknown key id
 _PROJECT = re.compile(r"prj_[A-Za-z0-9_-]+")
 _SPACE = re.compile(r"spc_[A-Za-z0-9_-]+")
+_KINDS = ("person", "kroker", "agent_session")
 
 ROLES = ("owner", "tech_lead", "product_owner", "developer", "designer", "qa", "viewer")
 _EVERY = frozenset(ROLES[:-1])
@@ -70,21 +70,11 @@ class Claims:
     projects: Mapping[str, str]  # project -> role
     company_owner: bool
     spaces: Mapping[str, frozenset[str]]  # Brain space -> grants
+    kind: str = "person"
 
 
 def _fetch_from_ingest() -> dict[str, Any]:
-    from sdlc.ingest.client import IngestClient
-
-    async def read() -> dict[str, Any]:
-        async with IngestClient.from_env(attempts=1, timeout_s=5.0) as client:
-            return await client.get_jwks()
-
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(read())
-    with ThreadPoolExecutor(max_workers=1) as apart:  # an async caller already runs a loop
-        return apart.submit(asyncio.run, read()).result()
+    return ingest.read("get_jwks")
 
 
 class KeySet:
@@ -155,7 +145,7 @@ def _claims(payload: dict[str, Any]) -> Claims:
     if type(payload["company_owner"]) is not bool:
         raise ValueError("company_owner")
     principal = payload["principal"]
-    if principal["kind"] != "person" or principal["id"] != payload["sub"]:
+    if principal["kind"] not in _KINDS or principal["id"] != payload["sub"]:
         raise ValueError("the principal is not the subject")
     projects = {name(p["project_id"], _PROJECT): text(p["role"]) for p in payload["projects"]}
     spaces = {}
@@ -169,6 +159,7 @@ def _claims(payload: dict[str, Any]) -> Claims:
         MappingProxyType(projects),
         payload["company_owner"],
         MappingProxyType(spaces),
+        principal["kind"],
     )
 
 
@@ -232,6 +223,8 @@ def authorize(
 ) -> None:
     """`require` with the data-plane operation's own rule. An unknown operation is a KeyError."""
     operation, _ = operation_rule("data-plane", operation_id)
+    if operation.get("x-kroker-principal") == "person" and claims.kind != "person":
+        raise Refused(403, "not_a_person", "Only a person may do this.")
     require(claims, operation["x-kroker-permission"], project=project, space=space)
 
 
