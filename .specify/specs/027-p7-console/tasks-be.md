@@ -249,7 +249,8 @@ complete while one host is lost, and an agent inside a sandbox can reach nothing
   - Files: `src/sdlc/vcs/`, `src/sdlc/stages/{code,qa,merge}/activities.py`, `src/sdlc/sandbox/checkpoint.py`, `docs/operations/worker-pools.md`, `tests/platform/test_stateless_activities.py`
   - After: T210, T211, T215
   - Verify: `pytest tests/platform/test_stateless_activities.py tests/platform/test_restart_same_id.py tests/qa tests/test_vcs_activities.py tests/replay -q`
-- [ ] T217 [BE] [US1] **Harness workers on two hosts** (FR-PLT-033; AS-PLT-02, AS-PLT-03): an overlay that adds a second sandbox host with its own cap and no other configuration; five runs spread over both; losing one host loses no run.
+- [x] T217 [BE] [US1] **Harness workers on two hosts** (FR-PLT-033; AS-PLT-02, AS-PLT-03): an overlay that adds a second sandbox host with its own cap and no other configuration; five runs spread over both; losing one host loses no run.
+  - As landed (2026-12-30): proven with five probe runs of the git activities on the `prod` stack, one host killed mid-way. Not proven here: a host lost in the middle of a coding turn (there is no token-free harness); T210's tests are what cover AS-PLT-02's resume. The first prod host also got a default cap of 2.
   - Files: `docker-compose.hosts.yml`, `docs/operations/worker-pools.md`, `tests/platform/test_two_hosts.py`
   - After: T210, T215, T221
   - Verify: `pytest -m docker tests/platform/test_two_hosts.py -q`

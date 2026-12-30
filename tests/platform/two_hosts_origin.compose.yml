@@ -1,0 +1,11 @@
+# 027 T217, test only: the bare origin both sandbox hosts reach at one path. It stands for the git
+# remote a real install has; the production overlay (docker-compose.hosts.yml) does not carry it.
+services:
+  worker-harness:
+    volumes:
+      - origin:/srv/origin
+  worker-harness-2:
+    volumes:
+      - origin:/srv/origin
+volumes:
+  origin:

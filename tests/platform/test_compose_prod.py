@@ -148,6 +148,7 @@ WORKERS = {
         "TEMPORAL_TLS_KEY": "/pki/worker-harness/worker-harness.key",
         "KROKER_WORKER_POOL": "harness",
         "KROKER_HARNESS_QUEUE": "${KROKER_HARNESS_QUEUE:-ai-sdlc-harness}",
+        "KROKER_HARNESS_CAP": "${KROKER_HARNESS_CAP:-2}",  # T217, FR-PLT-033
         "SDLC_S3_ACCESS_KEY": "kroker_worker_harness",
         "SDLC_S3_SECRET_KEY": "${KROKER_S3_PASSWORD_WORKER_HARNESS}",
     },

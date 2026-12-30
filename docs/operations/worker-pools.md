@@ -317,6 +317,16 @@ No activity needs a particular sandbox host. What that asks of each host:
   `refs/sdlc/attempts/<run>` are pushed there; a run branch is never force-pushed.
 - Under `prod` and `idp` a repository without an `origin` fails the run at setup (`NoOrigin`).
 
+A second host on the prod stack (027 T217):
+
+```
+docker compose -f docker-compose.prod.yml -f docker-compose.hosts.yml --env-file .env.prod up -d
+```
+
+`worker-harness-2` is the first host with its own cap (`KROKER_HARNESS_CAP_2`, default 2; the
+first host's is `KROKER_HARNESS_CAP`, default 2) and its own volumes. Seed its base clones as you
+did the first one's. Stopping a host loses no run: what it was doing is retried on the other.
+
 What does not travel: files a test run leaves in a worktree, such as `coverage.xml`. Coverage
 measured on another host than the tests reads NOT_COLLECTED. Crew turns, assessment, triage and
 deploy activities are not yet re-made this way.

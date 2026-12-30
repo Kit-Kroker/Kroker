@@ -525,6 +525,8 @@ services:
       KROKER_METRICS_ADDR: 0.0.0.0:9464
       KROKER_WORKER_POOL: harness
       KROKER_HARNESS_QUEUE: ${KROKER_HARNESS_QUEUE:-ai-sdlc-harness}
+      # 027 T217 (FR-PLT-033): every sandbox host caps its sandbox work.
+      KROKER_HARNESS_CAP: ${KROKER_HARNESS_CAP:-2}
     env_file:
       - path: .env.prod
         required: false

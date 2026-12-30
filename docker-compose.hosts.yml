@@ -1,0 +1,29 @@
+# A second sandbox host on the prod stack (027 T217, FR-PLT-033):
+#
+#   docker compose -f docker-compose.prod.yml -f docker-compose.hosts.yml --env-file .env.prod up -d
+#
+# The second host is the first one with its own cap and its own disk. Nothing else is configured:
+# it polls the same queue, so it takes sandbox work as soon as it runs. No clone or worktree volume
+# is shared between the two (027 T221): each host has its own base clone at the run's repo_path
+# (docs/operations/worker-pools.md, "More than one sandbox host").
+#
+# On one machine this adds a process, not capacity. For a second machine, run this service there
+# against the same Temporal, stores and pki.
+services:
+  worker-harness-2:
+    extends:
+      file: docker-compose.prod.yml
+      service: worker-harness
+    environment:
+      KROKER_HARNESS_CAP: ${KROKER_HARNESS_CAP_2:-2}
+    volumes:
+      - worker2-worktrees:/tmp/sdlc/worktrees
+      - worker2-repos:/srv/repos
+      - harness2-sessions-claude:/root/.claude
+      - harness2-sessions-opencode:/root/.local/share/opencode/storage
+
+volumes:
+  worker2-worktrees:
+  worker2-repos:
+  harness2-sessions-claude:
+  harness2-sessions-opencode:
