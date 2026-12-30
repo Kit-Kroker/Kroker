@@ -205,6 +205,13 @@ def _loader(target: str):
 
 def _stateless(target: str):
     schema = schemathesis.pytest.from_fixture(_schema_name(target))
+    # A lazy schema's filters replace the loaded one's, so the pending list is applied here too.
+    try:
+        pending = _pending().get(target) if os.environ.get(PENDING) else None
+    except (OSError, ValueError, AttributeError, yaml.YAMLError):
+        pending = None  # `_environment` stops the run and says why
+    if pending:
+        schema = schema.exclude(operation_id=pending)
 
     @schema.parametrize()
     @settings(max_examples=STATELESS_EXAMPLES, deadline=None)
@@ -240,6 +247,9 @@ def test_stateful(target: str, request: pytest.FixtureRequest) -> None:
     schema = request.getfixturevalue(_schema_name(target))
     if schema.statistic.transitions.total == 0:
         pytest.skip(f"{target}: its contract declares no OpenAPI link yet (T073)")
+
+    if schema.statistic.transitions.selected == 0:
+        pytest.skip(f"{target}: no link joins two implemented operations")
 
     class WithSession(schema.as_state_machine()):
         def get_call_kwargs(self, case) -> dict:

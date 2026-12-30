@@ -262,13 +262,13 @@ def test_a08_a_public_client_exchanges_with_no_secret(stub):
     assert "client_secret" not in last["form"] and not last["authorization"]
 
 
-def test_a09_a_token_endpoint_that_refuses_is_provider_refused_and_tells_nothing(stub):
+def test_a09_a_token_endpoint_that_refuses_is_a_failed_exchange_and_tells_nothing(stub):
     stub.client_secret = "secret-a09-value"
     provider = _provider(stub, secret="secret-a09-value")
     verifier, code, _ = _grant(stub, provider)
     stub.token_status = 400  # the stub refuses every exchange from here on
     problem = _refusal(lambda: provider.exchange(code, verifier))
-    assert problem.status == 403 and problem.code == "provider_refused", problem
+    assert problem.status == 400 and problem.code == "validation_failed", problem
     for secret in (code, verifier, "secret-a09-value"):
         assert secret not in problem.detail, "the refusal's detail carries a credential"
 

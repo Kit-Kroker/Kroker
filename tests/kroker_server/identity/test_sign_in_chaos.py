@@ -8,8 +8,8 @@ run in child interpreters (PROBE, logging at DEBUG), docker-marked. Every row is
 `auth.py` and `services.py` exist.
 
 Assumptions the contract does not fix:
-- a refused sign-in step is 400 validation_failed (as in test_sign_in.py); a refused provider
-  exchange is 403 provider_refused;
+- a refused sign-in step is 400 validation_failed (as in test_sign_in.py); a refused code
+  exchange is 400 validation_failed too (403 is the provider refusing the sign-in);
 - session and CSRF tokens are at least 43 characters;
 - no leeway: an exp one second in the past is expired;
 - a crit header naming an unknown extension is refused;
@@ -727,7 +727,7 @@ def test_k02_a_token_error_that_echoes_the_secret_and_code_is_not_repeated(stub,
     }
     caplog.set_level(logging.DEBUG)
     problem = _refusal(lambda: _provider(stub).exchange("CODE-ECHO-t407", "v" * 43))
-    assert problem.status == 403 and problem.code == "provider_refused", problem
+    assert problem.status == 400 and problem.code == "validation_failed", problem
     for leaked in (SECRET, "CODE-ECHO-t407"):
         assert leaked not in (problem.detail or ""), (leaked, "the detail repeats it")
         assert leaked not in caplog.text, (leaked, "the log repeats it")
@@ -741,20 +741,20 @@ def test_k03_a_discovery_failure_does_not_show_the_secret(stub, caplog):
     assert SECRET not in (problem.detail or "") and SECRET not in caplog.text
 
 
-def test_g01_an_exchange_with_another_logins_code_is_provider_refused(stub):
+def test_g01_an_exchange_with_another_logins_code_fails(stub):
     provider = _provider(stub)
     _, code_a, _ = _grant(stub, provider)
     verifier_b, _, _ = _grant(stub, provider)
     problem = _refusal(lambda: provider.exchange(code_a, verifier_b))
-    assert problem.status == 403 and problem.code == "provider_refused", problem
+    assert problem.status == 400 and problem.code == "validation_failed", problem
 
 
-def test_g02_a_code_exchanged_twice_is_provider_refused_the_second_time(stub):
+def test_g02_a_code_exchanged_twice_fails_the_second_time(stub):
     provider = _provider(stub)
     verifier, code, _ = _grant(stub, provider)
     provider.exchange(code, verifier)
     problem = _refusal(lambda: provider.exchange(code, verifier))
-    assert problem.status == 403 and problem.code == "provider_refused", problem
+    assert problem.status == 400 and problem.code == "validation_failed", problem
 
 
 # --- database: the flow, the session, CSRF and the bootstrap, in child interpreters --------------

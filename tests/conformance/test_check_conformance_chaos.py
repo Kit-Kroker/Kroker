@@ -2,8 +2,9 @@
 
 The contract is the command's observable behaviour, so the rows run the script as a process and
 read its exit code, its streams, the requests a loopback stub served, and the process group it
-leaves behind. Nothing here imports the script. No docker, no network: every server is on
-127.0.0.1, and the live rows never reach an address that is not ours.
+leaves behind. Nothing here imports the script. No network: every server is on 127.0.0.1, and the
+live rows never reach an address that is not ours. The rows that run the checkout's default run
+start the control plane, which needs a control store, so they are docker-marked.
 
 Every row runs a control first that must pass, so a row cannot be green for the wrong reason: while
 `scripts/check_conformance.py` is missing, each control fails and the row is RED. Message shapes
@@ -25,7 +26,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from emit_kit import PLANES, emitted
+from emit_kit import PLANES, all_pending, emitted
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "check_conformance.py"
@@ -141,12 +142,16 @@ def tree(tmp_path: Path) -> Path:
 
 
 def ingest_tree(tmp_path: Path) -> Path:
-    """A copy with one ingest operation implemented: that plane is the one that gets exercised."""
+    """A copy with one ingest operation implemented: that plane is the one that gets exercised.
+
+    The control plane is all pending in the copy (its own operations are implemented on the
+    checkout), so the plane under test is the only one with something to run."""
     root = tree(tmp_path)
     path = root / "tests" / "conformance" / "pending_operations.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     data["ingest"].pop(0)
     path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    all_pending(root, "control-plane")
     return root
 
 
@@ -471,10 +476,13 @@ def test_c02_the_token_is_not_printed_when_the_ca_bundle_is_missing(tmp_path, pk
 
 
 def test_c03_a_credential_for_a_plane_with_nothing_to_run_is_not_printed_or_sent(tmp_path):
-    control = script("--live", UNREACHABLE, cwd=tmp_path)
+    root = tree(tmp_path)
+    for plane in PLANES:
+        all_pending(root, plane)
+    control = script("--live", UNREACHABLE, tree=root, cwd=tmp_path)
     assert (control.code, control.out.splitlines()[-1:]) == (0, ["check conformance ok"])
     with Stub() as stub:
-        result = script("--live", stub.origin, cwd=tmp_path, env=CREDENTIAL)
+        result = script("--live", stub.origin, tree=root, cwd=tmp_path, env=CREDENTIAL)
     assert result.code == 0, (result.out, result.err)
     assert stub.served == 0, "a plane with nothing to run was still contacted"
     assert TOKEN not in result.out + result.err

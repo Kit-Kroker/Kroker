@@ -18,7 +18,9 @@ upgrade is its own change), served by uvicorn from `kroker_server.asgi:applicati
 - **Sign-in** is `apps/identity` (`auth.py` the OIDC protocol, `services.py` the store). A route
   that needs a person calls `services.require_session`, which also checks `X-CSRF-Token` on writes.
   The company Owner is a membership of role `owner` with project `""`. The development person
-  exists only under `dev` with no `KROKER_OIDC_ISSUER`.
+  exists only under `dev` with no `KROKER_OIDC_ISSUER`. A route that redirects encodes its
+  `Location` with `iri_to_uri`, answers a query it cannot read with 400 where the contract says so
+  (`_SignInController`), and declares `validate_responses=False`: cookies are not contract.
 - **The emitted document** (`openapi.emit`) takes paths, methods, statuses and bound DTOs from the
   routes and every word and schema from the committed `kroker_api/<plane>/_contract.json`
   (`kroker_api._emit`, source in `scripts/contracts/runtime/`). So a route declares its

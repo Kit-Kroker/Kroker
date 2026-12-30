@@ -37,6 +37,8 @@ from .models import (
 SESSION_COOKIE = "kroker_session"
 CSRF_COOKIE = "kroker_csrf"  # the console reads it (interfaces/dashboard/frontend/src/api)
 CSRF_HEADER = "X-CSRF-Token"
+LOGIN_COOKIE = "kroker_login"  # ties the callback to the browser that started
+LOGIN_PATH = "/api/v1/auth"
 SESSION_LIFE = timedelta(hours=12)
 REQUEST_LIFE = timedelta(minutes=10)
 DEV_SUBJECT = "dev:person"
@@ -254,6 +256,24 @@ def set_cookies(response: HttpResponse, signed_in: SignedIn) -> None:
 def clear_cookies(response: HttpResponse) -> None:
     _cookie(response, SESSION_COOKIE, "", 0, http_only=True)
     _cookie(response, CSRF_COOKIE, "", 0, http_only=False)
+
+
+def set_login_cookie(response: HttpResponse, state: str) -> None:
+    response.set_cookie(
+        LOGIN_COOKIE,
+        state,
+        max_age=int(REQUEST_LIFE.total_seconds()),
+        path=LOGIN_PATH,
+        secure=True,
+        httponly=True,
+        samesite="Lax",
+    )
+
+
+def clear_login_cookie(response: HttpResponse) -> None:
+    response.set_cookie(
+        LOGIN_COOKIE, "", max_age=0, path=LOGIN_PATH, secure=True, httponly=True, samesite="Lax"
+    )
 
 
 def logout(request: HttpRequest) -> None:

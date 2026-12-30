@@ -1,10 +1,13 @@
 """027 T425: `python scripts/check_conformance.py` - the conformance check in one command.
 
 The contract is the command's observable behaviour, so every row runs the script as a command and
-reads its exit code and output; nothing here imports the script. No docker, no network: the rows
-that start the services run them on loopback from a copy of the tree, and the live rows point at a
-port nothing listens on. A run starts the script as a process-group leader and checks afterwards
-that its group is empty: a service it started and did not stop is a failure in every outcome.
+reads its exit code and output; nothing here imports the script. No network: the rows that start
+the services run them on loopback from a copy of the tree, and the live rows point at a port nothing
+listens on. The control plane is implemented now, so a run of the checkout starts its API server
+with a control store (docker-marked rows); the rows about a plane with nothing to run build that
+situation in their own copy (`all_pending`), never from the checkout. A run starts the script as a
+process-group leader and checks afterwards that its group is empty: a service it started and did not
+stop is a failure in every outcome.
 
 Each row is RED until `scripts/check_conformance.py` exists. The message shapes the contract does
 not fix (the usage line, the variable names in errors, the exit code of a live step that cannot
@@ -29,7 +32,7 @@ from urllib.parse import urlsplit
 
 import pytest
 import yaml
-from emit_kit import PLANES, emitted
+from emit_kit import PLANES, all_pending, emitted
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "check_conformance.py"
@@ -224,13 +227,18 @@ def test_e05_emit_starts_no_service(tmp_path):
 # --- the default run: the emission comparison, then the services and schemathesis ---------------
 
 
-def test_d01_the_default_run_on_the_checkout_passes_and_says_every_plane_is_pending():
+@pytest.mark.docker
+def test_d01_the_default_run_on_the_checkout_passes_with_the_control_plane_run():
+    """The checkout's control plane has implemented operations, so it is run against a control
+    store; the data plane and the ingest plane have none, and say so."""
     result = run()
     assert result.code == 0, (result.out, result.err)
     assert result.out.splitlines()[-1] == "check conformance ok", result.out
     for plane in PLANES:
-        assert f"conformance {plane}: every operation is pending" in result.out, plane
         assert f"equals the {plane} contract" in result.out, plane
+    assert "conformance control-plane: schemathesis passed" in result.out, result.out
+    for plane in ("data-plane", "ingest"):
+        assert f"conformance {plane}: every operation is pending" in result.out, plane
     assert not result.group_alive
 
 
@@ -260,8 +268,11 @@ def test_d03_a_service_that_cannot_start_is_exit_2_and_leaves_no_process(module,
 # --- --live <url>: no emission comparison, no local services, credentials per plane -------------
 
 
-def test_l01_live_with_nothing_to_run_passes_without_contacting_the_url():
-    result = run("--live", UNREACHABLE)
+def test_l01_live_with_nothing_to_run_passes_without_contacting_the_url(tmp_path):
+    root = tree(tmp_path)
+    for plane in PLANES:
+        all_pending(root, plane)
+    result = run("--live", UNREACHABLE, tree=root, cwd=tmp_path)
     assert result.code == 0, (result.out, result.err)
     assert result.out.splitlines()[-1] == "check conformance ok", result.out
     for plane in PLANES:
@@ -273,6 +284,7 @@ def test_l01_live_with_nothing_to_run_passes_without_contacting_the_url():
 def test_l02_live_with_an_implemented_plane_and_no_credential_names_the_variable(tmp_path):
     root = tree(tmp_path)
     implement_one(root, "ingest")
+    all_pending(root, "control-plane")
     result = run("--live", UNREACHABLE, tree=root, cwd=tmp_path)
     assert result.code == 2, (result.out, result.err)
     assert "KROKER_CONFORMANCE_TOKEN_INGEST" in result.err, result.err
@@ -935,8 +947,11 @@ def test_n02_a_docker_daemon_that_refuses_is_exit_2_with_the_same_two_ways_out(t
 def test_n03_with_every_operation_pending_no_database_is_provisioned_and_docker_is_not_needed(
     tmp_path,
 ):
+    root = tree(tmp_path)
+    for plane in PLANES:
+        all_pending(root, plane)
     refusing, log = docker_on_path(tmp_path, real=False)
-    result = run(env=on_path(refusing), cwd=tmp_path)
+    result = run(tree=root, env=on_path(refusing), cwd=tmp_path)
     assert result.code == 0, (result.out, result.err)
     assert result.out.splitlines()[-1] == "check conformance ok", result.out
     assert "conformance database:" not in result.out, result.out

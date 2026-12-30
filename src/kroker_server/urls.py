@@ -10,14 +10,23 @@ from __future__ import annotations
 from django.http import HttpRequest, HttpResponse
 from django.urls import include, path
 from dmr.routing import Router
+from dmr.routing import path as route
 
+from .apps.identity.api import Callback, Login, Logout
 from .probes import healthz, readyz
 
 OUTSIDE_THE_CONTRACT = ("/healthz", "/readyz")
 
-# The two planes this service answers. No controller yet: the rows that port and build the
-# operations add them here, and take them off tests/conformance/pending_operations.yaml.
-control_router = Router("api/v1/", [])
+# The two planes this service answers. The rows that port and build the operations add them here,
+# and take them off tests/conformance/pending_operations.yaml.
+control_router = Router(
+    "api/v1/",
+    [
+        route("auth/login", Login.as_view()),
+        route("auth/callback", Callback.as_view()),
+        route("auth/logout", Logout.as_view()),
+    ],
+)
 ingest_router = Router("ingest/v1/", [])
 
 urlpatterns = [

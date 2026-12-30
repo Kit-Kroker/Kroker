@@ -121,8 +121,6 @@ class Provider:
             )
         except httpx.HTTPError:
             raise _invalid("The identity provider could not be reached.") from None
-        if 400 <= answer.status_code < 500:
-            raise ApiProblem(403, "provider_refused", "The identity provider refused the sign-in.")
         try:
             answer.raise_for_status()
             token = answer.json()["id_token"]

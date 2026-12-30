@@ -8,14 +8,10 @@ implements operations lowers them, and then updates the pin in the same change.
 """
 
 import subprocess
-import tempfile
-from pathlib import Path
 
 import pytest
 import yaml
-from emit_kit import PENDING, PLANES, REPO, emitted, operation_ids
-
-from scripts.contracts.bundle import bundle
+from emit_kit import PENDING, PLANES, REPO, contract_ids, emitted, operation_ids
 
 TODAY = {"control-plane": 141, "data-plane": 35, "ingest": 15}
 
@@ -23,12 +19,6 @@ TODAY = {"control-plane": 141, "data-plane": 35, "ingest": 15}
 def pending() -> dict:
     assert PENDING.is_file(), f"{PENDING} is missing"
     return yaml.safe_load(PENDING.read_text(encoding="utf-8"))
-
-
-def contract_ids(plane: str) -> list[str]:
-    with tempfile.TemporaryDirectory(prefix="kroker-pending-") as held:
-        bundled = bundle(REPO / "api" / plane / "openapi.yaml", Path(held) / f"{plane}.yaml")
-        return operation_ids(yaml.safe_load(bundled.read_text(encoding="utf-8")))
 
 
 def test_q01_the_file_maps_each_plane_to_a_sorted_list_of_unique_ids():
@@ -44,8 +34,14 @@ def test_q01_the_file_maps_each_plane_to_a_sorted_list_of_unique_ids():
 
 
 @pytest.mark.parametrize("plane", PLANES)
-def test_q02_the_snapshot_counts_are_the_operations_the_three_planes_had_at_t404(plane):
-    assert len(pending()[plane]) == TODAY[plane], plane
+def test_q02_pending_and_emitted_together_are_the_operations_the_three_planes_had_at_t404(plane):
+    """The list only shrinks: an operation moves from pending to emitted, and is in one or other."""
+    implemented = operation_ids(emitted(plane))
+    assert len(pending()[plane]) + len(implemented) == TODAY[plane], (
+        plane,
+        len(pending()[plane]),
+        len(implemented),
+    )
 
 
 @pytest.mark.parametrize("plane", PLANES)
