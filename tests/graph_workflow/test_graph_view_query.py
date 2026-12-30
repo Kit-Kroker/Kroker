@@ -94,7 +94,8 @@ def test_result_is_published_only_after_retro():
 
     from sdlc.workflows.graph import GraphWorkflow
 
-    src = inspect.getsource(GraphWorkflow.run)
+    # 027 T415: `run` reads either input and hands the body to `_run`
+    src = inspect.getsource(GraphWorkflow._run)
     assert src.index("await self._retro(") < src.index("self._result = result")
     assert src.count("self._result =") == 1
 
