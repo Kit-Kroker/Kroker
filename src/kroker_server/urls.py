@@ -14,7 +14,14 @@ from dmr.routing import path as route
 
 from .apps.audit.api import AuditLog
 from .apps.capabilities.api import CapabilitiesRoute, PlaneHealthRoute
-from .apps.identity.api import Callback, Login, Logout, MeRoute, PreferencesRoute
+from .apps.identity.api import (
+    Callback,
+    GatewayTokenRoute,
+    Login,
+    Logout,
+    MeRoute,
+    PreferencesRoute,
+)
 from .apps.ingest.api import (
     AgentAccessRoute,
     AgentSessionRoute,
@@ -51,6 +58,7 @@ control_router = Router(
         route("audit", AuditLog.as_view()),
         route("capabilities", CapabilitiesRoute.as_view()),
         route("health/planes", PlaneHealthRoute.as_view()),
+        route("gateway-tokens", GatewayTokenRoute.as_view()),
         route("me", MeRoute.as_view()),
         route("me/preferences", PreferencesRoute.as_view()),
         route("company", CompanyRoute.as_view()),

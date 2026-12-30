@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from http import HTTPStatus
 
 from django.core.management.utils import get_random_secret_key
 from dmr.settings import Settings
@@ -42,4 +43,9 @@ if PROFILE != "dev" and not DATA_DSN:
 DMR_SETTINGS = {
     Settings.validate_responses: PROFILE == "dev",
     Settings.semantic_responses: False,  # the code declares its statuses (T427)
+    Settings.global_error_handler: "kroker_gateway.http.handle_error",
+    # A problem document may answer any operation (a refusal is not a bug in the response).
+    Settings.exclude_validate_responses: frozenset(
+        HTTPStatus(code) for code in (400, 401, 403, 404, 409, 412, 422, 429)
+    ),
 }

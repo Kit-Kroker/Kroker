@@ -5,8 +5,25 @@ from __future__ import annotations
 import hashlib
 import json
 from http import HTTPStatus
+from typing import Any
 
 from django.http import HttpRequest, HttpResponse
+from dmr.errors import global_error_handler
+
+
+class GatewayProblem(Exception):
+    """A refusal raised through the gateway's handlers; ``detail`` echoes nothing sent."""
+
+    def __init__(self, status: int, code: str, detail: str) -> None:
+        super().__init__(f"{status} {code}: {detail}")
+        self.status, self.code, self.detail = status, code, detail
+
+
+def handle_error(endpoint: Any, controller: Any, exc: Exception) -> HttpResponse:
+    """dmr's global error handler (``Settings.global_error_handler``)."""
+    if isinstance(exc, GatewayProblem):
+        return problem(exc.status, exc.code, exc.detail)
+    return global_error_handler(endpoint, controller, exc)
 
 
 def problem(

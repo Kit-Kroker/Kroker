@@ -21,9 +21,12 @@ from dmr.plugins.pydantic import PydanticSerializer
 from kroker_api.control_plane.core import (
     Problem401Unauthenticated,
     Problem403CsrfRejected,
+    Problem403Forbidden,
     Problem412StaleIfMatch,
 )
 from kroker_api.control_plane.identity import (
+    GatewayToken,
+    GatewayTokenRequest,
     Me,
     Preferences,
     PreferencesPatch,
@@ -33,7 +36,7 @@ from kroker_api.control_plane.identity import (
 
 from ...http.guard import Principal, authorize
 from ...http.problems import ApiProblem, problem_response
-from . import preferences, services
+from . import gateway_tokens, preferences, services
 from .principals import SessionAuth
 
 
@@ -179,3 +182,20 @@ class PreferencesRoute(Controller[PydanticSerializer]):
         return Preferences.model_validate(
             preferences.update(self.request.principal, parsed_headers.if_match, changes)
         )
+
+
+class GatewayTokenRoute(Controller[PydanticSerializer]):
+    auth = [SessionAuth()]
+
+    @modify(
+        operation_id="identity_mintGatewayToken",
+        status_code=HTTPStatus.OK,
+        extra_responses=[
+            ResponseSpec(Problem401Unauthenticated, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(Problem403Forbidden, status_code=HTTPStatus.FORBIDDEN),
+        ],
+    )
+    def post(self, parsed_body: Body[GatewayTokenRequest | None] = None) -> GatewayToken:
+        wanted = None if parsed_body is None else parsed_body.project_ids
+        projects = None if wanted is None else [str(getattr(p, "root", p)) for p in wanted]
+        return GatewayToken.model_validate(gateway_tokens.mint(self.request.principal, projects))

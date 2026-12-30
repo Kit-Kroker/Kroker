@@ -363,7 +363,8 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_server/apps/identity/{pats,preferences,api}.py`, `tests/kroker_server/identity/test_me_and_pats.py`
   - After: T409
   - Verify: `pytest tests/kroker_server/identity/test_me_and_pats.py -q && python scripts/check_conformance.py`
-- [ ] T411 [BE] [US1] **Gateway token and gateway authentication**: a 10-minute token with the R-19 claims, signed with a rotating key; the gateway reads the key set through the JWKS lookup of T418 and checks each operation's permission against the claims. Test(BE) row: an expired token is refused (FR-PLT-004).
+- [x] T411 [BE] [US1] **Gateway token and gateway authentication**: a 10-minute token with the R-19 claims, signed with a rotating key; the gateway reads the key set through the JWKS lookup of T418 and checks each operation's permission against the claims. Test(BE) row: an expired token is refused (FR-PLT-004).
+  - As landed (2026-12-30): the gateway verifies against the key set read through ingest and checks the data-plane rule; it has no route yet (T420, T421, T426). Its prod environment (`KROKER_INGEST_URL`, `KROKER_INGEST_TOKEN`) is not wired: with the server's, before T423.
   - Operations: `identity_mintGatewayToken`
   - Files: `src/kroker_server/apps/identity/gateway_tokens.py`, `src/kroker_gateway/auth.py`, `tests/kroker_server/identity/test_gateway_token.py`, `tests/kroker_gateway/test_auth.py`
   - After: T403, T410, T418

@@ -236,6 +236,10 @@ class IngestClient:
 
     # ------------------------------------------------------------------------- transport
 
+    async def get_jwks(self) -> dict[str, Any]:
+        """The public keys of the API's gateway tokens (ADR-30; CR-P3-02 a)."""
+        return await self._get("get_jwks", "/jwks")
+
     async def _get(self, what: str, path: str) -> dict[str, Any]:
         return await self._call(what, "GET", path, None, 200, repeatable=True)
 

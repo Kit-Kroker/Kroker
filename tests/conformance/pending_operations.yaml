@@ -99,7 +99,6 @@ control-plane:
 - identity_bootstrapOwner
 - identity_createPat
 - identity_listPats
-- identity_mintGatewayToken
 - identity_revokePat
 - lab_createDraftFromExperiment
 - lab_getRulesDraft
