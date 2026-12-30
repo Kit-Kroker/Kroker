@@ -351,7 +351,8 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_server/apps/identity/permissions.py`, `src/kroker_server/http/guard.py`, `tests/kroker_server/identity/test_permissions_equal_oracle.py`, `tests/kroker_server/identity/test_guard.py`
   - After: T407
   - Verify: `pytest tests/kroker_server/identity/test_permissions_equal_oracle.py tests/kroker_server/identity/test_guard.py -q`
-- [ ] T409 [BE] [US1] **Principals and the audit log** (FR-ID-070, FR-ID-072): three principal kinds; every write records principal, channel and policy diff in the same transaction; the table accepts inserts only.
+- [x] T409 [BE] [US1] **Principals and the audit log** (FR-ID-070, FR-ID-072): three principal kinds; every write records principal, channel and policy diff in the same transaction; the table accepts inserts only.
+  - As landed (2026-12-30): `audit.services.record` is the one writer and refuses to run outside a transaction; the company Owner reads the whole log, rows with no project included, with no project membership. `patBearer` callers get 401 until T410.
   - Operations: `audit_listEntries`
   - Files: `src/kroker_server/apps/audit/{services,api}.py`, `src/kroker_server/apps/identity/principals.py`, `tests/kroker_server/audit/`
   - After: T408

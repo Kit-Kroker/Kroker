@@ -28,7 +28,6 @@ control-plane:
 - agents_setAgentLive
 - agents_startBuilderSession
 - agents_updateAgentDraft
-- audit_listEntries
 - automations_createAutomation
 - automations_deleteAutomation
 - automations_getAutomation

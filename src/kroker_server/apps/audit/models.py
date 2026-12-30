@@ -9,6 +9,7 @@ from ...db.scoping import ControlModel, IdentityField
 
 class AuditEntry(ControlModel):
     scope_project = "project"
+    append_only = True
 
     pk = orm.CompositePrimaryKey("company_id", "id")
     company_id = orm.TextField()

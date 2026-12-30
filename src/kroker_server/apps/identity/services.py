@@ -22,8 +22,8 @@ from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 
 from ...db.scoping import Scope
+from ...http.guard import Principal
 from ...http.problems import ApiProblem
-from ..audit.models import AuditEntry
 from .auth import Provider, pkce, safe_return_to
 from .models import (
     BootstrapLink,
@@ -300,6 +300,8 @@ def create_bootstrap_link() -> str:
 
 def bootstrap_owner(person_id: str, token: str) -> dict[str, str]:
     """Spend the link: `person_id` becomes the company Owner (AS-ID-05)."""
+    from ..audit.services import record  # it shows principals, which read sessions from here
+
     with transaction.atomic():
         _lock_ownership()
         person = Person.objects.scoped(_scope()).filter(id=person_id).first()
@@ -311,14 +313,10 @@ def bootstrap_owner(person_id: str, token: str) -> dict[str, str]:
         if unspent.update(used_at=timezone.now()) != 1:
             raise _bootstrap_refused()
         _make_owner(person_id)
-        AuditEntry.objects.create_in(
-            _scope(),
-            principal=person_id,
-            principal_kind="person",
-            channel="browser",  # the contract's Channel; the log is append-only
+        record(
+            Principal("person", person_id),
+            channel="browser",
             action="company.bootstrap_owner",
             object=settings.COMPANY_ID,
-            project=None,
-            at=timezone.now(),
         )
     return {"id": person.id, "kind": "person", "display_name": person.display_name}

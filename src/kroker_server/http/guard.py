@@ -19,6 +19,8 @@ from ..db.scoping import memberships_of
 from .problems import ApiProblem
 
 COMPANY_WIDE = ""  # the project of the company Owner's row (services.py)
+# what the company Owner reads of the whole company, project row or none (FR-ID-072)
+_OWNER_READS_ALL = frozenset({"audit.read"})
 
 
 @dataclass(frozen=True)
@@ -81,7 +83,8 @@ def authorize(
     if project == COMPANY_WIDE:
         raise refused
     # a company cell is the company-wide Owner's: it is held through the owner role
-    if company_owner and ROLE_PERMISSIONS.get(permission, {}).get(OWNER) == "company_owner":
+    company_cell = ROLE_PERMISSIONS.get(permission, {}).get(OWNER) == "company_owner"
+    if company_owner and (company_cell or permission in _OWNER_READS_ALL):
         roles.append(OWNER)
     if not allows(
         permission,

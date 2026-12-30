@@ -32,6 +32,11 @@ upgrade is its own change), served by uvicorn from `kroker_server.asgi:applicati
   `apps/identity/permissions.py`, held equal to `api/permissions.yaml`. Conditional cells (`own`,
   `not_owner`, `unprotected`) refuse unless the service states the condition. Build a query scope
   from `guard.projects_of`, which never holds the company-wide `""`.
+- **A route that needs a person** sets `auth = [SessionAuth()]` (`identity/principals.py`): the
+  caller is checked before the query is read, and is `request.principal`.
+- **Every write records** with `audit.services.record`, inside the write's transaction. The log is
+  append-only (the model refuses update and delete; the control role holds neither).
+  `Scope(company_wide=True)` reads across projects and the rows with none: the company Owner alone.
 - **Temporal only through `run_gateway`** (`starts`, `queries`, `signals`): workflows and updates are
   named by string (`sdlc.workflows` reaches content modules), and every read or write names a
   `Scope`, so a run of another project answers as an unknown one. A chain start is refused for a

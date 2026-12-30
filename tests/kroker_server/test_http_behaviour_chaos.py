@@ -408,7 +408,12 @@ def delete_under_cursor():
         with transaction.atomic():
             items, current = page(acme_p1(), ID, limit=20)
             last = items[-1].id
-            acme_p1().filter(id=last).delete()
+            # the log is append-only through the ORM (T409): remove the row behind it
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "DELETE FROM audit_entry WHERE company_id = 'acme' AND id = %s", [last]
+                )
+                assert cursor.rowcount == 1
             later, _ = page(acme_p1(), ID, cursor=current, limit=20)
             raise Rollback()
     except Rollback:

@@ -41,6 +41,8 @@ class Scope:
 
     company_id: str
     projects: frozenset[str]
+    # 027 T409: every project of the company and the rows that have none (the company Owner)
+    company_wide: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.company_id, str) or not self.company_id:
@@ -48,9 +50,11 @@ class Scope:
         if isinstance(self.projects, str):
             raise TypeError("a scope's projects are a collection of ids, not one string")
         object.__setattr__(self, "projects", frozenset(self.projects))
+        if type(self.company_wide) is not bool:
+            raise TypeError("company_wide is True or False")
 
-    def __reduce__(self) -> tuple[type[Scope], tuple[str, frozenset[str]]]:
-        return (Scope, (self.company_id, self.projects))  # unpickling validates too
+    def __reduce__(self) -> tuple[type[Scope], tuple[str, frozenset[str], bool]]:
+        return (Scope, (self.company_id, self.projects, self.company_wide))  # validates again
 
 
 @contextmanager
@@ -118,7 +122,7 @@ class ScopedQuerySet(models.QuerySet):
         if "company_id" in values and values["company_id"] != scope.company_id:
             raise OutOfScope("another company")
         column = model.scope_project
-        if column is not None and column in values:
+        if column is not None and column in values and not scope.company_wide:
             allowed = set(scope.projects)
             if model.scope_company_rows is not None:
                 allowed.add(model.scope_company_rows)
@@ -160,6 +164,7 @@ class ScopedQuerySet(models.QuerySet):
         # Django filters this queryset by the keys and updates, so the scope holds; a key outside
         # it would match nothing without a word, so it is refused instead. A column that places a
         # row is refused by update(), which is given expressions here.
+        self._mutable()
         rows = list(objs)
         for obj in rows:
             self._within(self._placed(obj))
@@ -168,7 +173,20 @@ class ScopedQuerySet(models.QuerySet):
             raise OutOfScope("a row outside the scope")
         return super().bulk_update(rows, fields, batch_size)
 
+    def _mutable(self) -> None:
+        if self.model.append_only:
+            raise OutOfScope(f"{self.model.__name__} is append-only")
+
+    def delete(self) -> Any:
+        self._mutable()
+        return super().delete()
+
+    def _raw_delete(self, using: str) -> int:
+        self._mutable()
+        return super()._raw_delete(using)
+
     def update(self, **values: Any) -> int:
+        self._mutable()
         self._within(values)
         return super().update(**values)
 
@@ -186,7 +204,7 @@ class ScopedManager(models.Manager):
             raise TypeError("scoped() takes a Scope")
         model = self.model
         queryset = ScopedQuerySet(model, using=self._db).filter(company_id=scope.company_id)
-        if model.scope_project is not None:
+        if model.scope_project is not None and not scope.company_wide:
             projects = sorted(scope.projects)
             if model.scope_company_rows is not None:
                 projects.append(model.scope_company_rows)
@@ -238,6 +256,7 @@ class ControlModel(models.Model):
     scope_project: str | None = None
     scope_thread: bool = False
     scope_company_rows: str | None = None
+    append_only: bool = False
 
     objects = ScopedManager()
 
