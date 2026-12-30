@@ -24,6 +24,7 @@ class ApiProblem(Exception):
         *,
         title: str | None = None,
         instance: str | None = None,
+        errors: list[dict[str, str]] | None = None,
     ) -> None:
         ProblemCode(code)  # an unregistered code is a ValueError, at the raise
         super().__init__(f"{status} {code}: {detail}")
@@ -32,6 +33,7 @@ class ApiProblem(Exception):
         self.detail = detail
         self.title = title or HTTPStatus(status).phrase
         self.instance = instance
+        self.errors = errors  # which parts of the request are refused, and why
 
 
 def problem_response(problem: ApiProblem) -> HttpResponse:
@@ -44,6 +46,8 @@ def problem_response(problem: ApiProblem) -> HttpResponse:
     }
     if problem.instance is not None:
         body["instance"] = problem.instance
+    if problem.errors is not None:
+        body["errors"] = problem.errors
     return HttpResponse(
         json.dumps(body), status=problem.status, content_type="application/problem+json"
     )

@@ -57,10 +57,10 @@ def _standing(person: str) -> tuple[bool, dict[str, str]]:
     return (COMPANY_WIDE, OWNER) in held, roles
 
 
-def _visible(principal: Principal, project_id: str) -> Any:
+def visible(principal: Principal, project_id: str) -> Any:
     """The project, if the caller is a member of it or the company Owner."""
     company_owner, roles = _standing(principal.id)
-    if not company_owner and project_id not in roles:
+    if "\x00" in project_id or (not company_owner and project_id not in roles):
         raise _not_found()
     project = Project.objects.scoped(_scope(frozenset({project_id}))).first()
     if project is None:
@@ -138,7 +138,7 @@ def list_projects(principal: Principal, *, cursor: str | None, limit: int | None
 
 
 def get_project(principal: Principal, project_id: str) -> dict[str, Any]:
-    project = _visible(principal, project_id)
+    project = visible(principal, project_id)
     authorize(principal, "projects_getProject", project=project_id)
     return _project_shape(project)
 
@@ -195,7 +195,7 @@ def _members(project_id: str) -> Any:
 def list_members(
     principal: Principal, project_id: str, *, cursor: str | None, limit: int | None
 ) -> dict[str, Any]:
-    _visible(principal, project_id)
+    visible(principal, project_id)
     authorize(principal, "projects_listMembers", project=project_id)
     rows, next_cursor = page(_members(project_id), ("id",), cursor=cursor, limit=limit)
     names = person_names({row.person for row in rows})
@@ -230,7 +230,7 @@ def _invite_shape(invite: Any) -> dict[str, Any]:
 def invite_member(
     principal: Principal, project_id: str, *, email: str, role: str, key: str
 ) -> dict[str, Any]:
-    _visible(principal, project_id)
+    visible(principal, project_id)
     authorize(principal, "projects_inviteMember", project=project_id, target_is_owner=role == OWNER)
     address = normal_email(email)
     if not (
@@ -277,7 +277,9 @@ def invite_member(
 
 
 def remove_member(principal: Principal, project_id: str, member_id: str) -> None:
-    _visible(principal, project_id)
+    visible(principal, project_id)
+    if "\x00" in member_id:
+        raise _not_found()
     with transaction.atomic():
         member = _members(project_id).filter(id=member_id).select_for_update().first()
         authorize(

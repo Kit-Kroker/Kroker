@@ -115,8 +115,6 @@ control-plane:
 - metrics_getRunTime
 - projects_changeMemberRole
 - projects_createProject
-- projects_getDeciders
-- projects_updateDeciders
 - projects_updateProject
 - work_cancelRun
 - work_getRun

@@ -31,14 +31,18 @@ __all__ = ["Stub", "child", "connect", "control_database", "oidc_env"]
 
 
 def child(
-    probe: str, env: dict[str, str] | None = None, *, settings: str = "kroker_server.settings.dev"
+    probe: str,
+    env: dict[str, str] | None = None,
+    *,
+    settings: str = "kroker_server.settings.dev",
+    module: str = "projects_probes",
 ) -> dict[str, Any]:
     """Run `projects_probes.<probe>()` in a child interpreter; return the JSON it printed last.
 
     A child that exits non-zero or prints nothing returns {"crash": <its stderr tail>}, so the row
     that reads it fails with the reason rather than with a KeyError.
     """
-    command = f"import projects_probes as probes; probes._setup(); probes.{probe}(); probes._emit()"
+    command = f"import {module} as probes; probes._setup(); probes.{probe}(); probes._emit()"
     environment = {
         key: value
         for key, value in os.environ.items()

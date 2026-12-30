@@ -16,6 +16,7 @@ from .apps.audit.api import AuditLog
 from .apps.identity.api import Callback, Login, Logout, MeRoute, PreferencesRoute
 from .apps.projects.api import (
     CompanyRoute,
+    DecidersRoute,
     MemberRoute,
     MembersRoute,
     PeopleRoute,
@@ -41,6 +42,7 @@ control_router = Router(
         route("people", PeopleRoute.as_view()),
         route("projects", ProjectsRoute.as_view()),
         route("projects/<str:project_id>", ProjectRoute.as_view()),
+        route("projects/<str:project_id>/deciders", DecidersRoute.as_view()),
         route("projects/<str:project_id>/members", MembersRoute.as_view()),
         route("projects/<str:project_id>/members/<str:member_id>", MemberRoute.as_view()),
     ],

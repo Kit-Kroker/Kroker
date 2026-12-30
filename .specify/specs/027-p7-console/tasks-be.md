@@ -375,6 +375,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - After: T409
   - Verify: `pytest tests/kroker_server/projects/test_projects.py -q && python scripts/check_conformance.py`
 - [ ] T413 [BE] [US1] **Who decides**: every decision kind maps to a role that holds the answer permission, never Viewer; changes are audited and apply to open decisions at once. Test(BE) row: a kind whose role nobody holds is flagged (FR-ID-023).
+  - As landed (2026-12-30): both operations, with the policy diff audited. The flag of FR-ID-023 is a server function (`deciders.unheld_kinds`); no answer carries it (CR-P3-10). The company Owner reads any project's table but edits it only with a project role. A project that stored nothing shows the catalogue's defaults.
   - Operations: `projects_getDeciders`, `projects_updateDeciders`
   - Files: `src/kroker_server/apps/projects/deciders.py`, `tests/kroker_server/projects/test_deciders.py`
   - After: T412

@@ -28,6 +28,8 @@ from kroker_api.control_plane.core import (
 from kroker_api.control_plane.projects import (
     Company,
     CompanyPatch,
+    Deciders,
+    DecidersPatch,
     Invite,
     InviteRequest,
     MemberList,
@@ -39,7 +41,7 @@ from kroker_api.control_plane.projects import (
 
 from ...http.problems import ApiProblem, problem_response
 from ..identity.principals import SessionAuth
-from . import services
+from . import deciders, services
 
 _UNAUTHENTICATED = ResponseSpec(Problem401Unauthenticated, status_code=HTTPStatus.UNAUTHORIZED)
 _NOT_FOUND = ResponseSpec(Problem404NotFound, status_code=HTTPStatus.NOT_FOUND)
@@ -205,3 +207,55 @@ class MemberRoute(Controller[PydanticSerializer]):
             self.request.principal, parsed_path.project_id, parsed_path.member_id
         )
         return HttpResponse(status=HTTPStatus.NO_CONTENT)
+
+
+class DecidersRoute(Controller[PydanticSerializer]):
+    auth = [SessionAuth()]
+
+    def handle_error(self, endpoint: Endpoint, controller: Any, exc: Exception) -> HttpResponse:
+        # a write that names no tag is a stale one
+        request = controller.request
+        unread = isinstance(exc, (ValidationError, RequestSerializationError))
+        if unread and request.method == "PUT" and "If-Match" not in request.headers:
+            return problem_response(ApiProblem(412, "stale_if_match", "If-Match is required."))
+        return super().handle_error(endpoint, controller, exc)
+
+    @validate(
+        ResponseSpec(Deciders, status_code=HTTPStatus.OK, headers={"ETag": HeaderSpec()}),
+        _UNAUTHENTICATED,
+        _NOT_FOUND,
+        operation_id="projects_getDeciders",
+    )
+    def get(self, parsed_path: Path[ProjectPath]) -> HttpResponse:
+        held = deciders.read(self.request.principal, parsed_path.project_id)
+        return self.to_response(
+            Deciders.model_validate(held),
+            status_code=HTTPStatus.OK,
+            headers={"ETag": deciders.tag_of(held)},
+        )
+
+    @modify(
+        operation_id="projects_updateDeciders",
+        status_code=HTTPStatus.OK,
+        extra_responses=[
+            _UNAUTHENTICATED,
+            ResponseSpec(Problem403PersonOnly2, status_code=HTTPStatus.FORBIDDEN),
+            _NOT_FOUND,
+            ResponseSpec(Problem412StaleIfMatch, status_code=HTTPStatus.PRECONDITION_FAILED),
+            ResponseSpec(Problem422ValidationFailed, status_code=HTTPStatus.UNPROCESSABLE_ENTITY),
+        ],
+    )
+    def put(
+        self,
+        parsed_path: Path[ProjectPath],
+        parsed_body: Body[DecidersPatch],
+        parsed_headers: Headers[IfMatch],
+    ) -> Deciders:
+        body = parsed_body.model_dump(mode="json")
+        held = deciders.replace(
+            self.request.principal,
+            parsed_path.project_id,
+            parsed_headers.if_match,
+            body["mappings"],
+        )
+        return Deciders.model_validate(held)
