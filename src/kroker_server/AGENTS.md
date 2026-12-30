@@ -30,6 +30,10 @@ upgrade is its own change), served by uvicorn from `kroker_server.asgi:applicati
   `apps/identity/permissions.py`, held equal to `api/permissions.yaml`. Conditional cells (`own`,
   `not_owner`, `unprotected`) refuse unless the service states the condition. Build a query scope
   from `guard.projects_of`, which never holds the company-wide `""`.
+- **Temporal only through `run_gateway`** (`starts`, `queries`, `signals`): workflows and updates are
+  named by string (`sdlc.workflows` reaches content modules), and every read or write names a
+  `Scope`, so a run of another project answers as an unknown one. A chain start is refused for a
+  project with a bound repository until CR-P3-05 is signed.
 - `KROKER_PROFILE` picks the settings; response validation is on in `dev`.
 - Tests: `pytest tests/kroker_server -q`.
 - A new operation joins its plane's router in `urls.py` and leaves

@@ -386,7 +386,8 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/sdlc/workflows/{gates,question_host,run_host}.py`, `src/sdlc/pending.py`, `tests/graph_workflow/test_decide_contract.py`
   - After: T415
   - Verify: `pytest -m "temporal or not temporal" tests/graph_workflow/test_decide_contract.py tests/test_gate_host.py tests/replay -q`
-- [ ] T417 [BE] [US1] **`run_gateway`**, the only Temporal client of the control plane: start, signal, query, list and count. Test(BE) row: a start without a project is refused (FR-ID-016). A test finds no other Temporal client under `src/kroker_server/`.
+- [x] T417 [BE] [US1] **`run_gateway`**, the only Temporal client of the control plane: start, signal, query, list and count. Test(BE) row: a start without a project is refused (FR-ID-016). A test finds no other Temporal client under `src/kroker_server/`.
+  - As landed: a chain start is refused for a project with a bound repository, and no start carries `KrokerCompanyId`, until CR-P3-05 is signed.
   - Files: `src/kroker_server/run_gateway/{__init__,client,starts,signals,queries}.py`, `tests/kroker_server/test_run_gateway.py`
   - After: T401, T416
   - Verify: `pytest tests/kroker_server/test_run_gateway.py -q`

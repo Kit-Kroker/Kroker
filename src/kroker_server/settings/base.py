@@ -72,6 +72,18 @@ PUBLIC_URL = os.environ.get("KROKER_PUBLIC_URL", "")
 DEV_PERSON = False  # settings.dev alone turns it on
 
 
+def _self_hosted() -> bool:
+    """``KROKER_DEPLOYMENT``: self_hosted (the default) or hybrid. In hybrid a run's title is never
+    a search attribute (FR-HYB-004), so a server that cannot say where it runs does not start."""
+    named = os.environ.get("KROKER_DEPLOYMENT", "self_hosted")
+    if named not in ("self_hosted", "hybrid"):
+        raise RuntimeError("KROKER_DEPLOYMENT is self_hosted or hybrid")
+    return named == "self_hosted"
+
+
+SELF_HOSTED = _self_hosted()
+
+
 def dmr_settings(*, validate_responses: bool) -> dict[Settings, object]:
     return {
         Settings.validate_responses: validate_responses,
