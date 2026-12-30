@@ -419,6 +419,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - After: T106, T411
   - Verify: `pytest tests/kroker_gateway/test_board.py tests/kroker_gateway/test_idempotency.py -q && python scripts/check_conformance.py`
 - [ ] T426 [P] [BE] [US1] **Port the artifact routes to the gateway** (parity): list, detail and content, with the kinds of FR-RD-001.
+  - Blocked (2026-12-30) by CR-P3-13: no store holds an artifact's title, approver, score or time.
   - Operations: every `artifacts_*`
   - Files: `src/kroker_gateway/artifacts.py`, `tests/kroker_gateway/test_artifacts.py`
   - After: T108, T411
