@@ -418,7 +418,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_gateway/secrets.py`, `tests/kroker_gateway/test_secrets.py`
   - After: T213, T411, T418
   - Verify: `pytest tests/kroker_gateway/test_secrets.py -q && python scripts/check_conformance.py`
-- [ ] T422 [P] [BE] [US1] **Freeze today's 32 routes as a fixture**, with a test that the fixture equals what `parity.py` reads from the sources. `parity.py` still reads the sources until T521.
+- [x] T422 [P] [BE] [US1] **Freeze today's 32 routes as a fixture**, with a test that the fixture equals what `parity.py` reads from the sources. `parity.py` still reads the sources until T521.
   - Files: `tests/contracts/fixtures/parity_routes.yaml`, `tests/contracts/test_parity_fixture.py`
   - After: T424
   - Verify: `pytest tests/contracts/test_parity_fixture.py tests/contracts/test_parity.py -q && cc --only parity`

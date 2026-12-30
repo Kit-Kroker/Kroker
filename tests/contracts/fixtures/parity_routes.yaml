@@ -1,0 +1,35 @@
+# Today's routes, frozen (027 T422). parity.py reads the sources until T521, then this file.
+# Sorted by (surface, path, method).
+routes:
+  - {surface: board, method: get, path: /projects}
+  - {surface: board, method: get, path: "/projects/{project}"}
+  - {surface: board, method: get, path: "/projects/{project}/artifacts/{key}"}
+  - {surface: board, method: get, path: "/projects/{project}/artifacts/{key}/current/markdown"}
+  - {surface: board, method: get, path: "/projects/{project}/artifacts/{key}/versions/{version_id}"}
+  - {surface: board, method: get, path: "/projects/{project}/artifacts/{key}/versions/{version_id}/markdown"}
+  - {surface: board, method: get, path: "/projects/{project}/events"}
+  - {surface: board, method: get, path: "/projects/{project}/stats"}
+  - {surface: board, method: get, path: "/projects/{project}/tasks"}
+  - {surface: board, method: get, path: "/projects/{project}/tasks/{task_id}"}
+  - {surface: board, method: patch, path: "/projects/{project}/tasks/{task_id}"}
+  - {surface: board, method: post, path: "/projects/{project}/tasks/{task_id}/claim"}
+  - {surface: dashboard, method: get, path: /compare}
+  - {surface: dashboard, method: get, path: /events}
+  - {surface: dashboard, method: get, path: /fleet/summary}
+  - {surface: dashboard, method: post, path: /graphs}
+  - {surface: dashboard, method: get, path: /graphs/catalog}
+  - {surface: dashboard, method: post, path: /graphs/parse}
+  - {surface: dashboard, method: post, path: /graphs/serialize}
+  - {surface: dashboard, method: get, path: /graphs/shipped}
+  - {surface: dashboard, method: post, path: /graphs/validate}
+  - {surface: dashboard, method: get, path: "/graphs/{sha}"}
+  - {surface: dashboard, method: get, path: /inbox}
+  - {surface: dashboard, method: get, path: /interfaces}
+  - {surface: dashboard, method: get, path: /runs}
+  - {surface: dashboard, method: post, path: /runs}
+  - {surface: dashboard, method: get, path: "/runs/{run_id}"}
+  - {surface: dashboard, method: post, path: "/runs/{run_id}/answer"}
+  - {surface: dashboard, method: post, path: "/runs/{run_id}/decide"}
+  - {surface: dashboard, method: get, path: "/runs/{run_id}/graph"}
+  - {surface: dashboard, method: get, path: "/runs/{run_id}/graph_state"}
+  - {surface: operator, method: post, path: /chat}
