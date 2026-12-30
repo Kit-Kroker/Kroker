@@ -157,7 +157,7 @@ class GraphWorkflow(
         if view is None or self._graph is None or self._dispatcher is None:
             return []
         marks = stage_marks(view, self._dispatcher.topology, self._graph, NODE_TYPES)
-        return sorted(name for name, dot in marks.items() if dot in ("active", "blocked"))
+        return [name for name, dot in sorted(marks.items()) if dot in ("active", "blocked")]
 
     @workflow.run
     async def run(self, inp: Any) -> str:

@@ -19,7 +19,9 @@ from sdlc.workflows.run_host import RunHost
 
 def test_graph_workflow_serves_the_frozen_hitl_surface():
     g = _Definition.must_from_class(GraphWorkflow)
+    # 027 T416 added the decision_cards query and the decide update; the signals are unchanged.
     assert set(g.queries) == {
+        "decision_cards",
         "graph_view",
         "pending_decisions",
         "pending_gate",
@@ -28,6 +30,7 @@ def test_graph_workflow_serves_the_frozen_hitl_surface():
         "status",
     }
     assert set(g.signals) == {"answer_question", "submit_gate_decision"}
+    assert set(g.updates) == {"decide"}
 
 
 def test_run_host_precedes_gate_host():

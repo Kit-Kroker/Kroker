@@ -80,7 +80,7 @@ class RunHost:
         }
         changed = {
             name: value
-            for name, value in values.items()
+            for name, value in sorted(values.items())
             if value is not None and (name not in self._search or self._search[name] != value)
         }
         if changed and workflow.patched("p7-search-attributes"):
