@@ -14,6 +14,14 @@ from dmr.routing import path as route
 
 from .apps.audit.api import AuditLog
 from .apps.identity.api import Callback, Login, Logout, MeRoute, PreferencesRoute
+from .apps.projects.api import (
+    CompanyRoute,
+    MemberRoute,
+    MembersRoute,
+    PeopleRoute,
+    ProjectRoute,
+    ProjectsRoute,
+)
 from .probes import healthz, readyz
 
 OUTSIDE_THE_CONTRACT = ("/healthz", "/readyz")
@@ -29,6 +37,12 @@ control_router = Router(
         route("audit", AuditLog.as_view()),
         route("me", MeRoute.as_view()),
         route("me/preferences", PreferencesRoute.as_view()),
+        route("company", CompanyRoute.as_view()),
+        route("people", PeopleRoute.as_view()),
+        route("projects", ProjectsRoute.as_view()),
+        route("projects/<str:project_id>", ProjectRoute.as_view()),
+        route("projects/<str:project_id>/members", MembersRoute.as_view()),
+        route("projects/<str:project_id>/members/<str:member_id>", MemberRoute.as_view()),
     ],
 )
 ingest_router = Router("ingest/v1/", [])

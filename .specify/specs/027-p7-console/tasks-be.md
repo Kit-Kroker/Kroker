@@ -369,6 +369,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - After: T403, T410, T418
   - Verify: `pytest tests/kroker_server/identity/test_gateway_token.py tests/kroker_gateway/test_auth.py -q && python scripts/check_conformance.py`
 - [ ] T412 [P] [BE] [US1] **Company, projects, people, members, invites**: one role per person per project; only an Owner grants Owner; the last Owner stays.
+  - Part 1 (2026-12-30): company, people, members, invite and remove, project list and read (default settings, by ruling), and invites becoming memberships at a verified sign-in. `createProject` and `updateProject` wait on CR-P3-08, `changeMemberRole` on CR-P3-09. The company Owner also reads the company, its people and its projects without a project row.
   - Operations: every `projects_*` except the two on deciders
   - Files: `src/kroker_server/apps/projects/{services,api}.py`, `tests/kroker_server/projects/test_projects.py`
   - After: T409

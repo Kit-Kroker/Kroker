@@ -1,0 +1,207 @@
+"""The company, project, people and member routes (027 T412): thin controllers.
+
+``createProject`` and ``updateProject`` wait on CR-P3-08, ``changeMemberRole`` on CR-P3-09.
+"""
+
+from __future__ import annotations
+
+from http import HTTPStatus
+from typing import Annotated, Any
+
+import pydantic
+from django.http import HttpResponse
+from dmr import Controller, HeaderSpec, ResponseSpec, modify, validate
+from dmr.components import Body, Headers, Path, Query
+from dmr.endpoint import Endpoint
+from dmr.exceptions import RequestSerializationError, ValidationError
+from dmr.plugins.pydantic import PydanticSerializer
+
+from kroker_api.control_plane.core import (
+    Problem401Unauthenticated,
+    Problem403Forbidden2,
+    Problem403PersonOnly2,
+    Problem404NotFound,
+    Problem409CardAlreadyConfirmed,
+    Problem412StaleIfMatch,
+    Problem422ValidationFailed,
+)
+from kroker_api.control_plane.projects import (
+    Company,
+    CompanyPatch,
+    Invite,
+    InviteRequest,
+    MemberList,
+    PersonList,
+    Problem409InviteConflict,
+    Project,
+    ProjectList,
+)
+
+from ...http.problems import ApiProblem, problem_response
+from ..identity.principals import SessionAuth
+from . import services
+
+_UNAUTHENTICATED = ResponseSpec(Problem401Unauthenticated, status_code=HTTPStatus.UNAUTHORIZED)
+_NOT_FOUND = ResponseSpec(Problem404NotFound, status_code=HTTPStatus.NOT_FOUND)
+
+
+class PageQuery(pydantic.BaseModel):
+    cursor: str | None = None
+    limit: Annotated[int | None, pydantic.Field(ge=1)] = None
+
+
+class ProjectPath(pydantic.BaseModel):
+    project_id: Annotated[str, pydantic.Field(pattern="^prj_")]
+
+
+class MemberPath(ProjectPath):
+    member_id: Annotated[str, pydantic.Field(pattern="^mbr_")]
+
+
+class IfMatch(pydantic.BaseModel):
+    if_match: Annotated[str, pydantic.Field(alias="If-Match")]
+
+
+class IdempotencyHeader(pydantic.BaseModel):
+    key: Annotated[str, pydantic.Field(alias="Idempotency-Key")]
+
+
+class CompanyRoute(Controller[PydanticSerializer]):
+    auth = [SessionAuth()]
+
+    def handle_error(self, endpoint: Endpoint, controller: Any, exc: Exception) -> HttpResponse:
+        # a write that names no tag is a stale one: the contract has no other answer for it
+        request = controller.request
+        unread = isinstance(exc, (ValidationError, RequestSerializationError))
+        if unread and request.method == "PATCH" and "If-Match" not in request.headers:
+            return problem_response(ApiProblem(412, "stale_if_match", "If-Match is required."))
+        return super().handle_error(endpoint, controller, exc)
+
+    def _tagged(self, held: dict[str, Any]) -> HttpResponse:
+        return self.to_response(
+            Company.model_validate(held),
+            status_code=HTTPStatus.OK,
+            headers={"ETag": services.tag_of(held)},
+        )
+
+    @validate(
+        ResponseSpec(Company, status_code=HTTPStatus.OK, headers={"ETag": HeaderSpec()}),
+        _UNAUTHENTICATED,
+        operation_id="projects_getCompany",
+    )
+    def get(self) -> HttpResponse:
+        return self._tagged(services.company(self.request.principal))
+
+    @validate(
+        ResponseSpec(Company, status_code=HTTPStatus.OK, headers={"ETag": HeaderSpec()}),
+        _UNAUTHENTICATED,
+        ResponseSpec(Problem403Forbidden2, status_code=HTTPStatus.FORBIDDEN),
+        ResponseSpec(Problem412StaleIfMatch, status_code=HTTPStatus.PRECONDITION_FAILED),
+        operation_id="projects_updateCompany",
+    )
+    def patch(
+        self, parsed_body: Body[CompanyPatch], parsed_headers: Headers[IfMatch]
+    ) -> HttpResponse:
+        changes = parsed_body.model_dump(mode="json", exclude_unset=True)
+        return self._tagged(
+            services.update_company(self.request.principal, parsed_headers.if_match, changes)
+        )
+
+
+class PeopleRoute(Controller[PydanticSerializer]):
+    auth = [SessionAuth()]
+
+    @modify(operation_id="projects_listPeople", extra_responses=[_UNAUTHENTICATED])
+    def get(self, parsed_query: Query[PageQuery]) -> PersonList:
+        held = services.list_people(
+            self.request.principal, cursor=parsed_query.cursor, limit=parsed_query.limit
+        )
+        return PersonList.model_validate(held)
+
+
+class ProjectsRoute(Controller[PydanticSerializer]):
+    auth = [SessionAuth()]
+
+    @modify(operation_id="projects_listProjects", extra_responses=[_UNAUTHENTICATED])
+    def get(self, parsed_query: Query[PageQuery]) -> ProjectList:
+        held = services.list_projects(
+            self.request.principal, cursor=parsed_query.cursor, limit=parsed_query.limit
+        )
+        return ProjectList.model_validate(held)
+
+
+class ProjectRoute(Controller[PydanticSerializer]):
+    auth = [SessionAuth()]
+
+    @validate(
+        ResponseSpec(Project, status_code=HTTPStatus.OK, headers={"ETag": HeaderSpec()}),
+        _UNAUTHENTICATED,
+        _NOT_FOUND,
+        operation_id="projects_getProject",
+    )
+    def get(self, parsed_path: Path[ProjectPath]) -> HttpResponse:
+        held = services.get_project(self.request.principal, parsed_path.project_id)
+        return self.to_response(
+            Project.model_validate(held),
+            status_code=HTTPStatus.OK,
+            headers={"ETag": services.tag_of(held)},
+        )
+
+
+class MembersRoute(Controller[PydanticSerializer]):
+    auth = [SessionAuth()]
+
+    @modify(operation_id="projects_listMembers", extra_responses=[_UNAUTHENTICATED, _NOT_FOUND])
+    def get(self, parsed_path: Path[ProjectPath], parsed_query: Query[PageQuery]) -> MemberList:
+        held = services.list_members(
+            self.request.principal,
+            parsed_path.project_id,
+            cursor=parsed_query.cursor,
+            limit=parsed_query.limit,
+        )
+        return MemberList.model_validate(held)
+
+    @modify(
+        operation_id="projects_inviteMember",
+        status_code=HTTPStatus.CREATED,
+        extra_responses=[
+            _UNAUTHENTICATED,
+            ResponseSpec(Problem403PersonOnly2, status_code=HTTPStatus.FORBIDDEN),
+            ResponseSpec(Problem409InviteConflict, status_code=HTTPStatus.CONFLICT),
+            ResponseSpec(Problem422ValidationFailed, status_code=HTTPStatus.UNPROCESSABLE_ENTITY),
+        ],
+    )
+    def post(
+        self,
+        parsed_path: Path[ProjectPath],
+        parsed_body: Body[InviteRequest],
+        parsed_headers: Headers[IdempotencyHeader],
+    ) -> Invite:
+        body = parsed_body.model_dump(mode="json")
+        held = services.invite_member(
+            self.request.principal,
+            parsed_path.project_id,
+            email=body["email"],
+            role=body["role"],
+            key=parsed_headers.key,
+        )
+        return Invite.model_validate(held)
+
+
+class MemberRoute(Controller[PydanticSerializer]):
+    auth = [SessionAuth()]
+
+    @validate(
+        ResponseSpec(None, status_code=HTTPStatus.NO_CONTENT),
+        _UNAUTHENTICATED,
+        ResponseSpec(Problem403PersonOnly2, status_code=HTTPStatus.FORBIDDEN),
+        _NOT_FOUND,
+        ResponseSpec(Problem409CardAlreadyConfirmed, status_code=HTTPStatus.CONFLICT),
+        operation_id="projects_removeMember",
+        validate_responses=False,
+    )
+    def delete(self, parsed_path: Path[MemberPath]) -> HttpResponse:
+        services.remove_member(
+            self.request.principal, parsed_path.project_id, parsed_path.member_id
+        )
+        return HttpResponse(status=HTTPStatus.NO_CONTENT)

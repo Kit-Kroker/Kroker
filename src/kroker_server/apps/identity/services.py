@@ -178,6 +178,10 @@ def complete_sign_in(code: str, state: str, cookie_state: str | None) -> SignedI
     email = _text(claims.get("email"))
     name = _text(claims.get("name")) or _text(claims.get("preferred_username")) or email
     person = _person(claims["sub"], email, name or claims["sub"])
+    if email and claims.get("email_verified") is True:
+        from ..projects.services import accept_invites  # it shows principals, which read here
+
+        accept_invites(person, email)
     return _open_session(person, safe_return_to(request.return_to))
 
 

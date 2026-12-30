@@ -19,8 +19,9 @@ from ..db.scoping import memberships_of
 from .problems import ApiProblem
 
 COMPANY_WIDE = ""  # the project of the company Owner's row (services.py)
-# what the company Owner reads of the whole company, project row or none (FR-ID-072)
-_OWNER_READS_ALL = frozenset({"audit.read"})
+# what the company Owner reads of the whole company, project row or none: the audit log
+# (FR-ID-072), and the company, its people and its projects (FR-ID-010, FR-ID-016)
+_OWNER_READS_ALL = frozenset({"audit.read", "project.read"})
 
 
 @dataclass(frozen=True)
