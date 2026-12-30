@@ -326,9 +326,11 @@ def test_k17_the_compose_service_is_the_prod_server_on_the_internal_network() ->
     assert server["restart"] == "unless-stopped"
     check = " ".join(map(str, server["healthcheck"]["test"]))
     assert "8000/healthz" in check, check  # a GET on the probe, on the server's own port
-    # no database or Temporal credential yet: nothing in its environment looks like one
-    credential = re.compile(r"(?i)dsn|password|secret|token|access_key|tls|postgres|pki")
-    assert not [key for key in env if credential.search(key)], env
+    # its credentials are its certificate and the operator's variables: none is written here
+    for key in ("KROKER_SECRET_KEY", "KROKER_INGEST_TOKEN", "KROKER_OIDC_CLIENT_SECRET"):
+        assert env[key] == f"${{{key}}}", key
+    dsn = env["KROKER_CONTROL_DSN"]
+    assert "password" not in dsn and "@postgres:5432" in dsn and "sslkey=/pki/server/" in dsn
 
 
 def test_k18_install_and_upgrade_build_kroker_server_wherever_they_build_temporal() -> None:

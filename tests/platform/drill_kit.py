@@ -77,6 +77,9 @@ def base_env(**overrides: str) -> dict[str, str]:
     return {**{k: v for k, v in os.environ.items() if not k.startswith("KROKER_")}, **overrides}
 
 
+OPTIONAL = ("KROKER_PUBLIC_URL", "KROKER_SECRETS_KEY_PREVIOUS")
+
+
 def _placeholder(key: str) -> str:
     """No quote, backslash or dollar; at least eight characters."""
     return f"placeholder-{key.lower().replace('_', '-')}-0123"
@@ -93,7 +96,9 @@ def env_file(directory: Path, **overrides: str) -> Path:
             lines.append(line)
             continue
         key, value = match.groups()
-        lines.append(f"{key}={overrides.get(key, _placeholder(key) if value == '' else value)}")
+        # an optional variable the example lists stays empty, as an operator leaves it
+        given = value if value or key in OPTIONAL else _placeholder(key)
+        lines.append(f"{key}={overrides.get(key, given)}")
     named = {line.split("=", 1)[0] for line in lines if "=" in line}
     lines += [f"{key}={value}" for key, value in overrides.items() if key not in named]
     path = directory / ".env.prod"

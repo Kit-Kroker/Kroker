@@ -56,6 +56,8 @@ def test_d01_issue_writes_the_layout_with_owners_modes_and_a_verifying_chain(pki
         "kroker worker-core kroker_system_login",
         "kroker worker-harness kroker_harness_login",
         "kroker gateway kroker_gateway_login",  # T403: the gateway's login, by its pair
+        "kroker gateway kroker_secrets_login",  # T421: the secret route's, by the same pair
+        "kroker server kroker_control_login",  # the API's, by its own
     ):
         assert line in conf, line
 

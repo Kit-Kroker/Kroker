@@ -550,14 +550,32 @@ services:
     networks: [kroker-internal]
 
   kroker-server:
-    # 027 T401 (stage BE-4): the control-plane API and ingest, behind the edge. Its stores and
-    # their credentials arrive with the rows that use them.
+    # 027 T401 (stage BE-4): the control-plane API and ingest, behind the edge. It reaches the
+    # control store by its own certificate.
     image: ghcr.io/kit-kroker/kroker-server:${KROKER_IMAGE_TAG:-latest}
     build:
       context: .
       target: server
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
     environment:
       KROKER_PROFILE: prod
+      KROKER_CONTROL_DSN: 'postgresql://kroker_control_login@postgres:5432/${KROKER_CONTROL_DB:-kroker_control}?sslmode=verify-full&sslrootcert=/pki/ca.crt&sslcert=/pki/server/server.crt&sslkey=/pki/server/server.key'
+      KROKER_SECRET_KEY: ${KROKER_SECRET_KEY}
+      KROKER_INGEST_TOKEN: ${KROKER_INGEST_TOKEN}
+      KROKER_OIDC_ISSUER: ${KROKER_OIDC_ISSUER}
+      KROKER_OIDC_CLIENT_ID: ${KROKER_OIDC_CLIENT_ID}
+      KROKER_OIDC_CLIENT_SECRET: ${KROKER_OIDC_CLIENT_SECRET}
+      KROKER_PUBLIC_URL: ${KROKER_PUBLIC_URL:-https://${KROKER_EDGE_SITE:-localhost}}
+      # the edge forwards the public host name; the others are the healthcheck and the data plane
+      KROKER_ALLOWED_HOSTS: ${KROKER_EDGE_SITE:-localhost},localhost,127.0.0.1,kroker-server
+    volumes:
+      - pki:/pki:ro
     healthcheck:
       test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:8000/healthz']
       interval: 10s
@@ -584,6 +602,13 @@ services:
     environment:
       KROKER_PROFILE: prod
       KROKER_DATA_DSN_GATEWAY: 'postgresql://kroker_gateway_login@postgres:5432/${KROKER_DATA_DB:-kroker_data}?sslmode=verify-full&sslrootcert=/pki/ca.crt&sslcert=/pki/gateway/gateway.crt&sslkey=/pki/gateway/gateway.key'
+      # 027 T421: the secrets login is the secret route's alone
+      KROKER_DATA_DSN_SECRETS: 'postgresql://kroker_secrets_login@postgres:5432/${KROKER_DATA_DB:-kroker_data}?sslmode=verify-full&sslrootcert=/pki/ca.crt&sslcert=/pki/gateway/gateway.crt&sslkey=/pki/gateway/gateway.key'
+      KROKER_SECRETS_KEY: ${KROKER_SECRETS_KEY}
+      KROKER_SECRETS_KEY_PREVIOUS: ${KROKER_SECRETS_KEY_PREVIOUS:-}
+      KROKER_INGEST_URL: http://kroker-server:8000/ingest/v1
+      KROKER_INGEST_TOKEN: ${KROKER_INGEST_TOKEN}
+      KROKER_ALLOWED_HOSTS: ${KROKER_EDGE_SITE:-localhost},localhost,127.0.0.1,kroker-gateway
     volumes:
       - pki:/pki:ro
     healthcheck:

@@ -224,6 +224,8 @@ REFERENCED=$(grep -o -E '\$\{[A-Za-z_][A-Za-z0-9_]*' "$COMPOSE_ABS" | tr -d '${'
 REQUIRED=""
 for name in $(grep -E '^[A-Z][A-Z0-9_]*=$' "$EXAMPLE" | sed 's/=$//'); do
   [ "$name" != KROKER_S3_PASSWORD_GATEWAY ] || continue
+  # listed for the compose file's sake, and unset by design (027 BE-4)
+  case $name in KROKER_PUBLIC_URL | KROKER_SECRETS_KEY_PREVIOUS) continue ;; esac
   case $name in
     *_API_KEY) printf '%s\n' "$REFERENCED" | grep -q -x -e "$name" || continue ;;
   esac

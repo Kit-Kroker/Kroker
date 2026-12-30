@@ -106,9 +106,11 @@ ENV PATH="/app/.venv/bin:${PATH}"
 
 # --- production worker image (what docker-compose builds) ---------------------
 # The control-plane API and ingest service (027 T401). The sync is exact: it drops the base's
-# test tools from this image.
+# test tools from this image. A user of its own, as the gateway has: it faces the edge, and of the
+# mounted certificates it can read its own key alone (never the authority's).
 FROM base AS server
 RUN uv sync --frozen --no-editable --extra server --extra logfire
+USER 10003:10003
 EXPOSE 8000
 CMD ["uvicorn", "kroker_server.asgi:application", "--host", "0.0.0.0", "--port", "8000"]
 

@@ -302,8 +302,6 @@ def test_h04_no_service_mounts_a_local_path_as_a_store():
             assert is_script and "ro" in opts.split(","), (name, source)
         if name == "sandbox-egress":
             assert set(svc["volumes"]) == EGRESS_MOUNTS  # T208's: pinned the same way, no pki
-        elif name == "kroker-server":  # 027 T401, beside pki and edge: no store, faces the edge
-            assert not _mounts(svc), name  # no certificate yet; the row that gives one removes this
         elif name not in ("pki", "edge"):  # edge is T114's: its volumes are pinned exactly
             assert ("pki", "/pki", "ro") in _mounts(svc), name
 

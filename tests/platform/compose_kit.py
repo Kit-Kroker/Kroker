@@ -43,6 +43,7 @@ PKI_CERTS = (
     "worker-core/worker-core.crt",
     "worker-harness/worker-harness.crt",
     "gateway/gateway.crt",
+    "server/server.crt",
     "rustfs/rustfs_cert.pem",
 )
 
@@ -58,6 +59,7 @@ KEY_UID = {  # each key's owner (section 5); every other key belongs to root
     "worker-core/worker-core.key": 0,
     "worker-harness/worker-harness.key": 0,
     "gateway/gateway.key": 10002,
+    "server/server.key": 10003,
     "rustfs/rustfs_key.pem": 10001,
 }
 

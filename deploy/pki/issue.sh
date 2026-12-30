@@ -20,7 +20,7 @@
 # key is owned by the uid the service runs as, because a server refuses a key that others can
 # read and cannot enter a directory that is not traversable (measured on postgres:16.16,
 # temporalio/server:1.32.3 and rustfs/rustfs:1.0.7). The uid is each image's own user: 999 for
-# postgres, 10002 for the data-plane gateway (027 T403), 1000 for the Temporal server and for the Temporal CLI of admin-tools (both run as
+# postgres, 10002 for the data-plane gateway (027 T403), 10003 for the API server, 1000 for the Temporal server and for the Temporal CLI of admin-tools (both run as
 # temporal), 1000 for Hindsight, 10001 for RustFS, and root for the kroker image's one-shots.
 #
 # Safe to repeat: an authority that exists is kept, an existing pair is never rewritten, and a
@@ -84,6 +84,7 @@ worker-core|worker-core|-|0|worker-core.crt|worker-core.key
 worker-harness|worker-harness|-|0|worker-harness.crt|worker-harness.key
 rustfs|rustfs|rustfs,localhost,127.0.0.1|10001|rustfs_cert.pem|rustfs_key.pem
 gateway|gateway|-|10002|gateway.crt|gateway.key
+server|server|-|10003|server.crt|server.key
 "
 
 # --- the authority ---
@@ -186,6 +187,8 @@ kroker hindsight hindsight_login
 kroker worker-core kroker_system_login
 kroker worker-harness kroker_harness_login
 kroker gateway kroker_gateway_login
+kroker gateway kroker_secrets_login
+kroker server kroker_control_login
 EOF
 chmod 0644 "$KROKER_PKI_DIR/postgres/pg_hba.conf" "$KROKER_PKI_DIR/postgres/pg_ident.conf"
 printf 'wrote postgres/pg_hba.conf and postgres/pg_ident.conf\n'
