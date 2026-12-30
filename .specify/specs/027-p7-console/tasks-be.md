@@ -407,6 +407,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - After: T409, T424
   - Verify: `pytest tests/kroker_server/ingest -q && python scripts/check_conformance.py`
 - [ ] T419 [P] [BE] [US2] **Port the graph and compare routes** (parity): catalog, shipped, parse, serialize, validate, save, get, compare, interfaces, on the pure parts of `sdlc.graph`. The engine code they share moves out of `sdlc.dashboard` unchanged.
+  - Blocked (2026-12-30) by CR-P3-12: the contracted shapes cannot carry the engine's graphs, and the shipped, catalog, compare and interfaces code reaches modules the server may not import.
   - Operations: `factory_getGraphCatalog`, `factory_listShippedGraphs`, `factory_parseGraph`, `factory_serializeGraph`, `factory_validateGraph`, `factory_saveGraph`, `factory_getGraph`, `factory_getCompare`, `factory_getInterfaces`
   - Files: `src/kroker_server/apps/factory/{graphs,api}.py`, `src/sdlc/graph/wire.py`, `src/sdlc/dashboard/{graph_wire,catalog_wire,compare_wire,interfaces_wire}.py` (re-exports until T521), `tests/kroker_server/factory/test_graph_routes.py`, `tests/test_graph_wire_validation_edge_cases.py` (imports the new module)
   - After: T409
