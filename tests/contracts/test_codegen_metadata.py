@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import ast
 import fnmatch
+import hashlib
 import importlib
 import inspect
 import json
@@ -38,8 +39,8 @@ from pydantic import BaseModel, RootModel, ValidationError
 from scripts.contracts.bundle import bundle, root_for
 
 REPO = Path(__file__).resolve().parents[2]
-# the commit T427 started from: diff_emitted.py as T427 found it
-T427_BASE = "a9c47c88"
+# scripts/contracts/diff_emitted.py at a9c47c88, where T427 started.
+DIFF_EMITTED_SHA256 = "7d4f654f79c66f6b431ab2baf3860c38a17d62d2ccd56f5d56f6c76fe489804c"
 PLANE_PACKAGE = {"control-plane": "control_plane", "data-plane": "data_plane", "ingest": "ingest"}
 METHODS = ("get", "put", "post", "delete", "patch", "head", "options", "trace")
 DOCUMENT_KEYS = ("openapi", "info", "servers", "security", "tags", "x-kroker-notes")
@@ -321,15 +322,13 @@ def test_m04_no_runtime_code_reads_the_contract_source():
 
 
 def test_m05_diff_emitted_is_unchanged_since_the_t427_base():
-    """T427 leaves diff_emitted.py as it was when T427 started (T404 changed it earlier)."""
-    result = subprocess.run(
-        ["git", "diff", "--quiet", T427_BASE, "--", "scripts/contracts/diff_emitted.py"],
-        cwd=REPO,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 0, f"scripts/contracts/diff_emitted.py changed since {T427_BASE}"
+    """T427 leaves diff_emitted.py as it was when T427 started (T404 changed it earlier).
+
+    A digest, not `git diff`: core-without-ee runs the suite in a copy with one commit.
+    """
+    source = (REPO / "scripts/contracts/diff_emitted.py").read_text(encoding="utf-8")
+    digest = hashlib.sha256(source.encode("utf-8")).hexdigest()
+    assert digest == DIFF_EMITTED_SHA256, "scripts/contracts/diff_emitted.py changed since T427"
 
 
 def test_m06_every_object_component_has_a_dto_or_an_explanation():
