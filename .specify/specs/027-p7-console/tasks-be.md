@@ -388,6 +388,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Verify: `pytest tests/kroker_server/projects/test_deciders.py -q && python scripts/check_conformance.py`
 - [ ] T414 [P] [BE] [US1] **Capabilities, licence, plane health, extension points** (FR-ID-040…044): an offline check of the signed licence file; the registry that `ee/` plugs into, with the Community implementation of each point in core.
   - Part 1 (2026-12-30): `getCapabilities` (every install is Community) and `getPlaneHealth` (stale after 90 s). Open: `uploadLicense` (no licence file format, signature or vendor key is specified anywhere) and the extension-point registry with its Community implementations (FR-ID-044).
+  - 2026-12-31: neither open item can be built from what the repo specifies (card `2026-12-31-t414-licence-and-extension-points`).
   - Operations: every `capabilities_*`
   - Files: `src/kroker_server/apps/capabilities/{services,licence,api}.py`, `src/kroker_server/extensions.py`, `ee/README.md`, `tests/kroker_server/capabilities/`
   - After: T409
@@ -442,6 +443,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Verify: `pytest tests/contracts/test_parity_fixture.py tests/contracts/test_parity.py -q && cc --only parity`
 - [ ] T423 [BE] [US1] **Stage exit** (M1): an anonymous caller gets 401 on every implemented operation that is not public; two people in different roles each see only their projects; a decision endpoint refuses an agent principal.
   - Written (2026-12-30), not ticked: the anonymous 401 sweep and the two-people isolation pass over what is implemented. No decision endpoint exists yet, so the agent refusal is proven at the guard only; and T407, T410, T412, T414, T418, T419, T426 are still open.
+  - 2026-12-31: T407, T410, T412, T418 and T426 are done. Still not ticked: T414 (card `2026-12-31-t414-licence-and-extension-points`) and T419 (CR-P3-12) are open, and no decision endpoint exists.
   - Files: `tests/kroker_server/test_exit_be4.py`
   - After: T401–T422, T424–T426
   - Verify: `pytest tests/kroker_server tests/kroker_gateway tests/conformance -q && sv`
