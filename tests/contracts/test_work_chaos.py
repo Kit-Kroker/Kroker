@@ -100,12 +100,18 @@ CANCEL_OP = (actions.CANCEL, "post")
 PULL_OP = (actions.PULL, "post")
 PUSH_OP = (actions.PUSH, "post")
 RELEASE_OP = (actions.RELEASE, "post")
+TASK_KEYS = (actions.PULL, actions.PUSH, actions.RELEASE)
 PARITY = "x-kroker-parity"
 OPEN = "x-open-enum"
 
 # What the happy rows read: three directories, the oracle, and today's route sources (H03).
 TREES = ("api/control-plane", "api/examples/control-plane", ".specify/specs/027-p7-console")
 FILES = ("api/permissions.yaml", parity.OPERATOR_SOURCE, *(name for name, _ in parity.SOURCES))
+
+
+def _holder(key: str) -> Path:
+    """The path file holding the path item `key`: the task lock's three are in work-tasks.yaml."""
+    return reader.TASK_PATHS if key in TASK_KEYS else reader.PATHS
 
 
 def _copied(root: Path, path: Path) -> Path:
@@ -126,10 +132,11 @@ def _room(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def moved(path: Path) -> Path:
         return root / path.relative_to(tree)
 
-    paths, core = moved(reader.PATHS), moved(reader.CORE)
+    paths, tasks, core = moved(reader.PATHS), moved(reader.TASK_PATHS), moved(reader.CORE)
     examples, decision = moved(reader.EXAMPLES), moved(reader.DECISION)
     monkeypatch.setattr(reader, "ROOT", root)
     monkeypatch.setattr(reader, "PATHS", paths)
+    monkeypatch.setattr(reader, "TASK_PATHS", tasks)
     monkeypatch.setattr(reader, "SCHEMAS", moved(reader.SCHEMAS))
     monkeypatch.setattr(reader, "EXAMPLES", examples)
     monkeypatch.setattr(reader, "INVENTORY", moved(reader.INVENTORY))
@@ -141,7 +148,7 @@ def _room(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(reader, "DECISION", decision)
     monkeypatch.setattr(reader, "RUN_PATHS", reader._leading_keys(paths, 5))
     monkeypatch.setattr(reader, "_at", _copied)
-    action_paths = reader._leading_keys(paths, 10)[5:]
+    action_paths = reader._keys_of(paths, tasks)[5:]
     monkeypatch.setattr(reader, "ACTION_PATHS", action_paths)
     monkeypatch.setattr(actions, "ROOT", root)
     monkeypatch.setattr(actions, "CORE", core)
@@ -254,7 +261,7 @@ def _requested(prop: str) -> set[Spot]:
 
 @contextmanager
 def _operation(where: tuple[str, str]) -> Iterator[dict[str, Any]]:
-    with _edit(reader.PATHS, *where) as operation:
+    with _edit(_holder(where[0]), *where) as operation:
         yield operation
 
 
@@ -270,14 +277,14 @@ def _unmark(where: tuple[str, str], key: str) -> None:
 
 def _parameter(where: tuple[str, str], name: str) -> int:
     """The index of the operation's parameter `name`, its `$ref` followed."""
-    base = reader.PATHS
+    base = _holder(where[0])
     parameters = reader.load(base)[where[0]][where[1]]["parameters"]
     return [reader.deref(item, base).get("name") for item in parameters].index(name)
 
 
 def _drop_code(status: str, code: str, where: tuple[str, str] = START) -> None:
     """Take `code` out of every enum the operation's response at `status` narrows its code by."""
-    spots = _under(reader.PATHS, (*where, "responses", status), "code")
+    spots = _under(_holder(where[0]), (*where, "responses", status), "code")
     dropped = 0
     for file, trail in spots:
         with _edit(file, *trail) as node:
@@ -596,7 +603,7 @@ def test_c35_release_anyone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
 def test_c36_pull_key_optional(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     with _claimed(tmp_path, monkeypatch, "the pull's key is optional", H17=h17, H20=h20):
         index = _parameter(PULL_OP, "Idempotency-Key")
-        with _edit(reader.PATHS, *PULL_OP, "parameters", str(index)) as header:
+        with _edit(_holder(PULL_OP[0]), *PULL_OP, "parameters", str(index)) as header:
             header["required"] = False
 
 
@@ -699,7 +706,7 @@ def test_c51_fencing_optional(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
 # C52 — the release given a second 409, `idempotency_mismatch`: H21 fails.
 def test_c52_release_second_409(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     with _claimed(tmp_path, monkeypatch, "the release has a second 409", H21=h21):
-        with _edit(reader.PATHS, *RELEASE_OP, "responses", "409", "content") as content:
+        with _edit(_holder(RELEASE_OP[0]), *RELEASE_OP, "responses", "409", "content") as content:
             for media in content.values():
                 second = _problem(409, "idempotency_mismatch")
                 media["schema"] = {"oneOf": [media["schema"], second]}

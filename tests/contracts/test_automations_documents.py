@@ -48,7 +48,7 @@ STATUSES: dict[str, set[str]] = {
     "automations_setEnabled": {"200", "401", "403", "404", "412", "422"},
     "automations_goLive": {"200", "401", "403", "404", "409", "422"},
     "automations_listAutomationRuns": {"200", "401", "404"},
-    "automations_runNow": {"200", "401", "403", "404", "409"},
+    "automations_runNow": {"200", "401", "403", "404", "409", "503"},
 }
 
 # D6: the domain's SEVEN problem schemas, MINTED by this task, each with its status and its codes.

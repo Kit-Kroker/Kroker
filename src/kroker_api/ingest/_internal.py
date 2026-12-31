@@ -155,6 +155,7 @@ class ProblemCode(StrEnum):
     run_not_active = 'run_not_active'
     task_locked = 'task_locked'
     lock_not_held = 'lock_not_held'
+    engine_unavailable = 'engine_unavailable'
 
 
 class Problem(ContractModel):

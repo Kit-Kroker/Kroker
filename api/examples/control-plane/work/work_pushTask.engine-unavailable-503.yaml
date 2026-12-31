@@ -1,0 +1,7 @@
+summary: The workflow engine cannot be reached
+value:
+  type: 'about:blank'
+  title: Service Unavailable
+  status: 503
+  detail: The workflow engine could not be reached.
+  code: engine_unavailable

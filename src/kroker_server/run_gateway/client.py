@@ -20,15 +20,11 @@ _client: Client | None = None
 
 
 class EngineUnavailable(ApiProblem):
-    """503: the engine could not be asked. The contract registers no code for a server's own
-    failure (its codes are open: a client treats this one as a plain 503), and nothing of the
-    transport's message is repeated."""
+    """503: the engine could not be asked (CR-P3-06). Nothing of the transport's message is
+    repeated."""
 
     def __init__(self) -> None:
-        Exception.__init__(self, "503 engine_unavailable")
-        self.status, self.code = 503, "engine_unavailable"
-        self.title, self.instance = "Service Unavailable", None
-        self.detail = "The workflow engine could not be reached."
+        super().__init__(503, "engine_unavailable", "The workflow engine could not be reached.")
 
 
 def unavailable(error: Exception) -> EngineUnavailable:

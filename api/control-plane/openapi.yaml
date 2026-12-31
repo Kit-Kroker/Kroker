@@ -135,11 +135,11 @@ paths:
   /runs/{run_id}/cancel:
     $ref: './paths/work.yaml#/~1runs~1{run_id}~1cancel'
   /runs/{run_id}/tasks/{task_id}/pull:
-    $ref: './paths/work.yaml#/~1runs~1{run_id}~1tasks~1{task_id}~1pull'
+    $ref: './paths/work-tasks.yaml#/~1runs~1{run_id}~1tasks~1{task_id}~1pull'
   /runs/{run_id}/tasks/{task_id}/push:
-    $ref: './paths/work.yaml#/~1runs~1{run_id}~1tasks~1{task_id}~1push'
+    $ref: './paths/work-tasks.yaml#/~1runs~1{run_id}~1tasks~1{task_id}~1push'
   /runs/{run_id}/tasks/{task_id}/release:
-    $ref: './paths/work.yaml#/~1runs~1{run_id}~1tasks~1{task_id}~1release'
+    $ref: './paths/work-tasks.yaml#/~1runs~1{run_id}~1tasks~1{task_id}~1release'
   # chat — paths/chat.yaml
   /chat/threads:
     $ref: './paths/chat.yaml#/~1chat~1threads'

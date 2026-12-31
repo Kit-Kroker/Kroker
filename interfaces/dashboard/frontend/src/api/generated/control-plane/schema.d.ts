@@ -2065,10 +2065,10 @@ export interface components {
             preferences: components["schemas"]["Preferences"];
         };
         /**
-         * @description The registered problem codes. Open: a client must handle a code it does not know as a generic problem of its status. By status. 401: unauthenticated. 403: not_a_person (person principals only), automation_context, not_in_mapped_role, scope_missing (the token lacks the scope this operation needs), csrf_rejected (a write under the session cookie without a valid CSRF token), bootstrap_link_invalid (the one-time install link is spent or unknown), provider_refused (the OIDC provider refused the sign-in). 404: capability_off, not_found. 409: decision_stale, card_already_confirmed, idempotency_mismatch, already_member, last_company_owner, proposal_not_measured (an apply on a proposal not yet measured), proposal_closed (a measure, an apply or a dismiss on a proposal already applied or dismissed), run_not_active (a steer or a cancel on a run with no live session), task_locked (a pull on a task already pulled), lock_not_held (a push or a release while no lock of the caller's holds). 412: stale_if_match. 422: validation_failed, roster_family_uncovered. 429: quota_wait.
+         * @description The registered problem codes. Open: a client must handle a code it does not know as a generic problem of its status. By status. 401: unauthenticated. 403: not_a_person (person principals only), automation_context, not_in_mapped_role, scope_missing (the token lacks the scope this operation needs), csrf_rejected (a write under the session cookie without a valid CSRF token), bootstrap_link_invalid (the one-time install link is spent or unknown), provider_refused (the OIDC provider refused the sign-in). 404: capability_off, not_found. 409: decision_stale, card_already_confirmed, idempotency_mismatch, already_member, last_company_owner, proposal_not_measured (an apply on a proposal not yet measured), proposal_closed (a measure, an apply or a dismiss on a proposal already applied or dismissed), run_not_active (a steer or a cancel on a run with no live session), task_locked (a pull on a task already pulled), lock_not_held (a push or a release while no lock of the caller's holds). 412: stale_if_match. 422: validation_failed, roster_family_uncovered. 429: quota_wait. 503: engine_unavailable (the workflow engine could not be reached).
          * @enum {string}
          */
-        ProblemCode: "validation_failed" | "not_a_person" | "automation_context" | "not_in_mapped_role" | "scope_missing" | "csrf_rejected" | "capability_off" | "decision_stale" | "card_already_confirmed" | "idempotency_mismatch" | "already_member" | "last_company_owner" | "proposal_not_measured" | "proposal_closed" | "stale_if_match" | "roster_family_uncovered" | "quota_wait" | "unauthenticated" | "not_found" | "bootstrap_link_invalid" | "provider_refused" | "run_not_active" | "task_locked" | "lock_not_held";
+        ProblemCode: "validation_failed" | "not_a_person" | "automation_context" | "not_in_mapped_role" | "scope_missing" | "csrf_rejected" | "capability_off" | "decision_stale" | "card_already_confirmed" | "idempotency_mismatch" | "already_member" | "last_company_owner" | "proposal_not_measured" | "proposal_closed" | "stale_if_match" | "roster_family_uncovered" | "quota_wait" | "unauthenticated" | "not_found" | "bootstrap_link_invalid" | "provider_refused" | "run_not_active" | "task_locked" | "lock_not_held" | "engine_unavailable";
         /** @description RFC 9457 problem+json with a stable machine-readable code. */
         Problem: {
             /** Format: uri-reference */
@@ -2706,6 +2706,12 @@ export interface components {
             status?: 422;
             /** @enum {string} */
             code?: "validation_failed";
+        };
+        Problem503EngineUnavailable: components["schemas"]["Problem"] & {
+            /** @constant */
+            status?: 503;
+            /** @enum {string} */
+            code?: "engine_unavailable";
         };
         /** @description An answer: the version it answers, the outcome it picks, and its guidance (FR-DEC-003). */
         AnswerRequest: {
@@ -6358,6 +6364,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed-2"];
                 };
             };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
+                };
+            };
         };
     };
     decisions_getDecision: {
@@ -6406,6 +6421,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed-2"];
+                };
+            };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
                 };
             };
         };
@@ -6482,6 +6506,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed-2"];
+                };
+            };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
                 };
             };
         };
@@ -6860,6 +6893,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed-2"];
                 };
             };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
+                };
+            };
         };
     };
     work_startRun: {
@@ -6932,6 +6974,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed-2"] | components["schemas"]["Problem422RosterRefused"];
                 };
             };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
+                };
+            };
         };
     };
     work_getRunCounters: {
@@ -6980,6 +7031,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed-2"];
+                };
+            };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
                 };
             };
         };
@@ -7032,6 +7092,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed-2"];
                 };
             };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
+                };
+            };
         };
     };
     work_getRunGraph: {
@@ -7080,6 +7149,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed-2"];
+                };
+            };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
                 };
             };
         };
@@ -7135,6 +7213,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed-2"];
+                };
+            };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
                 };
             };
         };
@@ -7212,6 +7299,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed-2"];
                 };
             };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
+                };
+            };
         };
     };
     work_cancelRun: {
@@ -7281,6 +7377,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed-2"];
+                };
+            };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
                 };
             };
         };
@@ -7354,6 +7459,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed-2"];
+                };
+            };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
                 };
             };
         };
@@ -7433,6 +7547,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed-2"];
                 };
             };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
+                };
+            };
         };
     };
     work_releaseTask: {
@@ -7505,6 +7628,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed-2"];
+                };
+            };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
                 };
             };
         };
@@ -7954,6 +8086,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem422ValidationFailed-2"];
+                };
+            };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
                 };
             };
         };
@@ -11081,6 +11222,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem409IdempotencyMismatch"];
+                };
+            };
+            /** @description Service unavailable - the workflow engine could not be reached (engine_unavailable). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem503EngineUnavailable"];
                 };
             };
         };

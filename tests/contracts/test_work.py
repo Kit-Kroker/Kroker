@@ -1,7 +1,8 @@
 """The control plane's work domain: the reader (D13 of
 `.workspace/tmp/2026-12-01-p7-T051-contract.md`, on T050's form) and the rows H01 to H04 of
-T050's Part D, on the path file `api/control-plane/paths/work.yaml` (ten path items: T050's five,
-holding six operations, and T051's five, each holding its one action operation). H01 the path
+T050's Part D, on the path files `api/control-plane/paths/work.yaml` and `work-tasks.yaml` (ten path
+items: T050's five, holding six operations, and T051's five, each holding its one action operation;
+the task lock's three are in work-tasks.yaml, split off at CR-P3-06). H01 the path
 file's items against the root's references and the inventory's ten rows, T051's five full; H02
 each operation's conventions (D3); H03 the marks and the parity routes (D4); H04 the permissions
 (D5). The rows H05 to H15, the card, the list, the counters, the start, the get, the graph, the run
@@ -25,6 +26,7 @@ from scripts.contracts.parity import todays_routes
 
 ROOT = Path(__file__).resolve().parents[2]
 PATHS = ROOT / "api" / "control-plane" / "paths" / "work.yaml"
+TASK_PATHS = ROOT / "api" / "control-plane" / "paths" / "work-tasks.yaml"
 SCHEMAS = ROOT / "api" / "control-plane" / "components" / "schemas"
 EXAMPLES = ROOT / "api" / "examples" / "control-plane" / "work"
 INVENTORY = ROOT / ".specify" / "specs" / "027-p7-console" / "contracts" / "control-plane.md"
@@ -134,8 +136,13 @@ def _leading_keys(path: Path, count: int) -> tuple[str, ...]:
     return tuple(str(key) for key in list(document)[:count])
 
 
+def _keys_of(*paths: Path) -> tuple[str, ...]:
+    """The keys of each file's mapping, the files in the order given (the root's order)."""
+    return tuple(key for path in paths for key in _leading_keys(path, 99))
+
+
 RUN_PATHS: tuple[str, ...] = _leading_keys(PATHS, 5)
-ACTION_PATHS: tuple[str, ...] = _leading_keys(PATHS, 10)[5:]
+ACTION_PATHS: tuple[str, ...] = _keys_of(PATHS, TASK_PATHS)[5:]
 
 
 def _at(root: Path, path: Path) -> Path:
@@ -372,10 +379,24 @@ def _base(root: Path = ROOT, domain: str = DOMAIN) -> Path:
     return _at(root, PATHS)
 
 
+def _path_files(root: Path = ROOT, domain: str = DOMAIN) -> list[Path]:
+    """The domain's path files under `root` in the root's order: work.yaml, work-tasks.yaml."""
+    _check_domain(domain)
+    return [_at(root, PATHS), _at(root, TASK_PATHS)]
+
+
+def path_items(root: Path = ROOT, domain: str = DOMAIN) -> dict[str, Any]:
+    """Every path item of the domain's path files, by key, in the root's order."""
+    items: dict[str, Any] = {}
+    for file in _path_files(root, domain):
+        items.update(load(file))
+    return items
+
+
 def operations(root: Path = ROOT, domain: str = DOMAIN) -> list[tuple[str, str, dict[str, Any]]]:
-    """(METHOD, path, operation) over the keys of the path file, in the file's order."""
+    """(METHOD, path, operation) over the keys of the path files, in the root's order."""
     found: list[tuple[str, str, dict[str, Any]]] = []
-    for path, item in load(_base(root, domain)).items():
+    for path, item in path_items(root, domain).items():
         if not isinstance(item, dict):
             continue
         for method, operation in item.items():
@@ -652,11 +673,11 @@ def _wrapped(root: Path, name: str) -> tuple[dict[str, Any], Path] | None:
 
 def _targets(root: Path = ROOT) -> set[str]:
     """The keys the root document's `$ref`s into the path file name, by JSON pointer."""
-    prefix = f"./paths/{DOMAIN}.yaml#"
+    prefixes = (f"./paths/{DOMAIN}.yaml#", f"./paths/{DOMAIN}-tasks.yaml#")
     targets: set[str] = set()
     for item in load(_at(root, OPENAPI)).get("paths", {}).values():
         ref = item.get("$ref") if isinstance(item, dict) else None
-        if isinstance(ref, str) and ref.startswith(prefix):
+        if isinstance(ref, str) and ref.startswith(prefixes):
             targets.add(_key(ref.partition("#")[2]))
     return targets
 
@@ -664,7 +685,7 @@ def _targets(root: Path = ROOT) -> set[str]:
 def _documents(root: Path = ROOT) -> list[tuple[Path, Any]]:
     """The domain's path file and every file of its schemas directory, each loaded: the documents
     a row reads. A schemas directory the tree does not hold adds no file."""
-    files = [_base(root)]
+    files = _path_files(root)
     schemas = _at(root, SCHEMAS / DOMAIN)
     if schemas.is_dir():
         files += sorted(schemas.rglob("*.yaml"))
@@ -757,7 +778,7 @@ def task_scenarios(root: Path = ROOT, number: str = TASK) -> set[str]:
 def test_h01_the_path_file_holds_the_roots_refs_the_inventorys_six_and_five_empty_items() -> None:
     found = _counted(ROOT, DOMAIN)
     failures: list[str] = []
-    keys = [str(key) for key in load(_base(ROOT)).keys()]
+    keys = [str(key) for key in path_items(ROOT)]
     if len(keys) != 10:
         failures.append(f"the path file holds {len(keys)} items, expected ten")
     targets = _targets(ROOT)
@@ -796,7 +817,7 @@ def test_h01_the_path_file_holds_the_roots_refs_the_inventorys_six_and_five_empt
         failures.append(f"{item} is an inventory row, and no operation declares it")
     for item in sorted(declared - rows, key=str):
         failures.append(f"{item} is declared, and no inventory row among ACTION_PATHS names it")
-    document = load(_base(ROOT))
+    document = path_items(ROOT)
     for key in ACTION_PATHS:
         spelled = document.get(key)
         if not isinstance(spelled, dict) or not spelled:

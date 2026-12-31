@@ -62,6 +62,8 @@ FIVE_STATUSES: dict[str, set[str]] = {
 }
 # The codes core.yaml's ProblemCode registers at HEAD (M5): T057's refusals register none.
 REGISTERED_AT_HEAD = 24
+# ... and the one CR-P3-06 registers since: engine_unavailable, the 503 of the engine operations.
+REGISTERED = REGISTERED_AT_HEAD + 1
 # The seven problem schemas (D6): the file's name, its status, and the codes it admits.
 PROBLEMS: dict[str, tuple[int, set[str]]] = {
     "Problem401Unauthenticated": (401, {"unauthenticated"}),
@@ -691,16 +693,16 @@ def test_h25_the_response_sets_of_the_five_are_the_d8_table() -> None:
 
 # H26 — D6: the domain's SEVEN problem schemas STAND (T056's; no new one minted); every code the
 # five admit is REGISTERED in core.yaml's ProblemCode, which holds the twenty-four codes of HEAD
-# (the registry gains nothing); every problem response of the five $refs one of the seven; no
+# and engine_unavailable (CR-P3-06); every problem response of the five $refs one of the seven; no
 # operation of the five documents a 412 or a 429. Premise: the five operations.
 def test_h26_the_five_refusals_are_the_seven_registered_problem_schemas() -> None:
     failures: list[str] = []
     for name in PROBLEMS:
         _document(name, failures)
     registry = _registry()
-    if len(registry) != REGISTERED_AT_HEAD:
+    if len(registry) != REGISTERED:
         failures.append(
-            f"core.yaml's ProblemCode holds {len(registry)} codes, HEAD's {REGISTERED_AT_HEAD}"
+            f"core.yaml's ProblemCode holds {len(registry)} codes, expected {REGISTERED}"
         )
     found = reader._premise(failures, reader.FIVE_ITEMS, len(reader.FIVE_IDS))
     for method, path, op in found:

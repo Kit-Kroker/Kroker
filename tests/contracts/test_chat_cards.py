@@ -24,7 +24,7 @@ from tests.contracts.test_chat import (
     COUNT,
     MARKER,
     PATHS,
-    PROBLEM_CODES_AT_HEAD,
+    PROBLEM_CODES_NOW,
     PROJECT,
     ROOT,
     RUN,
@@ -336,7 +336,7 @@ def test_h18_the_examples_are_referenced_valid_and_cover_the_eight_scenarios() -
 # H19 — D6: every free-text string under the ten operations and the new schemas declares B, C or D;
 # none declares A; every enum declares x-open-enum, a boolean; Principal, PageInfo, the two id nodes
 # and work's Run are $ref'd; no new schema restates Principal's or PageInfo's fields; core's
-# ProblemCode EQUALS the twenty-four it held at HEAD 97974d75e1 (no code registered; asserted).
+# ProblemCode EQUALS the twenty-four it held at HEAD 97974d75e1 and engine_unavailable (CR-P3-06).
 def test_h19_the_content_classes_the_shared_schemas_and_the_registry_hold() -> None:
     _counted(ROOT, "chat")
     failures: list[str] = []
@@ -385,8 +385,8 @@ def test_h19_the_content_classes_the_shared_schemas_and_the_registry_hold() -> N
     core = load(CORE)
     registry = core.get("ProblemCode", {}).get("enum")
     registered = {str(item) for item in registry} if isinstance(registry, list) else set()
-    if registered != PROBLEM_CODES_AT_HEAD:
-        failures.append("core's ProblemCode does not hold the twenty-four of HEAD")
+    if registered != PROBLEM_CODES_NOW:
+        failures.append("core's ProblemCode does not hold the twenty-four of HEAD plus the 503")
     assert failures == []
 
 

@@ -1427,6 +1427,10 @@ describe('generated MSW coverage', () => {
     const response = await control_plane.GET('/decisions', { params: { query: { 'tab': 'x' } } as never, headers: { 'x-kroker-example': 'bad-tab-422' } }).then((r) => r.response)
     expect(response.status).toBe(422)
   })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.GET('/decisions', { params: { query: { 'tab': 'x' } } as never, headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
+  })
   it('selects my-projects with x-kroker-example', async () => {
     const response = await control_plane.GET('/decisions', { params: { query: { 'tab': 'x' } } as never, headers: { 'x-kroker-example': 'my-projects' } }).then((r) => r.response)
     expect(response.status).toBe(200)
@@ -1458,6 +1462,10 @@ describe('generated MSW coverage', () => {
   it('selects design-review with x-kroker-example', async () => {
     const response = await control_plane.GET('/decisions/{decision_id}', { params: { path: { 'decision_id': 'x' } } as never, headers: { 'x-kroker-example': 'design-review' } }).then((r) => r.response)
     expect(response.status).toBe(200)
+  })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.GET('/decisions/{decision_id}', { params: { path: { 'decision_id': 'x' } } as never, headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
   })
   it('selects factory-measured with x-kroker-example', async () => {
     const response = await control_plane.GET('/decisions/{decision_id}', { params: { path: { 'decision_id': 'x' } } as never, headers: { 'x-kroker-example': 'factory-measured' } }).then((r) => r.response)
@@ -1522,6 +1530,10 @@ describe('generated MSW coverage', () => {
   it('selects decision-stale-409 with x-kroker-example', async () => {
     const response = await control_plane.POST('/decisions/{decision_id}/answer', { body: {} as never, params: { path: { 'decision_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'decision-stale-409' } }).then((r) => r.response)
     expect(response.status).toBe(409)
+  })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.POST('/decisions/{decision_id}/answer', { body: {} as never, params: { path: { 'decision_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
   })
   it('selects idempotency-mismatch-409 with x-kroker-example', async () => {
     const response = await control_plane.POST('/decisions/{decision_id}/answer', { body: {} as never, params: { path: { 'decision_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'idempotency-mismatch-409' } }).then((r) => r.response)
@@ -1711,6 +1723,10 @@ describe('generated MSW coverage', () => {
     const response = await control_plane.GET('/runs', { headers: { 'x-kroker-example': 'billing-linear-chain-ok' } }).then((r) => r.response)
     expect(response.status).toBe(200)
   })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.GET('/runs', { headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
+  })
   it('selects needs-you-swarm-ok with x-kroker-example', async () => {
     const response = await control_plane.GET('/runs', { headers: { 'x-kroker-example': 'needs-you-swarm-ok' } }).then((r) => r.response)
     expect(response.status).toBe(200)
@@ -1743,6 +1759,10 @@ describe('generated MSW coverage', () => {
     const response = await control_plane.POST('/runs', { body: {} as never, params: { header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'empty-goal-422' } }).then((r) => r.response)
     expect(response.status).toBe(422)
   })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.POST('/runs', { body: {} as never, params: { header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
+  })
   it('selects idempotency-mismatch-409 with x-kroker-example', async () => {
     const response = await control_plane.POST('/runs', { body: {} as never, params: { header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'idempotency-mismatch-409' } }).then((r) => r.response)
     expect(response.status).toBe(409)
@@ -1771,6 +1791,10 @@ describe('generated MSW coverage', () => {
     const response = await control_plane.POST('/runs', { body: {} as never, params: { header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'unauthenticated-401' } }).then((r) => r.response)
     expect(response.status).toBe(401)
   })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.GET('/runs/counters', { headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
+  })
   it('selects malformed-project-422 with x-kroker-example', async () => {
     const response = await control_plane.GET('/runs/counters', { headers: { 'x-kroker-example': 'malformed-project-422' } }).then((r) => r.response)
     expect(response.status).toBe(422)
@@ -1782,6 +1806,10 @@ describe('generated MSW coverage', () => {
   it('selects unauthenticated-401 with x-kroker-example', async () => {
     const response = await control_plane.GET('/runs/counters', { headers: { 'x-kroker-example': 'unauthenticated-401' } }).then((r) => r.response)
     expect(response.status).toBe(401)
+  })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.GET('/runs/{run_id}', { params: { path: { 'run_id': 'x' } } as never, headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
   })
   it('selects malformed-id-422 with x-kroker-example', async () => {
     const response = await control_plane.GET('/runs/{run_id}', { params: { path: { 'run_id': 'x' } } as never, headers: { 'x-kroker-example': 'malformed-id-422' } }).then((r) => r.response)
@@ -1798,6 +1826,10 @@ describe('generated MSW coverage', () => {
   it('selects unknown-id-404 with x-kroker-example', async () => {
     const response = await control_plane.GET('/runs/{run_id}', { params: { path: { 'run_id': 'x' } } as never, headers: { 'x-kroker-example': 'unknown-id-404' } }).then((r) => r.response)
     expect(response.status).toBe(404)
+  })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.GET('/runs/{run_id}/graph', { params: { path: { 'run_id': 'x' } } as never, headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
   })
   it('selects malformed-id-422 with x-kroker-example', async () => {
     const response = await control_plane.GET('/runs/{run_id}/graph', { params: { path: { 'run_id': 'x' } } as never, headers: { 'x-kroker-example': 'malformed-id-422' } }).then((r) => r.response)
@@ -1819,6 +1851,10 @@ describe('generated MSW coverage', () => {
     const response = await control_plane.GET('/runs/{run_id}/decisions', { params: { path: { 'run_id': 'x' } } as never, headers: { 'x-kroker-example': 'bad-cursor-422' } }).then((r) => r.response)
     expect(response.status).toBe(422)
   })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.GET('/runs/{run_id}/decisions', { params: { path: { 'run_id': 'x' } } as never, headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
+  })
   it('selects unauthenticated-401 with x-kroker-example', async () => {
     const response = await control_plane.GET('/runs/{run_id}/decisions', { params: { path: { 'run_id': 'x' } } as never, headers: { 'x-kroker-example': 'unauthenticated-401' } }).then((r) => r.response)
     expect(response.status).toBe(401)
@@ -1834,6 +1870,10 @@ describe('generated MSW coverage', () => {
   it('selects csrf-rejected-403 with x-kroker-example', async () => {
     const response = await control_plane.POST('/runs/{run_id}/steer', { body: {} as never, params: { path: { 'run_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'csrf-rejected-403' } }).then((r) => r.response)
     expect(response.status).toBe(403)
+  })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.POST('/runs/{run_id}/steer', { body: {} as never, params: { path: { 'run_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
   })
   it('selects idempotency-mismatch-409 with x-kroker-example', async () => {
     const response = await control_plane.POST('/runs/{run_id}/steer', { body: {} as never, params: { path: { 'run_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'idempotency-mismatch-409' } }).then((r) => r.response)
@@ -1875,6 +1915,10 @@ describe('generated MSW coverage', () => {
     const response = await control_plane.POST('/runs/{run_id}/cancel', { params: { path: { 'run_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'csrf-rejected-403' } }).then((r) => r.response)
     expect(response.status).toBe(403)
   })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.POST('/runs/{run_id}/cancel', { params: { path: { 'run_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
+  })
   it('selects idempotency-mismatch-409 with x-kroker-example', async () => {
     const response = await control_plane.POST('/runs/{run_id}/cancel', { params: { path: { 'run_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'idempotency-mismatch-409' } }).then((r) => r.response)
     expect(response.status).toBe(409)
@@ -1910,6 +1954,10 @@ describe('generated MSW coverage', () => {
   it('selects csrf-rejected-403 with x-kroker-example', async () => {
     const response = await control_plane.POST('/runs/{run_id}/tasks/{task_id}/pull', { params: { path: { 'run_id': 'x', 'task_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'csrf-rejected-403' } }).then((r) => r.response)
     expect(response.status).toBe(403)
+  })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.POST('/runs/{run_id}/tasks/{task_id}/pull', { params: { path: { 'run_id': 'x', 'task_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
   })
   it('selects idempotency-mismatch-409 with x-kroker-example', async () => {
     const response = await control_plane.POST('/runs/{run_id}/tasks/{task_id}/pull', { params: { path: { 'run_id': 'x', 'task_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'idempotency-mismatch-409' } }).then((r) => r.response)
@@ -1947,6 +1995,10 @@ describe('generated MSW coverage', () => {
     const response = await control_plane.POST('/runs/{run_id}/tasks/{task_id}/push', { body: {} as never, params: { path: { 'run_id': 'x', 'task_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'csrf-rejected-403' } }).then((r) => r.response)
     expect(response.status).toBe(403)
   })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.POST('/runs/{run_id}/tasks/{task_id}/push', { body: {} as never, params: { path: { 'run_id': 'x', 'task_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
+  })
   it('selects idempotency-mismatch-409 with x-kroker-example', async () => {
     const response = await control_plane.POST('/runs/{run_id}/tasks/{task_id}/push', { body: {} as never, params: { path: { 'run_id': 'x', 'task_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'idempotency-mismatch-409' } }).then((r) => r.response)
     expect(response.status).toBe(409)
@@ -1982,6 +2034,10 @@ describe('generated MSW coverage', () => {
   it('selects csrf-rejected-403 with x-kroker-example', async () => {
     const response = await control_plane.POST('/runs/{run_id}/tasks/{task_id}/release', { body: {} as never, params: { path: { 'run_id': 'x', 'task_id': 'x' } } as never, headers: { 'x-kroker-example': 'csrf-rejected-403' } }).then((r) => r.response)
     expect(response.status).toBe(403)
+  })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.POST('/runs/{run_id}/tasks/{task_id}/release', { body: {} as never, params: { path: { 'run_id': 'x', 'task_id': 'x' } } as never, headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
   })
   it('selects lock-not-held-409 with x-kroker-example', async () => {
     const response = await control_plane.POST('/runs/{run_id}/tasks/{task_id}/release', { body: {} as never, params: { path: { 'run_id': 'x', 'task_id': 'x' } } as never, headers: { 'x-kroker-example': 'lock-not-held-409' } }).then((r) => r.response)
@@ -2126,6 +2182,10 @@ describe('generated MSW coverage', () => {
   it('selects csrf-rejected-403 with x-kroker-example', async () => {
     const response = await control_plane.POST('/chat/threads/{thread_id}/cards/{card_id}/confirm', { params: { path: { 'thread_id': 'x', 'card_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'csrf-rejected-403' } }).then((r) => r.response)
     expect(response.status).toBe(403)
+  })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.POST('/chat/threads/{thread_id}/cards/{card_id}/confirm', { params: { path: { 'thread_id': 'x', 'card_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
   })
   it('selects idempotency-mismatch-409 with x-kroker-example', async () => {
     const response = await control_plane.POST('/chat/threads/{thread_id}/cards/{card_id}/confirm', { params: { path: { 'thread_id': 'x', 'card_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'idempotency-mismatch-409' } }).then((r) => r.response)
@@ -3010,6 +3070,10 @@ describe('generated MSW coverage', () => {
   it('selects csrf-rejected-403 with x-kroker-example', async () => {
     const response = await control_plane.POST('/automations/{automation_id}/runs', { params: { path: { 'automation_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'csrf-rejected-403' } }).then((r) => r.response)
     expect(response.status).toBe(403)
+  })
+  it('selects engine-unavailable-503 with x-kroker-example', async () => {
+    const response = await control_plane.POST('/automations/{automation_id}/runs', { params: { path: { 'automation_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'engine-unavailable-503' } }).then((r) => r.response)
+    expect(response.status).toBe(503)
   })
   it('selects idempotency-mismatch-409 with x-kroker-example', async () => {
     const response = await control_plane.POST('/automations/{automation_id}/runs', { params: { path: { 'automation_id': 'x' }, header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'idempotency-mismatch-409' } }).then((r) => r.response)
@@ -3902,6 +3966,6 @@ describe('generated MSW coverage', () => {
   it('answers an unknown case with 501 and the case list', async () => {
     const { error, response } = await control_plane.GET('/decisions/{decision_id}', { params: { path: { 'decision_id': 'x' } } as never, headers: { 'x-kroker-example': 'not-a-case' } })
     expect(response.status).toBe(501)
-    expect(error).toEqual({ case: 'not-a-case', cases: ["brain-revert_protected", "budget", "clarify", "design-review", "factory-measured", "gate-architecture", "gate-deploy", "lab-finalists", "malformed-id-422", "merge-decided", "needs-permission", "ok", "risky-action-denied", "swarm-checks_undecided", "tests-still-failing", "triage-hold", "unauthenticated-401", "unknown-id-404"] })
+    expect(error).toEqual({ case: 'not-a-case', cases: ["brain-revert_protected", "budget", "clarify", "design-review", "engine-unavailable-503", "factory-measured", "gate-architecture", "gate-deploy", "lab-finalists", "malformed-id-422", "merge-decided", "needs-permission", "ok", "risky-action-denied", "swarm-checks_undecided", "tests-still-failing", "triage-hold", "unauthenticated-401", "unknown-id-404"] })
   })
 })

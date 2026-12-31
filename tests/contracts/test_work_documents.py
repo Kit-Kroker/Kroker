@@ -1,6 +1,6 @@
 """The control plane's work documents against the inventory and the contract's rules (T050, the
 second round): the rows H05 to H15 of `.workspace/tmp/2026-12-01-p7-T050-contract.md`, Part D, on
-the path file `api/control-plane/paths/work.yaml`, its schemas under
+the path files `api/control-plane/paths/work.yaml` and `work-tasks.yaml`, its schemas under
 `api/control-plane/components/schemas/work/` and its examples under
 `api/examples/control-plane/work/`.
 They hold the card and the list (D8), the counters (D9), the start (D10), the get (D11), the graph

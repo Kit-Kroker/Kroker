@@ -84,6 +84,15 @@
             examples:
               bad-tab:
                 $ref: '../../examples/control-plane/decisions/decisions_listDecisions.bad-tab-422.yaml'
+      '503':
+        description: Service unavailable - the workflow engine could not be reached (engine_unavailable).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem503EngineUnavailable.yaml#/Problem503EngineUnavailable'
+            examples:
+              engine-unavailable:
+                $ref: '../../examples/control-plane/decisions/decisions_listDecisions.engine-unavailable-503.yaml'
 /decisions/{decision_id}:
   get:
     operationId: decisions_getDecision
@@ -165,6 +174,15 @@
             examples:
               malformed-id:
                 $ref: '../../examples/control-plane/decisions/decisions_getDecision.malformed-id-422.yaml'
+      '503':
+        description: Service unavailable - the workflow engine could not be reached (engine_unavailable).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem503EngineUnavailable.yaml#/Problem503EngineUnavailable'
+            examples:
+              engine-unavailable:
+                $ref: '../../examples/control-plane/decisions/decisions_getDecision.engine-unavailable-503.yaml'
 /decisions/{decision_id}/answer:
   post:
     operationId: decisions_answerDecision
@@ -266,6 +284,15 @@
             examples:
               text-required:
                 $ref: '../../examples/control-plane/decisions/decisions_answerDecision.text-required-422.yaml'
+      '503':
+        description: Service unavailable - the workflow engine could not be reached (engine_unavailable).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/decisions/Problem503EngineUnavailable.yaml#/Problem503EngineUnavailable'
+            examples:
+              engine-unavailable:
+                $ref: '../../examples/control-plane/decisions/decisions_answerDecision.engine-unavailable-503.yaml'
 /proposals:
   get:
     operationId: decisions_listProposals

@@ -1,0 +1,14 @@
+# The 503 of an operation that reads or writes a run: the workflow engine could not be asked
+# (CR-P3-06).
+Problem503EngineUnavailable:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 503
+        code:
+          type: string
+          enum: [engine_unavailable]
+          x-open-enum: true

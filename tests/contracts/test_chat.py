@@ -77,6 +77,8 @@ PROBLEM_CODES_AT_HEAD = frozenset(
         "lock_not_held",
     }
 )
+# CR-P3-06: the registry is HEAD's twenty-four and engine_unavailable, the 503 of the engine.
+PROBLEM_CODES_NOW = PROBLEM_CODES_AT_HEAD | {"engine_unavailable"}
 
 
 def load(path: Path) -> dict[str, Any]:
@@ -837,17 +839,17 @@ def test_h03_the_marks_are_the_contracts_and_the_parity_route_is_the_post_s_alon
 
 
 # H04 — D5, D6: every code enum under the ten operations' problem responses is a subset of core's
-# ProblemCode; the registry's enum EQUALS the twenty-four it held at HEAD 97974d75e1 (no code
-# registered; asserted). The name stays.
+# ProblemCode; the registry's enum EQUALS the twenty-four it held at HEAD 97974d75e1 and
+# engine_unavailable (CR-P3-06). The name stays.
 def test_h04_the_refusals_codes_are_registered_and_the_registry_holds_its_twenty_four() -> None:
     found = _counted(ROOT, DOMAIN)
     failures: list[str] = []
     core = load(_at(ROOT, CORE))
     registry = core.get("ProblemCode", {}).get("enum")
     registered = {str(item) for item in registry} if isinstance(registry, list) else set()
-    if registered != PROBLEM_CODES_AT_HEAD:
+    if registered != PROBLEM_CODES_NOW:
         failures.append(
-            f"the registry holds {sorted(registered ^ PROBLEM_CODES_AT_HEAD)} differently from HEAD"
+            f"the registry holds {sorted(registered ^ PROBLEM_CODES_NOW)} differently from HEAD+CR"
         )
     walked = 0
     for method, path, op in found:

@@ -68,5 +68,5 @@ def test_the_three_planes_hold_one_hundred_ninety_one_operations_and_155_paths()
     assert sum(paths for _, paths in counts) == 155
 
 
-def test_the_examples_number_nine_hundred_forty_one():
-    assert _examples() == 941
+def test_the_examples_number_nine_hundred_fifty_seven():
+    assert _examples() == 957

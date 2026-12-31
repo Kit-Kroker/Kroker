@@ -92,6 +92,7 @@ class ProblemCode(StrEnum):
     run_not_active = 'run_not_active'
     task_locked = 'task_locked'
     lock_not_held = 'lock_not_held'
+    engine_unavailable = 'engine_unavailable'
 
 
 class Problem(ContractModel):
@@ -536,6 +537,26 @@ class Problem422ValidationFailed2(ContractModel):
 
 
 class CodeModel6(StrEnum):
+    engine_unavailable = 'engine_unavailable'
+
+
+class Problem503EngineUnavailable(ContractModel):
+    type: str
+    title: str
+    status: Literal[503]
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    code: Annotated[
+        CodeModel6,
+        Field(description='Stable Kroker error code; one of the registered codes.'),
+    ]
+
+
+class CodeModel7(StrEnum):
     not_a_person = 'not_a_person'
     automation_context = 'automation_context'
     not_in_mapped_role = 'not_in_mapped_role'
@@ -553,7 +574,7 @@ class Problem403Forbidden4(ContractModel):
         str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
     ] = None
     code: Annotated[
-        CodeModel6,
+        CodeModel7,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
@@ -568,7 +589,7 @@ class Id2(RootModel[str]):
     ]
 
 
-class CodeModel7(StrEnum):
+class CodeModel8(StrEnum):
     not_a_person = 'not_a_person'
     automation_context = 'automation_context'
     scope_missing = 'scope_missing'
@@ -586,7 +607,7 @@ class Problem403PersonOnly3(ContractModel):
         str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
     ] = None
     code: Annotated[
-        CodeModel7,
+        CodeModel8,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
@@ -621,7 +642,7 @@ class DecisionRef(ContractModel):
     ]
 
 
-class CodeModel8(StrEnum):
+class CodeModel9(StrEnum):
     idempotency_mismatch = 'idempotency_mismatch'
 
 
@@ -636,7 +657,7 @@ class Problem409IdempotencyMismatch2(ContractModel):
         str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
     ] = None
     code: Annotated[
-        CodeModel8,
+        CodeModel9,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
@@ -651,7 +672,7 @@ class PageInfo(ContractModel):
     ]
 
 
-class CodeModel9(StrEnum):
+class CodeModel10(StrEnum):
     stale_if_match = 'stale_if_match'
 
 
@@ -666,12 +687,12 @@ class Problem412StaleIfMatch2(ContractModel):
         str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
     ] = None
     code: Annotated[
-        CodeModel9,
+        CodeModel10,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 
 
-class CodeModel10(StrEnum):
+class CodeModel11(StrEnum):
     card_already_confirmed = 'card_already_confirmed'
 
 
@@ -686,7 +707,7 @@ class Problem409CardAlreadyConfirmed2(ContractModel):
         str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
     ] = None
     code: Annotated[
-        CodeModel10,
+        CodeModel11,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
     confirmed_by: Annotated[
@@ -854,7 +875,7 @@ class Usage(ContractModel):
     ] = None
 
 
-class CodeModel11(StrEnum):
+class CodeModel12(StrEnum):
     not_a_person = 'not_a_person'
     not_in_mapped_role = 'not_in_mapped_role'
     csrf_rejected = 'csrf_rejected'
@@ -872,7 +893,7 @@ class Problem403PersonOnly4(ContractModel):
         str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
     ] = None
     code: Annotated[
-        CodeModel11,
+        CodeModel12,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 

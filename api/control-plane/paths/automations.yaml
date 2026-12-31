@@ -676,3 +676,12 @@
             examples:
               idempotency-mismatch-409:
                 $ref: ../../examples/control-plane/automations/automations_runNow.idempotency-mismatch-409.yaml
+      '503':
+        description: Service unavailable - the workflow engine could not be reached (engine_unavailable).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/automations/Problem503EngineUnavailable.yaml#/Problem503EngineUnavailable'
+            examples:
+              engine-unavailable:
+                $ref: '../../examples/control-plane/automations/automations_runNow.engine-unavailable-503.yaml'

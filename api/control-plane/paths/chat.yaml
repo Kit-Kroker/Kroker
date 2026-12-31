@@ -578,6 +578,15 @@
             examples:
               validation:
                 $ref: '../../examples/control-plane/chat/chat_confirmCard.validation-422.yaml'
+      '503':
+        description: Service unavailable - the workflow engine could not be reached (engine_unavailable).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/chat/Problem503EngineUnavailable.yaml#/Problem503EngineUnavailable'
+            examples:
+              engine-unavailable:
+                $ref: '../../examples/control-plane/chat/chat_confirmCard.engine-unavailable-503.yaml'
 /chat/threads/{thread_id}/cards/{card_id}/cancel:
   post:
     operationId: chat_cancelCard

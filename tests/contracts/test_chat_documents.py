@@ -69,7 +69,7 @@ CARD_KINDS = frozenset(
     }
 )
 CARD_STATES = frozenset({"proposed", "confirmed", "cancelled"})
-EIGHT_PROBLEMS = frozenset(
+NINE_PROBLEMS = frozenset(
     {
         "Problem401Unauthenticated",
         "Problem403PersonOnly",
@@ -79,6 +79,7 @@ EIGHT_PROBLEMS = frozenset(
         "Problem409CardAlreadyConfirmed",
         "Problem412StaleIfMatch",
         "Problem422ValidationFailed",
+        "Problem503EngineUnavailable",
     }
 )
 TWO_403 = frozenset({"scope_missing", "csrf_rejected"})
@@ -570,12 +571,13 @@ def test_h14_the_card_and_its_action_carry_their_fields_enums_and_classes() -> N
     assert failures == []
 
 
-# H15 — D6: the ten operations' problem responses each $ref a schema of the chat directory: EIGHT
+# H15 — D6: the ten operations' problem responses each $ref a schema of the chat directory: NINE
 # schemas, named for their status - Problem401Unauthenticated, Problem403PersonOnly,
-# Problem403Forbidden,
-# Problem404NotFound, Problem409IdempotencyMismatch, Problem409CardAlreadyConfirmed,
-# Problem412StaleIfMatch, Problem422ValidationFailed; none $refs responses.yaml; each wraps core's
-# Problem by allOf with a status const and an OPEN code enum.
+# Problem403Forbidden, Problem404NotFound, Problem409IdempotencyMismatch,
+# Problem409CardAlreadyConfirmed, Problem412StaleIfMatch, Problem422ValidationFailed, and
+# Problem503EngineUnavailable (the confirm's 503, CR-P3-06); none $refs responses.yaml; each wraps
+# core's Problem by allOf with a status const and an OPEN code enum. The name keeps "eight": the
+# chaos file imports it by name.
 def test_h15_the_problem_responses_ref_the_eight_chat_schemas_and_each_wraps_core() -> None:
     found = _counted(ROOT, "chat")
     failures: list[str] = []
@@ -600,9 +602,9 @@ def test_h15_the_problem_responses_ref_the_eight_chat_schemas_and_each_wraps_cor
                 )
     if walked == 0:
         failures.insert(0, "the problem responses walked are empty")
-    if named != set(EIGHT_PROBLEMS):
-        failures.append(f"the problem schemas used are {sorted(named)}, not the eight of D6")
-    for name in sorted(EIGHT_PROBLEMS):
+    if named != set(NINE_PROBLEMS):
+        failures.append(f"the problem schemas used are {sorted(named)}, not the nine of D6")
+    for name in sorted(NINE_PROBLEMS):
         wrapped = _wrapped(ROOT, name)
         if wrapped is None:
             failures.append(f"components/schemas/chat/{name}.yaml holds no {name} mapping")
@@ -647,7 +649,7 @@ def _problem_names(node: Any, file: Path) -> set[str]:
         return set()
     target, pointer = _target_of(node["$ref"], file)
     name = pointer.removeprefix("/")
-    if name in EIGHT_PROBLEMS and target == _named(ROOT, name).resolve():
+    if name in NINE_PROBLEMS and target == _named(ROOT, name).resolve():
         return {name}
     return {f"<{node['$ref']}>"}
 
@@ -665,6 +667,8 @@ def _expected_problems(operation_id: str, status: str, person: bool) -> set[str]
         return {"Problem403PersonOnly" if person else "Problem403Forbidden"}
     if status == "412":
         return {"Problem412StaleIfMatch"}
+    if status == "503" and operation_id == "chat_confirmCard":
+        return {"Problem503EngineUnavailable"}
     if status == "409":
         if operation_id == "chat_confirmCard":
             return {"Problem409IdempotencyMismatch", "Problem409CardAlreadyConfirmed"}

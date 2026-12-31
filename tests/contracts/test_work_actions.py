@@ -1,6 +1,7 @@
 """The control plane's work domain, the actions: the rows H16 to H26 of T051's Part D
 (`.workspace/tmp/2026-12-01-p7-T051-contract.md`) on the five action operations of
-`api/control-plane/paths/work.yaml` (steer, cancel, pull, push, release), their schemas and their
+`api/control-plane/paths/work.yaml` (steer, cancel) and `work-tasks.yaml` (pull, push, release),
+their schemas and their
 examples. The reader is `tests/contracts/test_work.py`, taken by name; the rows that read the
 operations open on its premise `len(operations(root, "work")) == 11`. A row reads the tree and
 writes nothing; a file the tree does not hold is a failure by an assertion naming it.
@@ -60,6 +61,7 @@ from tests.contracts.test_work import (
     load,
     operations,
     oracle_names,
+    path_items,
     response,
     spec_scenarios,
     task_scenarios,
@@ -86,6 +88,7 @@ NEW_SCHEMAS = (
 SHARED_PROBLEMS = ("Problem401Unauthenticated", "Problem404NotFound", "Problem422ValidationFailed")
 FOUR_403 = frozenset({"not_a_person", "automation_context", "scope_missing", "csrf_rejected"})
 THREE = frozenset({"run_not_active", "task_locked", "lock_not_held"})
+ENGINE = frozenset({"engine_unavailable"})  # CR-P3-06: the 503 an unreachable engine answers
 HEAD_CODES = frozenset(
     {
         "validation_failed",
@@ -766,9 +769,9 @@ def test_h23_the_content_classes_the_shared_schemas_and_the_registry_hold() -> N
         failures.append("core.yaml holds no ProblemCode")
     else:
         codes = list(registry.get("enum", []))
-        if set(codes) != HEAD_CODES | THREE or len(codes) != 24:
-            drift = sorted(set(codes) ^ (HEAD_CODES | THREE))
-            failures.append(f"ProblemCode differs from the 21 plus three by {drift}")
+        if set(codes) != HEAD_CODES | THREE | ENGINE or len(codes) != 25:
+            drift = sorted(set(codes) ^ (HEAD_CODES | THREE | ENGINE))
+            failures.append(f"ProblemCode differs from the 21, three and engine by {drift}")
         description = str(registry.get("description", ""))
         if "409:" not in description:
             failures.append("ProblemCode's description holds no 409 list")
@@ -824,7 +827,7 @@ def test_h25_the_premises_and_the_reader_are_taken_by_name() -> None:
         failures.append(f"the work path file holds {count} operations, not eleven")
     if COUNT != 11:
         failures.append(f"test_work.py's COUNT is {COUNT}, not eleven")
-    keys = tuple(str(key) for key in load(_base(ROOT)).keys())
+    keys = tuple(str(key) for key in path_items(ROOT))
     if ACTION_PATHS != keys[5:]:
         failures.append("ACTION_PATHS is not the path file's keys after RUN_PATHS")
     if set(ACTION_PATHS) != {STEER, CANCEL, PULL, PUSH, RELEASE}:
