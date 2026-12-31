@@ -119,3 +119,9 @@ def test_q10_the_member_role_change_left_the_pending_list_and_is_emitted():
     """T412 part 3 (CR-P3-09): changeMemberRole is implemented, so the list drops it."""
     assert "projects_changeMemberRole" not in pending()["control-plane"]
     assert "projects_changeMemberRole" in set(operation_ids(emitted("control-plane")))
+
+
+def test_q11_the_secret_ref_lookup_left_the_pending_list_and_is_emitted():
+    """T418 part 2 (CR-P3-11): lookups_resolveSecretRef is implemented, so the list drops it."""
+    assert "lookups_resolveSecretRef" not in pending()["ingest"]
+    assert "lookups_resolveSecretRef" in set(operation_ids(emitted("ingest")))

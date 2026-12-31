@@ -277,6 +277,17 @@ CREATE TABLE connection (
 );
 
 -- leads bind.
+-- (FR-CON-011; CR-P3-11): a secret's reference and who wrote it; the value is in the data store.
+CREATE TABLE secret_ref (
+    company_id text NOT NULL, -- class:D
+    ref text NOT NULL, -- class:D
+    kind text NOT NULL, -- class:D
+    masked_credential text, -- class:D
+    set_by text NOT NULL, -- class:D
+    set_at timestamptz NOT NULL, -- class:D
+    PRIMARY KEY (company_id, ref)
+);
+
 CREATE TABLE binding (
     company_id text NOT NULL, -- class:C
     project text NOT NULL, -- class:C

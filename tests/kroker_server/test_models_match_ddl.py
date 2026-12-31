@@ -3,7 +3,7 @@
 A real Postgres (postgres:16.16, one container per module, removed in the fixture's finally) is
 migrated by `python -m kroker_migrate apply`, the job that applies docs/data-model/control.sql. The
 test then reads the database's catalogue and the models' declarations, and compares them both ways
-over all 36 tables: the columns, the types, the nullability, the defaults and the primary keys.
+over all 37 tables: the columns, the types, the nullability, the defaults and the primary keys.
 
 Two things the comparison cannot hold, and so does not: identity (a GENERATED ALWAYS column has no
 clause in a managed=False model), and the precision of an unconstrained numeric (Django's
@@ -195,8 +195,9 @@ def _same_default(catalogue_text: str | None, declared: str | None) -> bool:
 # --- the migrated database holds the DDL's tables and the models describe them --------------------
 
 
-def test_d01_the_migrated_database_has_the_thirty_six_tables(catalogue):
+def test_d01_the_migrated_database_has_the_thirty_seven_tables(catalogue):
     assert set(catalogue["tables"]) == set(TABLES), sorted(set(catalogue["tables"]) ^ set(TABLES))
+    assert len(catalogue["tables"]) == 37 and "secret_ref" in catalogue["tables"]
 
 
 @pytest.mark.parametrize("table", sorted(TABLES))

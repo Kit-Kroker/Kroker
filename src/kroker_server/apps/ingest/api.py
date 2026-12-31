@@ -1,6 +1,6 @@
 """The ingest routes (027 T418): thin controllers over :mod:`.services`.
 
-``lookups_resolveSecretRef`` waits on CR-P3-11; the ``published_*`` operations are another task's.
+The ``published_*`` operations are another task's.
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ from kroker_api.ingest.lookups import (
     ProjectRefsLookup,
     QuotaSettingsLookup,
     RunAsLookup,
+    SecretRefMetadata,
 )
 
 from ...http.problems import ApiProblem
@@ -124,6 +125,18 @@ class AgentAccessRoute(Controller[PydanticSerializer]):
     @modify(operation_id="lookups_getAgentAccess", extra_responses=[*_COMMON, _NOT_FOUND])
     def get(self, parsed_path: Path[ProjectPath]) -> AgentAccessLookup:
         return AgentAccessLookup.model_validate(services.agent_access(parsed_path.project_id))
+
+
+class SecretRefPath(pydantic.BaseModel):
+    ref: str
+
+
+class SecretRefRoute(Controller[PydanticSerializer]):
+    auth = [PlaneToken()]
+
+    @modify(operation_id="lookups_resolveSecretRef", extra_responses=[*_COMMON, _NOT_FOUND])
+    def get(self, parsed_path: Path[SecretRefPath]) -> SecretRefMetadata:
+        return SecretRefMetadata.model_validate(services.secret_ref(parsed_path.ref))
 
 
 class RunAsRoute(Controller[PydanticSerializer]):

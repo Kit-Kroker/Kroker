@@ -37,6 +37,7 @@ GRANT ALL PRIVILEGES ON TABLE proposal TO kroker_control;
 GRANT ALL PRIVILEGES ON TABLE automation TO kroker_control;
 GRANT ALL PRIVILEGES ON TABLE connection TO kroker_control;
 GRANT ALL PRIVILEGES ON TABLE binding TO kroker_control;
+GRANT ALL PRIVILEGES ON TABLE secret_ref TO kroker_control;
 GRANT ALL PRIVILEGES ON TABLE agent_access_grant TO kroker_control;
 GRANT ALL PRIVILEGES ON TABLE model_source TO kroker_control;
 GRANT ALL PRIVILEGES ON TABLE model_routing TO kroker_control;

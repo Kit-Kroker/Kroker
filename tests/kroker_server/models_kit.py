@@ -48,7 +48,7 @@ APPS: dict[str, tuple[str, ...]] = {
         "budget",
     ),
     "automations": ("automation",),
-    "connections": ("connection", "binding"),
+    "connections": ("connection", "binding", "secret_ref"),
     "agent_access": (
         "agent_access_grant",
         "agent_connection",

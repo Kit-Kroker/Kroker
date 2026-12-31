@@ -39,3 +39,19 @@ class Binding(ControlModel):
     class Meta(ControlModel.Meta):
         managed = False
         db_table = "binding"
+
+
+class SecretRef(ControlModel):
+    """A secret reference and who wrote it (CR-P3-11): never the secret."""
+
+    pk = orm.CompositePrimaryKey("company_id", "ref")
+    company_id = orm.TextField()
+    ref = orm.TextField()
+    kind = orm.TextField()
+    masked_credential = orm.TextField(null=True)
+    set_by = orm.TextField()
+    set_at = orm.DateTimeField()
+
+    class Meta(ControlModel.Meta):
+        managed = False
+        db_table = "secret_ref"

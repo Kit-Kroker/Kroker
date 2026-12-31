@@ -227,15 +227,15 @@ def test_h14_a_table_the_ddl_lacks_is_a_finding_with_no_line():
     ]
 
 
-# H15 — D5, D8: the real design, counted: 34 tables, first and last by name, B 6, C 14, D 14.
-def test_h15_the_real_design_has_36_tables_by_letter_6_14_16():
+# H15 — D5, D8: the real design, counted: 37 tables, first and last by name, B 6, C 14, D 17.
+def test_h15_the_real_design_has_37_tables_by_letter_6_14_17():
     annotations = _annotations()
     design = annotations.parse_design(annotations.DESIGN.read_text(encoding="utf-8"))
-    assert len(design) == 36
+    assert len(design) == 37
     assert list(design)[0] == "company"
     assert list(design)[-1] == "sign_in_request"
     letters = [row.letter for row in design.values()]
-    assert {letter: letters.count(letter) for letter in "BCD"} == {"B": 6, "C": 14, "D": 16}
+    assert {letter: letters.count(letter) for letter in "BCD"} == {"B": 6, "C": 14, "D": 17}
 
 
 # H16 — D5, D8: the real design's lists and keys, read on six tables and one with no list.
@@ -516,7 +516,7 @@ def test_c12_a_ddl_with_no_table_misses_every_table_of_the_real_design():
         f"{name} is in the design (data-model.md:{row.line}) and not in the DDL"
         for name, row in annotations.parse_design(text).items()
     ]
-    assert len(expected) == 36
+    assert len(expected) == 37
     for sql in ("", "\n-- a comment\n\n   \n   -- another\n"):
         assert annotations.findings(sql, text) == expected, repr(sql)
 

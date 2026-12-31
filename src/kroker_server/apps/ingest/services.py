@@ -6,6 +6,7 @@ no membership bounds it. What it may ask is bounded by the operations alone.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Any
@@ -20,6 +21,7 @@ from ...http.problems import ApiProblem
 from ..agent_access.models import AgentAccessGrant, AgentConnection, BrainSpaceSetting, QuotaSetting
 from ..audit.services import record
 from ..automations.models import Automation
+from ..connections.models import Binding, Connection, SecretRef
 from ..events.models import EventHint
 from ..identity.models import Membership
 from ..identity.permissions import OWNER, ROLE_PERMISSIONS
@@ -249,6 +251,38 @@ def quotas(project_id: str) -> dict[str, Any]:
         {"scope": row.scope, "limit": row.limit_value, "value": float(row.value)} for row in rows
     ]
     return {"project_id": project_id, "items": items}
+
+
+_SECRET_REF = re.compile(
+    r"company/[a-z0-9][a-z0-9_-]*|project/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*"
+)
+
+
+def secret_ref(ref: str) -> dict[str, Any]:
+    """What is known of a reference, never its value. Bound to it are the projects that bind a
+    connection using it and, for a project's own secret, that project."""
+    # a name that is no reference has no row: the lookup declares no 422
+    held = None
+    if _SECRET_REF.fullmatch(ref):
+        held = SecretRef.objects.scoped(_company()).filter(ref=ref).first()
+    if held is None:
+        raise _not_found()
+    using = Connection.objects.scoped(_company()).filter(secret_ref=ref).values("id")
+    bindings = Binding.objects.scoped(_whole()).filter(connection__in=using)
+    bound = set(bindings.values_list("project", flat=True))
+    scope, _, rest = ref.partition("/")
+    if scope == "project":
+        own = rest.partition("/")[0]
+        if Project.objects.scoped(_company({own})).exists():
+            bound.add(own)
+    return {
+        "ref": held.ref,
+        "kind": held.kind,
+        "masked_credential": held.masked_credential,
+        "set_by": held.set_by,
+        "set_at": held.set_at,
+        "bound_projects": sorted(bound),
+    }
 
 
 def project_refs(ids: list[str]) -> dict[str, Any]:

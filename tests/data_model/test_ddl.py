@@ -105,7 +105,7 @@ def test_h02_the_image_is_the_pin_and_the_server_is_16_16(pg):
 
 def test_h03_the_tables_by_schema_are_the_lists_the_rows_walk(pg):
     # H03 — the ordinary tables, by schema: twelve in agent, twenty-one in system, one in secrets,
-    # one in gateway, thirty-six in public with audit_entry among them (M2; CR-P3-01 §5).
+    # one in gateway, thirty-seven in public with audit_entry among them (M2; CR-P3-01 §5).
     assert pg.tables("agent") == [
         "board_task",
         "brain_document",
@@ -146,8 +146,8 @@ def test_h03_the_tables_by_schema_are_the_lists_the_rows_walk(pg):
     assert pg.tables("secrets") == ["secret"]
     assert pg.tables("gateway") == ["idempotency_key"]
     public = pg.tables("public")
-    assert len(public) == 36
-    assert {"audit_entry", "sign_in_session", "sign_in_request"} <= set(public)
+    assert len(public) == 37
+    assert {"audit_entry", "sign_in_session", "sign_in_request", "secret_ref"} <= set(public)
 
 
 def test_h04_kroker_agent_is_refused_insert_on_system_and_secrets(pg):
@@ -307,13 +307,13 @@ def test_h11_audit_entry_holds_no_update_or_delete_grant_for_any_role(pg):
 
 def test_h12_the_matrix_of_kroker_agent_and_kroker_gateway_is_the_designs(pg):
     # H12 — the privilege matrix of kroker_agent and kroker_gateway is CR-P3-01 §5.1's, on every
-    # one of the 71 tables of the five schemas (M2, M3).
+    # one of the 72 tables of the five schemas (M2, M3).
     failed = []
     for role in ("kroker_agent", "kroker_gateway"):
         m = pg.matrix(role)
         assert m
-        if len(m) != 71:
-            failed.append(f"{role}: {len(m)} tables walked, expected 71")
+        if len(m) != 72:
+            failed.append(f"{role}: {len(m)} tables walked, expected 72")
         for q in m:
             if m[q] != expected(role, q):
                 failed.append(
@@ -324,13 +324,13 @@ def test_h12_the_matrix_of_kroker_agent_and_kroker_gateway_is_the_designs(pg):
 
 def test_h13_the_matrix_of_kroker_control_system_and_secrets_is_the_designs(pg):
     # H13 — the privilege matrix of kroker_control, kroker_system, kroker_secrets and
-    # kroker_harness is CR-P3-01 §5.1's, on every one of the 71 tables of the five schemas (M2, M3).
+    # kroker_harness is CR-P3-01 §5.1's, on every one of the 72 tables of the five schemas (M2, M3).
     failed = []
     for role in ("kroker_control", "kroker_system", "kroker_secrets", "kroker_harness"):
         m = pg.matrix(role)
         assert m
-        if len(m) != 71:
-            failed.append(f"{role}: {len(m)} tables walked, expected 71")
+        if len(m) != 72:
+            failed.append(f"{role}: {len(m)} tables walked, expected 72")
         for q in m:
             if m[q] != expected(role, q):
                 failed.append(

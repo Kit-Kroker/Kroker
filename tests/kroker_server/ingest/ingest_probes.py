@@ -12,6 +12,7 @@ import json
 import os
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import quote
 
 from projects_probes import (  # noqa: F401 - the kit calls _setup and _emit on this module
     BILLING,
@@ -26,6 +27,7 @@ from projects_probes import (  # noqa: F401 - the kit calls _setup and _emit on 
     _setup,
     _view,
 )
+from sign_in_probes import _company
 
 INGEST = "/ingest/v1"
 TOKEN = os.environ.get("KROKER_INGEST_TOKEN")
@@ -186,6 +188,76 @@ def _seed_lookups(now: datetime) -> None:
     )
 
 
+# The secret refs the lookup reads (CR-P3-11). Rows go in by SQL: their writers are later tasks.
+SECRET_REFS = {
+    "anthropic": "company/anthropic-key",
+    "deploy": "project/prj_billing_01/deploy-key",
+    "spare": "project/prj_plain_01/spare",
+    "unbound": "company/unbound-key",
+    "gone": "project/prj_gone/key",
+    "never": "company/never-set",
+}
+
+
+def _insert(statement: str, params: list[Any]) -> None:
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute(statement, params)
+
+
+def _seed_secret_refs(now: datetime) -> str | None:
+    """Two connections name the Anthropic key, one names the deploy key; bindings tie them to
+    projects. Billing is bound twice to the Anthropic key, so it must appear once. Returns why
+    the seed failed (the table is a later migration's), or None: the world goes on either way."""
+    try:
+        _write_secret_refs(now)
+    except Exception as exc:  # recorded for the rows, not raised: the other rows still run
+        return f"{type(exc).__name__}: {str(exc).splitlines()[0]}"
+    return None
+
+
+def _write_secret_refs(now: datetime) -> None:
+    company = _company()
+    connections = (
+        ("conn_anthropic", ["messages"], "company/anthropic-key", "usr_olga"),
+        ("conn_anthropic_plain", ["messages"], "company/anthropic-key", "usr_olga"),
+        ("conn_deploy", ["s3:PutObject"], "project/prj_billing_01/deploy-key", "usr_ann"),
+    )
+    for row_id, scopes, ref, by in connections:
+        _insert(
+            "INSERT INTO connection (company_id, id, kind, scopes, egress_host, secret_ref,"
+            " status, connected_by) VALUES (%s, %s, 'api', %s, 'example.invalid', %s,"
+            " 'connected', %s)",
+            [company, row_id, scopes, ref, by],
+        )
+    bindings = (
+        (BILLING, "conn_anthropic", "repo:billing"),
+        (BILLING, "conn_anthropic", "repo:billing-2"),
+        (PLAIN, "conn_anthropic_plain", "repo:plain"),
+        (BILLING, "conn_deploy", "bucket:deploy"),
+    )
+    for project, connection, resource in bindings:
+        _insert(
+            "INSERT INTO binding (company_id, project, connection, resource)"
+            " VALUES (%s, %s, %s, %s)",
+            [company, project, connection, resource],
+        )
+    refs = (
+        (SECRET_REFS["anthropic"], "api_key", "...9f4a", "usr_olga", 48),
+        (SECRET_REFS["deploy"], "cloud_iam_role", None, "usr_ann", 24),
+        (SECRET_REFS["spare"], "api_key", None, "usr_owen", 3),
+        (SECRET_REFS["unbound"], "coding_plan", None, "usr_owen", 0),
+        (SECRET_REFS["gone"], "api_key", None, "usr_owen", 0),
+    )
+    for ref, kind, masked, by, hours_ago in refs:
+        _insert(
+            "INSERT INTO secret_ref (company_id, ref, kind, masked_credential, set_by, set_at)"
+            " VALUES (%s, %s, %s, %s, %s, %s)",
+            [company, ref, kind, masked, by, now - timedelta(hours=hours_ago)],
+        )
+
+
 def _stored_hints() -> list[dict[str, Any]]:
     rows = _models("events", "EventHint").objects.scoped(_all())
     return list(rows.order_by("seq").values("seq", "type", "run_id", "ids", "at", "project"))
@@ -220,6 +292,7 @@ def ingest_world() -> None:
     now = datetime.now(UTC)
     RESULTS["now"] = now.isoformat()
     _seed_lookups(now)
+    RESULTS["secret_seed"] = _seed_secret_refs(now)
     tok = {person: _services()._open_session(person, "/").session_token for person in PEOPLE}
     events, heartbeat, audit = f"{INGEST}/events", f"{INGEST}/heartbeat", f"{INGEST}/audit"
 
@@ -438,6 +511,8 @@ def ingest_world() -> None:
     for name in ("live", "dan", "owen", "proj", "revoked", "ended"):
         _req(f"session_{name}", "GET", f"{INGEST}/agent-sessions/ses_{name}")
     _req("session_unknown", "GET", f"{INGEST}/agent-sessions/ses_nope")
+    for name, ref in SECRET_REFS.items():
+        _req(f"secret_{name}", "GET", f"{INGEST}/secret-refs/{quote(ref, safe='')}")
     _req("brain_spaces", "GET", f"{INGEST}/projects/{BILLING}/brain-spaces")
     _req("brain_spaces_404", "GET", f"{INGEST}/projects/prj_nope_01/brain-spaces")
     _req("quotas", "GET", f"{INGEST}/projects/{BILLING}/quotas")

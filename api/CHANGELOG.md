@@ -14,6 +14,13 @@ against `api-v1.0.0`). T102 opens `1.1.0` with the data-model changes of
 CR-P3-01; T424 extends `1.1.0` with the HTTP changes of CR-P3-02; T201 adds the
 queue-map rows of CR-P3-03.
 
+### Data model (CR-P3-11, landed by T418)
+
+Signed 2026-12-31. No OpenAPI document changes and no generated client moves.
+
+- **Control store**: new table `secret_ref` (class D), granted to `kroker_control`: 37 tables.
+  Migration `kroker_migrate/versions/control/0004_secret_ref.sql`. Its writers are T711 and T712.
+
 ### HTTP (CR-P3-10, landed after T413)
 
 Signed 2026-12-31. Additive.

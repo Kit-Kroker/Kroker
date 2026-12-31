@@ -1,7 +1,7 @@
 """027 T405: the control-store models and their scoping, with no database (FR-X-006, FR-PLT-016).
 
 Three groups. The settings: the installed apps, and KROKER_CONTROL_DSN becoming DATABASES. The
-models: each of the DDL's 36 tables has a managed=False model in its app, with its key and its
+models: each of the DDL's 37 tables has a managed=False model in its app, with its key and its
 columns, and no ForeignKey (keys are composite). The scoping: every model's manager refuses an
 unscoped query, a scoped queryset is limited to the company and the caller's projects by the kind
 of its table and stays limited after each further call, an empty project list returns nothing, and
@@ -120,9 +120,9 @@ def test_s05_no_model_under_apps_or_db_imports_sdlc():
 # --- models: the DDL's tables, each as a managed=False model with its key and columns -----------
 
 
-def test_m01_the_ddl_has_the_thirty_six_tables_of_the_contract():
+def test_m01_the_ddl_has_the_thirty_seven_tables_of_the_contract():
     contract = {table for tables in APPS.values() for table in tables} | {DB_TABLE}
-    assert len(TABLES) == 36
+    assert len(TABLES) == 37
     assert set(TABLES) == contract, sorted(set(TABLES) ^ contract)
 
 

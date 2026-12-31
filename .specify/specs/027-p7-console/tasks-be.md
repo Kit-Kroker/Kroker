@@ -404,8 +404,9 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_server/run_gateway/{__init__,client,starts,signals,queries}.py`, `tests/kroker_server/test_run_gateway.py`
   - After: T401, T416
   - Verify: `pytest tests/kroker_server/test_run_gateway.py -q`
-- [ ] T418 [P] [BE] [US1] **Ingest service**: the plane token; hints stored with a sequence number and kept 24 hours; heartbeat; audit rows; the eight lookups: the six read from the control store, the JWKS read and the project refs read of CR-P3-02 (a) and (d).
+- [x] T418 [P] [BE] [US1] **Ingest service**: the plane token; hints stored with a sequence number and kept 24 hours; heartbeat; audit rows; the eight lookups: the six read from the control store, the JWKS read and the project refs read of CR-P3-02 (a) and (d).
   - Part 1 (2026-12-30): the three hint operations and seven of the eight lookups. `resolveSecretRef` waits on CR-P3-11 (no table records who set a secret or when). The signing keys are PEM files named by `KROKER_SIGNING_KEY_FILES`; with none, a process makes its own.
+  - Part 2 (2026-12-31, CR-P3-11 applied): `resolveSecretRef` over the new `secret_ref` table; nothing writes it until T711 and T712.
   - Operations: every `hints_*` and `lookups_*`
   - Files: `src/kroker_server/apps/ingest/{auth,services,api}.py`, `tests/kroker_server/ingest/`
   - After: T409, T424

@@ -147,7 +147,6 @@ data-plane:
 - sessions_streamEvents
 - swarm_listActivity
 ingest:
-- lookups_resolveSecretRef
 - published_postCard
 - published_postMessage
 - published_postProjectProposal

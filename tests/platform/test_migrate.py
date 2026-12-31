@@ -385,13 +385,14 @@ def test_h16_migration_0002_only_adds_the_two_pat_columns():
     assert re.search(r"(?i)\bADD\s+COLUMN\s+created_at\s+timestamptz\s+NOT\s+NULL\b", body)
 
 
-def test_h17_the_control_versions_are_one_two_three_and_data_stays_at_one():
+def test_h17_the_control_versions_are_one_through_four_and_data_stays_at_one():
     found = mod().read_versions(VERSIONS)
     assert not isinstance(found, str), found
     assert [v.name for v in found["control"]] == [
         "0001_frozen_ddl.sql",
         "0002_pat_name.sql",
         "0003_project_settings.sql",
+        "0004_secret_ref.sql",
     ]
     assert [v.name for v in found["data"]] == ["0001_frozen_ddl.sql"]
 
@@ -420,6 +421,44 @@ def test_h19_migration_0003_only_adds_the_settings_column_to_project_with_no_tra
         body,
     ), body
     assert not re.search(r";[ \t]*--", text), "a comment follows a statement's ';' on its line"
+
+
+def test_h22_the_docs_secret_ref_table_is_the_contracts_six_columns_and_key():
+    ddl = (DOCS / "control.sql").read_text(encoding="utf-8")
+    table = re.search(r"CREATE TABLE secret_ref \((.*?)\n\);", ddl, re.S)
+    assert table, "docs/data-model/control.sql has no CREATE TABLE secret_ref"
+    lines = [line.strip() for line in table.group(1).splitlines() if line.strip()]
+    assert lines == [
+        "company_id text NOT NULL, -- class:D",
+        "ref text NOT NULL, -- class:D",
+        "kind text NOT NULL, -- class:D",
+        "masked_credential text, -- class:D",
+        "set_by text NOT NULL, -- class:D",
+        "set_at timestamptz NOT NULL, -- class:D",
+        "PRIMARY KEY (company_id, ref)",
+    ], lines
+
+
+def test_h23_migration_0004_only_creates_secret_ref_and_grants_it_to_kroker_control():
+    path = VERSIONS / "control" / "0004_secret_ref.sql"
+    need(path)
+    text = path.read_text(encoding="utf-8")
+    body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("--"))
+    statements = [part.strip() for part in body.split(";") if part.strip()]
+    assert len(statements) == 2, statements
+    create, grant = statements
+    assert re.match(r"(?i)CREATE\s+TABLE\s+secret_ref\s*\(", create), create[:120]
+    assert re.search(r"(?i)PRIMARY\s+KEY\s*\(\s*company_id\s*,\s*ref\s*\)", create), create
+    assert re.fullmatch(
+        r"(?i)GRANT\s+ALL\s+PRIVILEGES\s+ON\s+TABLE\s+secret_ref\s+TO\s+kroker_control", grant
+    ), grant
+    assert not re.search(r";[ \t]*--", text), "a comment follows a statement's ';' on its line"
+
+
+def test_h24_roles_sql_grants_secret_ref_to_kroker_control_once():
+    lines = (DOCS / "roles.sql").read_text(encoding="utf-8").splitlines()
+    grant = "GRANT ALL PRIVILEGES ON TABLE secret_ref TO kroker_control;"
+    assert lines.count(grant) == 1, [line for line in lines if "secret_ref" in line]
 
 
 def test_h21_the_frozen_version_two_is_pinned_by_its_sha256():
@@ -532,7 +571,7 @@ def test_h11_apply_on_an_empty_cluster_builds_both_stores_and_the_roles(stack):
     control, data = names["KROKER_CONTROL_DB"], names["KROKER_DATA_DB"]
     databases = {row[0] for row in stack.rows("postgres", "SELECT datname FROM pg_database")}
     assert set(names.values()) <= databases
-    assert _tables(stack, control, "public") == 36
+    assert _tables(stack, control, "public") == 37  # + secret_ref (T418 part 2)
     assert _tables(stack, control, "kroker_migration") == 1
     assert {s: _tables(stack, data, s) for s in ("agent", "system", "secrets", "gateway")} == {
         "agent": 12, "system": 21, "secrets": 1, "gateway": 1,

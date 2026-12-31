@@ -36,6 +36,7 @@ invariants. Every control-store row carries `company_id`.
 | automation | B (name), C (trigger, action, run_as, budget_owner, mode shadow\|live, enabled) | aut_ id, project | starts shadow (FR-AUT-001) |
 | connection | C | con_ id, kind, scopes, egress_host, secret_ref, status, connected_by | owners connect (FR-CON-001) |
 | binding | C | project, connection, resource | leads bind |
+| secret_ref | D | ref, kind, masked_credential, set_by, set_at | metadata of a secret only, never its value; written with the reference (FR-CON-011; CR-P3-11) |
 | agent_access_grant | C | project, agent_role, tool, level (none\|read\|write\|test\|comment) | (FR-CON-005) |
 | model_source | C | id, kind, secret_ref (none for IAM), models[], data_terms | value never here (FR-CON-011) |
 | model_routing | C | project, role, model, source, fallback | ADR-6 checked at write |

@@ -2,8 +2,8 @@
 lookups. Real Postgres and real HTTP (Django's test client) in child interpreters;
 ingest_probes.py holds what runs there. The bearer is the plane token from the environment, so
 each refusal row runs under its own token setting. Rows: a (the bearer), e (event hints), hb
-(heartbeats), au (audit rows), l (lookups), h (hostile input), k (the contract). The secret-ref
-lookup and the published operations stay pending."""
+(heartbeats), au (audit rows), l (lookups, the secret-ref lookup among them), h (hostile input),
+k (the contract). The published operations stay pending."""
 
 from __future__ import annotations
 
@@ -39,6 +39,7 @@ BUILDABLE = {
     "lookups_getQuotaSettings",
     "lookups_getRunAs",
     "lookups_listProjects",
+    "lookups_resolveSecretRef",
 }
 CLIENT_SEQUENCES = {9001, 9002, 9003, 9004, 9005, 9006}
 PRIVATE = {"d", "p", "q", "dp", "dq", "qi"}
@@ -517,6 +518,45 @@ def test_l20_project_refs_without_ids_are_422(world):
     _problem(world["projects_no_ids"], 422, "validation_failed")
 
 
+@pytest.mark.docker
+def test_l21_a_secret_ref_carries_its_metadata_and_each_bound_project_once(world):
+    assert world["secret_seed"] is None, world["secret_seed"]
+    body = _ok(world["secret_anthropic"])
+    assert set(body) == {"ref", "kind", "masked_credential", "set_by", "set_at", "bound_projects"}
+    assert body["ref"] == "company/anthropic-key" and body["kind"] == "api_key", body
+    assert body["masked_credential"] == "...9f4a" and body["set_by"] == "usr_olga", body
+    assert _near(body["set_at"], world, 48 * 3600), body["set_at"]
+    assert body["bound_projects"] == [BILLING, PLAIN], body["bound_projects"]
+
+
+@pytest.mark.docker
+def test_l22_a_project_ref_bound_by_a_connection_and_by_name_lists_that_project_once(world):
+    body = _ok(world["secret_deploy"])
+    assert body["ref"] == "project/prj_billing_01/deploy-key", body
+    assert body["kind"] == "cloud_iam_role" and body["masked_credential"] is None, body
+    assert body["bound_projects"] == [BILLING], body["bound_projects"]
+
+
+@pytest.mark.docker
+def test_l23_a_project_ref_with_no_connection_lists_its_project_when_it_exists(world):
+    assert _ok(world["secret_spare"])["bound_projects"] == [PLAIN]
+
+
+@pytest.mark.docker
+def test_l24_a_ref_nothing_binds_lists_no_projects_and_a_missing_project_adds_none(world):
+    unbound = _ok(world["secret_unbound"])
+    assert unbound["kind"] == "coding_plan" and unbound["masked_credential"] is None, unbound
+    assert unbound["bound_projects"] == [], unbound
+    assert _ok(world["secret_gone"])["bound_projects"] == [], world["secret_gone"]
+
+
+@pytest.mark.docker
+def test_l25_a_ref_with_no_row_is_404_not_found_while_a_stored_ref_is_200(world):
+    """The 404 alone would also be an unknown route, so the stored ref is checked first."""
+    _ok(world["secret_anthropic"])
+    _problem(world["secret_never"], 404, "not_found")
+
+
 # --- hostile input: never a 500, and a problem when refused ---------------------------------------
 
 
@@ -545,6 +585,7 @@ def test_k02_the_emitted_ingest_plane_carries_its_paths_under_ingest_v1():
         ("/ingest/v1/audit", "post"): "hints_postAudit",
         ("/ingest/v1/jwks", "get"): "lookups_getJwks",
         ("/ingest/v1/projects", "get"): "lookups_listProjects",
+        ("/ingest/v1/secret-refs/{ref}", "get"): "lookups_resolveSecretRef",
     }
     for (path, method), operation in expected.items():
         assert paths[path][method]["operationId"] == operation, (path, method)

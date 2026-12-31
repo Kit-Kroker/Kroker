@@ -35,6 +35,7 @@ from .apps.ingest.api import (
     ProjectRefsRoute,
     QuotasRoute,
     RunAsRoute,
+    SecretRefRoute,
 )
 from .apps.projects.api import (
     CompanyRoute,
@@ -86,6 +87,8 @@ ingest_router = Router(
         route("projects/<str:project_id>/brain-spaces", BrainSpacesRoute.as_view()),
         route("projects/<str:project_id>/quotas", QuotasRoute.as_view()),
         route("jwks", JwksRoute.as_view()),
+        # the reference holds slashes, sent encoded and decoded before routing
+        route("secret-refs/<path:ref>", SecretRefRoute.as_view()),
         route("projects", ProjectRefsRoute.as_view()),
     ],
 )
