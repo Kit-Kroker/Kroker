@@ -2384,6 +2384,8 @@ export interface components {
              * @enum {string}
              */
             role: "owner" | "tech_lead" | "product_owner" | "developer" | "designer" | "qa" | "viewer";
+            /** @description The member's entity tag; PATCH takes it in If-Match (CR-P3-09). */
+            etag: string;
         };
         MemberList: {
             /** @description The project's members. */

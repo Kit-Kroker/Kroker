@@ -9,10 +9,12 @@ value:
         kind: person
         display_name: Olga
       role: owner
+      etag: '"mbr-olga-1"'
     - id: mbr_tess_01
       person:
         id: usr_tess_01
         kind: person
         display_name: Tess
       role: tech_lead
+      etag: '"mbr-tess-1"'
   next_cursor: null

@@ -178,6 +178,12 @@ class Member(ContractModel):
             description="The member's role in the project - the roles of api/permissions.yaml; open, so Enterprise custom roles add values (FR-ID-012)."
         ),
     ]
+    etag: Annotated[
+        str,
+        Field(
+            description="The member's entity tag; PATCH takes it in If-Match (CR-P3-09)."
+        ),
+    ]
 
 
 class MemberList(ContractModel):

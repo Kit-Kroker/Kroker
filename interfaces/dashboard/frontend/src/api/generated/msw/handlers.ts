@@ -418,7 +418,7 @@ handlers.push(
   http.get('*/api/v1/' + pattern_projects_listMembers, ({ request }) => {
     const cases: Record<string, { status: number; headers?: Record<string, string>; body: unknown }> = {
       'not-found-404': { status: 404, body: {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "No project of the caller's has that id; the id is unknown, or outside the caller's projects (FR-X-006).", "code": "not_found"} },
-      'ok': { status: 200, body: {"items": [{"id": "mbr_olga_01", "person": {"id": "usr_olga_01", "kind": "person", "display_name": "Olga"}, "role": "owner"}, {"id": "mbr_tess_01", "person": {"id": "usr_tess_01", "kind": "person", "display_name": "Tess"}, "role": "tech_lead"}], "next_cursor": null} },
+      'ok': { status: 200, body: {"items": [{"id": "mbr_olga_01", "person": {"id": "usr_olga_01", "kind": "person", "display_name": "Olga"}, "role": "owner", "etag": "\"mbr-olga-1\""}, {"id": "mbr_tess_01", "person": {"id": "usr_tess_01", "kind": "person", "display_name": "Tess"}, "role": "tech_lead", "etag": "\"mbr-tess-1\""}], "next_cursor": null} },
       'unauthenticated-401': { status: 401, body: {"type": "about:blank", "title": "Unauthenticated", "status": 401, "detail": "Present a session cookie or a personal access token that is valid.", "code": "unauthenticated"} },
     }
     const example = request.headers.get('x-kroker-example') ?? 'ok'
@@ -497,7 +497,7 @@ handlers.push(
       'csrf-rejected-403': { status: 403, body: {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "The write came under the session cookie without a valid X-CSRF-Token (CR-20).", "code": "csrf_rejected"} },
       'not-a-person-403': { status: 403, body: {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "Only a person principal may do this; an agent session may not.", "code": "not_a_person"} },
       'not-found-404': { status: 404, body: {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "No member of the caller's has that id; the id is unknown, or outside the caller's projects (FR-X-006).", "code": "not_found"} },
-      'ok': { status: 200, body: {"id": "mbr_tess_01", "person": {"id": "usr_tess_01", "kind": "person", "display_name": "Tess"}, "role": "product_owner"} },
+      'ok': { status: 200, body: {"id": "mbr_tess_01", "person": {"id": "usr_tess_01", "kind": "person", "display_name": "Tess"}, "role": "product_owner", "etag": "\"mbr-tess-2\""} },
       'owner-rule-403': { status: 403, body: {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "Only an Owner grants or removes the Owner role; tech_lead may not (FR-ID-013).", "code": "scope_missing"} },
       'stale-if-match-412': { status: 412, body: {"type": "about:blank", "title": "Precondition Failed", "status": 412, "detail": "The member changed since the caller read it; read it again and retry with its current ETag.", "code": "stale_if_match"} },
       'unauthenticated-401': { status: 401, body: {"type": "about:blank", "title": "Unauthenticated", "status": 401, "detail": "Present a session cookie or a personal access token that is valid.", "code": "unauthenticated"} },

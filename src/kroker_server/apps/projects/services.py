@@ -283,13 +283,58 @@ def list_members(
     authorize(principal, "projects_listMembers", project=project_id)
     rows, next_cursor = page(_members(project_id), ("id",), cursor=cursor, limit=limit)
     names = person_names({row.person for row in rows})
+    return {"items": [_member_shape(row, names) for row in rows], "next_cursor": next_cursor}
+
+
+def member_tag(member: Any) -> str:
+    """A member's entity tag: what a role change is made against (CR-P3-09)."""
+    return etag(json.dumps([member.id, member.role]))
+
+
+def _member_shape(member: Any, names: dict[str, str]) -> dict[str, Any]:
     return {
-        "items": [
-            {"id": row.id, "person": shown(row.person, "person", names), "role": row.role}
-            for row in rows
-        ],
-        "next_cursor": next_cursor,
+        "id": member.id,
+        "person": shown(member.person, "person", names),
+        "role": member.role,
+        "etag": member_tag(member),
     }
+
+
+def change_member_role(
+    principal: Principal, project_id: str, member_id: str, if_match: str | None, role: str
+) -> dict[str, Any]:
+    """Only an Owner grants or removes Owner (FR-ID-013); it holds from the next request."""
+    visible(principal, project_id)
+    if "\x00" in member_id:
+        raise _not_found()
+    with transaction.atomic():
+        # every row of the project, in one order: two Owners changing each other take turns, and
+        # the second is judged by the role it is left with
+        rows = list(_members(project_id).order_by("id").select_for_update())
+        member = next((row for row in rows if row.id == member_id), None)
+        authorize(
+            principal,
+            "projects_changeMemberRole",
+            project=project_id,
+            target_is_owner=role == OWNER or (member is not None and member.role == OWNER),
+        )
+        if member is None:
+            raise _not_found()
+        if if_match != member_tag(member):
+            raise ApiProblem(
+                412, "stale_if_match", "If-Match does not name the current entity tag."
+            )
+        _members(project_id).filter(id=member_id).update(role=role)
+        record(
+            principal,
+            channel=principal.channel,
+            action="member.change_role",
+            object=member_id,
+            project=project_id,
+            policy_diff={"before": {"role": member.role}, "after": {"role": role}},
+        )
+        changed = _members(project_id).get(id=member_id)
+        return _member_shape(changed, person_names({changed.person}))
 
 
 # --- invites and removal --------------------------------------------------------------------------

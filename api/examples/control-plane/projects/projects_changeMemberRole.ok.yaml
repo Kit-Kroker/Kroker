@@ -6,3 +6,4 @@ value:
     kind: person
     display_name: Tess
   role: product_owner
+  etag: '"mbr-tess-2"'

@@ -2,7 +2,7 @@
 # the oracle's, open. The table has no timestamp column: the schema has none.
 Member:
   type: object
-  required: [id, person, role]
+  required: [id, person, role, etag]
   properties:
     id:
       type: string
@@ -14,3 +14,7 @@ Member:
       enum: [owner, tech_lead, product_owner, developer, designer, qa, viewer]
       x-open-enum: true
       description: The member's role in the project - the roles of api/permissions.yaml; open, so Enterprise custom roles add values (FR-ID-012).
+    etag:
+      type: string
+      x-kroker-content-class: D
+      description: The member's entity tag; PATCH takes it in If-Match (CR-P3-09).

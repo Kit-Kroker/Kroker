@@ -113,3 +113,9 @@ def test_q09_the_project_create_and_update_left_the_pending_list_and_are_emitted
     """T412 part 2 (CR-P3-08): the project write routes are implemented, so the list drops them."""
     assert operation not in pending()["control-plane"], operation
     assert operation in set(operation_ids(emitted("control-plane"))), operation
+
+
+def test_q10_the_member_role_change_left_the_pending_list_and_is_emitted():
+    """T412 part 3 (CR-P3-09): changeMemberRole is implemented, so the list drops it."""
+    assert "projects_changeMemberRole" not in pending()["control-plane"]
+    assert "projects_changeMemberRole" in set(operation_ids(emitted("control-plane")))

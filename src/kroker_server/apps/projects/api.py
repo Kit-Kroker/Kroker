@@ -1,7 +1,4 @@
-"""The company, project, people and member routes (027 T412): thin controllers.
-
-``changeMemberRole`` waits on CR-P3-09.
-"""
+"""The company, project, people and member routes (027 T412): thin controllers."""
 
 from __future__ import annotations
 
@@ -35,7 +32,9 @@ from kroker_api.control_plane.projects import (
     DecidersPatch,
     Invite,
     InviteRequest,
+    Member,
     MemberList,
+    MemberRolePatch,
     PersonList,
     Problem409InviteConflict,
     Project,
@@ -266,6 +265,41 @@ class MembersRoute(Controller[PydanticSerializer]):
 
 class MemberRoute(Controller[PydanticSerializer]):
     auth = [SessionAuth()]
+
+    def handle_error(self, endpoint: Endpoint, controller: Any, exc: Exception) -> HttpResponse:
+        # a write that names no tag is a stale one
+        request = controller.request
+        unread = isinstance(exc, (ValidationError, RequestSerializationError))
+        if unread and request.method == "PATCH" and "If-Match" not in request.headers:
+            return problem_response(ApiProblem(412, "stale_if_match", "If-Match is required."))
+        return super().handle_error(endpoint, controller, exc)
+
+    @validate(
+        ResponseSpec(Member, status_code=HTTPStatus.OK, headers={"ETag": HeaderSpec()}),
+        _UNAUTHENTICATED,
+        ResponseSpec(Problem403PersonOnly2, status_code=HTTPStatus.FORBIDDEN),
+        _NOT_FOUND,
+        ResponseSpec(Problem412StaleIfMatch, status_code=HTTPStatus.PRECONDITION_FAILED),
+        operation_id="projects_changeMemberRole",
+    )
+    def patch(
+        self,
+        parsed_path: Path[MemberPath],
+        parsed_body: Body[MemberRolePatch],
+        parsed_headers: Headers[IfMatch],
+    ) -> HttpResponse:
+        held = services.change_member_role(
+            self.request.principal,
+            parsed_path.project_id,
+            parsed_path.member_id,
+            parsed_headers.if_match,
+            parsed_body.role.value,
+        )
+        return self.to_response(
+            Member.model_validate(held),
+            status_code=HTTPStatus.OK,
+            headers={"ETag": held["etag"]},
+        )
 
     @validate(
         ResponseSpec(None, status_code=HTTPStatus.NO_CONTENT),
