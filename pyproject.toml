@@ -167,3 +167,15 @@ markers = [
     "clause: cites a numbered clause from a slice's <stage>.md contract",
     "contract: runs schemathesis against the bundled contract (stub server, or KROKER_CONTRACT_BASE_URL)",
 ]
+
+# Coverage is opt-in: `uv run pytest --cov` (bare, so `source` below applies). Not in addopts,
+# so a plain `pytest` stays uninstrumented. No `patch = ["subprocess"]`: instrumenting the
+# children the tests spawn made tests/qa/test_collector_verdict.py ~4x slower and timed one out,
+# so code reached only through a child process reads as uncovered.
+[tool.coverage.run]
+source = ["src"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
