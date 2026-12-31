@@ -344,6 +344,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Part 1 (logic and tests, no routes) landed in 6083c2b0. The `identity_bootstrapOwner` route, its removal from the pending list and its conformance are blocked by the signature of CR-P3-04 alone.
   - Part 2 (2026-12-30): the `startLogin`, `completeLogin` and `logoutSession` routes. A refused code exchange is now 400 `validation_failed`, as the contract lists it (part 1 answered 403). Still open besides the bootstrap: the Keycloak `idp` profile (`deploy/idp/`, compose).
   - Part 3 (2026-12-31, CR-P3-04 applied): `bootstrapOwner`, `python -m kroker_server.bootstrap_link` and `install.sh` showing the link. Not built, and an owner decision (card `2026-12-31-idp-profile-and-bootstrap-page`): the Keycloak `idp` profile. The console has no `/bootstrap` page yet.
+  - Decision (2026-12-31, card `2026-12-31-idp-profile-and-bootstrap-page`): `/bootstrap` is built on the FE track now; the Keycloak `idp` profile is a separate BE task; a bootstrap link is one-time, lives 24 hours, and a new link cancels the old one. The current code has no expiry and leaves old links; that is separate follow-up work.
   - Operations: `identity_startLogin`, `identity_completeLogin`, `identity_logoutSession`, `identity_bootstrapOwner`
   - Files: `src/kroker_server/apps/identity/{auth,services,api}.py`, `docker-compose.prod.yml`, `deploy/idp/`, `tests/kroker_server/identity/test_sign_in.py`
   - After: T406, T427
@@ -374,6 +375,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
 - [x] T412 [P] [BE] [US1] **Company, projects, people, members, invites**: one role per person per project; only an Owner grants Owner; the last Owner stays.
   - Part 1 (2026-12-30): company, people, members, invite and remove, project list and read (default settings, by ruling), and invites becoming memberships at a verified sign-in. `createProject` and `updateProject` wait on CR-P3-08, `changeMemberRole` on CR-P3-09. The company Owner also reads the company, its people and its projects without a project row.
   - Part 2 (2026-12-31, CR-P3-08 applied): `createProject` and `updateProject`; settings are stored and served. Nothing in the engine reads them yet. A role refusal on update answers a code the contract does not declare there (CR-P3-14).
+  - Decision (2026-12-31): CR-P3-14 signed, option A — declare the 403 as `csrf_rejected | scope_missing`; not yet applied.
   - Part 3 (2026-12-31, CR-P3-09 applied): `changeMemberRole`. \"The last Owner stays\" is the last company Owner (FR-ID-013); a project's only Owner may be demoted or removed, since the company Owner can always manage its members.
   - Operations: every `projects_*` except the two on deciders
   - Files: `src/kroker_server/apps/projects/{services,api}.py`, `tests/kroker_server/projects/test_projects.py`
@@ -389,6 +391,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
 - [ ] T414 [P] [BE] [US1] **Capabilities, licence, plane health, extension points** (FR-ID-040…044): an offline check of the signed licence file; the registry that `ee/` plugs into, with the Community implementation of each point in core.
   - Part 1 (2026-12-30): `getCapabilities` (every install is Community) and `getPlaneHealth` (stale after 90 s). Open: `uploadLicense` (no licence file format, signature or vendor key is specified anywhere) and the extension-point registry with its Community implementations (FR-ID-044).
   - 2026-12-31: neither open item can be built from what the repo specifies (card `2026-12-31-t414-licence-and-extension-points`).
+  - Decision (2026-12-31, same card): the licence is a JSON manifest plus a detached Ed25519 signature; the public key is embedded in the build (not configuration), overridable only in tests; do not create or request a private key. Keep only extension points with a core feature behind them; move each point with no core feature into the task that builds that feature.
   - Operations: every `capabilities_*`
   - Files: `src/kroker_server/apps/capabilities/{services,licence,api}.py`, `src/kroker_server/extensions.py`, `ee/README.md`, `tests/kroker_server/capabilities/`
   - After: T409
@@ -415,6 +418,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Verify: `pytest tests/kroker_server/ingest -q && python scripts/check_conformance.py`
 - [ ] T419 [P] [BE] [US2] **Port the graph and compare routes** (parity): catalog, shipped, parse, serialize, validate, save, get, compare, interfaces, on the pure parts of `sdlc.graph`. The engine code they share moves out of `sdlc.dashboard` unchanged.
   - Blocked (2026-12-30) by CR-P3-12: the contracted shapes cannot carry the engine's graphs, and the shipped, catalog, compare and interfaces code reaches modules the server may not import.
+  - Decision (2026-12-31): CR-P3-12 is **not signed**; T419 must not start.
   - Operations: `factory_getGraphCatalog`, `factory_listShippedGraphs`, `factory_parseGraph`, `factory_serializeGraph`, `factory_validateGraph`, `factory_saveGraph`, `factory_getGraph`, `factory_getCompare`, `factory_getInterfaces`
   - Files: `src/kroker_server/apps/factory/{graphs,api}.py`, `src/sdlc/graph/wire.py`, `src/sdlc/dashboard/{graph_wire,catalog_wire,compare_wire,interfaces_wire}.py` (re-exports until T521), `tests/kroker_server/factory/test_graph_routes.py`, `tests/test_graph_wire_validation_edge_cases.py` (imports the new module)
   - After: T409
@@ -427,6 +431,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Verify: `pytest tests/kroker_gateway/test_board.py tests/kroker_gateway/test_idempotency.py -q && python scripts/check_conformance.py`
 - [x] T426 [P] [BE] [US1] **Port the artifact routes to the gateway** (parity): list, detail and content, with the kinds of FR-RD-001.
   - As landed (2026-12-31, CR-P3-13 option 1): the three routes over the recorded metadata. Only gate-approved versions have a status line, so only Spec, Plan and an overridden Pull request are listed; the other chips are published and wait on CR-P3-15. Prod gives the gateway no object-store credential (card `2026-12-31-gateway-object-store-credential`).
+  - Decisions (2026-12-31): CR-P3-15 signed, option A — all three edits ("published · ‹time›", spell `Codebase map`, declare 500 on both artifact reads); not yet applied. Gateway artifact store (card `2026-12-31-gateway-object-store-credential`): option A — new read-only RustFS user for the artifact bucket with its password required by `install.sh`; verify the `gateway` extra is in the image and test artifact body serving in prod.
   - Operations: every `artifacts_*`
   - Files: `src/kroker_gateway/artifacts.py`, `tests/kroker_gateway/test_artifacts.py`
   - After: T108, T411
@@ -444,6 +449,7 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
 - [ ] T423 [BE] [US1] **Stage exit** (M1): an anonymous caller gets 401 on every implemented operation that is not public; two people in different roles each see only their projects; a decision endpoint refuses an agent principal.
   - Written (2026-12-30), not ticked: the anonymous 401 sweep and the two-people isolation pass over what is implemented. No decision endpoint exists yet, so the agent refusal is proven at the guard only; and T407, T410, T412, T414, T418, T419, T426 are still open.
   - 2026-12-31: T407, T410, T412, T418 and T426 are done. Still not ticked: T414 (card `2026-12-31-t414-licence-and-extension-points`) and T419 (CR-P3-12) are open, and no decision endpoint exists.
+  - Decision (2026-12-31): CR-P3-12 is **not signed**; T423 must not start.
   - Files: `tests/kroker_server/test_exit_be4.py`
   - After: T401–T422, T424–T426
   - Verify: `pytest tests/kroker_server tests/kroker_gateway tests/conformance -q && sv`
