@@ -308,6 +308,11 @@ CREATE TABLE system.board_artifact_version (
     uri text NOT NULL, -- class:A
     supersedes bigint, -- class:A
     created_at timestamptz NOT NULL, -- class:A
+    title text, -- class:A
+    kind text, -- class:A
+    approved_by text, -- class:A
+    soft_score double precision, -- class:A
+    decided_at timestamptz, -- class:A
     CONSTRAINT board_artifact_version_one UNIQUE (project, key, n)
 );
 

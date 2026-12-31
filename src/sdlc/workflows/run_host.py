@@ -19,6 +19,7 @@ from datetime import datetime
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
+    from ..board.models import ArtifactMeta
     from ..contracts.starts import GraphStart
     from ..core.models import (
         GateDecision,
@@ -191,6 +192,16 @@ class RunHost:
                 project_key=cfg.project_key,
             )
             self._run_summary = summary
+            try:
+                if workflow.patched("artifact-chips"):
+                    await self._board_publish(  # type: ignore[attr-defined]
+                        cfg,
+                        "report",
+                        summary.model_dump_json(),
+                        meta=ArtifactMeta(kind="Report", title=idea.title),
+                    )
+            except Exception as error:  # a report row is no reason to change a run's result
+                workflow.logger.warning("the run report was not published: %s", error)
             await retro.step(
                 self._ctx,  # type: ignore[attr-defined]
                 cfg=cfg,

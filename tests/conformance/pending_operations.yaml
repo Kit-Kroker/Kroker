@@ -118,9 +118,6 @@ control-plane:
 - work_startRun
 - work_steerRun
 data-plane:
-- artifacts_getArtifact
-- artifacts_getArtifactContent
-- artifacts_listArtifacts
 - brain_decideQuarantine
 - brain_getDocument
 - brain_listDocuments

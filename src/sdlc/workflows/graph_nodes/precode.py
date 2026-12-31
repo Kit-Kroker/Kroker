@@ -24,6 +24,7 @@ with workflow.unsafe.imports_passed_through():
         t_product,
         t_research,
     )
+    from ...board.models import ArtifactMeta
     from ...core.models import PipelineConfig, ProjectMode
     from ...graph.router import Activation
     from ...memory.models import MemoryKind
@@ -138,6 +139,13 @@ async def context_node(nc: NodeContext, act: Activation, cfg: PipelineConfig) ->
             port="reject", result="rejected:context (greenfield run has no codebase to map)"
         )
     nc.host._codebase_map = res
+    if workflow.patched("artifact-chips"):
+        await nc.host._board_publish(
+            cfg,
+            "codebase_map",
+            res.model_dump_json(),
+            meta=ArtifactMeta(kind="Codebase map", title=nc.facts.idea.title),
+        )
     return NodeResult(port="map", payload=res)
 
 
@@ -157,6 +165,13 @@ async def research_node(nc: NodeContext, act: Activation, cfg: PipelineConfig) -
     if out.rejection:
         return NodeResult(port="reject", result=out.rejection)
     brief = ResearchBrief.model_validate(out.model_dump(exclude={"digest", "rejection"}))
+    if workflow.patched("artifact-chips"):
+        await nc.host._board_publish(
+            cfg,
+            "research_brief",
+            brief.model_dump_json(),
+            meta=ArtifactMeta(kind="Research brief", title=nc.facts.idea.title),
+        )
     return NodeResult(port="brief", payload=brief, meta={"digest": out.digest})
 
 
@@ -187,7 +202,12 @@ async def clarify_node(nc: NodeContext, act: Activation, cfg: PipelineConfig) ->
         clarify_model=resolve_role_model(cfg, "clarify"),
         repo_path=nc.facts.repo_path,
     )
-    await nc.host._board_publish(cfg, "requirements", reqs.model_dump_json())
+    await nc.host._board_publish(
+        cfg,
+        "requirements",
+        reqs.model_dump_json(),
+        meta=ArtifactMeta(kind="Requirements", title=nc.facts.idea.title),
+    )
     await nc.ctx.retain(
         cfg,
         MemoryKind.STAGE_SUMMARY,

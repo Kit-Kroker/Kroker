@@ -8,11 +8,13 @@ from typing import Annotated, Any
 import pydantic
 from django.http import HttpResponse
 from dmr import Controller, HeaderSpec, ResponseSpec, modify, validate
-from dmr.components import Body, Headers, Path
+from dmr.components import Body, Headers, Path, Query
 from dmr.endpoint import Endpoint
 from dmr.exceptions import RequestSerializationError, ValidationError
 from dmr.plugins.pydantic import PydanticSerializer
+from dmr.renderers import FileRenderer
 
+from kroker_api.data_plane.artifacts import Artifact, ArtifactList
 from kroker_api.data_plane.board import (
     BoardEventList,
     BoardStats,
@@ -36,7 +38,7 @@ from kroker_api.data_plane.secrets import (
     SecretWrite,
 )
 
-from . import board, secrets
+from . import artifacts, board, secrets
 from .auth import GatewayAuth
 from .http import problem
 
@@ -196,3 +198,60 @@ class SecretRoute(Controller[PydanticSerializer]):
     def put(self, parsed_path: Path[SecretPath], parsed_body: Body[SecretWrite]) -> SecretMetadata:
         held = secrets.set_secret(self.request.claims, parsed_path.name, parsed_body.value)
         return SecretMetadata.model_validate(held)
+
+
+_INVALID = ResponseSpec(Problem422ValidationFailed, status_code=HTTPStatus.UNPROCESSABLE_ENTITY)
+
+
+class ArtifactQuery(pydantic.BaseModel):
+    project: str
+    kind: str
+
+
+class ArtifactPath(pydantic.BaseModel):
+    artifact_id: str
+
+
+class ArtifactsRoute(Controller[PydanticSerializer]):
+    auth = [GatewayAuth()]
+
+    @modify(
+        operation_id="artifacts_listArtifacts",
+        extra_responses=[_UNAUTHENTICATED, _NOT_FOUND, _INVALID],
+    )
+    def get(self, parsed_query: Query[ArtifactQuery]) -> ArtifactList:
+        held = artifacts.list_artifacts(
+            self.request.claims, parsed_query.project, parsed_query.kind
+        )
+        return ArtifactList.model_validate(held)
+
+
+class ArtifactRoute(Controller[PydanticSerializer]):
+    auth = [GatewayAuth()]
+
+    # an unreadable blob is a 500 problem the contract declares no response for: validation
+    # would turn it into a 422
+    @modify(
+        operation_id="artifacts_getArtifact",
+        extra_responses=[_UNAUTHENTICATED, _NOT_FOUND],
+        validate_responses=False,
+    )
+    def get(self, parsed_path: Path[ArtifactPath]) -> Artifact:
+        held = artifacts.artifact(self.request.claims, parsed_path.artifact_id)
+        return Artifact.model_validate(held)
+
+
+class ArtifactContentRoute(Controller[PydanticSerializer]):
+    auth = [GatewayAuth()]
+    renderers = [FileRenderer("text/markdown")]
+
+    @validate(
+        ResponseSpec(str, status_code=HTTPStatus.OK),
+        _UNAUTHENTICATED,
+        _NOT_FOUND,
+        operation_id="artifacts_getArtifactContent",
+        validate_responses=False,
+    )
+    def get(self, parsed_path: Path[ArtifactPath]) -> HttpResponse:
+        text = artifacts.content(self.request.claims, parsed_path.artifact_id)
+        return HttpResponse(text, content_type="text/markdown; charset=utf-8")

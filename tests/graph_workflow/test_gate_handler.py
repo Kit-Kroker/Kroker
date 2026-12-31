@@ -44,7 +44,7 @@ class Host:
         self.calibration.append((gate, author_model))
         return "verdict"
 
-    async def _board_publish(self, cfg, key, content_json, *, approved=True):
+    async def _board_publish(self, cfg, key, content_json, *, approved=True, meta=None):
         self.published.append((key, approved))
         return 11
 

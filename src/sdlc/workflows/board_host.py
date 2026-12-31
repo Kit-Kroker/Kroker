@@ -24,7 +24,7 @@ with workflow.unsafe.imports_passed_through():
         set_task_authoritative,
         sync_plan_tasks,
     )
-    from ..board.models import ArtifactStatus, TaskStatus
+    from ..board.models import ArtifactMeta, ArtifactStatus, TaskStatus
     from ..core.models import PipelineConfig
     from ..stages.plan.models import DevTask
 
@@ -47,7 +47,13 @@ class BoardHost:
         self._plan_version: int | None = None
 
     async def _board_publish(
-        self, cfg: PipelineConfig, key: str, content_json: str, *, approved: bool = True
+        self,
+        cfg: PipelineConfig,
+        key: str,
+        content_json: str,
+        *,
+        approved: bool = True,
+        meta: ArtifactMeta | None = None,
     ) -> int:
         """Publish one project artifact version. A rejected gate still writes
         history — the pointer just does not move."""
@@ -61,6 +67,7 @@ class BoardHost:
                 content_json=content_json,
                 actor=f"workflow:{run_id}",
                 status=(ArtifactStatus.CURRENT if approved else ArtifactStatus.REJECTED),
+                meta=meta,
             ),
             **pools.on_class(BOARD_ACT, publish_artifact_version),
         )

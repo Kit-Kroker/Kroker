@@ -23,6 +23,7 @@ from typing import Any
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
+    from ...board.models import ArtifactMeta
     from ...calibration.decision import auto_decision_for
     from ...core.models import GateConfig, GateOutcome, GatePolicy, PipelineConfig
     from ...graph.router import Activation
@@ -40,6 +41,9 @@ class GateFinish:
     board_key: str
     sets_plan_version: bool
 
+
+# the artifacts page's kind (FR-RD-001) of each gated artifact
+_CHIPS = {"architecture": "Spec", "plan": "Plan"}
 
 GATE_FINISH: Mapping[str, GateFinish] = MappingProxyType(
     {
@@ -108,9 +112,19 @@ async def gate_node(nc: NodeContext, act: Activation, cfg: PipelineConfig) -> No
     # command stream is unchanged.
     validated_by_check = bool(nc.carry(producer_node).get("validated"))
 
+    meta = ArtifactMeta(kind=_CHIPS[fin.board_key], title=nc.facts.idea.title)
+    if decision.approved and decision.decided_by == "human":
+        meta.approved_by, meta.decided_at = decision.reviewer or "human", decision.decided_at
+    elif decision.approved and confidence is not None:
+        meta.soft_score, meta.decided_at = confidence, decision.decided_at
+
     async def _publish() -> None:
         version = await nc.host._board_publish(
-            cfg, fin.board_key, artifact.model_dump_json(), approved=decision.approved
+            cfg,
+            fin.board_key,
+            artifact.model_dump_json(),
+            approved=decision.approved,
+            meta=meta,
         )
         if fin.sets_plan_version:
             nc.host._plan_version = version

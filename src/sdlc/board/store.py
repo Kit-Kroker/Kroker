@@ -35,6 +35,7 @@ from ..core.models import (
 )
 from ..stages.plan.models import DevTask
 from .models import (
+    ArtifactMeta,
     ArtifactStatus,
     ArtifactVersion,
     Authority,
@@ -153,6 +154,7 @@ class SqliteBoard:
         *,
         status: ArtifactStatus = ArtifactStatus.CURRENT,
         actor: str,
+        meta: ArtifactMeta | None = None,
     ) -> tuple[ArtifactRef, int]:
         """Append a version. CURRENT moves the pointer and supersedes the
         previous version; REJECTED records history and moves nothing.
@@ -616,9 +618,10 @@ class BoardStore:
         *,
         status: ArtifactStatus = ArtifactStatus.CURRENT,
         actor: str,
+        meta: ArtifactMeta | None = None,
     ) -> tuple[ArtifactRef, int]:
         return self._backend.publish_artifact_version(
-            project, key, run_id, content, status=status, actor=actor
+            project, key, run_id, content, status=status, actor=actor, meta=meta
         )
 
     def get_artifact(self, project: str, key: str) -> BoardArtifact:

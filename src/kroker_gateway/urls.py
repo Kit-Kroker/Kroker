@@ -11,7 +11,18 @@ from django.urls import include, path
 from dmr.routing import Router
 from dmr.routing import path as route
 
-from .api import BoardProjects, ClaimRoute, Events, OneTask, SecretRoute, Stats, Tasks
+from .api import (
+    ArtifactContentRoute,
+    ArtifactRoute,
+    ArtifactsRoute,
+    BoardProjects,
+    ClaimRoute,
+    Events,
+    OneTask,
+    SecretRoute,
+    Stats,
+    Tasks,
+)
 from .probes import healthz, readyz
 
 OUTSIDE_THE_CONTRACT = ("/healthz", "/readyz")
@@ -20,6 +31,9 @@ OUTSIDE_THE_CONTRACT = ("/healthz", "/readyz")
 data_router = Router(
     "data/v1/",
     [
+        route("artifacts", ArtifactsRoute.as_view()),
+        route("artifacts/<str:artifact_id>", ArtifactRoute.as_view()),
+        route("artifacts/<str:artifact_id>/content", ArtifactContentRoute.as_view()),
         route("board/projects", BoardProjects.as_view()),
         route("secrets/<path:name>", SecretRoute.as_view()),
         route("runs/<str:run_id>/board/tasks", Tasks.as_view()),

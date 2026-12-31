@@ -341,6 +341,8 @@ def test_h02_each_roles_line_lands_in_the_remainder_its_grantee_names():
 
 
 FROZEN_CONTROL_SHA256 = "b5e8e63927adccfbd654ad55969029da5ad6f4e18081a20f2d7f1d0aedf5408c"
+# T426: data version 1 is frozen too; the artifact meta columns are migration 0002, not an edit.
+FROZEN_DATA_SHA256 = "0ba6064bb8c510be539d4ae467a112567094336fb36bc6e1ccc247d42b78faf9"
 """Version 1 of the control store, frozen by contract item 1 (T410b): its bytes never change."""
 FROZEN_PAT_SHA256 = "ce473d4dff3a18a5a27cbceb4c14d27846ceaae9b4e2b1d15beab77b7905cb0d"
 """Version 2 of the control store, frozen by T410 (0002_pat_name.sql)."""
@@ -351,7 +353,8 @@ def test_h03_the_frozen_control_version_one_is_pinned_and_pack_writes_what_the_d
     built = runner.build_versions(DOCS)
     frozen = VERSIONS / "control" / "0001_frozen_ddl.sql"
     assert hashlib.sha256(frozen.read_bytes()).hexdigest() == FROZEN_CONTROL_SHA256
-    assert (VERSIONS / "data" / "0001_frozen_ddl.sql").read_bytes() == built["data"].encode("utf-8")
+    frozen_data = (VERSIONS / "data" / "0001_frozen_ddl.sql").read_bytes()
+    assert hashlib.sha256(frozen_data).hexdigest() == FROZEN_DATA_SHA256
     target = tmp_path / "versions"
     for db in ("control", "data"):
         (target / db).mkdir(parents=True)
@@ -385,7 +388,7 @@ def test_h16_migration_0002_only_adds_the_two_pat_columns():
     assert re.search(r"(?i)\bADD\s+COLUMN\s+created_at\s+timestamptz\s+NOT\s+NULL\b", body)
 
 
-def test_h17_the_control_versions_are_one_through_four_and_data_stays_at_one():
+def test_h17_the_control_versions_are_one_through_four_and_data_is_one_and_two():
     found = mod().read_versions(VERSIONS)
     assert not isinstance(found, str), found
     assert [v.name for v in found["control"]] == [
@@ -394,7 +397,7 @@ def test_h17_the_control_versions_are_one_through_four_and_data_stays_at_one():
         "0003_project_settings.sql",
         "0004_secret_ref.sql",
     ]
-    assert [v.name for v in found["data"]] == ["0001_frozen_ddl.sql"]
+    assert [v.name for v in found["data"]] == ["0001_frozen_ddl.sql", "0002_artifact_meta.sql"]
 
 
 def test_h18_the_docs_project_table_gains_settings_after_colour_as_class_c_jsonb():
@@ -700,6 +703,13 @@ def _packaged_control() -> int:
     return len(found["control"])
 
 
+def _packaged_data() -> int:
+    """How many data versions are packaged (T426 added 0002_artifact_meta.sql)."""
+    found = mod().read_versions(VERSIONS)
+    assert not isinstance(found, str), found
+    return len(found["data"])
+
+
 @requires_docker
 @pytest.mark.docker
 def test_c01_a_failed_version_rolls_back_and_the_applied_one_stays(stack, tmp_path):
@@ -776,14 +786,15 @@ def test_c04_a_failed_control_version_leaves_the_data_store_untouched(stack, tmp
     data = names["KROKER_DATA_DB"]
     assert stack.cli(names).returncode == 0
     boom_name = f"{_packaged_control() + 1:04d}_boom.sql"
+    ok_name = f"{_packaged_data() + 1:04d}_ok.sql"
     both = _versions(
         tmp_path / "both",
         ("control", boom_name, BOOM),
-        ("data", "0002_ok.sql", "CREATE TABLE public.data_ok (i int);\n"),
+        ("data", ok_name, "CREATE TABLE public.data_ok (i int);\n"),
     )
     done = stack.cli(names, versions=both)
     assert done.returncode == 1 and boom_name in done.stderr, done.stderr
-    assert len(stack.ledger(data)) == 1
+    assert len(stack.ledger(data)) == _packaged_data()
     assert not _has(stack, data, "data_ok")
 
 
@@ -942,3 +953,36 @@ def test_c11_a_login_that_may_not_read_the_ledger_is_refused_in_one_line(stack):
     assert len(lines) == 1 and "Traceback" not in done.stderr, done.stderr
     assert lines[0].startswith(f"kroker_migrate: {control}: "), done.stderr
     assert "permission denied" in lines[0]
+
+
+META_TYPES = (
+    ("title", "text"),
+    ("kind", "text"),
+    ("approved_by", "text"),
+    ("soft_score", "double precision"),
+    ("decided_at", "timestamp with time zone"),
+)
+
+
+@requires_docker
+@pytest.mark.docker
+def test_h25_apply_adds_the_five_meta_columns_as_nullable_and_records_both_data_versions(stack):
+    """T426: migration 0002 adds the artifact meta columns to a store that already holds version 1
+    and nothing else changes; the ledger holds both data versions."""
+    stack.reset()
+    names = stack.name("h25")
+    done = stack.cli(names)
+    assert done.returncode == 0, done.stderr
+    data = names["KROKER_DATA_DB"]
+    found = stack.rows(
+        data,
+        "SELECT column_name, data_type, is_nullable FROM information_schema.columns"
+        " WHERE table_schema = 'system' AND table_name = 'board_artifact_version'"
+        " AND column_name = ANY(%s)",
+        (list(name for name, _ in META_TYPES),),
+    )  # fmt: skip
+    assert sorted(found) == sorted((name, kind, "YES") for name, kind in META_TYPES), found
+    assert [row[1] for row in stack.ledger(data)] == [
+        "0001_frozen_ddl.sql",
+        "0002_artifact_meta.sql",
+    ]  # fmt: skip

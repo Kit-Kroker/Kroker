@@ -59,9 +59,11 @@ class Host:
         self._codebase_map = None
         self._memory_watermark = "wm"
         self.published: list[tuple[str, bool]] = []
+        self.metas: list = []
 
-    async def _board_publish(self, cfg, key, content_json, *, approved=True):
+    async def _board_publish(self, cfg, key, content_json, *, approved=True, meta=None):
         self.published.append((key, approved))
+        self.metas.append(meta)
         return 7
 
 
@@ -155,13 +157,14 @@ def test_context_node_passes_a_string_rejection_through_verbatim(monkeypatch):
 def test_context_node_maps_mirrors_the_host_and_threads_the_commit(monkeypatch):
     precode = _precode()
     seen = {}
-    codebase_map = SimpleNamespace(files=["a.py"])
+    codebase_map = SimpleNamespace(files=["a.py"], model_dump_json=lambda: '{"files": ["a.py"]}')
 
     async def fake_step(ctx, **kw):
         seen.update(kw)
         return codebase_map
 
     monkeypatch.setattr(precode, "context", SimpleNamespace(step=fake_step))
+    monkeypatch.setattr(precode.workflow, "patched", lambda patch_id: True)  # a new history
     host = Host()
     host._integration_head = "h1"
 
@@ -173,6 +176,26 @@ def test_context_node_maps_mirrors_the_host_and_threads_the_commit(monkeypatch):
     assert seen["commit_sha"] == "h1"  # threaded from the host mirror
     assert seen["repo_path"] == "/fake/repo"
     assert seen["idea"] is nc.facts.idea
+    assert host.published == [("codebase_map", True)]  # the chip is published once
+    assert host.metas[0].kind == "Codebase map"
+    assert host.metas[0].title == nc.facts.idea.title
+
+
+def test_context_node_publishes_no_map_on_a_history_that_predates_the_patch(monkeypatch):
+    precode = _precode()
+
+    async def fake_step(ctx, **kw):
+        return SimpleNamespace(files=["a.py"])
+
+    monkeypatch.setattr(precode, "context", SimpleNamespace(step=fake_step))
+    monkeypatch.setattr(precode.workflow, "patched", lambda patch_id: False)  # an old history
+    host = Host()
+    out = asyncio.run(
+        precode.context_node(_nc("context", host=host), _act("context"), PipelineConfig())
+    )
+
+    assert out.port == "map"
+    assert host.published == [], "an old history would now publish an artifact it never did"
 
 
 # ---- research_node ---------------------------------------------------------------
@@ -226,19 +249,36 @@ def test_research_node_builds_the_brief_pins_the_digest_and_threads_the_host(mon
     monkeypatch.setattr(precode, "research", SimpleNamespace(step=fake_step))
     monkeypatch.setattr(precode, "t_research", agent)
     monkeypatch.setattr(precode, "resolve_role_model", lambda cfg, stage: f"model-{stage}")
+    monkeypatch.setattr(precode.workflow, "patched", lambda patch_id: True)  # a new history
 
-    out = asyncio.run(
-        precode.research_node(
-            _nc("research", graph=SHIPPED["default-research"]), _act("research"), PipelineConfig()
-        )
-    )
+    nc = _nc("research", graph=SHIPPED["default-research"])
+    out = asyncio.run(precode.research_node(nc, _act("research"), PipelineConfig()))
 
     assert out.port == "brief"
     assert out.payload == ResearchBrief.model_validate(BRIEF_DUMP)
     assert out.meta == {"digest": "d1"}
     assert seen["memory_watermark"] == "wm"  # the host watermark
     assert seen["research_agent"] is agent
-    assert seen["research_model"] == "model-research"
+    assert nc.host.published == [("research_brief", True)]
+    assert nc.host.metas[0].kind == "Research brief"
+
+
+def test_research_node_publishes_no_brief_on_a_history_that_predates_the_patch(monkeypatch):
+    precode = _precode()
+
+    async def fake_step(ctx, **kw):
+        return _FakeResearchOut(BRIEF_DUMP, digest="d1")
+
+    monkeypatch.setattr(precode, "research", SimpleNamespace(step=fake_step))
+    monkeypatch.setattr(precode, "t_research", object())
+    monkeypatch.setattr(precode, "resolve_role_model", lambda cfg, stage: f"model-{stage}")
+    monkeypatch.setattr(precode.workflow, "patched", lambda patch_id: False)  # an old history
+
+    nc = _nc("research", graph=SHIPPED["default-research"])
+    out = asyncio.run(precode.research_node(nc, _act("research"), PipelineConfig()))
+
+    assert out.port == "brief"
+    assert nc.host.published == [], "an old history would now publish a brief it never did"
 
 
 # ---- plan_node -------------------------------------------------------------------

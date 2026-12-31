@@ -29,15 +29,17 @@
   "activity:scoped_security_scan",
   "activity:evaluate_gate",
   "activity:open_pull_request",
+  "activity:publish_artifact_version",
   "activity:notify",
   "timer",
   "timer",
   "child:DeploymentWorkflow",
+  "activity:publish_artifact_version",
   "activity:export_run_artifacts",
   "activity:apply_session_retention",
   "activity:cleanup_run_worktrees"
  ],
- "source_commit": "fef70ca4cbf072dfafec1ec3228b4fc55734f4d3",
+ "source_commit": "7750496c0395ef4f47d6cdd2b694e1c0359bd9da",
  "trace": [
   [
    "stage",

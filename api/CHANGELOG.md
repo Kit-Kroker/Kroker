@@ -14,6 +14,19 @@ against `api-v1.0.0`). T102 opens `1.1.0` with the data-model changes of
 CR-P3-01; T424 extends `1.1.0` with the HTTP changes of CR-P3-02; T201 adds the
 queue-map rows of CR-P3-03.
 
+### Data model (CR-P3-13, option 1, landed by T426)
+
+Signed 2026-12-30. No OpenAPI document changes.
+
+- **Data store (`docs/data-model/data.sql`)**: `system.board_artifact_version` gains `title`,
+  `kind`, `approved_by`, `soft_score` and `decided_at`. Migration
+  `kroker_migrate/versions/data/0002_artifact_meta.sql`.
+- **Engine**: the publish step records them, and also publishes the codebase map, research brief,
+  pull request and run report, behind the patch `artifact-chips`. Replay goldens re-baselined:
+  each gains one to three `publish_artifact_version` activities and nothing else; five
+  pre-change histories are frozen under `tests/replay/fixtures/pre_artifact_chips/`.
+- Versions nothing gated are not listed yet (CR-P3-15).
+
 ### Engine contracts (CR-P3-05)
 
 Signed 2026-12-31. A chain or swarm start requires `company_id` and may name a `repository`

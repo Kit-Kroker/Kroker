@@ -30,7 +30,7 @@ class Host:
         self._memory_watermark = "wm"
         self.published: list[tuple[str, bool]] = []
 
-    async def _board_publish(self, cfg, key, content_json, *, approved=True):
+    async def _board_publish(self, cfg, key, content_json, *, approved=True, meta=None):
         self.published.append((key, approved))
         return 7
 

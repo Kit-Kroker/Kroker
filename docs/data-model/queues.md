@@ -93,7 +93,7 @@ One row per registered name, 106 rows, in byte order.
 | `apply_session_retention` | `src/sdlc/artifacts/retention.py:35`, `src/sdlc/demo/fakes.py:225` | kroker-light | design: docs/adr.md:103 |
 | `assess_risk` | `src/sdlc/assessment/activities.py:810` | kroker-light | design: docs/adr.md:103 |
 | `assessment_resolve_tree` | `src/sdlc/assessment/activities.py:118` | kroker-light | design: docs/adr.md:103 |
-| `attach_task_evidence` | `src/sdlc/board/activities.py:117`, `src/sdlc/demo/fakes.py:254` | kroker-light | design: docs/adr.md:103 |
+| `attach_task_evidence` | `src/sdlc/board/activities.py:119`, `src/sdlc/demo/fakes.py:254` | kroker-light | design: docs/adr.md:103 |
 | `build_trace_inventory` | `src/sdlc/stages/analyze/activities.py:148`, `src/sdlc/demo/fakes.py:291` | kroker-light | design: docs/adr.md:103 |
 | `build_verification_branch` | `src/sdlc/vcs/integration.py:470` | kroker-sandbox | built: src/sdlc/pools.py:70 |
 | `cache_get` | `src/sdlc/memoization/activities.py:19` | kroker-light | design: docs/adr.md:103 |
@@ -143,7 +143,7 @@ One row per registered name, 106 rows, in byte order.
 | `price_usage` | `src/sdlc/pricing.py:56` | kroker-light | design: docs/adr.md:103 |
 | `probe_repair_child` | `src/sdlc/maintenance/activities.py:67` | kroker-light | design: docs/adr.md:103 |
 | `promote_org_learnings` | `src/sdlc/memory/activities.py:188` | kroker-memory | design: docs/adr.md:106 |
-| `publish_artifact_version` | `src/sdlc/board/activities.py:70`, `src/sdlc/demo/fakes.py:235` | kroker-light | design: docs/adr.md:103 |
+| `publish_artifact_version` | `src/sdlc/board/activities.py:71`, `src/sdlc/demo/fakes.py:235` | kroker-light | design: docs/adr.md:103 |
 | `read_committed_bytes` | `src/sdlc/vcs/git.py:302` | kroker-sandbox | built: src/sdlc/pools.py:82 |
 | `read_dead_attempt_usage` | `src/sdlc/stages/research/stage.py:407` | kroker-light | design: docs/adr.md:103 |
 | `read_round` | `src/sdlc/crew/activities.py:135` | kroker-sandbox | built: src/sdlc/pools.py:80 |
@@ -179,11 +179,11 @@ One row per registered name, 106 rows, in byte order.
 | `scan_testability` | `src/sdlc/assessment/activities.py:443` | kroker-light | design: docs/adr.md:103 |
 | `scan_tests_inventory` | `src/sdlc/assessment/activities.py:405` | kroker-light | design: docs/adr.md:103 |
 | `scoped_security_scan` | `src/sdlc/stages/qa/activities.py:728`, `src/sdlc/demo/fakes.py:198` | kroker-sandbox | built: src/sdlc/pools.py:89 |
-| `set_task_authoritative` | `src/sdlc/board/activities.py:99`, `src/sdlc/demo/fakes.py:249` | kroker-light | design: docs/adr.md:103 |
+| `set_task_authoritative` | `src/sdlc/board/activities.py:101`, `src/sdlc/demo/fakes.py:249` | kroker-light | design: docs/adr.md:103 |
 | `setup_integration_branch` | `src/sdlc/vcs/integration.py:346`, `src/sdlc/demo/fakes.py:142` | kroker-sandbox | built: src/sdlc/pools.py:69 |
 | `smoke_check` | `src/sdlc/stages/deploy/activities.py:185`, `src/sdlc/demo/fakes.py:279` | kroker-sandbox | built: src/sdlc/pools.py:95 |
 | `summarize_cell` | `src/sdlc/benchmarks/cell.py:58` | kroker-light | design: docs/adr.md:103 |
-| `sync_plan_tasks` | `src/sdlc/board/activities.py:88`, `src/sdlc/demo/fakes.py:244` | kroker-light | design: docs/adr.md:103 |
+| `sync_plan_tasks` | `src/sdlc/board/activities.py:90`, `src/sdlc/demo/fakes.py:244` | kroker-light | design: docs/adr.md:103 |
 | `synthesize_brief` | `src/sdlc/stages/research/stage.py:523` | kroker-llm | design: docs/adr.md:104 |
 | `triage_baseline` | `src/sdlc/triage/activities.py:109` | kroker-light | design: docs/adr.md:103 |
 | `triage_build_probe` | `src/sdlc/triage/activities.py:417` | kroker-sandbox | built: src/sdlc/pools.py:86 |

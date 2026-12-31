@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ArtifactStatus(StrEnum):
@@ -106,3 +106,16 @@ class BoardStats(BaseModel):
     tasks_with_error: int = 0
     diverged_tasks: int = 0
     event_count: int = 0
+
+
+class ArtifactMeta(BaseModel):
+    """What a published version's row says (CR-P3-13): its chip and title, and who passed it --
+    a person by name, or the policy by its score -- with when. No approval: nothing gated it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str
+    title: str
+    approved_by: str | None = None
+    soft_score: float | None = None
+    decided_at: datetime | None = None

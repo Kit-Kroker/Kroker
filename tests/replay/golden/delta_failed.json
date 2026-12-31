@@ -17,6 +17,7 @@
   "activity:scan_security_static",
   "activity:scan_sensitivity",
   "activity:scan_coverage",
+  "activity:publish_artifact_version",
   "activity:agent__clarify_agent__model_request",
   "timer",
   "activity:price_usage",
@@ -31,7 +32,7 @@
   "activity:price_usage",
   "activity:check_brownfield_delta"
  ],
- "source_commit": "fef70ca4cbf072dfafec1ec3228b4fc55734f4d3",
+ "source_commit": "7750496c0395ef4f47d6cdd2b694e1c0359bd9da",
  "trace": [
   [
    "stage",

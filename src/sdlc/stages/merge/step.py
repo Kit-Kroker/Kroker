@@ -9,6 +9,7 @@ records benchmark records and memory, and opens a pull request.
 from __future__ import annotations
 
 import inspect
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -29,6 +30,7 @@ with workflow.unsafe.imports_passed_through():
     from ...core.context import StageContext, checkout_of
     from ...core.models import (
         GateConfig,
+        GateDecision,
         GatePolicy,
         IdeaBrief,
         PipelineConfig,
@@ -307,6 +309,7 @@ async def step(
     untraced: list[str] | None = None,
     merge_agent: Any = None,
     merge_model: str | None = None,
+    on_pull_request: Callable[[str, str, str, GateDecision | None], Awaitable[None]] | None = None,
 ) -> str:
     """Execute the merge stage (stage 10 / spec A §3.3).
 
@@ -544,6 +547,7 @@ async def step(
 
     # 5c. Advisory failure: the human merge gate IS the override.
     overrides: list[GateOverride] = []
+    override: GateDecision | None = None
     if not gate_report.passed:
         advisory_blocking = [
             c.name
@@ -577,6 +581,7 @@ async def step(
                 ),
             )
             return "rejected:merge:advisory"
+        override = gate
         reviewer = gate.reviewer or "human"
         reason = gate.comments or "advisory override"
         overrides = [
@@ -711,4 +716,7 @@ async def step(
         ),
         **pools.on_class(_ACT, open_pull_request),
     )
+    if on_pull_request is not None:
+        # `override` is the human merge gate, where one let an advisory failure through
+        await on_pull_request(pr_url, idea.title, pr_body, override)
     return pr_url

@@ -19,7 +19,7 @@ from ..core.models import (
     ArtifactRef,
 )
 from ..stages.plan.models import DevTask
-from .models import ArtifactStatus, TaskStatus
+from .models import ArtifactMeta, ArtifactStatus, TaskStatus
 from .store import BoardStore
 
 
@@ -31,6 +31,7 @@ class PublishArtifactInput(BaseModel):
     actor: str
     status: ArtifactStatus = ArtifactStatus.CURRENT
     repo: str = ""
+    meta: ArtifactMeta | None = None  # None in histories recorded before CR-P3-13
 
 
 class PublishArtifactResult(BaseModel):
@@ -78,6 +79,7 @@ async def publish_artifact_version(inp: PublishArtifactInput) -> PublishArtifact
             inp.content_json.encode("utf-8"),
             status=inp.status,
             actor=inp.actor,
+            meta=inp.meta,
         )
         return PublishArtifactResult(ref=ref, version_id=version_id)
     finally:

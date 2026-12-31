@@ -20,6 +20,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,14 @@ import pytest
 from sdlc.artifacts.store import LocalFileStore
 from sdlc.board.models import ArtifactStatus, Authority, TaskStatus
 from sdlc.stages.plan.models import DevTask
+
+
+def _meta(**fields):
+    """An ArtifactMeta, imported here so a missing model fails its row, not the whole module."""
+    from sdlc.board.models import ArtifactMeta
+
+    return ArtifactMeta(**fields)
+
 
 PG_IMAGE = "postgres:16.16"
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -728,3 +737,75 @@ def test_c11_without_blobs_dev_keeps_local_files_and_postgres_asks_the_artifact_
     monkeypatch.setenv("KROKER_DATA_DSN_SYSTEM", "postgresql://kroker_system_login@127.0.0.1:1/t")
     with pytest.raises(store_error):
         st.BoardStore()
+
+
+# --- T426 (027): the artifact meta columns of the data store ------------------------------------
+
+META_WHEN = datetime(2026, 12, 31, 8, 0, tzinfo=UTC)
+META_COLUMNS = "kind, title, approved_by, soft_score, decided_at"
+
+
+def _meta_row(stack_: Any, version: int) -> list[tuple]:
+    """The five meta columns of one version row, as the data store holds them."""
+    return stack_.rows(
+        f"SELECT {META_COLUMNS} FROM system.board_artifact_version WHERE id = %s", (version,)
+    )
+
+
+def test_k01_a_publish_with_meta_is_accepted_and_postgres_writes_its_five_columns(board, request):
+    """T426: kind, title, approval and decision time land in the five columns (Postgres); the dev
+    store accepts the same call and answers its version."""
+    store, backend = board
+    store.ensure_project("proj", repo="git@example:acme/x")
+    meta = _meta(kind="Plan", title="Billing export", approved_by="Ann Martin",
+                        decided_at=META_WHEN)  # fmt: skip
+    _, vid = store.publish_artifact_version(
+        "proj", "plan", "run-1", b'{"tasks":[]}', actor="workflow:run-1", meta=meta
+    )
+    assert isinstance(vid, int)
+    if backend == "postgres":
+        stack_ = request.getfixturevalue("stack")
+        assert _meta_row(stack_, vid) == [("Plan", "Billing export", "Ann Martin", None,
+                                           META_WHEN)]  # fmt: skip
+
+
+def test_k02_a_re_executed_publish_fills_the_approval_it_lacked_and_keeps_its_version(
+    board, request
+):
+    """T426: the same run and bytes answer the prior version (Temporal re-execution); the approval
+    the first execution did not have lands on that row."""
+    store, backend = board
+    store.ensure_project("proj", repo="git@example:acme/x")
+    _, first = store.publish_artifact_version(
+        "proj", "plan", "run-1", b'{"tasks":[]}', actor="workflow:run-1"
+    )
+    meta = _meta(kind="Plan", title="Billing export", approved_by="Ann Martin",
+                        decided_at=META_WHEN)  # fmt: skip
+    _, again = store.publish_artifact_version(
+        "proj", "plan", "run-1", b'{"tasks":[]}', actor="workflow:run-1", meta=meta
+    )
+    assert again == first
+    if backend == "postgres":
+        stack_ = request.getfixturevalue("stack")
+        assert _meta_row(stack_, first) == [("Plan", "Billing export", "Ann Martin", None,
+                                             META_WHEN)]  # fmt: skip
+
+
+def test_k03_a_re_executed_publish_never_overwrites_an_approval_already_recorded(board, request):
+    """T426: the fill is for the fields the row lacks; a recorded approver stays as it is."""
+    store, backend = board
+    if backend != "postgres":
+        pytest.skip("the dev store keeps no meta columns (T426: SQLite may ignore meta)")
+    store.ensure_project("proj", repo="git@example:acme/x")
+    first_meta = _meta(kind="Plan", title="Billing export", approved_by="Ann Martin",
+                              decided_at=META_WHEN)  # fmt: skip
+    _, first = store.publish_artifact_version(
+        "proj", "plan", "run-1", b'{"tasks":[]}', actor="workflow:run-1", meta=first_meta
+    )
+    second_meta = _meta(kind="Plan", title="Billing export", approved_by="Bob Stone",
+                               decided_at=META_WHEN)  # fmt: skip
+    store.publish_artifact_version(
+        "proj", "plan", "run-1", b'{"tasks":[]}', actor="workflow:run-1", meta=second_meta
+    )
+    stack_ = request.getfixturevalue("stack")
+    assert _meta_row(stack_, first)[0][2] == "Ann Martin"

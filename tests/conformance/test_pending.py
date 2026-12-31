@@ -125,3 +125,11 @@ def test_q11_the_secret_ref_lookup_left_the_pending_list_and_is_emitted():
     """T418 part 2 (CR-P3-11): lookups_resolveSecretRef is implemented, so the list drops it."""
     assert "lookups_resolveSecretRef" not in pending()["ingest"]
     assert "lookups_resolveSecretRef" in set(operation_ids(emitted("ingest")))
+
+
+def test_q12_the_three_artifact_operations_left_the_pending_list_and_are_emitted():
+    """T426: artifacts_listArtifacts, artifacts_getArtifact and artifacts_getArtifactContent are
+    served by the data plane, so the list drops them."""
+    arts = {"artifacts_listArtifacts", "artifacts_getArtifact", "artifacts_getArtifactContent"}
+    assert not arts & set(pending()["data-plane"]), sorted(arts & set(pending()["data-plane"]))
+    assert arts <= set(operation_ids(emitted("data-plane"))), sorted(arts)

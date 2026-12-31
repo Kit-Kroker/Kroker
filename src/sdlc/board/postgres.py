@@ -32,6 +32,7 @@ from ..core.models import ArtifactRef
 from ..stages.plan.models import DevTask
 from ..storage import RolePools
 from .models import (
+    ArtifactMeta,
     ArtifactStatus,
     ArtifactVersion,
     Authority,
@@ -155,6 +156,13 @@ def _task(row: dict[str, Any]) -> BoardTask:
     )
 
 
+def _row_of(meta: ArtifactMeta | None) -> tuple[object, ...]:
+    """``title, kind, approved_by, soft_score, decided_at``."""
+    if meta is None:
+        return (None,) * 5
+    return (meta.title, meta.kind, meta.approved_by, meta.soft_score, meta.decided_at)
+
+
 class PostgresBoard:
     """The board on the data store, with the methods and the behaviour of the ``dev`` backend."""
 
@@ -212,6 +220,7 @@ class PostgresBoard:
         *,
         status: ArtifactStatus = ArtifactStatus.CURRENT,
         actor: str,
+        meta: ArtifactMeta | None = None,
     ) -> tuple[ArtifactRef, int]:
         """Append a version; CURRENT moves the pointer, REJECTED records history. Idempotent
         under Temporal re-execution: the same run and the same bytes return the existing version.
@@ -237,7 +246,22 @@ class PostgresBoard:
                 (project, key, run_id, sha),
             ).fetchone()
             if prior is not None:
-                # The pointer and the event were already moved by the first execution.
+                # The pointer and the event were already moved by the first execution. An
+                # approval it did not have (refused, then the same bytes passed) is filled in.
+                if meta is not None:
+                    cur.execute(
+                        "UPDATE system.board_artifact_version"
+                        " SET title = COALESCE(title, %s), kind = COALESCE(kind, %s)"
+                        " WHERE id = %s",
+                        (meta.title, meta.kind, prior["id"]),
+                    )
+                if meta is not None and (meta.approved_by or meta.soft_score is not None):
+                    cur.execute(
+                        "UPDATE system.board_artifact_version"
+                        " SET approved_by = %s, soft_score = %s, decided_at = %s"
+                        " WHERE id = %s AND approved_by IS NULL AND soft_score IS NULL",
+                        (meta.approved_by, meta.soft_score, meta.decided_at, prior["id"]),
+                    )
                 ref = ArtifactRef(kind="board_artifact", uri=prior["uri"], sha256=prior["sha256"])
                 return ref, prior["id"]
             latest = cur.execute(
@@ -252,9 +276,20 @@ class PostgresBoard:
             supersedes = pointer["current_version"] if status is ArtifactStatus.CURRENT else None
             version = cur.execute(
                 "INSERT INTO system.board_artifact_version"
-                "(project, key, n, run_id, sha256, uri, supersedes, created_at)"
-                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                (project, key, n, run_id, ref.sha256, ref.uri, supersedes, _now()),
+                "(project, key, n, run_id, sha256, uri, supersedes, created_at,"
+                " title, kind, approved_by, soft_score, decided_at)"
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                (
+                    project,
+                    key,
+                    n,
+                    run_id,
+                    ref.sha256,
+                    ref.uri,
+                    supersedes,
+                    _now(),
+                    *_row_of(meta),
+                ),
             ).fetchone()
             assert version is not None
             if status is ArtifactStatus.CURRENT:

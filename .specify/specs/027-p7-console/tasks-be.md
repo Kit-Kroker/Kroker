@@ -424,8 +424,8 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_gateway/{board,idempotency}.py`, `tests/kroker_gateway/test_board.py`, `tests/kroker_gateway/test_idempotency.py`
   - After: T106, T411
   - Verify: `pytest tests/kroker_gateway/test_board.py tests/kroker_gateway/test_idempotency.py -q && python scripts/check_conformance.py`
-- [ ] T426 [P] [BE] [US1] **Port the artifact routes to the gateway** (parity): list, detail and content, with the kinds of FR-RD-001.
-  - Blocked (2026-12-30) by CR-P3-13: no store holds an artifact's title, approver, score or time.
+- [x] T426 [P] [BE] [US1] **Port the artifact routes to the gateway** (parity): list, detail and content, with the kinds of FR-RD-001.
+  - As landed (2026-12-31, CR-P3-13 option 1): the three routes over the recorded metadata. Only gate-approved versions have a status line, so only Spec, Plan and an overridden Pull request are listed; the other chips are published and wait on CR-P3-15. Prod gives the gateway no object-store credential (card `2026-12-31-gateway-object-store-credential`).
   - Operations: every `artifacts_*`
   - Files: `src/kroker_gateway/artifacts.py`, `tests/kroker_gateway/test_artifacts.py`
   - After: T108, T411

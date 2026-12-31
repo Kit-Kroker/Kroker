@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import timedelta
 
 from temporalio import workflow
@@ -11,6 +12,7 @@ with workflow.unsafe.imports_passed_through():
     from ... import pools
     from ...agents.roles import STAGE_MODELS, resolve_role_model, t_analyst, t_merge_verdict
     from ...artifacts.read import LoadDiffInput, load_diff
+    from ...board.models import ArtifactMeta
     from ...core.context import checkout_of
     from ...core.models import GateDecision, GateOutcome, PipelineConfig
     from ...graph.router import Activation
@@ -188,6 +190,23 @@ async def merge_node(nc: NodeContext, act: Activation, cfg: PipelineConfig) -> N
     assert analysis is not None
     integration = nc.facts.integration
     assert integration is not None, "intake sets RunFacts.integration before any post-plan node"
+
+    async def publish_pull_request(
+        url: str, title: str, body: str, override: GateDecision | None
+    ) -> None:
+        if workflow.patched("artifact-chips"):
+            await nc.host._board_publish(
+                cfg,
+                "pull_request",
+                json.dumps({"url": url, "title": title, "body": body}),
+                meta=ArtifactMeta(
+                    kind="Pull request",
+                    title=title,
+                    approved_by=(override.reviewer or "human") if override else None,
+                    decided_at=override.decided_at if override else None,
+                ),
+            )
+
     pr_url = await merge.step(
         nc.ctx,
         cfg=cfg,
@@ -201,6 +220,7 @@ async def merge_node(nc: NodeContext, act: Activation, cfg: PipelineConfig) -> N
         untraced=analysis.untraced,
         merge_agent=t_merge_verdict,
         merge_model=STAGE_MODELS.get("merge_verdict", "unknown"),
+        on_pull_request=publish_pull_request,
     )
     if pr_url.startswith("rejected:"):
         return NodeResult(port="reject", result=pr_url)

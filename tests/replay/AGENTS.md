@@ -19,6 +19,9 @@ projections (`golden/`), and the tests that capture and replay them.
    `tests/replay/test_pre030_replay.py` behind
    `SDLC_CAPTURE_MEMORY_ANSWERS=1` (030 T007), never edited and never
    re-recorded after the storage fix lands.
+   Likewise `tests/replay/fixtures/pre_artifact_chips/` is the frozen pre-T426 anchor: five
+   histories copied once by `cp` from HEAD, never edited, and replayed by
+   `tests/replay/test_pre_artifact_chips_replay.py`.
 2. **Intentional golden changes re-baseline from GraphWorkflow** with the
    projection diff attached to the review. Since 020 T018 every fixture
    carries GraphWorkflow provenance; a re-capture that changes anything
