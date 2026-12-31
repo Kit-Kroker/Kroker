@@ -148,9 +148,9 @@ class MaintenanceConfig(BaseModel):
     @field_validator("repo_dir")
     @classmethod
     def _absolute_repo_dir(cls, v: str) -> str:
-        import os
-
-        if not os.path.isabs(v):
+        # A leading slash, not os.path: the workflow sandbox runs this while it
+        # decodes the input, and refuses os.path there. Workers are POSIX hosts.
+        if not v.startswith("/"):
             raise ValueError("repo_dir must be an absolute path")
         return v
 
