@@ -1,0 +1,13 @@
+# The 403 of identity_bootstrapOwner: a spent or unknown link, or a write without the CSRF token.
+Problem403BootstrapOwner:
+  allOf:
+    - $ref: '../core/core.yaml#/Problem'
+    - type: object
+      properties:
+        status:
+          type: integer
+          const: 403
+        code:
+          type: string
+          enum: [bootstrap_link_invalid, csrf_rejected]
+          x-open-enum: true

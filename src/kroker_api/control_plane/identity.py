@@ -208,7 +208,12 @@ class BootstrapOwnerRequest(ContractModel):
     ]
 
 
-class Problem403BootstrapLink(ContractModel):
+class IdentityCode(StrEnum):
+    bootstrap_link_invalid = 'bootstrap_link_invalid'
+    csrf_rejected = 'csrf_rejected'
+
+
+class Problem403BootstrapOwner(ContractModel):
     type: str
     title: str
     status: Literal[403]
@@ -219,7 +224,7 @@ class Problem403BootstrapLink(ContractModel):
         str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
     ] = None
     code: Annotated[
-        Literal['bootstrap_link_invalid'],
+        IdentityCode,
         Field(description='Stable Kroker error code; one of the registered codes.'),
     ]
 

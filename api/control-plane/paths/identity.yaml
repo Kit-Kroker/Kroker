@@ -369,9 +369,9 @@
     operationId: identity_bootstrapOwner
     summary: Create the company Owner from the one-time install link
     tags: [identity]
-    x-kroker-permission: public
-    x-kroker-public: true
-    security: []
+    x-kroker-permission: self
+    security:
+      - sessionCookie: []
     parameters:
       - name: Idempotency-Key
         in: header
@@ -387,6 +387,15 @@
           schema:
             $ref: '../components/schemas/identity/BootstrapOwnerRequest.yaml#/BootstrapOwnerRequest'
     responses:
+      '401':
+        description: Unauthenticated — no valid session cookie; sign in first, then use the link (FR-ID-004).
+        content:
+          application/problem+json:
+            schema:
+              $ref: '../components/schemas/identity/Problem401Unauthenticated.yaml#/Problem401Unauthenticated'
+            examples:
+              unauthenticated:
+                $ref: '../../examples/control-plane/identity/identity_bootstrapOwner.401.yaml'
       '201':
         description: The Owner, as a Principal. The link is spent; the audit log records the bootstrap (AS-ID-05).
         content:
@@ -397,14 +406,16 @@
               owner:
                 $ref: '../../examples/control-plane/identity/identity_bootstrapOwner.ok.yaml'
       '403':
-        description: Forbidden — the link's token is spent or unknown (bootstrap_link_invalid).
+        description: Forbidden — the link's token is spent or unknown (bootstrap_link_invalid), or the write carried no valid X-CSRF-Token (csrf_rejected).
         content:
           application/problem+json:
             schema:
-              $ref: '../components/schemas/identity/Problem403BootstrapLink.yaml#/Problem403BootstrapLink'
+              $ref: '../components/schemas/identity/Problem403BootstrapOwner.yaml#/Problem403BootstrapOwner'
             examples:
               spent-link:
                 $ref: '../../examples/control-plane/identity/identity_bootstrapOwner.403.yaml'
+              csrf-rejected:
+                $ref: '../../examples/control-plane/identity/identity_bootstrapOwner.csrf-rejected-403.yaml'
       '409':
         description: Conflict — the Idempotency-Key was replayed with a different body (idempotency_mismatch).
         content:

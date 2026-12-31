@@ -452,6 +452,18 @@ sys.exit(0 if r.status == "PASS" else 1)'
     fi
     say "the smoke run: $(printf '%s\n' "$out" | grep -E '^outcome:' | tail -1)"
   fi
+
+fi
+
+# --- the one-time Owner link (027 T407): shown here, written to no file. A re-run on a stack that
+# nobody owns yet makes a new one. -------------------------------------------------------------
+if link=$(compose exec -T kroker-server python -m kroker_server.bootstrap_link); then
+  if [ -n "$link" ]; then
+    say "open the bootstrap link below once and sign in: you become the company Owner"
+    printf '%s\n' "$link"
+  fi
+else
+  say "warning: the Owner link could not be made; later: docker compose ... exec kroker-server python -m kroker_server.bootstrap_link"
 fi
 
 # --- 6. what was installed, and what is left to the operator ----------------------------------

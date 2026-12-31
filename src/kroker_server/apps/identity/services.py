@@ -302,6 +302,26 @@ def create_bootstrap_link() -> str:
     return token
 
 
+def claim_ownership(person_id: str, token: str, key: str) -> dict[str, str]:
+    """:func:`bootstrap_owner` under an ``Idempotency-Key``: the same request again is the same
+    answer, though the link is spent."""
+    from ...http import idempotency
+
+    def spend() -> tuple[int, str]:
+        return 201, bootstrap_owner(person_id, token)["id"]
+
+    _, owner = idempotency.run(
+        _scope(),
+        principal=person_id,
+        operation="identity_bootstrapOwner",
+        key=key,
+        body=_hash(token).encode("ascii"),
+        action=spend,
+    )
+    person = Person.objects.scoped(_scope()).get(id=owner)
+    return {"id": person.id, "kind": "person", "display_name": person.display_name}
+
+
 def bootstrap_owner(person_id: str, token: str) -> dict[str, str]:
     """Spend the link: `person_id` becomes the company Owner (AS-ID-05)."""
     from ..audit.services import record  # it shows principals, which read sessions from here

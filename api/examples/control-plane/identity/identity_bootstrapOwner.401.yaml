@@ -1,0 +1,7 @@
+summary: Nobody is signed in
+value:
+  type: about:blank
+  title: Unauthenticated
+  status: 401
+  detail: No valid session cookie.
+  code: unauthenticated

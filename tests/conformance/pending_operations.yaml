@@ -96,7 +96,6 @@ control-plane:
 - factory_startBenchmark
 - factory_updatePipelineDraft
 - factory_validateGraph
-- identity_bootstrapOwner
 - lab_createDraftFromExperiment
 - lab_getRulesDraft
 - lab_publishRules

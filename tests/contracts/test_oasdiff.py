@@ -911,3 +911,82 @@ def test_t05_only_the_yaml_boolean_marks_an_enum_open(tmp_path, marker, open_enu
     document = tmp_path / "openapi.yaml"
     document.write_text(f"kind:\n  x-open-enum: {marker}\n  enum: [a, b]\n", encoding="utf-8")
     assert mod()._open_enum_at(document, 3) is open_enum
+
+
+# --- T407c (CR-P3-04 §4(i)): the one signed-off finding, POST /bootstrap/owner ------------------
+
+BOOTSTRAP = """openapi: 3.1.0
+info: {title: Install, version: '1'}
+paths:
+  /bootstrap/owner:
+    post:
+      operationId: identity_bootstrapOwner
+      x-kroker-public: true
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bootstrap_token: {type: string}
+      responses:
+        '201': {description: created}
+  /widgets:
+    post:
+      operationId: widgets_create
+      security: []
+      responses:
+        '201': {description: created}
+components:
+  securitySchemes:
+    sessionCookie: {type: apiKey, in: cookie, name: kroker_session}
+"""
+BOOTSTRAP_SECURED = BOOTSTRAP.replace(
+    "      x-kroker-public: true\n      security: []\n",
+    "      security:\n        - sessionCookie: []\n",
+)
+WIDGETS_SECURED = BOOTSTRAP.replace(
+    "      operationId: widgets_create\n      security: []\n",
+    "      operationId: widgets_create\n      security:\n        - sessionCookie: []\n",
+)
+BOTH_SECURED = BOOTSTRAP_SECURED.replace(
+    "      operationId: widgets_create\n      security: []\n",
+    "      operationId: widgets_create\n      security:\n        - sessionCookie: []\n",
+)
+REQUIRED_TOKEN = BOOTSTRAP_SECURED.replace(
+    "              type: object\n",
+    "              type: object\n              required: [bootstrap_token]\n",
+)
+RULE = "api-security-anonymous-access-removed"
+
+
+def test_o01_the_signed_off_anonymous_removal_on_the_bootstrap_is_tolerated(tmp_path, real_oasdiff):
+    breaking, report = _compare_head(tmp_path, real_oasdiff, BOOTSTRAP, BOOTSTRAP_SECURED)
+    assert breaking is False, report
+
+
+def test_o02_the_same_rule_on_another_operation_still_fails(tmp_path, real_oasdiff):
+    breaking, report = _compare_head(tmp_path, real_oasdiff, BOOTSTRAP, WIDGETS_SECURED)
+    assert breaking is True and RULE in report and "/widgets" in report, report
+
+
+def test_o03_the_bootstrap_finding_beside_another_rule_on_it_still_fails(tmp_path, real_oasdiff):
+    breaking, report = _compare_head(tmp_path, real_oasdiff, BOOTSTRAP, REQUIRED_TOKEN)
+    assert breaking is True and "request-property-became-required" in report, report
+
+
+def test_o04_the_bootstrap_and_another_operation_together_still_fail(tmp_path, real_oasdiff):
+    breaking, report = _compare_head(tmp_path, real_oasdiff, BOOTSTRAP, BOTH_SECURED)
+    assert breaking is True and "/widgets" in report, report
+
+
+@pytest.mark.parametrize(
+    ("head", "code"), [(BOOTSTRAP_SECURED, 0), (WIDGETS_SECURED, 1)], ids=["tolerated", "other"]
+)
+def test_o05_the_gate_passes_only_the_tolerated_finding(head, code, tmp_path, real_oasdiff, capsys):
+    root = repo(tmp_path, {DOCUMENT: BOOTSTRAP}, tag=TAG)
+    (root / DOCUMENT).write_text(head, encoding="utf-8")
+    assert mod().main(["control-plane"], root=root, tool=real_oasdiff) == code
+    out = capsys.readouterr().out
+    assert ("no breaking changes against api-v1.0.0" in out) is (code == 0), out

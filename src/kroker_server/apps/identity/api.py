@@ -1,7 +1,4 @@
-"""The sign-in routes (027 T407): thin controllers over :mod:`.services`.
-
-``identity_bootstrapOwner`` has no route yet: it waits on CR-P3-04.
-"""
+"""The sign-in routes (027 T407): thin controllers over :mod:`.services`."""
 
 from __future__ import annotations
 
@@ -19,6 +16,7 @@ from dmr.exceptions import RequestSerializationError, ValidationError
 from dmr.plugins.pydantic import PydanticSerializer
 
 from kroker_api.control_plane.core import (
+    Principal,
     Problem401Unauthenticated,
     Problem403CsrfRejected,
     Problem403Forbidden,
@@ -29,6 +27,7 @@ from kroker_api.control_plane.core import (
     Problem422ValidationFailed,
 )
 from kroker_api.control_plane.identity import (
+    BootstrapOwnerRequest,
     GatewayToken,
     GatewayTokenRequest,
     Me,
@@ -38,13 +37,19 @@ from kroker_api.control_plane.identity import (
     Preferences,
     PreferencesPatch,
     Problem400ValidationFailed,
+    Problem403BootstrapOwner,
     Problem403ProviderRefused,
 )
 
-from ...http.guard import Principal, authorize
+from ...http.guard import Principal as Caller
+from ...http.guard import authorize
 from ...http.problems import ApiProblem, problem_response
 from . import gateway_tokens, pats, preferences, services
 from .principals import SessionAuth
+
+
+class IdempotencyHeader(pydantic.BaseModel):
+    key: Annotated[str, pydantic.Field(alias="Idempotency-Key")]
 
 
 class LoginQuery(pydantic.BaseModel):
@@ -134,11 +139,34 @@ class Logout(Controller[PydanticSerializer]):
     )
     def post(self) -> HttpResponse:
         person = services.require_session(self.request)
-        authorize(Principal("person", person), "identity_logoutSession")
+        authorize(Caller("person", person), "identity_logoutSession")
         services.logout(self.request)
         response = HttpResponse(status=HTTPStatus.NO_CONTENT)
         services.clear_cookies(response)
         return response
+
+
+class BootstrapOwnerRoute(Controller[PydanticSerializer]):
+    auth = [SessionAuth()]
+
+    @modify(
+        operation_id="identity_bootstrapOwner",
+        status_code=HTTPStatus.CREATED,
+        extra_responses=[
+            ResponseSpec(Problem401Unauthenticated, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(Problem403BootstrapOwner, status_code=HTTPStatus.FORBIDDEN),
+            ResponseSpec(Problem409IdempotencyMismatch, status_code=HTTPStatus.CONFLICT),
+            ResponseSpec(Problem422ValidationFailed, status_code=HTTPStatus.UNPROCESSABLE_ENTITY),
+        ],
+    )
+    def post(
+        self, parsed_body: Body[BootstrapOwnerRequest], parsed_headers: Headers[IdempotencyHeader]
+    ) -> Principal:
+        authorize(self.request.principal, "identity_bootstrapOwner")
+        held = services.claim_ownership(
+            self.request.principal.id, parsed_body.bootstrap_token, parsed_headers.key
+        )
+        return Principal.model_validate(held)
 
 
 class MeRoute(Controller[PydanticSerializer]):
@@ -213,10 +241,6 @@ _UNAUTHENTICATED = ResponseSpec(Problem401Unauthenticated, status_code=HTTPStatu
 
 class PatPath(pydantic.BaseModel):
     pat_id: Annotated[str, pydantic.Field(pattern="^pat_")]
-
-
-class IdempotencyHeader(pydantic.BaseModel):
-    key: Annotated[str, pydantic.Field(alias="Idempotency-Key")]
 
 
 class PatsRoute(Controller[PydanticSerializer]):

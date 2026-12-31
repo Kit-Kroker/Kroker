@@ -2203,11 +2203,11 @@ export interface components {
             /** @description The token the install link carries; single-use. */
             bootstrap_token: string;
         };
-        Problem403BootstrapLink: components["schemas"]["Problem"] & {
+        Problem403BootstrapOwner: components["schemas"]["Problem"] & {
             /** @constant */
             status?: 403;
-            /** @constant */
-            code?: "bootstrap_link_invalid";
+            /** @enum {string} */
+            code?: "bootstrap_link_invalid" | "csrf_rejected";
         };
         GatewayTokenRequest: {
             /** @description The projects to mint for, each one the caller is a member of. Omitted: every project the caller is a member of. */
@@ -5379,13 +5379,22 @@ export interface operations {
                     "application/json": components["schemas"]["Principal"];
                 };
             };
-            /** @description Forbidden — the link's token is spent or unknown (bootstrap_link_invalid). */
+            /** @description Unauthenticated — no valid session cookie; sign in first, then use the link (FR-ID-004). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem401Unauthenticated"];
+                };
+            };
+            /** @description Forbidden — the link's token is spent or unknown (bootstrap_link_invalid), or the write carried no valid X-CSRF-Token (csrf_rejected). */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem403BootstrapLink"];
+                    "application/problem+json": components["schemas"]["Problem403BootstrapOwner"];
                 };
             };
             /** @description Conflict — the Idempotency-Key was replayed with a different body (idempotency_mismatch). */

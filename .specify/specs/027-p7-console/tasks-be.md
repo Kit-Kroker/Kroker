@@ -340,9 +340,10 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `scripts/contracts/codegen_python.py`, `scripts/contracts/codegen.py`, `src/kroker_api/`, `src/kroker_server/`, `src/kroker_gateway/`, `tests/contracts/test_codegen_metadata.py`, `tests/conformance/test_emitted_exact.py`
   - After: T404, T405, T406
   - Verify: `cc && pytest tests/contracts/test_codegen_metadata.py tests/conformance/test_emitted_exact.py -q`
-- [ ] T407 [BE] [US1] **Sign-in**: OIDC code flow with PKCE, session, logout, the one-time Owner link, CSRF on every unsafe method, and the development person in `dev` only. Test(BE) row: no token reaches page scripts, and a write without the CSRF header is refused (FR-ID-001). Keycloak in the optional `idp` profile.
+- [x] T407 [BE] [US1] **Sign-in**: OIDC code flow with PKCE, session, logout, the one-time Owner link, CSRF on every unsafe method, and the development person in `dev` only. Test(BE) row: no token reaches page scripts, and a write without the CSRF header is refused (FR-ID-001). Keycloak in the optional `idp` profile.
   - Part 1 (logic and tests, no routes) landed in 6083c2b0. The `identity_bootstrapOwner` route, its removal from the pending list and its conformance are blocked by the signature of CR-P3-04 alone.
   - Part 2 (2026-12-30): the `startLogin`, `completeLogin` and `logoutSession` routes. A refused code exchange is now 400 `validation_failed`, as the contract lists it (part 1 answered 403). Still open besides the bootstrap: the Keycloak `idp` profile (`deploy/idp/`, compose).
+  - Part 3 (2026-12-31, CR-P3-04 applied): `bootstrapOwner`, `python -m kroker_server.bootstrap_link` and `install.sh` showing the link. Not built, and an owner decision (card `2026-12-31-idp-profile-and-bootstrap-page`): the Keycloak `idp` profile. The console has no `/bootstrap` page yet.
   - Operations: `identity_startLogin`, `identity_completeLogin`, `identity_logoutSession`, `identity_bootstrapOwner`
   - Files: `src/kroker_server/apps/identity/{auth,services,api}.py`, `docker-compose.prod.yml`, `deploy/idp/`, `tests/kroker_server/identity/test_sign_in.py`
   - After: T406, T427

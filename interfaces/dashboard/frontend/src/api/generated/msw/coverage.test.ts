@@ -1163,6 +1163,10 @@ describe('generated MSW coverage', () => {
     const response = await control_plane.POST('/auth/logout', { headers: { 'x-kroker-example': 'csrf-rejected-403' } }).then((r) => r.response)
     expect(response.status).toBe(403)
   })
+  it('selects 401 with x-kroker-example', async () => {
+    const response = await control_plane.POST('/bootstrap/owner', { body: {} as never, params: { header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': '401' } }).then((r) => r.response)
+    expect(response.status).toBe(401)
+  })
   it('selects 403 with x-kroker-example', async () => {
     const response = await control_plane.POST('/bootstrap/owner', { body: {} as never, params: { header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': '403' } }).then((r) => r.response)
     expect(response.status).toBe(403)
@@ -1174,6 +1178,10 @@ describe('generated MSW coverage', () => {
   it('selects 422 with x-kroker-example', async () => {
     const response = await control_plane.POST('/bootstrap/owner', { body: {} as never, params: { header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': '422' } }).then((r) => r.response)
     expect(response.status).toBe(422)
+  })
+  it('selects csrf-rejected-403 with x-kroker-example', async () => {
+    const response = await control_plane.POST('/bootstrap/owner', { body: {} as never, params: { header: { 'Idempotency-Key': 'x' } } as never, headers: { 'x-kroker-example': 'csrf-rejected-403' } }).then((r) => r.response)
+    expect(response.status).toBe(403)
   })
   it('selects 401 with x-kroker-example', async () => {
     const response = await control_plane.POST('/gateway-tokens', { headers: { 'x-kroker-example': '401' } }).then((r) => r.response)

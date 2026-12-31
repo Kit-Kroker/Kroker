@@ -313,15 +313,35 @@ def _open_in_both(root: Path, base: str, source: dict) -> bool:
         return False
 
 
-def _only_open_growth(report: str, root: Path, base: str) -> bool:
-    """Whether every error in oasdiff's JSON `report` is the growth of an open enum on a response:
-    the growth ``x-open-enum: true`` promises (api/CONVENTIONS.md), which oasdiff does not know."""
+# Breaking findings the owner signed off, each by its change request. One entry tolerates one rule
+# on one method and path of one document, and nothing else.
+SIGNED_OFF: frozenset[tuple[str, str, str, str]] = frozenset(
+    {
+        # CR-P3-04 §4(i): no client can have called it, nothing had served it
+        (
+            "api/control-plane/openapi.yaml",
+            "api-security-anonymous-access-removed",
+            "POST",
+            "/bootstrap/owner",
+        ),
+    }
+)
+
+
+def _tolerated(finding: dict, root: Path, base: str, document: str) -> bool:
+    """Whether an error is the growth of an open enum on a response (what ``x-open-enum: true``
+    promises, api/CONVENTIONS.md, and oasdiff does not know) or one signed off by name."""
+    if finding["id"] == OPEN_GROWTH:
+        return _open_in_both(root, base, finding["revisionSource"])
+    named = (document, finding["id"], finding.get("operation"), finding.get("path"))
+    return named in SIGNED_OFF
+
+
+def _only_tolerated(report: str, root: Path, base: str, document: str) -> bool:
+    """Whether every error in oasdiff's JSON `report` is one the gate lets through."""
     try:
         errors = [f for f in json.loads(report) if f["level"] >= _ERROR_LEVEL]
-        return bool(errors) and all(
-            f["id"] == OPEN_GROWTH and _open_in_both(root, base, f["revisionSource"])
-            for f in errors
-        )
+        return bool(errors) and all(_tolerated(f, root, base, document) for f in errors)
     except (ValueError, KeyError, TypeError):
         return False
 
@@ -361,7 +381,7 @@ def compare(
             raise OasdiffError(f"could not run {tool} again for {document}: {error}") from error
         if listed.returncode not in (0, 1):
             raise OasdiffError(f"oasdiff failed for {document} (exit {listed.returncode}) as JSON")
-        return not _only_open_growth(listed.stdout, root, base), run.stdout.rstrip()
+        return not _only_tolerated(listed.stdout, root, base, document), run.stdout.rstrip()
     detail = run.stderr.strip() or run.stdout.strip()
     raise OasdiffError(f"oasdiff failed for {document} (exit {run.returncode}): {detail}")
 

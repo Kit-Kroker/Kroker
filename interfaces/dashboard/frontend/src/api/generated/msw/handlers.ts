@@ -203,9 +203,11 @@ const pattern_identity_bootstrapOwner = route_identity_bootstrapOwner.replace(/\
 handlers.push(
   http.post('*/api/v1/' + pattern_identity_bootstrapOwner, ({ request }) => {
     const cases: Record<string, { status: number; headers?: Record<string, string>; body: unknown }> = {
+      '401': { status: 401, body: {"type": "about:blank", "title": "Unauthenticated", "status": 401, "detail": "No valid session cookie.", "code": "unauthenticated"} },
       '403': { status: 403, body: {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "The one-time link was used, or no such link exists.", "code": "bootstrap_link_invalid"} },
       '409': { status: 409, body: {"type": "about:blank", "title": "Conflict", "status": 409, "detail": "The Idempotency-Key was replayed with a different body.", "code": "idempotency_mismatch"} },
       '422': { status: 422, body: {"type": "about:blank", "title": "Semantically invalid", "status": 422, "detail": "bootstrap_token is required.", "code": "validation_failed"} },
+      'csrf-rejected-403': { status: 403, body: {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "The write carries no valid CSRF token.", "code": "csrf_rejected"} },
       'ok': { status: 201, body: {"id": "usr_dana_01", "kind": "person", "display_name": "Dana Okafor"} },
     }
     const example = request.headers.get('x-kroker-example') ?? 'ok'

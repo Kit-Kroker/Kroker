@@ -236,12 +236,12 @@ def test_c05_the_old_session_cookie_is_401_after_logout(store):
 # --- the contract's own files --------------------------------------------------------------------
 
 
-def test_d01_the_pending_list_loses_the_three_routes_and_keeps_the_bootstrap():
+def test_d01_the_pending_list_loses_the_three_routes_and_the_bootstrap():
     by_plane = yaml.safe_load(PENDING.read_text(encoding="utf-8"))
     pending = {operation for operations in by_plane.values() for operation in operations}
     still = [operation for operation in THREE if operation in pending]
     assert still == [], f"still pending: {still}"
-    assert "identity_bootstrapOwner" in pending, "the bootstrap is still pending (CR-P3-04)"
+    assert "identity_bootstrapOwner" not in pending, "the bootstrap is still pending (CR-P3-04)"
 
 
 @pytest.mark.docker

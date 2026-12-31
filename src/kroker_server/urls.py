@@ -15,6 +15,7 @@ from dmr.routing import path as route
 from .apps.audit.api import AuditLog
 from .apps.capabilities.api import CapabilitiesRoute, PlaneHealthRoute
 from .apps.identity.api import (
+    BootstrapOwnerRoute,
     Callback,
     GatewayTokenRoute,
     Login,
@@ -55,6 +56,7 @@ OUTSIDE_THE_CONTRACT = ("/healthz", "/readyz")
 control_router = Router(
     "api/v1/",
     [
+        route("bootstrap/owner", BootstrapOwnerRoute.as_view()),
         route("auth/login", Login.as_view()),
         route("auth/callback", Callback.as_view()),
         route("auth/logout", Logout.as_view()),

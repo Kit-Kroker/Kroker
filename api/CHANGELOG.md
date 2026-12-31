@@ -14,6 +14,13 @@ against `api-v1.0.0`). T102 opens `1.1.0` with the data-model changes of
 CR-P3-01; T424 extends `1.1.0` with the HTTP changes of CR-P3-02; T201 adds the
 queue-map rows of CR-P3-03.
 
+### HTTP (CR-P3-04, landed by T407)
+
+Signed 2026-12-31. `identity_bootstrapOwner` needs a signed-in person: it was public and could not
+know who to make the Owner. It takes the session cookie and its CSRF token, declares `401`, and
+its `403` admits `csrf_rejected`. `oasdiff` reports this as removed anonymous access; the gate
+tolerates that one finding by name (§4(i)): nothing had ever served the operation.
+
 ### HTTP (CR-P3-06)
 
 Signed 2026-12-31. Additive.

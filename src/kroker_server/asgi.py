@@ -10,16 +10,10 @@ import os
 
 from django.core.asgi import get_asgi_application
 
-PROFILES = ("dev", "prod", "idp")
+from .asgi_settings import PROFILES, settings_module
 
+__all__ = ["PROFILES", "application"]
 
-def _settings_module() -> str:
-    profile = os.environ.get("KROKER_PROFILE", "dev")
-    if profile not in PROFILES:
-        raise RuntimeError(f"KROKER_PROFILE must be one of {', '.join(PROFILES)}, not {profile!r}")
-    return f"kroker_server.settings.{profile}"
-
-
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", _settings_module())
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", settings_module())
 
 application = get_asgi_application()
