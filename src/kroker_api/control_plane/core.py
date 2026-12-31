@@ -436,26 +436,6 @@ class DecisionKind(StrEnum):
     brain_revert_protected = 'brain.revert_protected'
 
 
-class CoreMapping(ContractModel):
-    decision_kind: DecisionKind
-    role: Annotated[
-        RoleModel,
-        Field(
-            description="The member's role in the project - the roles of api/permissions.yaml; open, so Enterprise custom roles add values (FR-ID-012)."
-        ),
-    ]
-
-
-class Mappings(RootModel[list[CoreMapping]]):
-    root: Annotated[
-        list[CoreMapping],
-        Field(
-            description='One mapping per decision kind of the catalogue, each kind once (FR-ID-020).',
-            min_length=1,
-        ),
-    ]
-
-
 class Channel(StrEnum):
     browser = 'browser'
     token = 'token'

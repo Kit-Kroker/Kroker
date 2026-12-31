@@ -244,7 +244,7 @@ class MemberRolePatch(ContractModel):
     role: core.RoleModel
 
 
-class ProjectsMapping(ContractModel):
+class Mapping(ContractModel):
     decision_kind: core.DecisionKind
     role: Annotated[
         ProjectsRole,
@@ -252,12 +252,18 @@ class ProjectsMapping(ContractModel):
             description="The member's role in the project - the roles of api/permissions.yaml; open, so Enterprise custom roles add values (FR-ID-012)."
         ),
     ]
+    held: Annotated[
+        bool,
+        Field(
+            description='Whether anyone holds that role in the project now; false is flagged (FR-ID-023, CR-P3-10).'
+        ),
+    ]
 
 
 class Deciders(ContractModel):
     project_id: Annotated[str, Field(pattern='^prj_')]
     mappings: Annotated[
-        list[ProjectsMapping],
+        list[Mapping],
         Field(
             description='One mapping per decision kind of the catalogue, each kind once (FR-ID-020).',
             min_length=1,
@@ -265,8 +271,19 @@ class Deciders(ContractModel):
     ]
 
 
+class MappingModel(ContractModel):
+    decision_kind: core.DecisionKind
+    role: core.RoleModel
+
+
 class DecidersPatch(ContractModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    mappings: core.Mappings
+    mappings: Annotated[
+        list[MappingModel],
+        Field(
+            description='One mapping per decision kind of the catalogue, each kind once (FR-ID-020).',
+            min_length=1,
+        ),
+    ]

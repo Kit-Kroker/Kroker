@@ -49,13 +49,19 @@ def table(project_id: str) -> dict[str, str]:
     return {kind: stored.get(kind, default) for kind, default in DEFAULTS.items()}
 
 
-def _shape(project_id: str, held: dict[str, str]) -> dict[str, Any]:
-    mappings = [{"decision_kind": kind, "role": role} for kind, role in held.items()]
+def _shape(project_id: str, routed: dict[str, str]) -> dict[str, Any]:
+    holders = _held_roles(project_id)
+    mappings = [
+        {"decision_kind": kind, "role": role, "held": role in holders}
+        for kind, role in routed.items()
+    ]
     return {"project_id": project_id, "mappings": mappings}
 
 
 def tag_of(shape: dict[str, Any]) -> str:
-    return etag(json.dumps(shape, sort_keys=True))
+    """Of the table as written, kind and role: who holds a role is not what a write replaces."""
+    written = [[row["decision_kind"], row["role"]] for row in shape["mappings"]]
+    return etag(json.dumps([shape["project_id"], written]))
 
 
 def _may(role: str, permission: str) -> bool:
@@ -80,14 +86,19 @@ def _refusal(kind: str, role: str) -> str | None:
     return None
 
 
-def unheld_kinds(project_id: str) -> set[str]:
-    """The kinds whose role nobody holds in the project (FR-ID-023). The company Owner holds
-    ``owner`` in every project."""
+def _held_roles(project_id: str) -> set[str]:
+    """The roles somebody holds in the project. The company Owner holds ``owner`` in every one."""
     scope = Scope(settings.COMPANY_ID, frozenset({project_id, COMPANY_WIDE}))
     held = set()
     for project, role in Membership.objects.scoped(scope).values_list("project", "role"):
         if project != COMPANY_WIDE or role == OWNER:
             held.add(role)
+    return held
+
+
+def unheld_kinds(project_id: str) -> set[str]:
+    """The kinds whose role nobody holds in the project (FR-ID-023)."""
+    held = _held_roles(project_id)
     return {kind for kind, role in table(project_id).items() if role not in held}
 
 

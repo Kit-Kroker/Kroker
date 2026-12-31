@@ -4,31 +4,46 @@ value:
   mappings:
     - decision_kind: clarify
       role: product_owner
+      held: true
     - decision_kind: triage.hold
       role: tech_lead
+      held: true
     - decision_kind: gate.architecture
       role: tech_lead
+      held: true
     - decision_kind: gate.plan
       role: tech_lead
+      held: true
     - decision_kind: gate.task
       role: tech_lead
+      held: true
     - decision_kind: tool.escalation
       role: tech_lead
+      held: true
     - decision_kind: design.review
       role: designer
+      held: true
     - decision_kind: gate.merge
       role: tech_lead
+      held: true
     - decision_kind: gate.deploy
       role: tech_lead
+      held: true
     - decision_kind: budget
       role: owner
+      held: true
     - decision_kind: factory.measured
       role: tech_lead
+      held: true
     - decision_kind: lab.finalists
       role: owner
+      held: true
     - decision_kind: swarm.checks_undecided
       role: tech_lead
+      held: true
     - decision_kind: agent.risky_action
       role: tech_lead
+      held: true
     - decision_kind: brain.revert_protected
       role: owner
+      held: true

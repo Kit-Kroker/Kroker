@@ -148,7 +148,9 @@ def test_r01_a_project_with_no_stored_table_shows_the_catalogue_defaults(world):
     assert set(body) == {"project_id", "mappings"}, body.keys()
     assert body["project_id"] == PLAIN
     assert [row["decision_kind"] for row in body["mappings"]] == KINDS, "every kind once, in order"
-    assert all(set(row) == {"decision_kind", "role"} for row in body["mappings"]), body["mappings"]
+    assert all(set(row) == {"decision_kind", "role", "held"} for row in body["mappings"]), body[
+        "mappings"
+    ]  # the flag is on every mapping (CR-P3-10)
     assert _table(view) == {kind: DEFAULTS.get(kind, "tech_lead") for kind in KINDS}
 
 

@@ -14,7 +14,7 @@ Deciders:
       description: One mapping per decision kind of the catalogue, each kind once (FR-ID-020).
       items:
         type: object
-        required: [decision_kind, role]
+        required: [decision_kind, role, held]
         properties:
           decision_kind:
             $ref: '../core/core.yaml#/DecisionKind'
@@ -23,3 +23,6 @@ Deciders:
             enum: [owner, tech_lead, product_owner, developer, designer, qa, viewer]
             x-open-enum: true
             description: The member's role in the project - the roles of api/permissions.yaml; open, so Enterprise custom roles add values (FR-ID-012).
+          held:
+            type: boolean
+            description: Whether anyone holds that role in the project now; false is flagged (FR-ID-023, CR-P3-10).

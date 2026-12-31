@@ -14,6 +14,13 @@ against `api-v1.0.0`). T102 opens `1.1.0` with the data-model changes of
 CR-P3-01; T424 extends `1.1.0` with the HTTP changes of CR-P3-02; T201 adds the
 queue-map rows of CR-P3-03.
 
+### HTTP (CR-P3-10, landed after T413)
+
+Signed 2026-12-31. Additive.
+
+- Each mapping of `Deciders` gains a required `held`. `DecidersPatch` keeps `decision_kind` and
+  `role` alone, now declared in its own file.
+
 ### HTTP (CR-P3-09, landed by T412)
 
 Signed 2026-12-31. Additive.

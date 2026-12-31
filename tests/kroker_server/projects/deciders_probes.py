@@ -7,6 +7,7 @@ project with no members, then the audit and the unheld kinds."""
 from __future__ import annotations
 
 import importlib
+import json
 from typing import Any
 
 from projects_probes import (  # noqa: F401 - the kit calls _setup and _emit on this module
@@ -54,6 +55,22 @@ def _unheld(project: str) -> Any:
         return sorted(deciders.unheld_kinds(project))
     except Exception as error:
         return {"raised": type(error).__name__, "message": str(error)[:200]}
+
+
+def _mappings(view: dict[str, Any]) -> list[dict[str, Any]]:
+    try:
+        return json.loads(view["text"])["mappings"]
+    except (KeyError, TypeError, ValueError):
+        return []
+
+
+def _member_tag(name: str, member: str) -> str | None:
+    """The ETag the members list recorded under `name` for `member`, or None."""
+    try:
+        items = json.loads(RESULTS[name]["text"])["items"]
+    except (KeyError, TypeError, ValueError):
+        return None
+    return next((item.get("etag") for item in items if item.get("id") == member), None)
 
 
 def deciders_world() -> None:
@@ -131,3 +148,29 @@ def deciders_world() -> None:
     RESULTS["audit_billing"] = _diffs(BILLING)
     RESULTS["unheld_billing"] = _unheld(BILLING)
     RESULTS["unheld_plain"] = _unheld(PLAIN)
+
+    # T413 (CR-P3-10): the held flag. The table is read again after the write; then Olga moves Bob
+    # from developer to designer, a membership change that must not stale the table's ETag; a PUT
+    # with the tag from before that change is accepted, and one that echoes held back is ignored.
+    members = f"{BASE}/projects/{BILLING}/members"
+    _send("members_olga", "GET", members, tok["usr_olga"])
+    _send(
+        "bob_designer", "PATCH", f"{members}/mbr_bob_b", tok["usr_olga"],
+        tag=_member_tag("members_olga", "mbr_bob_b"), csrf=csrf["usr_olga"],
+        body={"role": "designer"},
+    )  # fmt: skip
+    _send("after_membership", "GET", billing, tok["usr_ann"])
+    _send(
+        "put_after_membership", "PUT", billing, tok["usr_ann"],
+        body=_body(changed), tag=after.get("etag"), csrf=csrf["usr_ann"],
+    )  # fmt: skip
+    current = _send("billing_after_put", "GET", billing, tok["usr_ann"])
+    echo = _body(changed)
+    held_now = {row["decision_kind"]: row["held"] for row in _mappings(RESULTS["after_membership"])}
+    for row in echo["mappings"]:
+        row["held"] = not held_now.get(row["decision_kind"], False)
+    _send(
+        "put_echo_held", "PUT", billing, tok["usr_ann"],
+        body=echo, tag=current.get("etag"), csrf=csrf["usr_ann"],
+    )  # fmt: skip
+    _send("billing_after_echo", "GET", billing, tok["usr_ann"])

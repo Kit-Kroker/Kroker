@@ -2454,19 +2454,16 @@ export interface components {
                  * @enum {string}
                  */
                 role: "owner" | "tech_lead" | "product_owner" | "developer" | "designer" | "qa" | "viewer";
+                /** @description Whether anyone holds that role in the project now; false is flagged (FR-ID-023, CR-P3-10). */
+                held: boolean;
             }[];
         };
-        /** @description One mapping per decision kind of the catalogue, each kind once (FR-ID-020). */
-        mappings: {
-            decision_kind: components["schemas"]["DecisionKind"];
-            /**
-             * @description The member's role in the project - the roles of api/permissions.yaml; open, so Enterprise custom roles add values (FR-ID-012).
-             * @enum {string}
-             */
-            role: "owner" | "tech_lead" | "product_owner" | "developer" | "designer" | "qa" | "viewer";
-        }[];
         DecidersPatch: {
-            mappings: components["schemas"]["mappings"];
+            /** @description One mapping per decision kind of the catalogue, each kind once (FR-ID-020). */
+            mappings: {
+                decision_kind: components["schemas"]["DecisionKind"];
+                role: components["schemas"]["role"];
+            }[];
         };
         /** @description The install's capabilities: its edition, the enabled feature flags, the licence's limits and the licence itself (FR-ID-040). */
         Capabilities: {

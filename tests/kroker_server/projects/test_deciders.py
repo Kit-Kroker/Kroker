@@ -1,8 +1,8 @@
 """027 T413: "Who decides": the table of decision kinds to roles, read and written per project. Real
 Postgres and real HTTP (Django's test client) in child interpreters; deciders_probes.py holds what
 runs there, on the company T412's rows use. Rows: d (GET and PUT, refusals and the accepted write,
-the audit, the unheld kinds) and k (the contract). The wire has no unheld field; the flag is a
-service."""
+the audit, the unheld kinds), h (the held flag, CR-P3-10) and k (the contract). The unheld kinds are
+a service; the wire carries their boolean, held."""
 
 from __future__ import annotations
 
@@ -270,6 +270,76 @@ def test_d30_a_project_with_no_members_leaves_only_the_company_owner_roles_held(
     # Plain has no members: developer (clarify, after the write), designer and tech_lead are
     # unheld; owner is held by the company Owner, so the three owner kinds are not unheld.
     assert world["unheld_plain"] == sorted(["clarify", "design.review", *TECH_LEAD_KINDS])
+
+
+# --- the held flag (CR-P3-10): every mapping says whether anyone holds its role now
+
+
+def _held(view: dict) -> dict[str, bool]:
+    """The held flag of each kind, as the view names it; every flag must be a boolean."""
+    mappings = _ok(view)["mappings"]
+    for mapping in mappings:
+        assert isinstance(mapping.get("held"), bool), mapping
+    return {mapping["decision_kind"]: mapping["held"] for mapping in mappings}
+
+
+# a kind is held when a member, or the company Owner for owner, holds its mapped role
+DEFAULT_HELD = {kind: DEFAULTS[kind] in ("tech_lead", "owner") for kind in KINDS}
+PLAIN_HELD = {kind: DEFAULTS[kind] == "owner" for kind in KINDS}  # no members: only owner
+WRITTEN_HELD = {kind: kind != "design.review" for kind in KINDS}  # nobody is a designer
+AFTER_MEMBERSHIP_HELD = {kind: kind != "clarify" for kind in KINDS}  # no developer now
+
+
+@pytest.mark.docker
+def test_h01_every_mapping_of_the_read_carries_a_boolean_held(world):
+    _held(world["ann_get"])  # asserts each mapping has a boolean
+
+
+@pytest.mark.docker
+def test_h02_with_nothing_stored_a_kind_is_held_when_its_default_role_has_a_holder(world):
+    assert _held(world["ann_get"]) == DEFAULT_HELD
+
+
+@pytest.mark.docker
+def test_h03_the_company_owner_holds_owner_in_every_project_so_only_owner_kinds_are_held(world):
+    assert _held(world["owen_get_plain"]) == PLAIN_HELD
+
+
+@pytest.mark.docker
+def test_h04_the_write_answer_flags_held_for_the_table_it_stored(world):
+    assert _table(world["put_ok"]) == CHANGED
+    assert _held(world["put_ok"]) == WRITTEN_HELD
+
+
+@pytest.mark.docker
+def test_h05_the_next_read_flags_the_same_held_values(world):
+    assert _held(world["billing_after"]) == WRITTEN_HELD
+
+
+@pytest.mark.docker
+def test_h06_a_membership_change_moves_held_and_leaves_the_table_as_it_was(world):
+    assert world["bob_designer"]["status"] == 200, world["bob_designer"]
+    assert _table(world["after_membership"]) == CHANGED
+    assert _held(world["after_membership"]) == AFTER_MEMBERSHIP_HELD
+
+
+@pytest.mark.docker
+def test_h07_a_write_with_the_tag_from_before_a_membership_change_is_accepted(world):
+    assert world["put_after_membership"]["status"] == 200, world["put_after_membership"]
+
+
+@pytest.mark.docker
+def test_h08_the_etag_covers_kind_and_role_only_so_membership_leaves_it_unchanged(world):
+    before = world["billing_after"].get("etag")
+    assert before, world["billing_after"]
+    assert world["after_membership"].get("etag") == before
+
+
+@pytest.mark.docker
+def test_h09_a_write_that_echoes_held_is_accepted_and_the_flag_is_not_stored(world):
+    assert world["put_echo_held"]["status"] == 200, world["put_echo_held"]
+    assert _table(world["billing_after_echo"]) == CHANGED
+    assert _held(world["billing_after_echo"]) == AFTER_MEMBERSHIP_HELD
 
 
 # --- the contract
