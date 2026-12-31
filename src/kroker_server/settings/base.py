@@ -29,7 +29,10 @@ APPS = (
     "ingest",
 )
 INSTALLED_APPS = ["kroker_server.db", *(f"kroker_server.apps.{app}" for app in APPS)]
-MIDDLEWARE: list[str] = ["django.middleware.common.CommonMiddleware"]
+MIDDLEWARE: list[str] = [
+    "django.middleware.common.CommonMiddleware",
+    "kroker_server.http.middleware.no_token_left_over",
+]
 
 
 def _databases() -> dict[str, dict[str, object]]:

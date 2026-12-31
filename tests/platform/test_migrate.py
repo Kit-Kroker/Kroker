@@ -340,18 +340,54 @@ def test_h02_each_roles_line_lands_in_the_remainder_its_grantee_names():
     assert any(_home(line) == "data" for line in roles)
 
 
-def test_h03_the_packaged_files_are_build_versions_and_pack_writes_the_same_bytes(tmp_path):
+FROZEN_CONTROL_SHA256 = "b5e8e63927adccfbd654ad55969029da5ad6f4e18081a20f2d7f1d0aedf5408c"
+"""Version 1 of the control store, frozen by contract item 1 (T410b): its bytes never change."""
+
+
+def test_h03_the_frozen_control_version_one_is_pinned_and_pack_writes_what_the_docs_build(tmp_path):
     runner = mod()
     built = runner.build_versions(DOCS)
-    for db in ("control", "data"):
-        packaged = VERSIONS / db / "0001_frozen_ddl.sql"
-        assert packaged.read_bytes() == built[db].encode("utf-8"), db
+    frozen = VERSIONS / "control" / "0001_frozen_ddl.sql"
+    assert hashlib.sha256(frozen.read_bytes()).hexdigest() == FROZEN_CONTROL_SHA256
+    assert (VERSIONS / "data" / "0001_frozen_ddl.sql").read_bytes() == built["data"].encode("utf-8")
     target = tmp_path / "versions"
     for db in ("control", "data"):
         (target / db).mkdir(parents=True)
     assert runner.pack(DOCS, target) == 0
     for db in ("control", "data"):
-        assert (target / db / "0001_frozen_ddl.sql").read_bytes() == built[db].encode("utf-8")
+        assert (target / db / "0001_frozen_ddl.sql").read_bytes() == built[db].encode("utf-8"), db
+
+
+def test_h15_the_docs_pat_table_gains_name_and_created_at_after_last_used_at():
+    ddl = (DOCS / "control.sql").read_text(encoding="utf-8")
+    table = re.search(r"CREATE TABLE pat \((.*?)\n\);", ddl, re.S)
+    assert table, "docs/data-model/control.sql has no CREATE TABLE pat"
+    lines = [line.strip() for line in table.group(1).splitlines()]
+    last = next(i for i, line in enumerate(lines) if line.startswith("last_used_at "))
+    assert lines[last + 1 : last + 3] == [
+        "name text NOT NULL, -- class:D",
+        "created_at timestamptz NOT NULL, -- class:D",
+    ], lines[last:]
+
+
+def test_h16_migration_0002_only_adds_the_two_pat_columns():
+    path = VERSIONS / "control" / "0002_pat_name.sql"
+    need(path)
+    text = path.read_text(encoding="utf-8")
+    body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("--"))
+    statements = [part.strip() for part in body.split(";") if part.strip()]
+    assert statements, "0002_pat_name.sql holds no statement"
+    for statement in statements:
+        assert re.match(r"(?i)ALTER\s+TABLE\s+pat\b", statement), statement[:120]
+    assert re.search(r"(?i)\bADD\s+COLUMN\s+name\s+text\s+NOT\s+NULL\b", body), body
+    assert re.search(r"(?i)\bADD\s+COLUMN\s+created_at\s+timestamptz\s+NOT\s+NULL\b", body)
+
+
+def test_h17_the_control_versions_are_one_then_two_and_data_stays_at_one():
+    found = mod().read_versions(VERSIONS)
+    assert not isinstance(found, str), found
+    assert [v.name for v in found["control"]] == ["0001_frozen_ddl.sql", "0002_pat_name.sql"]
+    assert [v.name for v in found["data"]] == ["0001_frozen_ddl.sql"]
 
 
 def test_h04_pyproject_ships_the_versions_and_every_level_is_a_package():
@@ -464,10 +500,14 @@ def test_h11_apply_on_an_empty_cluster_builds_both_stores_and_the_roles(stack):
         "agent": 12, "system": 21, "secrets": 1, "gateway": 1,
     }  # fmt: skip
     for db, kind in ((control, "control"), (data, "data")):
-        packaged = (VERSIONS / kind / "0001_frozen_ddl.sql").read_bytes()
-        digest = hashlib.sha256(packaged).hexdigest()
-        assert stack.ledger(db) == [(1, "0001_frozen_ddl.sql", digest)], db
-        assert f"{db}: applied 0001_frozen_ddl.sql" in done.stdout
+        packaged = sorted((VERSIONS / kind).glob("*.sql"))
+        expected = [
+            (number, path.name, hashlib.sha256(path.read_bytes()).hexdigest())
+            for number, path in enumerate(packaged, 1)
+        ]
+        assert stack.ledger(db) == expected, db
+        for path in packaged:
+            assert f"{db}: applied {path.name}" in done.stdout, path.name
     roles = stack.rows(
         control, "SELECT rolname, rolcanlogin FROM pg_roles WHERE rolname = ANY(%s)",
         (list(ROLES),),
@@ -582,16 +622,16 @@ def test_c01_a_failed_version_rolls_back_and_the_applied_one_stays(stack, tmp_pa
     stack.reset()
     names = stack.name("c01")
     control = names["KROKER_CONTROL_DB"]
-    boom = _versions(tmp_path / "boom", ("control", "0002_boom.sql", BOOM))
+    boom = _versions(tmp_path / "boom", ("control", "0003_boom.sql", BOOM))
     failed = stack.cli(names, versions=boom)
     assert failed.returncode == 1, failed.stderr
-    assert "0002_boom.sql" in failed.stderr
+    assert "0003_boom.sql" in failed.stderr
     assert not _has(stack, control, "boom")
-    assert len(stack.ledger(control)) == 1
-    ok = _versions(tmp_path / "ok", ("control", "0002_ok.sql", OK))
+    assert len(stack.ledger(control)) == 2
+    ok = _versions(tmp_path / "ok", ("control", "0003_ok.sql", OK))
     done = stack.cli(names, versions=ok)
     assert done.returncode == 0, done.stderr
-    assert _has(stack, control, "ok_thing") and len(stack.ledger(control)) == 2
+    assert _has(stack, control, "ok_thing") and len(stack.ledger(control)) == 3
     again = stack.cli(names, versions=ok)
     assert again.returncode == 0 and "up to date" in again.stdout, again.stdout
 
@@ -605,7 +645,7 @@ def test_c02_an_applied_version_that_changed_stops_the_run(stack, tmp_path, chan
     control = names["KROKER_CONTROL_DB"]
     assert stack.cli(names).returncode == 0
     before = _state(stack, names)
-    edited = _versions(tmp_path / "edited", ("control", "0002_ok.sql", OK))
+    edited = _versions(tmp_path / "edited", ("control", "0003_ok.sql", OK))
     frozen = edited / "control" / "0001_frozen_ddl.sql"
     if change == "removed":
         frozen.unlink()
@@ -625,7 +665,7 @@ def test_c03_a_held_lock_refuses_the_run_quickly_and_nothing_applies(stack, tmp_
     names = stack.name("c03")
     control = names["KROKER_CONTROL_DB"]
     assert stack.cli(names).returncode == 0
-    pending = _versions(tmp_path / "pending", ("control", "0002_ok.sql", OK))
+    pending = _versions(tmp_path / "pending", ("control", "0003_ok.sql", OK))
     with stack.connect(control) as conn:
         conn.execute("SELECT pg_advisory_lock(%s)", (mod().LOCK_KEY,))
         started = time.monotonic()
@@ -633,10 +673,10 @@ def test_c03_a_held_lock_refuses_the_run_quickly_and_nothing_applies(stack, tmp_
         elapsed = time.monotonic() - started
     assert held.returncode == 1 and elapsed < 15, held.stderr
     assert "another" in held.stderr
-    assert len(stack.ledger(control)) == 1 and not _has(stack, control, "ok_thing")
+    assert len(stack.ledger(control)) == 2 and not _has(stack, control, "ok_thing")
     done = stack.cli(names, versions=pending)
     assert done.returncode == 0, done.stderr
-    assert _has(stack, control, "ok_thing") and len(stack.ledger(control)) == 2
+    assert _has(stack, control, "ok_thing") and len(stack.ledger(control)) == 3
 
 
 @requires_docker
@@ -648,11 +688,11 @@ def test_c04_a_failed_control_version_leaves_the_data_store_untouched(stack, tmp
     assert stack.cli(names).returncode == 0
     both = _versions(
         tmp_path / "both",
-        ("control", "0002_boom.sql", BOOM),
+        ("control", "0003_boom.sql", BOOM),
         ("data", "0002_ok.sql", "CREATE TABLE public.data_ok (i int);\n"),
     )
     done = stack.cli(names, versions=both)
-    assert done.returncode == 1 and "0002_boom.sql" in done.stderr, done.stderr
+    assert done.returncode == 1 and "0003_boom.sql" in done.stderr, done.stderr
     assert len(stack.ledger(data)) == 1
     assert not _has(stack, data, "data_ok")
 
@@ -676,6 +716,9 @@ def test_c06_pack_refuses_a_later_version_and_a_docs_dir_without_roles(
 ):
     runner = mod()
     target = _versions(tmp_path / "versions")
+    for stale in target.rglob("*.sql"):
+        if stale.name != "0001_frozen_ddl.sql":
+            stale.unlink()
     assert runner.pack(DOCS, target) == 0
     _write(target, {"control/0002_later.sql": "SELECT 1;\n"})
     snapshot = {p: p.read_bytes() for p in sorted(target.rglob("*.sql"))}

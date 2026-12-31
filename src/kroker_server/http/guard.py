@@ -32,6 +32,15 @@ class Principal:
     kind: Literal["person", "kroker", "agent_session"]
     id: str
     automation: bool = False
+    # set when a personal access token answers for the person (T410); the token's project scope
+    # is applied where memberships are read (db/scoping.py)
+    token: bool = False
+    decision_scope: bool = False
+
+    @property
+    def channel(self) -> str:
+        """The surface an audit row names for this principal's writes (FR-ID-070)."""
+        return "token" if self.token else "browser"
 
 
 def _memberships(person: str) -> list[tuple[str, str]]:
@@ -67,6 +76,8 @@ def authorize(
     if principal.automation and "automation_context" in codes:
         raise ApiProblem(403, "automation_context", "An automation may not do this.")
     refused = ApiProblem(403, "scope_missing", "Your role does not allow this.")
+    if permission == "decision.answer" and principal.token and not principal.decision_scope:
+        raise ApiProblem(403, "scope_missing", "This token may not answer decisions.")
     if permission == "self":
         if principal.kind == "person":
             return

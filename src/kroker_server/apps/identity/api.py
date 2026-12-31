@@ -13,7 +13,7 @@ from django.conf import settings
 from django.http import HttpRequest, HttpResponse
 from django.utils.encoding import iri_to_uri
 from dmr import Controller, HeaderSpec, ResponseSpec, modify, validate
-from dmr.components import Body, Headers, Query
+from dmr.components import Body, Headers, Path, Query
 from dmr.endpoint import Endpoint
 from dmr.exceptions import RequestSerializationError, ValidationError
 from dmr.plugins.pydantic import PydanticSerializer
@@ -22,12 +22,19 @@ from kroker_api.control_plane.core import (
     Problem401Unauthenticated,
     Problem403CsrfRejected,
     Problem403Forbidden,
+    Problem403PersonOnly,
+    Problem404NotFound,
+    Problem409IdempotencyMismatch,
     Problem412StaleIfMatch,
+    Problem422ValidationFailed,
 )
 from kroker_api.control_plane.identity import (
     GatewayToken,
     GatewayTokenRequest,
     Me,
+    PatCreated,
+    PatCreateRequest,
+    PatList,
     Preferences,
     PreferencesPatch,
     Problem400ValidationFailed,
@@ -36,7 +43,7 @@ from kroker_api.control_plane.identity import (
 
 from ...http.guard import Principal, authorize
 from ...http.problems import ApiProblem, problem_response
-from . import gateway_tokens, preferences, services
+from . import gateway_tokens, pats, preferences, services
 from .principals import SessionAuth
 
 
@@ -199,3 +206,61 @@ class GatewayTokenRoute(Controller[PydanticSerializer]):
         wanted = None if parsed_body is None else parsed_body.project_ids
         projects = None if wanted is None else [str(getattr(p, "root", p)) for p in wanted]
         return GatewayToken.model_validate(gateway_tokens.mint(self.request.principal, projects))
+
+
+_UNAUTHENTICATED = ResponseSpec(Problem401Unauthenticated, status_code=HTTPStatus.UNAUTHORIZED)
+
+
+class PatPath(pydantic.BaseModel):
+    pat_id: Annotated[str, pydantic.Field(pattern="^pat_")]
+
+
+class IdempotencyHeader(pydantic.BaseModel):
+    key: Annotated[str, pydantic.Field(alias="Idempotency-Key")]
+
+
+class PatsRoute(Controller[PydanticSerializer]):
+    auth = [SessionAuth()]
+
+    @modify(operation_id="identity_listPats", extra_responses=[_UNAUTHENTICATED])
+    def get(self) -> PatList:
+        return PatList.model_validate(pats.list_tokens(self.request.principal))
+
+    @modify(
+        operation_id="identity_createPat",
+        status_code=HTTPStatus.CREATED,
+        extra_responses=[
+            _UNAUTHENTICATED,
+            ResponseSpec(Problem403PersonOnly, status_code=HTTPStatus.FORBIDDEN),
+            ResponseSpec(Problem409IdempotencyMismatch, status_code=HTTPStatus.CONFLICT),
+            ResponseSpec(Problem422ValidationFailed, status_code=HTTPStatus.UNPROCESSABLE_ENTITY),
+        ],
+    )
+    def post(
+        self, parsed_body: Body[PatCreateRequest], parsed_headers: Headers[IdempotencyHeader]
+    ) -> PatCreated:
+        held = pats.create(
+            self.request.principal,
+            name=parsed_body.name,
+            project_scope=[str(getattr(p, "root", p)) for p in parsed_body.project_scope],
+            expires_at=parsed_body.expires_at,
+            decision_scope=bool(parsed_body.decision_scope),
+            key=parsed_headers.key,
+        )
+        return PatCreated.model_validate(held)
+
+
+class PatRoute(Controller[PydanticSerializer]):
+    auth = [SessionAuth()]
+
+    @validate(
+        ResponseSpec(None, status_code=HTTPStatus.NO_CONTENT),
+        _UNAUTHENTICATED,
+        ResponseSpec(Problem403PersonOnly, status_code=HTTPStatus.FORBIDDEN),
+        ResponseSpec(Problem404NotFound, status_code=HTTPStatus.NOT_FOUND),
+        operation_id="identity_revokePat",
+        validate_responses=False,
+    )
+    def delete(self, parsed_path: Path[PatPath]) -> HttpResponse:
+        pats.revoke(self.request.principal, parsed_path.pat_id)
+        return HttpResponse(status=HTTPStatus.NO_CONTENT)

@@ -1,6 +1,7 @@
 """Who acts: the three principal kinds, how a request names one, and how one is shown (027 T409).
 
-A browser session is a person. Personal access tokens (T410) and agent sessions join here.
+A browser session is a person, and so is a personal access token, within its own scope (T410).
+Agent sessions join here.
 """
 
 from __future__ import annotations
@@ -11,6 +12,8 @@ from typing import Any
 from django.conf import settings
 from dmr.security import SyncAuth
 
+from kroker_api._emit import operation_rule
+
 from ...db.scoping import Scope
 from ...http.guard import Principal
 from . import services
@@ -19,9 +22,17 @@ from .models import Person
 KROKER_ID = "kroker"
 
 
+def _takes_a_token(operation_id: str) -> bool:
+    operation, _ = operation_rule("control-plane", operation_id)
+    declared = operation.get("security")
+    # an operation that declares none of its own has the document's: the cookie or a token
+    return declared is None or any("patBearer" in entry for entry in declared)
+
+
 class SessionAuth(SyncAuth):
-    """Sets ``request.principal`` from the session, before anything else of the request is read,
-    so that a caller who is not signed in learns nothing about what a route takes."""
+    """Sets ``request.principal`` from the session or, where the contract takes one, from a
+    personal access token, before anything else of the request is read, so that a caller who is not
+    signed in learns nothing about what a route takes."""
 
     __slots__ = ()
 
@@ -30,9 +41,16 @@ class SessionAuth(SyncAuth):
         return None  # a cookie is no HTTP authentication scheme
 
     def __call__(self, endpoint: Any, controller: Any) -> SessionAuth:
-        controller.request.principal = Principal(
-            "person", services.require_session(controller.request)
-        )
+        request = controller.request
+        # a request that offers a credential in the header is judged by it: a bad token is never
+        # rescued by the cookie beside it
+        header = request.headers.get("Authorization")
+        if header is not None and _takes_a_token(endpoint.metadata.operation_id):
+            from . import pats  # it writes audit rows, and the audit slice imports this module
+
+            request.principal = pats.principal_of(header)
+        else:
+            request.principal = Principal("person", services.require_session(request))
         return self
 
     # the contract's own security reaches the emitted document (openapi.emit)

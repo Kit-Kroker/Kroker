@@ -97,3 +97,12 @@ def test_q06_the_list_has_not_grown_against_main():
 
 def test_q07_the_file_is_ascii_only():
     assert PENDING.read_text(encoding="utf-8").isascii()
+
+
+@pytest.mark.parametrize(
+    "operation", ["identity_listPats", "identity_createPat", "identity_revokePat"]
+)
+def test_q08_the_three_pat_operations_left_the_pending_list_and_are_emitted(operation):
+    """T410b (CR-P3-07): the token routes are implemented, so the list drops them."""
+    assert operation not in pending()["control-plane"], operation
+    assert operation in set(operation_ids(emitted("control-plane"))), operation

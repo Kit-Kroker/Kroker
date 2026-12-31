@@ -14,6 +14,13 @@ against `api-v1.0.0`). T102 opens `1.1.0` with the data-model changes of
 CR-P3-01; T424 extends `1.1.0` with the HTTP changes of CR-P3-02; T201 adds the
 queue-map rows of CR-P3-03.
 
+### Data model (CR-P3-07, landed by T410)
+
+Signed 2026-12-31. No OpenAPI document changes and no generated client moves.
+
+- **Control store (`docs/data-model/control.sql`)**: `pat` gains `name` and `created_at`.
+  Migration `kroker_migrate/versions/control/0002_pat_name.sql`; version 1 is frozen from here on.
+
 ### Data model (CR-P3-01, landed by T102)
 
 Signed 2026-12-14 (BE, FE, QA — all parts approved: `a1 a2 a3 a4`, `b`, `c1 c2 c3`,

@@ -239,6 +239,29 @@ class IdentityField(models.BigIntegerField):
         return True
 
 
+# (person, projects) of the personal access token this request is answered under, else None. Reset
+# by token_limit_cleared around every request (http/middleware.py).
+_token_limit: ContextVar[tuple[str, frozenset[str]] | None] = ContextVar(
+    "token_limit", default=None
+)
+
+
+def limit_to_token(person_id: str, projects: frozenset[str]) -> None:
+    """For the rest of this request, `person_id` holds the memberships in `projects` alone: a token
+    never exceeds its scope, and no token holds the company-wide row (027 T410)."""
+    _token_limit.set((person_id, frozenset(projects) - {""}))
+
+
+@contextmanager
+def token_limit_cleared() -> Iterator[None]:
+    """One request's worth of the limit: none before it, none after it."""
+    before = _token_limit.set(None)
+    try:
+        yield
+    finally:
+        _token_limit.reset(before)
+
+
 def memberships_of(company_id: str, person_id: str) -> list[tuple[str, str]]:
     """``(project, role)`` of every membership of a person: the one read that cannot take the
     caller's projects, because it is what says which projects those are (T408)."""
@@ -247,6 +270,9 @@ def memberships_of(company_id: str, person_id: str) -> list[tuple[str, str]]:
     if not isinstance(company_id, str) or not company_id:
         raise ValueError("a membership read names its company")
     queryset = models.QuerySet(Membership).filter(company_id=company_id, person=person_id)
+    limit = _token_limit.get()
+    if limit is not None and limit[0] == person_id:
+        queryset = queryset.filter(project__in=limit[1])
     return list(queryset.values_list("project", "role"))
 
 

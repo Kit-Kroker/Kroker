@@ -73,5 +73,7 @@ def update(principal: Principal, if_match: str | None, changes: dict[str, Any]) 
         rows = PersonPreference.objects.scoped(_scope()).filter(person=principal.id)
         rows.delete()  # the theme is in the key: one row a person, written anew
         PersonPreference.objects.create_in(_scope(), person=principal.id, **wanted)
-        record(principal, channel="browser", action="preferences.update", object=principal.id)
+        record(
+            principal, channel=principal.channel, action="preferences.update", object=principal.id
+        )
     return wanted

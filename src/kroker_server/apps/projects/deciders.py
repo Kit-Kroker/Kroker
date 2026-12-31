@@ -131,7 +131,7 @@ def replace(
                 )
             record(
                 principal,
-                channel="browser",
+                channel=principal.channel,
                 action="deciders.update",
                 object=project_id,
                 project=project_id,

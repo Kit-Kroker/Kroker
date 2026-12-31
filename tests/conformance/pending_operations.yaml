@@ -97,9 +97,6 @@ control-plane:
 - factory_updatePipelineDraft
 - factory_validateGraph
 - identity_bootstrapOwner
-- identity_createPat
-- identity_listPats
-- identity_revokePat
 - lab_createDraftFromExperiment
 - lab_getRulesDraft
 - lab_publishRules

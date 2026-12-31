@@ -65,6 +65,8 @@ CREATE TABLE pat (
     expires_at timestamptz, -- class:D
     revoked_at timestamptz, -- class:D
     last_used_at timestamptz, -- class:D
+    name text NOT NULL, -- class:D
+    created_at timestamptz NOT NULL, -- class:D
     PRIMARY KEY (company_id, id),
     FOREIGN KEY (company_id, person) REFERENCES person (company_id, id)
 );

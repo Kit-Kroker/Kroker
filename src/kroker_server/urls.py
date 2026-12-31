@@ -20,6 +20,8 @@ from .apps.identity.api import (
     Login,
     Logout,
     MeRoute,
+    PatRoute,
+    PatsRoute,
     PreferencesRoute,
 )
 from .apps.ingest.api import (
@@ -60,6 +62,8 @@ control_router = Router(
         route("health/planes", PlaneHealthRoute.as_view()),
         route("gateway-tokens", GatewayTokenRoute.as_view()),
         route("me", MeRoute.as_view()),
+        route("me/pats", PatsRoute.as_view()),
+        route("me/pats/<str:pat_id>", PatRoute.as_view()),
         route("me/preferences", PreferencesRoute.as_view()),
         route("company", CompanyRoute.as_view()),
         route("people", PeopleRoute.as_view()),

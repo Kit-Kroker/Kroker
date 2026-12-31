@@ -109,7 +109,7 @@ def update_company(
             raise ApiProblem(412, "stale_if_match", detail)
         if changes:
             _companies().update(**changes)
-        record(principal, channel="browser", action="company.update", object=held.id)
+        record(principal, channel=principal.channel, action="company.update", object=held.id)
         return _company_shape(_companies().get())
 
 
@@ -258,7 +258,7 @@ def invite_member(
         )
         record(
             principal,
-            channel="browser",
+            channel=principal.channel,
             action="member.invite",
             object=made.id,
             project=project_id,
@@ -293,7 +293,7 @@ def remove_member(principal: Principal, project_id: str, member_id: str) -> None
         _members(project_id).filter(id=member_id).delete()
         record(
             principal,
-            channel="browser",
+            channel=principal.channel,
             action="member.remove",
             object=member_id,
             project=project_id,

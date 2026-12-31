@@ -377,10 +377,10 @@ def test_c01_both_operations_are_off_the_pending_list():
     assert "identity_updatePreferences" not in pending
 
 
-def test_c02_the_three_pat_operations_stay_pending():
+def test_c02_the_three_pat_operations_are_off_the_pending_list():
     by_plane = yaml.safe_load(PENDING.read_text(encoding="utf-8"))
     pending = {operation for operations in by_plane.values() for operation in operations}
-    assert {"identity_listPats", "identity_createPat", "identity_revokePat"} <= pending
+    assert not {"identity_listPats", "identity_createPat", "identity_revokePat"} & pending
 
 
 def test_c03_the_emitted_control_plane_carries_both_routes():

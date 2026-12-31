@@ -357,8 +357,9 @@ operation refuses an anonymous caller, obeys the permission oracle, and answers 
   - Files: `src/kroker_server/apps/audit/{services,api}.py`, `src/kroker_server/apps/identity/principals.py`, `tests/kroker_server/audit/`
   - After: T408
   - Verify: `pytest tests/kroker_server/audit -q && python scripts/check_conformance.py`
-- [ ] T410 [BE] [US1] **Me, preferences, personal access tokens**: hashed, scoped to projects, expiring, decision scope off by default. Test(BE) row: theme and pins persist across two sessions (FR-ID-050).
+- [x] T410 [BE] [US1] **Me, preferences, personal access tokens**: hashed, scoped to projects, expiring, decision scope off by default. Test(BE) row: theme and pins persist across two sessions (FR-ID-050).
   - Part 1 (2026-12-30): `identity_getMe` and `identity_updatePreferences`. The three PAT operations and bearer sign-in wait on CR-P3-07 (the `pat` table has no `name` or `created_at`). The preferences' ETag is of their content, so a write that changes nothing leaves it as it was.
+  - Part 2 (2026-12-31, CR-P3-07 applied): the three token operations and bearer sign-in. A token acts within its project scope and never holds the company-wide Owner row; it may not create tokens; a repeated create re-issues the secret. `GET /me/pats` has no cursor in the contract, so it answers all tokens. AS-ID-13 is proven at the guard until a decision route exists.
   - Operations: `identity_getMe`, `identity_updatePreferences`, `identity_listPats`, `identity_createPat`, `identity_revokePat`
   - Files: `src/kroker_server/apps/identity/{pats,preferences,api}.py`, `tests/kroker_server/identity/test_me_and_pats.py`
   - After: T409

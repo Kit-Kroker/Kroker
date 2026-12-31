@@ -80,6 +80,8 @@ class Pat(ControlModel):
     expires_at = orm.DateTimeField(null=True)
     revoked_at = orm.DateTimeField(null=True)
     last_used_at = orm.DateTimeField(null=True)
+    name = orm.TextField()
+    created_at = orm.DateTimeField()
 
     class Meta(ControlModel.Meta):
         managed = False
