@@ -32,7 +32,7 @@ dependencies = [
     "uvicorn>=0.30",
     # Round 015 quality axis: erosion (radon) and verbosity (ast-grep)
     # measured by the worker at run end — runtime deps, not dev extras.
-    "ast-grep-py==0.50.0",
+    "ast-grep-py==0.51.3",
     "radon==6.0.1",
     # 027 T108: the S3 backend of the artifact store (sdlc/artifacts/s3.py) speaks the
     # generic S3 API through the reference client, so any S3-compatible server can stand
