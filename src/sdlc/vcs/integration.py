@@ -17,6 +17,7 @@ from ..harness.base import heartbeat_while
 from ..profile import DEV, profile
 from .checkout import (
     SAFE,
+    clone_and_update,
     ensure_checkout,
     ensure_clone,
     has_origin,
@@ -37,6 +38,8 @@ class IntegrationInput:
     repo_path: str
     run_id: str
     base_branch: str
+    # CR-P3-05: the repository a start named; this host clones it where it has none
+    origin_url: str | None = None
 
 
 @dataclass
@@ -344,6 +347,10 @@ async def setup_integration_branch(inp: IntegrationInput) -> IntegrationHandle:
     """O2 (T224): the blocking body runs in a thread under `heartbeat_while`,
     so the 30 s heartbeat bound measures a dead worker, not a slow git call."""
     current = profile()
+    origin = getattr(inp, "origin_url", None)
+    if origin:
+        async with heartbeat_while(activity.heartbeat):
+            await asyncio.to_thread(clone_and_update, inp.repo_path, origin, inp.base_branch)
     if current != DEV and not has_origin(inp.repo_path):
         # before anything is written: a run that cannot move between hosts does not start
         raise ApplicationError(

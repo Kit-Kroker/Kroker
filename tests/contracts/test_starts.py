@@ -99,6 +99,7 @@ def _run_fields() -> dict:
         "title": "Build the thing",
         "channel": "browser",
         "rerun_of": "wf-run-0",
+        "repository": None,
     }
 
 
@@ -113,6 +114,7 @@ def _agent_session_start(**overrides):
 def _graph_start(**overrides):
     defaults = {
         **_base(),
+        "company_id": "company_1",
         "mode": "chain",
         **_run_fields(),
         "description": "Make a login page",
@@ -128,6 +130,7 @@ def _graph_start(**overrides):
 def _swarm_start(**overrides):
     defaults = {
         **_base(),
+        "company_id": "company_1",
         "mode": "swarm",
         **_run_fields(),
         "goal": "Ship the login flow",
@@ -264,18 +267,20 @@ EXPORTED = [
     "LabStart",
     "MeasurementStart",
     "PinnedDocument",
+    "RepositoryRef",
     "RosterEntry",
     "Start",
     "SwarmBounds",
     "SwarmStart",
 ]
 # The field names of each class, in Part B's order (I2, I13).
-RUN = ("source", "external_ref", "title", "channel", "rerun_of")
+RUN = ("source", "external_ref", "title", "channel", "rerun_of", "repository")
 FIELDS = {
     "Start": ("project_id", "principal"),
     "GraphStart": (
         "project_id",
         "principal",
+        "company_id",
         "mode",
         *RUN,
         "description",
@@ -288,6 +293,7 @@ FIELDS = {
     "SwarmStart": (
         "project_id",
         "principal",
+        "company_id",
         "mode",
         *RUN,
         "goal",
@@ -543,3 +549,49 @@ def test_h16_gate_overrides_read_back_as_given_and_default_to_empty():
     with pytest.raises(ValidationError) as refused:
         starts.GraphStart.model_validate({**good("GraphStart").model_dump(), "clarify": {}})
     assert {error["type"] for error in refused.value.errors()} == {"extra_forbidden"}
+
+
+# --- CR-P3-05 (signed §1): a run start names its company and, when brownfield, its repository ---
+
+
+def _repository(**overrides):
+    """A RepositoryRef: an https origin and its base branch, the way a starter names them."""
+    defaults = {"url": "https://git.example.test/acme/widgets.git", "base_branch": "main"}
+    return _build("RepositoryRef", defaults, overrides)
+
+
+# H17 - CR-P3-05 §1: a RepositoryRef holds its url and base branch as given, and is frozen.
+def test_h17_a_repository_ref_holds_its_url_and_base_branch_as_given_and_is_frozen():
+    starts = _starts()
+    ref = _repository()
+    assert type(ref) is starts.RepositoryRef
+    assert ref.url == "https://git.example.test/acme/widgets.git" and ref.base_branch == "main"
+    assert ref.model_dump() == {"url": ref.url, "base_branch": "main"}
+    with pytest.raises(ValidationError):
+        ref.base_branch = "release"
+
+
+# H18 - CR-P3-05 §1: the base branch is a git ref name: slashes, dots, dashes and digits are read
+# back as given.
+def test_h18_each_ordinary_ref_name_is_a_base_branch_and_reads_back_as_given():
+    for branch in ("main", "release/2026.1", "feature-x", "v1.2.3", "hotfix_9"):
+        assert _repository(base_branch=branch).base_branch == branch, branch
+
+
+# H19 - CR-P3-05 §1: a GraphStart with a repository reads it back as a RepositoryRef, survives a
+# JSON round trip, and reads None when none is given (greenfield).
+def test_h19_a_graph_start_reads_its_repository_back_and_none_when_greenfield():
+    starts = _starts()
+    brownfield = good("GraphStart", repository=_repository())
+    assert type(brownfield.repository) is starts.RepositoryRef
+    again = starts.GraphStart.model_validate_json(brownfield.model_dump_json())
+    assert again == brownfield and again.repository == _repository()
+    assert good("GraphStart").repository is None
+    assert good("GraphStart", repository=None).repository is None
+
+
+# H20 - CR-P3-05 §1: both run starts carry their company as a plain id, read back as given.
+def test_h20_both_run_starts_read_their_company_id_back_as_given():
+    for name in ("GraphStart", "SwarmStart"):
+        assert good(name, company_id="company_2").company_id == "company_2", name
+        assert good(name).company_id == "company_1", name

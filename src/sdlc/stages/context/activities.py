@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from pydantic import BaseModel
 from temporalio import activity
 
@@ -9,6 +11,8 @@ from ...assessment.scan.sources import SOURCE_EXTENSIONS
 from ...context.delta import DELTA_CHECK, check_delta
 from ...context.models import RepoObservation
 from ...gate import CheckClass, CheckResult, build_check
+from ...harness.base import heartbeat_while
+from ...vcs.checkout import clone_and_update
 from ...vcs.git import _git
 from .models import BrownfieldDelta
 
@@ -16,6 +20,8 @@ from .models import BrownfieldDelta
 class RepoProbeInput(BaseModel):
     repo_dir: str
     base_branch: str = "main"
+    # CR-P3-05: the repository a start named; this host clones it where it has none
+    origin_url: str | None = None
 
 
 @activity.defn
@@ -25,8 +31,12 @@ async def classify_repo(inp: RepoProbeInput) -> RepoObservation:
     Never raises: missing repo / branch / unreadable tree / subprocess error
     are all observations intake turns into a verdict with a reason -- raising
     here would make "the path is wrong" indistinguishable from "the worker
-    died", which is the retry policy's business, not intake's.
+    died", which is the retry policy's business, not intake's. The one exception is
+    the clone of a repository a start named: that failing is the network's, so it raises.
     """
+    if inp.origin_url:
+        async with heartbeat_while(activity.heartbeat):
+            await asyncio.to_thread(clone_and_update, inp.repo_dir, inp.origin_url, inp.base_branch)
     try:
         probe = _git(["rev-parse", "--is-inside-work-tree"], cwd=inp.repo_dir)
         if probe.returncode != 0:

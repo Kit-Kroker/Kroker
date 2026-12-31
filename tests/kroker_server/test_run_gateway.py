@@ -85,6 +85,11 @@ def _env(overrides: dict[str, str] | None = None, *, dsn: str | None = None) -> 
     return env
 
 
+# CR-P3-05 §5: a start names the settings company, which the probes read from the environment
+def _starts_env(overrides: dict[str, str] | None = None, *, dsn: str | None = None) -> dict:
+    return {**_env(overrides, dsn=dsn), "KROKER_COMPANY_ID": "acme"}
+
+
 def _describe(outcome: dict[str, Any]) -> dict[str, Any]:
     return {key: outcome[key] for key in ("returned", "problem", "raised") if key in outcome}
 
@@ -187,7 +192,7 @@ def connect_env() -> dict[str, Any]:
 
 @pytest.fixture(scope="module")
 def starts_fake() -> dict[str, Any]:
-    return _probe("starts_refusals", env=_env())
+    return _probe("starts_refusals", env=_starts_env())
 
 
 @pytest.fixture(scope="module")
@@ -198,12 +203,14 @@ def store():
 
 @pytest.fixture(scope="module")
 def starts_self_hosted(store) -> dict[str, Any]:
-    return _probe("starts_store", env=_env(dsn=store["dsn"]))
+    return _probe("starts_store", env=_starts_env(dsn=store["dsn"]))
 
 
 @pytest.fixture(scope="module")
 def starts_hybrid(store) -> dict[str, Any]:
-    return _probe("starts_store", env=_env({"KROKER_DEPLOYMENT": "hybrid"}, dsn=store["dsn"]))
+    return _probe(
+        "starts_store", env=_starts_env({"KROKER_DEPLOYMENT": "hybrid"}, dsn=store["dsn"])
+    )
 
 
 @pytest.fixture(scope="module")
@@ -354,16 +361,27 @@ def test_d02_the_run_timeout_is_the_configs_execution_timeout(starts_self_hosted
 
 @pytest.mark.docker
 def test_d03_a_graph_start_object_is_accepted_as_well_as_its_mapping(starts_self_hosted):
+    assert "object" in starts_self_hosted, starts_self_hosted.get("object_door", "no object")
     assert _returned(starts_self_hosted["object"]) == "run-417-object"
 
 
 @pytest.mark.docker
-def test_d04_a_brownfield_project_is_refused_because_a_brownfield_run_cannot_start_yet(
+def test_d04_a_bound_project_started_without_a_repository_is_refused_and_nothing_starts(
     starts_self_hosted,
 ):
     outcome = starts_self_hosted["brownfield"]
     _refused(outcome, 422, "validation_failed")
     assert outcome["started"] == []
+
+
+@pytest.mark.docker
+def test_d10_a_bound_project_started_with_its_bound_repository_starts_one_run(
+    starts_self_hosted,
+):
+    outcome = starts_self_hosted["bound_matching"]
+    assert _returned(outcome) == "run-417-bound", outcome
+    assert len(outcome["started"]) == 1, outcome["started"]
+    assert outcome["started"][0]["project"] == "p2"
 
 
 @pytest.mark.docker
@@ -623,6 +641,7 @@ def test_p02_the_graph_start_helper_starts_the_run_the_pure_helper_starts():
     graph = importlib.import_module("sdlc.graph.start")
     start = SimpleNamespace(
         project_id="p1",
+        company_id="company_1",  # CR-P3-05 §1: the search attribute reads it
         title="Greenfield",
         agent_config=SimpleNamespace(value={"config": {"execution_timeout_hours": 2}}),
     )

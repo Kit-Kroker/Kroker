@@ -34,8 +34,8 @@ def _starts():
 SEEN: list = []
 RUNS = ("GraphStart", "SwarmStart")
 OPTIONAL = {
-    "GraphStart": ("external_ref", "rerun_of", "budget_usd", "gate_overrides"),
-    "SwarmStart": ("external_ref", "rerun_of"),
+    "GraphStart": ("external_ref", "rerun_of", "budget_usd", "gate_overrides", "repository"),
+    "SwarmStart": ("external_ref", "rerun_of", "repository"),
 }
 # Every id field of I5, as (class, field).
 ID_FIELDS = [(name, "project_id") for name in EIGHT] + [(name, "rerun_of") for name in RUNS]
@@ -271,7 +271,7 @@ def test_c15_cases_and_case_set_refuse_and_a_session_has_no_mode():
 def test_c16_every_refusal_is_exactly_a_validation_error_with_a_message():
     _starts()
     SEEN.clear()
-    for number in (*range(1, 16), *range(20, 24)):
+    for number in (*range(1, 16), *range(20, 25)):
         prefix = f"test_c{number:02}_"
         (row,) = [value for key, value in globals().items() if key.startswith(prefix)]
         before = len(SEEN)
@@ -403,3 +403,40 @@ def test_c23_no_non_finite_float_is_held_by_a_document_or_an_override():
                 again = type(model).model_validate(model.model_dump())
                 from_json = type(model).model_validate_json(model.model_dump_json())
                 assert held(model) == held(again) == held(from_json) == value, value
+
+
+# C24 — CR-P3-05 §1: `repository` is optional on both run starts. Absent or null is greenfield;
+# given, it is a RepositoryRef: a closed object with a text url and a base branch that is a git
+# ref name. Which urls a run accepts is the engine's to refuse, so no url form is refused here.
+def test_c24_the_repository_is_optional_and_when_given_is_a_closed_ref():
+    starts = _starts()
+    ref = {"url": "https://git.example.test/acme/widgets.git", "base_branch": "main"}
+    for name in RUNS:
+        assert good(name, repository=OMIT).repository is None  # absent: greenfield
+        assert good(name, repository=None).repository is None  # null: greenfield
+        built = good(name, repository=ref).repository
+        assert type(built) is starts.RepositoryRef and built.base_branch == "main", name
+        body = json.loads(good(name).model_dump_json())
+        del body["repository"]  # an old history's start, with no repository key at all
+        assert _door(name)(json.dumps(body)).repository is None, name
+        _no(name, "repository", ["https://git.example.test/a.git", [ref], 1, True, b"x"])
+        _one(
+            "extra_forbidden",
+            ("repository", "password"),
+            good,
+            name,
+            repository={**ref, "password": "x"},
+        )
+        _one("missing", ("repository", "url"), good, name, repository={"base_branch": "main"})
+        _one("missing", ("repository", "base_branch"), good, name, repository={"url": ref["url"]})
+        for url in (1, None, b"https://x.test/r.git", ["x"], "   "):
+            _refused(good, name, repository={**ref, "url": url})
+        for branch in ["-main", "--upload-pack=x", "a..b", "a b", "", "a\x00b", "a.lock", "a/"]:
+            _refused(good, name, repository={**ref, "base_branch": branch})
+        for branch in (1, None, b"main"):
+            _refused(good, name, repository={**ref, "base_branch": branch})
+        assert _read(name, "repository", "null") is None, name
+        assert _read(name, "repository", json.dumps(ref)).base_branch == "main", name
+        _no_wire(name, "repository", ['"https://git.example.test/a.git"', "[]", "1", "true"])
+        extra = json.dumps({**ref, "password": "x"})
+        _refused(_door(name), _wire(name, "repository", extra))

@@ -56,7 +56,9 @@ class RunFacts:
         run_id: str,
         seeded: SeededWork | None,
         memory_watermark: str | None,
+        origin_url: str | None = None,
     ) -> None:
+        self._origin_url = origin_url  # CR-P3-05: where this host clones repo_path from
         self._idea = idea
         self._repo_path = repo_path
         self._run_id = run_id
@@ -66,6 +68,7 @@ class RunFacts:
 
     idea = property(lambda self: self._idea)
     repo_path = property(lambda self: self._repo_path)
+    origin_url = property(lambda self: self._origin_url)
     run_id = property(lambda self: self._run_id)
     seeded = property(lambda self: self._seeded)
     memory_watermark = property(lambda self: self._memory_watermark)

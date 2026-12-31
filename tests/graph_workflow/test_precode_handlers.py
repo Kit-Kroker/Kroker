@@ -80,7 +80,8 @@ def _act(node_id: str, round_: int = 1, inputs=None) -> Activation:
 def test_intake_sets_up_integration_after_passing_and_mirrors_the_host(monkeypatch):
     calls = []
 
-    async def fake_step(ctx, *, cfg, idea, repo_path):
+    async def fake_step(ctx, *, cfg, idea, repo_path, origin_url):
+        assert origin_url is None, origin_url  # a greenfield run has no origin (CR-P3-05)
         calls.append(("intake", repo_path))
         return None
 
@@ -106,7 +107,8 @@ def test_intake_sets_up_integration_after_passing_and_mirrors_the_host(monkeypat
 
 
 def test_intake_rejection_creates_no_branch(monkeypatch):
-    async def fake_step(ctx, *, cfg, idea, repo_path):
+    async def fake_step(ctx, *, cfg, idea, repo_path, origin_url):
+        assert origin_url is None, origin_url  # CR-P3-05: greenfield, no origin
         return "rejected:intake (not a git repository)"
 
     async def no_activity(*a, **k):
@@ -119,7 +121,8 @@ def test_intake_rejection_creates_no_branch(monkeypatch):
 
 
 def test_intake_rejects_a_mode_the_graph_has_no_path_for(monkeypatch):
-    async def fake_step(ctx, *, cfg, idea, repo_path):
+    async def fake_step(ctx, *, cfg, idea, repo_path, origin_url):
+        assert origin_url is None, origin_url  # CR-P3-05: a local-path brownfield has no origin
         return None
 
     async def no_activity(*a, **k):

@@ -12,6 +12,8 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import shutil
+import tempfile
 from dataclasses import replace
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
@@ -22,6 +24,7 @@ from temporalio.exceptions import ApplicationError
 from ..harness.base import heartbeat_while
 from .git import _git
 from .models import CheckoutSource
+from .models import p7_repo_path as p7_repo_path  # where a host keeps a start's clone
 
 # a git command of ours never starts a helper a URL names (ext::sh ...)
 SAFE = ["-c", "protocol.ext.allow=never"]
@@ -54,7 +57,9 @@ def _failed(what: str, done) -> ApplicationError:
 
 def _branch_name(repo: str, branch: str) -> str:
     """`branch` when it is a ref name, never something git would read as an option."""
-    named = _git(["check-ref-format", "--branch", branch], repo) if branch[:1] != "-" else None
+    named = None
+    if branch[:1] != "-" and "\x00" not in branch:  # a NUL never reaches git's argv
+        named = _git(["check-ref-format", "--branch", branch], repo)
     if named is None or named.returncode != 0:
         raise _refused("BadBranchName", f"{branch!r} is no branch name")
     return branch
@@ -140,24 +145,48 @@ def sync_branch(repo: str, branch: str) -> bool:
     return True
 
 
+def _is_repository(path: str) -> bool:
+    return os.path.isdir(path) and _git(["rev-parse", "--git-dir"], path).returncode == 0
+
+
 def ensure_clone(repo_path: str, url: str) -> None:
     """The host's base clone, made from `url` where the path holds none. What is at the path and
-    is no repository is left alone."""
-    if os.path.isdir(repo_path) and _git(["rev-parse", "--git-dir"], repo_path).returncode == 0:
+    is no repository is left alone. Safe beside another making the same clone: it is made aside
+    and renamed into place, so the path never holds half of one."""
+    if _is_repository(repo_path):
         return
     if url.startswith("-") or "::" in url:
         raise _refused("BadOriginUrl", "the origin url names a helper or an option")
+    occupied = _refused("NoClone", f"{repo_path!r} exists and is no repository")
     if os.path.exists(repo_path) and (not os.path.isdir(repo_path) or os.listdir(repo_path)):
-        raise _refused("NoClone", f"{repo_path!r} exists and is no repository")
-    parent = os.path.dirname(os.path.abspath(repo_path))
+        raise occupied
+    target = os.path.abspath(repo_path)
+    parent = os.path.dirname(target)
     os.makedirs(parent, exist_ok=True)
-    done = _git([*SAFE, "clone", "--quiet", "--", url, os.path.abspath(repo_path)], parent)
-    if done.returncode != 0:
-        raise _failed("cannot clone", done)
-    # a fresh host may name no committer, and the run's merges and checkpoints commit here
-    if _git(["config", "user.email"], repo_path).returncode != 0:
-        _git(["config", "user.name", "sdlc"], repo_path)
-        _git(["config", "user.email", "sdlc@localhost"], repo_path)
+    aside = tempfile.mkdtemp(prefix=".clone-", dir=parent)
+    try:
+        done = _git([*SAFE, "clone", "--quiet", "--", url, aside], parent)
+        if done.returncode != 0:
+            raise _failed("cannot clone", done)
+        # a fresh host may name no committer, and the run's merges and checkpoints commit here
+        if _git(["config", "user.email"], aside).returncode != 0:
+            _git(["config", "user.name", "sdlc"], aside)
+            _git(["config", "user.email", "sdlc@localhost"], aside)
+        os.chmod(aside, 0o755)  # mkdtemp's 0700 is not a repository's
+        try:
+            os.rename(aside, target)
+        except OSError:
+            if not _is_repository(repo_path):  # else another made it first: theirs stands
+                raise occupied from None
+    finally:
+        shutil.rmtree(aside, ignore_errors=True)
+
+
+def clone_and_update(repo_path: str, url: str, base_branch: str) -> None:
+    """The host's clone of `url` with `base_branch` as origin has it now, so that a clone an
+    earlier run made never starts this one from old code."""
+    ensure_clone(repo_path, url)
+    sync_branch(repo_path, base_branch)
 
 
 def ensure_checkout(source: CheckoutSource | None, worktree: str) -> str:

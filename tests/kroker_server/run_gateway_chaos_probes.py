@@ -171,6 +171,7 @@ def _start_mapping(
     graph = {"nodes": []}
     mapping = {
         "project_id": project,
+        "company_id": "acme",  # CR-P3-05 §1: the settings company of these probes
         "principal": principal or {"id": "usr_417", "kind": "person"},
         "mode": "chain",
         "source": "api",

@@ -14,6 +14,13 @@ against `api-v1.0.0`). T102 opens `1.1.0` with the data-model changes of
 CR-P3-01; T424 extends `1.1.0` with the HTTP changes of CR-P3-02; T201 adds the
 queue-map rows of CR-P3-03.
 
+### Engine contracts (CR-P3-05)
+
+Signed 2026-12-31. A chain or swarm start requires `company_id` and may name a `repository`
+(`url`, `base_branch`). With one the run is brownfield, its url a network address with no
+password, and every host clones it under `/srv/repos/p7/` (§3a). `KrokerCompanyId` is set at
+start.
+
 ### HTTP (CR-P3-04, landed by T407)
 
 Signed 2026-12-31. `identity_bootstrapOwner` needs a signed-in person: it was public and could not

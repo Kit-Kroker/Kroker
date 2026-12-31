@@ -216,6 +216,8 @@ def _start_mapping(
     principal: dict[str, Any] | None = None,
     title: str = "Greenfield 417",
     drop: tuple[str, ...] = (),
+    company: str = "acme",
+    repository: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     from sdlc.core.models import PipelineConfig
 
@@ -223,6 +225,8 @@ def _start_mapping(
     graph = {"nodes": []}
     mapping = {
         "project_id": project,
+        "company_id": company,  # CR-P3-05 §5: the settings company
+        "repository": repository,  # CR-P3-05 §5: None is greenfield
         "principal": principal or {"id": "usr_417", "kind": "person"},
         "mode": "chain",
         "source": "api",
@@ -332,6 +336,17 @@ def starts_store() -> None:
         RESULTS["deployment"] = {"SELF_HOSTED": settings.SELF_HOSTED}
     except BaseException as error:  # noqa: BLE001
         RESULTS["deployment"] = {"error": f"{type(error).__name__}: {str(error)[:200]}"}
+    # the object door is d03's own row: if the model refuses the mapping, the other rows still run
+    try:
+        as_object = GraphStart.model_validate(_start_mapping("p1"))
+    except ValueError as error:
+        as_object = None
+        RESULTS["object_door"] = {"error": f"{type(error).__name__}: {str(error)[:200]}"}
+    objects = (
+        []
+        if as_object is None
+        else [_case("object", "starts", "start_chain", scope, as_object, run_id="run-417-object")]
+    )
     _run_checks(
         [
             _case(
@@ -342,14 +357,7 @@ def starts_store() -> None:
                 _start_mapping("p1"),
                 run_id="run-417-green",
             ),
-            _case(
-                "object",
-                "starts",
-                "start_chain",
-                scope,
-                GraphStart.model_validate(_start_mapping("p1")),
-                run_id="run-417-object",
-            ),
+            *objects,
             _case(
                 "brownfield",
                 "starts",
@@ -357,6 +365,14 @@ def starts_store() -> None:
                 scope,
                 _start_mapping("p2"),
                 run_id="run-417-brown",
+            ),
+            _case(
+                "bound_matching",
+                "starts",
+                "start_chain",
+                scope,
+                _start_mapping("p2", repository={"url": "repo-p2", "base_branch": "main"}),
+                run_id="run-417-bound",
             ),
             _case(
                 "unknown_project",

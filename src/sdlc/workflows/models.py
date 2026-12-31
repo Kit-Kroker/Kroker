@@ -24,7 +24,7 @@ from ..stages.plan.models import ImplementationPlan, PlanDrift
 from ..stages.qa.models import QAReport
 from ..stages.review.lenses import LensOutcome
 from ..stages.review.models import DeepReviewReport, ReviewReport
-from ..vcs.models import CodeArtifact
+from ..vcs.models import CodeArtifact, is_network_url
 
 
 class SeededWork(BaseModel):
@@ -141,8 +141,8 @@ def run_input_from(start: GraphStart) -> GraphRunInput:
     """The run input of a P7 start. Reads no environment: the config must be complete.
 
     ``agent_config`` is ``{"config": <PipelineConfig>, "roles": {role: <RoleConfig>}}`` and
-    ``agent_overrides`` ``{role: {field: value}}``. A start carries no repository yet (CR-P3-05),
-    so the run is greenfield. Anything invalid is a ValueError.
+    ``agent_overrides`` ``{role: {field: value}}``. A start with a repository is a brownfield run
+    of it (CR-P3-05), else greenfield. Anything invalid is a ValueError.
     """
     pinned = start.agent_config.value
     given, roles = pinned.get("config"), pinned.get("roles")
@@ -173,10 +173,19 @@ def run_input_from(start: GraphStart) -> GraphRunInput:
             "run_budget_usd": start.budget_usd or 0.0,
         }
     )
+    idea = IdeaBrief(title=start.title, description=start.description, mode=ProjectMode.GREENFIELD)
+    if start.repository is not None:
+        if not is_network_url(start.repository.url):
+            raise ValueError("the repository url is a network address with no password")
+        idea = idea.model_copy(
+            update={
+                "mode": ProjectMode.BROWNFIELD,
+                "repo_url": start.repository.url,
+                "base_branch": start.repository.base_branch,
+            }
+        )
     return GraphRunInput(
-        idea=IdeaBrief(
-            title=start.title, description=start.description, mode=ProjectMode.GREENFIELD
-        ),
+        idea=idea,
         cfg=cfg,
         graph=PipelineGraph.model_validate(start.graph.value),
         roles=held,

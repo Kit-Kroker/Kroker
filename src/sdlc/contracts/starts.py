@@ -27,6 +27,7 @@ __all__ = [
     "LabStart",
     "MeasurementStart",
     "PinnedDocument",
+    "RepositoryRef",
     "RosterEntry",
     "Start",
     "SwarmBounds",
@@ -115,15 +116,45 @@ class PinnedDocument(BaseModel):
     sha: _SHA
 
 
+def _branch_name(value: str) -> str:
+    """A git ref name, never something git would read as an option (git check-ref-format)."""
+    bad = (
+        value.startswith(("-", "/", "."))
+        or value.endswith(("/", "."))
+        or any(part.endswith(".lock") for part in value.split("/"))
+        or any(part in value for part in ("..", "//", "@{", "/."))
+        or any(c <= " " or c == "\x7f" or c in "~^:?*[\\" for c in value)
+        or value == "@"
+    )
+    if bad:
+        raise ValueError(f"not a branch name: {value!r}")
+    return value
+
+
+_BRANCH = Annotated[str, Field(strict=True, min_length=1), AfterValidator(_branch_name)]
+
+
+class RepositoryRef(BaseModel):
+    """Where a brownfield run's code is: the repository's url and the branch it starts from
+    (CR-P3-05). Which urls a run accepts is the engine's to refuse."""
+
+    model_config = _MODEL
+
+    url: _TEXT
+    base_branch: _BRANCH
+
+
 class _RunStart(Start):
     """What a run start carries in either mode: a run is a chain or a swarm, and no more."""
 
+    company_id: _ID
     mode: str
     source: _TOKEN
     external_ref: _TEXT | None = None
     title: _TEXT
     channel: _TOKEN
     rerun_of: _ID | None = None
+    repository: RepositoryRef | None = None  # None: greenfield
 
 
 class GraphStart(_RunStart):

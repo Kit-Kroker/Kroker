@@ -35,7 +35,7 @@ with workflow.unsafe.imports_passed_through():
     from ..graph.validate import InvalidGraph, from_graph
     from ..memory.activities import WatermarkInput, capture_watermark
     from ..vcs import CleanupWorktreesInput, cleanup_run_worktrees
-    from ..vcs.models import CheckoutSource
+    from ..vcs.models import CheckoutSource, p7_repo_path
     from .benchmark_host import BenchmarkHost
     from .board_host import BoardHost
     from .gates import GateHost
@@ -219,9 +219,13 @@ class GraphWorkflow(
                     **pools.on_class(MEM_ACT, capture_watermark),
                 )
             )
+        # a start that names a repository (CR-P3-05) has a url, not a path: every host keeps
+        # its clone at the same place, made from that url
+        named = self._start.repository if self._start is not None else None
         facts = RunFacts(
             idea=idea,
-            repo_path=idea.repo_url or "/var/sdlc/repo",
+            repo_path=p7_repo_path(named.url) if named else idea.repo_url or "/var/sdlc/repo",
+            origin_url=named.url if named else None,
             run_id=self._run_id,
             seeded=inp.seeded,
             memory_watermark=self._memory_watermark,

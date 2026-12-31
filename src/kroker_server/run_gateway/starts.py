@@ -73,9 +73,16 @@ async def start_chain(
         or not await Project.objects.scoped(scope).filter(id=project).aexists()
     ):
         raise ApiProblem(404, "not_found", "No such project.")
-    if await ProjectRepository.objects.scoped(scope).filter(project=project).aexists():
-        # CR-P3-05 §3: a GraphStart carries no repository, so this run would start greenfield
-        raise _invalid("A project with a bound repository cannot be started yet.")
+    if start.company_id != settings.COMPANY_ID:
+        raise _invalid("The start names another company.")
+    bound = ProjectRepository.objects.scoped(scope).filter(project=project)
+    urls = {url async for url in bound.values_list("repository", flat=True)}
+    named = start.repository.url if start.repository is not None else None
+    if urls and named not in urls:
+        # never greenfield for a project that has code, never another's code (CR-P3-05)
+        raise _invalid("The start names one of the project's repositories.")
+    if not urls and named is not None:
+        raise _invalid("The project has no such repository.")
     client = client or await connect()
     try:
         await start_p7_run(

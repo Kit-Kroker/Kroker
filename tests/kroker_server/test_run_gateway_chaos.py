@@ -123,7 +123,7 @@ def info() -> dict[str, Any]:
 
 @pytest.fixture(scope="module")
 def refusals() -> dict[str, Any]:
-    return _probe("start_refusals", env=_env())
+    return _probe("start_refusals", env={**_env(), "KROKER_COMPANY_ID": "acme"})
 
 
 @pytest.fixture(scope="module")
@@ -134,7 +134,7 @@ def store() -> dict[str, Any]:
 
 @pytest.fixture(scope="module")
 def starts_store(store) -> dict[str, Any]:
-    return _probe("store_starts", env=_env(dsn=store["dsn"]))
+    return _probe("store_starts", env={**_env(dsn=store["dsn"]), "KROKER_COMPANY_ID": "acme"})
 
 
 # --- visibility: injection and bounds -----------------------------------------------------------

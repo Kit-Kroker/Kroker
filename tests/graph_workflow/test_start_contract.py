@@ -103,6 +103,7 @@ def _start(
     overrides = agent_overrides or {}
     return GraphStart(
         project_id=PROJECT,
+        company_id="company_1",  # CR-P3-05 §1: a run start names its company
         principal=Principal(id="usr_t415", kind="person"),
         mode="chain",
         source="api",

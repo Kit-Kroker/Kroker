@@ -48,7 +48,13 @@ ACT = workflow.ActivityConfig(
 
 async def intake_node(nc: NodeContext, act: Activation, cfg: PipelineConfig) -> NodeResult:
     idea = nc.facts.idea
-    err = await intake.step(nc.ctx, cfg=cfg, idea=idea, repo_path=nc.facts.repo_path)
+    err = await intake.step(
+        nc.ctx,
+        cfg=cfg,
+        idea=idea,
+        repo_path=nc.facts.repo_path,
+        origin_url=nc.facts.origin_url,
+    )
     if err is not None:
         return NodeResult(port="reject", result=err)
     brownfield = idea.mode is ProjectMode.BROWNFIELD
@@ -61,7 +67,10 @@ async def intake_node(nc: NodeContext, act: Activation, cfg: PipelineConfig) -> 
     integration = await workflow.execute_activity(
         setup_integration_branch,
         IntegrationInput(
-            repo_path=nc.facts.repo_path, run_id=nc.facts.run_id, base_branch=idea.base_branch
+            repo_path=nc.facts.repo_path,
+            run_id=nc.facts.run_id,
+            base_branch=idea.base_branch,
+            origin_url=nc.facts.origin_url,
         ),
         **pools.on_class(ACT, setup_integration_branch),
     )

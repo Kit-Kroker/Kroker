@@ -40,5 +40,8 @@ async def start_p7_run(
         project_key=start.project_id,
         id_reuse_policy=WorkflowIDReusePolicy.REJECT_DUPLICATE,  # a run id is never reused
         execution_timeout=timedelta(hours=config.get("execution_timeout_hours", 168)),
-        search_attributes=at_start({"KrokerTitle": start.title} if self_hosted else {}),
+        search_attributes=at_start(
+            {"KrokerCompanyId": start.company_id}
+            | ({"KrokerTitle": start.title} if self_hosted else {})
+        ),
     )

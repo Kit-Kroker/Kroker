@@ -146,6 +146,7 @@ def _start(*, cfg=None):
     overrides: dict = {}
     return GraphStart(
         project_id=PROJECT,
+        company_id="company_1",  # CR-P3-05 §1: a run start names its company
         principal=_person("usr_starter"),
         mode="chain",
         source="api",

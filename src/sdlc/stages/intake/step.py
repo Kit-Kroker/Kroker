@@ -24,6 +24,12 @@ _INTAKE_ACT = workflow.ActivityConfig(
     start_to_close_timeout=timedelta(minutes=2),
     retry_policy=RetryPolicy(maximum_attempts=3),
 )
+# the first probe of a repository a start named clones it: that takes as long as the clone does
+_CLONING_ACT = workflow.ActivityConfig(
+    start_to_close_timeout=timedelta(minutes=10),
+    heartbeat_timeout=pools.O2_HEARTBEAT,
+    retry_policy=RetryPolicy(maximum_attempts=3),
+)
 
 
 async def step(
@@ -32,6 +38,7 @@ async def step(
     cfg: PipelineConfig,
     idea: IdeaBrief,
     repo_path: str | None = None,
+    origin_url: str | None = None,
 ) -> str | None:
     """Execute the intake stage.
 
@@ -42,8 +49,8 @@ async def step(
     target_repo = repo_path or idea.repo_url or "/var/sdlc/repo"
     observed = await workflow.execute_activity(
         classify_repo,
-        RepoProbeInput(repo_dir=target_repo, base_branch=idea.base_branch),
-        **pools.on_class(_INTAKE_ACT, classify_repo),
+        RepoProbeInput(repo_dir=target_repo, base_branch=idea.base_branch, origin_url=origin_url),
+        **pools.on_class(_CLONING_ACT if origin_url else _INTAKE_ACT, classify_repo),
     )
     verdict = classify(observed, idea.mode)
     if verdict.warning:
