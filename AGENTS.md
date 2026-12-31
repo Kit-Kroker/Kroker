@@ -4,6 +4,11 @@ Instructions for coding agents (Codex, Cursor, Copilot, or any generic
 assistant editing this repo). Claude Code should read `CLAUDE.md` instead if
 one exists; this file is the tool-agnostic equivalent.
 
+## Language
+
+Agent-to-agent messages, briefs, handoff files and repository docs are
+written in English. Reply to the user in the user's language.
+
 ## What this repo is
 
 Kroker (distribution `kroker`, import package `sdlc`) is an idea →
@@ -33,8 +38,15 @@ new file if you hit `ModuleNotFoundError`.
 ## Test
 
 ```bash
-pytest
+uv run pytest                                  # tests
+uv run pytest --cov                            # tests + coverage of src/
+uv run pytest --cov --cov-report=html          # same, browsable in htmlcov/
 ```
+
+Run through `uv run` or an activated `.venv`: some tests call `python` and
+`ruff` from `PATH`, and fail under a bare `.venv/bin/python -m pytest`.
+Coverage is off unless asked for, is configured in `[tool.coverage]`, and does
+not measure child processes the tests spawn.
 
 The default run is the **fast unit tier only** — `pyproject.toml`
 (`[tool.pytest.ini_options]`) excludes several opt-in marker groups by

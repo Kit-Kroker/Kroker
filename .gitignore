@@ -37,6 +37,11 @@ interfaces/dashboard/frontend/dist-msw/
 interfaces/mcp/target/
 test-results/
 playwright-report/
+# pytest-cov output (`pytest --cov`); .coverage.* are per-process parts
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
 /graphs/
 
 # v13/v14 console design sources (local only)

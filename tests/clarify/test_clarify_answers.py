@@ -85,9 +85,8 @@ class _Ctx:
 
 
 def test_one_item_per_answered_question_in_question_order():
-    from sdlc.stages.clarify.answers import build_answer_items
-
     from sdlc.memory.models import MemoryKind
+    from sdlc.stages.clarify.answers import build_answer_items
 
     items = build_answer_items(
         title="Hello service",
@@ -125,9 +124,8 @@ def test_item_text_is_the_pinned_decision_sentence():
 
 
 def test_metadata_carries_stage_repo_key_run_and_question_id():
-    from sdlc.stages.clarify.answers import build_answer_items
-
     from sdlc.memory.repo_key import repo_key
+    from sdlc.stages.clarify.answers import build_answer_items
 
     items = build_answer_items(
         title="Hello service",
