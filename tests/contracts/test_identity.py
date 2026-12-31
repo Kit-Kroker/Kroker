@@ -208,7 +208,7 @@ def response(operation: dict[str, Any], status: str, root: Path = ROOT) -> Any:
 
 def inventory_rows(root: Path = ROOT) -> list[dict[str, Any]]:
     """The rows of section identity of the inventory: operation_id, method, path, permission
-    (`public (one-time link)` read as `public`), marks (split on `, `), serves and cr."""
+    (`self (one-time link)` read as `self`), marks (split on `, `), serves and cr."""
     path = _at(root, INVENTORY)
     lines = path.read_text(encoding="utf-8").splitlines()
     starts = [index for index, line in enumerate(lines) if line.startswith(HEADING)]
@@ -487,8 +487,8 @@ def test_h03_every_operation_declares_what_the_conventions_require() -> None:
     assert failures == []
 
 
-# H04 — D4 (public): the three public rows carry security [] and x-kroker-public true; the other
-# seven are not public and name a scheme of the root's.
+# H04 — D4 (public): the two public rows carry security [] and x-kroker-public true; the other
+# eight are not public and name a scheme of the root's.
 def test_h04_the_public_rows_are_public_and_the_rest_are_not() -> None:
     found = _ten()
     public = {
@@ -586,7 +586,7 @@ def test_h07_the_editable_row_takes_if_match_and_documents_a_stale_write() -> No
 
 
 # H08 — D4 (CSRF): every unsafe authenticated operation admits csrf_rejected on its 403; the public
-# three admit it on none.
+# two admit it on none.
 def test_h08_every_unsafe_authenticated_operation_admits_csrf_rejected() -> None:
     found = _ten()
     failures: list[str] = []
@@ -606,7 +606,7 @@ def test_h08_every_unsafe_authenticated_operation_admits_csrf_rejected() -> None
     assert failures == []
 
 
-# H09 — D4 (401): the seven authenticated operations document a 401; the public three document none.
+# H09 — D4 (401): the eight authenticated operations document a 401; the public two document none.
 def test_h09_the_authenticated_operations_document_a_401_and_the_public_ones_do_not() -> None:
     found = _ten()
     failures: list[str] = []

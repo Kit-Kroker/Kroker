@@ -84,6 +84,7 @@ from kroker_api.control_plane.core import (
     Problem404NotFound2,
     Problem401Unauthenticated2,
     Problem422ValidationFailed2,
+    Problem503EngineUnavailable,
 )
 from kroker_api.control_plane.work import (
     Problem403ActionForbidden,
@@ -158,6 +159,9 @@ def release_responses(
                      description="Conflict - no lock of the caller's holding."),
         ResponseSpec(Problem422ValidationFailed2, status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
                      description="Unprocessable - a run id or a task id outside the allowed set."),
+        ResponseSpec(Problem503EngineUnavailable, status_code=HTTPStatus.SERVICE_UNAVAILABLE,
+                     description="Service unavailable - the workflow engine could not be reached "
+                                 "(engine_unavailable)."),
     ]  # fmt: skip
 
 

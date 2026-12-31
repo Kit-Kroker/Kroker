@@ -26,6 +26,7 @@ from kroker_api.control_plane.core import (
     Problem403CsrfRejected,
     Problem404NotFound2,
     Problem422ValidationFailed2,
+    Problem503EngineUnavailable,
 )
 from kroker_api.control_plane.identity import Problem400ValidationFailed
 from kroker_api.control_plane.work import (
@@ -96,7 +97,7 @@ def _logout(variant: str) -> type[Controller]:
 
 
 class ReleaseTask(_Base):
-    """`work_releaseTask`: two path parameters, a body, and the contract's six statuses."""
+    """`work_releaseTask`: two path parameters, a body, and the contract's seven statuses."""
 
     @modify(
         operation_id=RELEASE_ID,
@@ -129,6 +130,14 @@ class ReleaseTask(_Base):
                 Problem422ValidationFailed2,
                 status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
                 description="Unprocessable - a run id or a task id outside the allowed set.",
+            ),
+            ResponseSpec(
+                Problem503EngineUnavailable,
+                status_code=HTTPStatus.SERVICE_UNAVAILABLE,
+                description=(
+                    "Service unavailable - the workflow engine could not be reached "
+                    "(engine_unavailable)."
+                ),
             ),
         ],
     )
