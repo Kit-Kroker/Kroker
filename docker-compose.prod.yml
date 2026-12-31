@@ -568,6 +568,8 @@ services:
       KROKER_CONTROL_DSN: 'postgresql://kroker_control_login@postgres:5432/${KROKER_CONTROL_DB:-kroker_control}?sslmode=verify-full&sslrootcert=/pki/ca.crt&sslcert=/pki/server/server.crt&sslkey=/pki/server/server.key'
       KROKER_SECRET_KEY: ${KROKER_SECRET_KEY}
       KROKER_INGEST_TOKEN: ${KROKER_INGEST_TOKEN}
+      # the gateway-token signing key the pki one-shot makes; the first of a comma list signs
+      KROKER_SIGNING_KEY_FILES: ${KROKER_SIGNING_KEY_FILES:-/pki/server/signing.key}
       KROKER_OIDC_ISSUER: ${KROKER_OIDC_ISSUER}
       KROKER_OIDC_CLIENT_ID: ${KROKER_OIDC_CLIENT_ID}
       KROKER_OIDC_CLIENT_SECRET: ${KROKER_OIDC_CLIENT_SECRET}

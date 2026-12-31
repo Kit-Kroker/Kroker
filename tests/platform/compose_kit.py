@@ -60,6 +60,7 @@ KEY_UID = {  # each key's owner (section 5); every other key belongs to root
     "worker-harness/worker-harness.key": 0,
     "gateway/gateway.key": 10002,
     "server/server.key": 10003,
+    "server/signing.key": 10003,  # 027 M2: the gateway-token signing key, the server's alone
     "rustfs/rustfs_key.pem": 10001,
 }
 

@@ -244,6 +244,26 @@ def test_c09_the_gateway_reaches_ingest_on_the_server_and_names_the_edge_site():
     _same(got, GATEWAY_HOSTS, "the gateway's KROKER_ALLOWED_HOSTS")
 
 
+def test_c10_the_server_signs_gateway_tokens_with_the_key_the_authority_made_by_default():
+    """027 M2: issue.sh makes the signing key in the pki volume; unset, the server reads it."""
+    server = _env(_config(), "kroker-server")
+    _same(server["KROKER_SIGNING_KEY_FILES"], "/pki/server/signing.key", "KROKER_SIGNING_KEY_FILES")
+
+
+def test_c11_an_operator_may_name_a_comma_list_of_keys_for_a_rotation_the_first_signs():
+    given = "/pki/server/next.key,/pki/server/signing.key"
+    server = _env(_config(KROKER_SIGNING_KEY_FILES=given), "kroker-server")
+    _same(server["KROKER_SIGNING_KEY_FILES"], given, "KROKER_SIGNING_KEY_FILES")
+
+
+def test_c12_no_other_service_gets_the_signing_key_variable():
+    cfg = _config()
+    others = [name for name in cfg["services"] if name != "kroker-server"]
+    assert others, "the stack has services besides the server"
+    holders = [name for name in others if "KROKER_SIGNING_KEY_FILES" in _env(cfg, name)]
+    assert not holders, holders
+
+
 # --- p: deploy/pki/issue.sh --------------------------------------------------------------------
 
 
@@ -296,9 +316,22 @@ def test_e04_the_optional_variables_are_empty_and_install_sh_does_not_require_th
     assert exempt in install
     for key in ("KROKER_PUBLIC_URL", "KROKER_SECRETS_KEY_PREVIOUS"):
         assert f"{key}=" in lines, key
-    assert "# KROKER_SIGNING_KEY_FILES=" in lines and "KROKER_SIGNING_KEY_FILES" not in _active(
-        lines
+    assert "# KROKER_SIGNING_KEY_FILES=/pki/server/signing.key" in lines
+    assert "KROKER_SIGNING_KEY_FILES" not in _active(lines)
+
+
+def test_e05_the_signing_key_comment_says_install_makes_it_and_how_a_rotation_orders_the_keys():
+    lines = _example()
+    index = next(
+        (i for i, line in enumerate(lines) if line.startswith("# KROKER_SIGNING_KEY")), None
     )
+    assert index is not None, "the example documents no signing key line"
+    block = []  # the comment block directly above the line
+    while index > 0 and lines[index - 1].startswith("#"):
+        index -= 1
+        block.insert(0, lines[index])
+    comment = " ".join(block).lower()
+    assert "install" in comment and "rotat" in comment and "first" in comment, comment
 
 
 # --- x: adversarial rows -----------------------------------------------------------------------

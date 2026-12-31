@@ -460,7 +460,9 @@ def test_h12_the_example_covers_every_reference_and_holds_no_secret():
     text = COMPOSE.read_text(encoding="utf-8")
     refs = set(re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*)", text))
     example = dict(re.findall(r"^([A-Z][A-Z0-9_]*)=(.*)$", ENV_EXAMPLE.read_text(), re.M))
-    assert refs <= set(example), sorted(refs - set(example))
+    # a reference the example documents as a commented line (`# NAME=`) counts as listed (027 M2)
+    documented = set(re.findall(r"^# ([A-Z][A-Z0-9_]*)=", ENV_EXAMPLE.read_text(), re.M))
+    assert refs <= set(example) | documented, sorted(refs - set(example) - documented)
     for key, value in example.items():
         ok = value == "" or value.startswith("<") or not SECRET_LIKE.fullmatch(value)
         assert ok, f"{key} looks like a secret"

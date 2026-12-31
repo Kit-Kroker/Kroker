@@ -9,8 +9,10 @@ pair lists are in compose_kit.py; the rest of the compose rows are in test_compo
 import pytest
 from compose_kit import (
     KEY_UID,
+    PG_IMAGE,
     PKI_CERTS,
     PKI_FILES,
+    _docker,
     _in_pki,
     _issue,
     needs_docker,
@@ -71,6 +73,7 @@ def test_d02_a_second_issue_keeps_every_byte_and_refills_a_deleted_key(pki):
         return {path[2:]: digest for digest, path in rows}
 
     before = sums()
+    assert "server/signing.key" in before, "issue.sh made no signing key for a repeat to keep"
     assert _in_pki(pki, "rm /pki/admin/admin.key").returncode == 0
     again = _issue(pki)
     assert again.returncode == 0, again.stderr
@@ -84,3 +87,27 @@ def test_d02_a_second_issue_keeps_every_byte_and_refills_a_deleted_key(pki):
         assert after[path] == before[path], path
     refused = _issue(pki, writable=False)
     assert refused.returncode != 0 and "KROKER_PKI_DIR" in refused.stdout + refused.stderr
+
+
+def _can_read(vol: str, uid: int, path: str) -> str:
+    """ "readable" or "denied": whether a container run as uid may read path in the volume. Only
+    the word is printed, so a key that is readable leaks nothing into the output."""
+    probe = f"if cat {path} >/dev/null 2>&1; then echo readable; else echo denied; fi"
+    done = _docker(
+        "run", "--rm", "--user", str(uid), "-v", f"{vol}:/pki:ro", "--entrypoint", "sh",
+        PG_IMAGE, "-c", probe,
+    )  # fmt: skip
+    assert done.returncode == 0, done.stderr
+    return done.stdout.strip()
+
+
+@needs_docker
+@pytest.mark.docker
+def test_d03_only_the_server_uid_reads_the_signing_key(pki):
+    """027 M2: the server reads its signing key; the other services' uids (the gateway 10002,
+    RustFS 10001, Temporal 1000, Postgres 999) do not."""
+    present = _in_pki(pki, "test -f /pki/server/signing.key")
+    assert present.returncode == 0, "issue.sh made no signing key"
+    assert _can_read(pki, 10003, "/pki/server/signing.key") == "readable"
+    for uid in (10002, 10001, 1000, 999):
+        assert _can_read(pki, uid, "/pki/server/signing.key") == "denied", uid

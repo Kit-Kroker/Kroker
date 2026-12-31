@@ -23,8 +23,13 @@
 # postgres, 10002 for the data-plane gateway (027 T403), 10003 for the API server, 1000 for the Temporal server and for the Temporal CLI of admin-tools (both run as
 # temporal), 1000 for Hindsight, 10001 for RustFS, and root for the kroker image's one-shots.
 #
-# Safe to repeat: an authority that exists is kept, an existing pair is never rewritten, and a
-# pair with a file missing is issued again. It prints one line per pair and never key material.
+# server/signing.key is the API server's key for gateway tokens (ADR-30): ECDSA P-256, PEM, the
+# server's alone to read. It is no certificate's key: rotating it is naming a new key first in
+# KROKER_SIGNING_KEY_FILES.
+#
+# Safe to repeat: an authority that exists is kept, an existing pair or signing key is never
+# rewritten, and a pair with a file missing is issued again. A signing key that does not read as a
+# private key stops the run. It prints one line per pair and never key material.
 
 set -eu
 
@@ -165,6 +170,26 @@ printf '%s\n' "$PAIRS" | while IFS='|' read -r name cn alternatives uid cert key
   issue "$directory" "$name" "$cn" "$alternatives" "$cert" "$key" "$uid"
   printf 'issued %s (CN=%s, owner %s)\n' "$name" "$cn" "$(owner_name "$uid")"
 done
+
+# --- the key that signs gateway tokens ---
+
+signing=$KROKER_PKI_DIR/server/signing.key
+if [ -e "$signing" ]; then
+  # An empty passphrase and no terminal: an encrypted key is refused, never prompted for.
+  "$OPENSSL" pkey -in "$signing" -passin pass: -noout </dev/null >/dev/null 2>&1 ||
+    die "server/signing.key is not a private key: move it away and run again"
+  key_of "$signing" 10003
+  printf 'kept server/signing.key\n'
+else
+  # Made beside its name and renamed, so a run that stops part way leaves no half key.
+  rm -f "$signing.new"
+  # Never readable by others, not even before key_of: the server directory is open to all.
+  (umask 077 && "$OPENSSL" ecparam -name prime256v1 -genkey -noout -out "$signing.new" 2>/dev/null)
+  key_of "$signing.new" 10003
+  mv "$signing.new" "$signing"
+  key_of "$signing" 10003
+  printf 'issued server/signing.key (owner uid 10003)\n'
+fi
 
 # --- what Postgres reads: who may connect, and which database user a certificate is ---
 
