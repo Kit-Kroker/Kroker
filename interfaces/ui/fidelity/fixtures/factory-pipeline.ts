@@ -113,12 +113,12 @@ const sources: Sources = {
 const deciders: Deciders = {
   project_id: 'prj_billing_01',
   mappings: [
-    { decision_kind: 'gate.architecture', role: 'tech_lead' },
-    { decision_kind: 'gate.plan', role: 'product_owner' },
-    { decision_kind: 'gate.merge', role: 'tech_lead' },
-    { decision_kind: 'gate.deploy', role: 'owner' },
-    { decision_kind: 'clarify', role: 'product_owner' },
-    { decision_kind: 'tool.escalation', role: 'tech_lead' },
+    { decision_kind: 'gate.architecture', role: 'tech_lead', held: true },
+    { decision_kind: 'gate.plan', role: 'product_owner', held: true },
+    { decision_kind: 'gate.merge', role: 'tech_lead', held: true },
+    { decision_kind: 'gate.deploy', role: 'owner', held: true },
+    { decision_kind: 'clarify', role: 'product_owner', held: true },
+    { decision_kind: 'tool.escalation', role: 'tech_lead', held: true },
   ],
 }
 
@@ -128,11 +128,13 @@ const members: Members = {
       id: 'mem_1',
       person: { id: 'usr_ann_01', kind: 'person', display_name: 'Ann' },
       role: 'tech_lead',
+      etag: '"mem-1"',
     },
     {
       id: 'mem_2',
       person: { id: 'usr_mia_01', kind: 'person', display_name: 'Mia' },
       role: 'product_owner',
+      etag: '"mem-2"',
     },
   ],
   next_cursor: null,

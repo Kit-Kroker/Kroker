@@ -15,16 +15,19 @@ const members: Members = {
       id: 'mem_1',
       person: { id: 'usr_ann_01', kind: 'person', display_name: 'Ann Martin' },
       role: 'tech_lead',
+      etag: '"mem-1"',
     },
     {
       id: 'mem_2',
       person: { id: 'usr_tess_01', kind: 'person', display_name: 'Tess' },
       role: 'developer',
+      etag: '"mem-2"',
     },
     {
       id: 'mem_3',
       person: { id: 'usr_finn_01', kind: 'person', display_name: 'Finn' },
       role: 'viewer',
+      etag: '"mem-3"',
     },
   ],
   next_cursor: null,
@@ -33,9 +36,9 @@ const members: Members = {
 const deciders: Deciders = {
   project_id: 'prj_billing_01',
   mappings: [
-    { decision_kind: 'gate.plan', role: 'tech_lead' },
-    { decision_kind: 'gate.merge', role: 'owner' },
-    { decision_kind: 'gate.task', role: 'qa' },
+    { decision_kind: 'gate.plan', role: 'tech_lead', held: true },
+    { decision_kind: 'gate.merge', role: 'owner', held: true },
+    { decision_kind: 'gate.task', role: 'qa', held: false },
   ],
 }
 
