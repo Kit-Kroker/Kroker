@@ -118,12 +118,9 @@ def test_s03_the_company_owners_powers_are_refused_to_a_token(world):
     _problem(world["token_patch_company"], 403, "scope_missing")
 
 
-@pytest.mark.xfail(strict=True, reason="projects_createProject pending on CR-P3-08")
 def test_s03b_a_token_may_not_create_a_project(world):
     _need(world["ann_me_token"], 200, "bearer auth is implemented (a live token reads /me)")
-    created = world["token_create_project"]
-    assert created["status"] != 405, "projects_createProject is pending: 405, not a refusal"
-    _problem(created, 403, "scope_missing")
+    _problem(world["token_create_project"], 403, "scope_missing")
 
 
 def test_s04_no_company_wide_audit_reading_through_a_token(world):

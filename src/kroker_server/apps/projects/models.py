@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.db import models as orm
+from django.db.models import Value
 
 from ...db.scoping import ControlModel
 
@@ -17,6 +18,7 @@ class Project(ControlModel):
     goal = orm.TextField(null=True)
     description = orm.TextField(null=True)
     colour = orm.TextField(null=True)
+    settings = orm.JSONField(db_default=Value({}, output_field=orm.JSONField()))
 
     class Meta(ControlModel.Meta):
         managed = False

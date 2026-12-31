@@ -106,3 +106,10 @@ def test_q08_the_three_pat_operations_left_the_pending_list_and_are_emitted(oper
     """T410b (CR-P3-07): the token routes are implemented, so the list drops them."""
     assert operation not in pending()["control-plane"], operation
     assert operation in set(operation_ids(emitted("control-plane"))), operation
+
+
+@pytest.mark.parametrize("operation", ["projects_createProject", "projects_updateProject"])
+def test_q09_the_project_create_and_update_left_the_pending_list_and_are_emitted(operation):
+    """T412 part 2 (CR-P3-08): the project write routes are implemented, so the list drops them."""
+    assert operation not in pending()["control-plane"], operation
+    assert operation in set(operation_ids(emitted("control-plane"))), operation

@@ -29,7 +29,7 @@ from .models import Project
 OWNER = "owner"
 INVITE_LIFE = timedelta(days=14)
 MAX_NAME, MAX_EMAIL = 200, 320
-# no column holds a project's settings yet (CR-P3-08): none can differ from these
+# what a project's stored settings read as where they say nothing
 DEFAULT_SETTINGS = {
     "escalation_timeout_minutes": 30,
     "budget_increment_usd": 10,
@@ -123,8 +123,92 @@ def _project_shape(project: Any) -> dict[str, Any]:
         "goal": project.goal,
         "description": project.description,
         "colour": project.colour,
-        "settings": dict(DEFAULT_SETTINGS),
+        "settings": {**DEFAULT_SETTINGS, **project.settings},
     }
+
+
+_PROJECT_TEXT = ("name", "goal", "description", "colour")
+
+
+def _check_project(values: dict[str, Any]) -> None:
+    """What the contract's types do not say of a written project."""
+    if "name" in values:
+        name = values["name"]
+        if name is None or not name.strip() or len(name) > MAX_NAME:
+            raise _invalid("A project's name is 1 to 200 characters.")
+    if any("\x00" in (values.get(field) or "") for field in _PROJECT_TEXT):
+        raise _invalid("A value holds no NUL.")
+    if "settings" in values and values["settings"] is None:
+        raise _invalid("The settings are given whole, or not at all.")
+
+
+def create_project(principal: Principal, *, values: dict[str, Any], key: str) -> dict[str, Any]:
+    """A project, with whoever made it as its Owner (AS-ID-07)."""
+    authorize(principal, "projects_createProject")
+    _check_project(values)
+
+    def create() -> tuple[int, str]:
+        project_id = f"prj_{uuid.uuid4().hex}"
+        scope = _scope(frozenset({project_id}))
+        Project.objects.create_in(scope, id=project_id, **values)
+        Membership.objects.create_in(
+            scope,
+            id=f"mbr_{uuid.uuid4().hex}",
+            person=principal.id,
+            project=project_id,
+            role=OWNER,
+        )
+        record(
+            principal,
+            channel=principal.channel,
+            action="project.create",
+            object=project_id,
+            project=project_id,
+        )
+        return 201, project_id
+
+    _, project_id = idempotency.run(
+        _scope(),
+        principal=principal.id,
+        operation="projects_createProject",
+        key=key,
+        body=json.dumps(values, sort_keys=True).encode(),
+        action=create,
+    )
+    return _project_shape(Project.objects.scoped(_scope(frozenset({project_id}))).get())
+
+
+def update_project(
+    principal: Principal, project_id: str, if_match: str | None, changes: dict[str, Any]
+) -> dict[str, Any]:
+    """The given fields replaced; `settings` is replaced whole."""
+    visible(principal, project_id)
+    authorize(principal, "projects_updateProject", project=project_id)
+    _check_project(changes)
+    projects = Project.objects.scoped(_scope(frozenset({project_id})))
+    with transaction.atomic():
+        held = projects.select_for_update().first()
+        if held is None:
+            raise _not_found()
+        before = _project_shape(held)
+        if if_match != tag_of(before):
+            detail = "If-Match does not name the current entity tag."
+            raise ApiProblem(412, "stale_if_match", detail)
+        if changes:
+            projects.update(**changes)
+        after = _project_shape(projects.get())
+        diff = None
+        if before["settings"] != after["settings"]:
+            diff = {"before": before["settings"], "after": after["settings"]}
+        record(
+            principal,
+            channel=principal.channel,
+            action="project.update",
+            object=project_id,
+            project=project_id,
+            policy_diff=diff,
+        )
+        return after
 
 
 def list_projects(principal: Principal, *, cursor: str | None, limit: int | None) -> dict[str, Any]:

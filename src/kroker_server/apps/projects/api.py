@@ -1,10 +1,11 @@
 """The company, project, people and member routes (027 T412): thin controllers.
 
-``createProject`` and ``updateProject`` wait on CR-P3-08, ``changeMemberRole`` on CR-P3-09.
+``changeMemberRole`` waits on CR-P3-09.
 """
 
 from __future__ import annotations
 
+import json
 from http import HTTPStatus
 from typing import Annotated, Any
 
@@ -18,10 +19,12 @@ from dmr.plugins.pydantic import PydanticSerializer
 
 from kroker_api.control_plane.core import (
     Problem401Unauthenticated,
+    Problem403CsrfRejected,
     Problem403Forbidden2,
     Problem403PersonOnly2,
     Problem404NotFound,
     Problem409CardAlreadyConfirmed,
+    Problem409IdempotencyMismatch,
     Problem412StaleIfMatch,
     Problem422ValidationFailed,
 )
@@ -36,7 +39,9 @@ from kroker_api.control_plane.projects import (
     PersonList,
     Problem409InviteConflict,
     Project,
+    ProjectCreateRequest,
     ProjectList,
+    ProjectPatch,
 )
 
 from ...http.problems import ApiProblem, problem_response
@@ -121,6 +126,18 @@ class PeopleRoute(Controller[PydanticSerializer]):
         return PersonList.model_validate(held)
 
 
+def _as_written(body: bytes) -> None:
+    """The settings as the caller wrote them: the model turns ``"9"`` and ``true`` into numbers,
+    and drops a key it does not know."""
+    settings = json.loads(body).get("settings")
+    if not isinstance(settings, dict):
+        return
+    declared = set(services.DEFAULT_SETTINGS)
+    unfit = any(type(value) is not int for key, value in settings.items() if key in declared)
+    if unfit or any("\x00" in key for key in settings):
+        raise ApiProblem(422, "validation_failed", "A setting is a whole number.")
+
+
 class ProjectsRoute(Controller[PydanticSerializer]):
     auth = [SessionAuth()]
 
@@ -130,6 +147,27 @@ class ProjectsRoute(Controller[PydanticSerializer]):
             self.request.principal, cursor=parsed_query.cursor, limit=parsed_query.limit
         )
         return ProjectList.model_validate(held)
+
+    @modify(
+        operation_id="projects_createProject",
+        status_code=HTTPStatus.CREATED,
+        extra_responses=[
+            _UNAUTHENTICATED,
+            ResponseSpec(Problem403Forbidden2, status_code=HTTPStatus.FORBIDDEN),
+            ResponseSpec(Problem409IdempotencyMismatch, status_code=HTTPStatus.CONFLICT),
+            ResponseSpec(Problem422ValidationFailed, status_code=HTTPStatus.UNPROCESSABLE_ENTITY),
+        ],
+    )
+    def post(
+        self, parsed_body: Body[ProjectCreateRequest], parsed_headers: Headers[IdempotencyHeader]
+    ) -> Project:
+        _as_written(self.request.body)
+        held = services.create_project(
+            self.request.principal,
+            values=parsed_body.model_dump(mode="json", exclude_unset=True),
+            key=parsed_headers.key,
+        )
+        return Project.model_validate(held)
 
 
 class ProjectRoute(Controller[PydanticSerializer]):
@@ -143,6 +181,42 @@ class ProjectRoute(Controller[PydanticSerializer]):
     )
     def get(self, parsed_path: Path[ProjectPath]) -> HttpResponse:
         held = services.get_project(self.request.principal, parsed_path.project_id)
+        return self.to_response(
+            Project.model_validate(held),
+            status_code=HTTPStatus.OK,
+            headers={"ETag": services.tag_of(held)},
+        )
+
+    def handle_error(self, endpoint: Endpoint, controller: Any, exc: Exception) -> HttpResponse:
+        # a write that names no tag is a stale one
+        request = controller.request
+        unread = isinstance(exc, (ValidationError, RequestSerializationError))
+        if unread and request.method == "PATCH" and "If-Match" not in request.headers:
+            return problem_response(ApiProblem(412, "stale_if_match", "If-Match is required."))
+        return super().handle_error(endpoint, controller, exc)
+
+    @validate(
+        ResponseSpec(Project, status_code=HTTPStatus.OK, headers={"ETag": HeaderSpec()}),
+        _UNAUTHENTICATED,
+        ResponseSpec(Problem403CsrfRejected, status_code=HTTPStatus.FORBIDDEN),
+        _NOT_FOUND,
+        ResponseSpec(Problem412StaleIfMatch, status_code=HTTPStatus.PRECONDITION_FAILED),
+        ResponseSpec(Problem422ValidationFailed, status_code=HTTPStatus.UNPROCESSABLE_ENTITY),
+        operation_id="projects_updateProject",
+    )
+    def patch(
+        self,
+        parsed_path: Path[ProjectPath],
+        parsed_body: Body[ProjectPatch],
+        parsed_headers: Headers[IfMatch],
+    ) -> HttpResponse:
+        _as_written(self.request.body)
+        held = services.update_project(
+            self.request.principal,
+            parsed_path.project_id,
+            parsed_headers.if_match,
+            parsed_body.model_dump(mode="json", exclude_unset=True),
+        )
         return self.to_response(
             Project.model_validate(held),
             status_code=HTTPStatus.OK,

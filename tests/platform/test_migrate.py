@@ -342,6 +342,8 @@ def test_h02_each_roles_line_lands_in_the_remainder_its_grantee_names():
 
 FROZEN_CONTROL_SHA256 = "b5e8e63927adccfbd654ad55969029da5ad6f4e18081a20f2d7f1d0aedf5408c"
 """Version 1 of the control store, frozen by contract item 1 (T410b): its bytes never change."""
+FROZEN_PAT_SHA256 = "ce473d4dff3a18a5a27cbceb4c14d27846ceaae9b4e2b1d15beab77b7905cb0d"
+"""Version 2 of the control store, frozen by T410 (0002_pat_name.sql)."""
 
 
 def test_h03_the_frozen_control_version_one_is_pinned_and_pack_writes_what_the_docs_build(tmp_path):
@@ -383,11 +385,47 @@ def test_h16_migration_0002_only_adds_the_two_pat_columns():
     assert re.search(r"(?i)\bADD\s+COLUMN\s+created_at\s+timestamptz\s+NOT\s+NULL\b", body)
 
 
-def test_h17_the_control_versions_are_one_then_two_and_data_stays_at_one():
+def test_h17_the_control_versions_are_one_two_three_and_data_stays_at_one():
     found = mod().read_versions(VERSIONS)
     assert not isinstance(found, str), found
-    assert [v.name for v in found["control"]] == ["0001_frozen_ddl.sql", "0002_pat_name.sql"]
+    assert [v.name for v in found["control"]] == [
+        "0001_frozen_ddl.sql",
+        "0002_pat_name.sql",
+        "0003_project_settings.sql",
+    ]
     assert [v.name for v in found["data"]] == ["0001_frozen_ddl.sql"]
+
+
+def test_h18_the_docs_project_table_gains_settings_after_colour_as_class_c_jsonb():
+    ddl = (DOCS / "control.sql").read_text(encoding="utf-8")
+    table = re.search(r"CREATE TABLE project \((.*?)\n\);", ddl, re.S)
+    assert table, "docs/data-model/control.sql has no CREATE TABLE project"
+    lines = [line.strip() for line in table.group(1).splitlines()]
+    colour = next(i for i, line in enumerate(lines) if line.startswith("colour "))
+    assert lines[colour + 1] == "settings jsonb NOT NULL DEFAULT '{}', -- class:C", lines[colour:]
+
+
+def test_h19_migration_0003_only_adds_the_settings_column_to_project_with_no_trailing_comment():
+    path = VERSIONS / "control" / "0003_project_settings.sql"
+    need(path)
+    text = path.read_text(encoding="utf-8")
+    body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("--"))
+    statements = [part.strip() for part in body.split(";") if part.strip()]
+    assert statements, "0003_project_settings.sql holds no statement"
+    for statement in statements:
+        assert re.match(r"(?i)ALTER\s+TABLE\s+project\b", statement), statement[:120]
+    assert re.search(
+        r"(?i)\bADD\s+COLUMN\s+settings\s+jsonb\s+NOT\s+NULL\s+DEFAULT\s+'\{\}'::jsonb\b"
+        r"|\bADD\s+COLUMN\s+settings\s+jsonb\s+NOT\s+NULL\s+DEFAULT\s+'\{\}'",
+        body,
+    ), body
+    assert not re.search(r";[ \t]*--", text), "a comment follows a statement's ';' on its line"
+
+
+def test_h21_the_frozen_version_two_is_pinned_by_its_sha256():
+    packaged = VERSIONS / "control" / "0002_pat_name.sql"
+    need(packaged)
+    assert hashlib.sha256(packaged.read_bytes()).hexdigest() == FROZEN_PAT_SHA256
 
 
 def test_h04_pyproject_ships_the_versions_and_every_level_is_a_package():
@@ -616,22 +654,32 @@ def _assert_refused(done, var: str, tmp_path: Path, argv_log: Path) -> None:
     assert not list((tmp_path / "scratch").iterdir())
 
 
+def _packaged_control() -> int:
+    """How many control versions are packaged: the c-rows' extra files come after them."""
+    found = mod().read_versions(VERSIONS)
+    assert not isinstance(found, str), found
+    return len(found["control"])
+
+
 @requires_docker
 @pytest.mark.docker
 def test_c01_a_failed_version_rolls_back_and_the_applied_one_stays(stack, tmp_path):
     stack.reset()
     names = stack.name("c01")
     control = names["KROKER_CONTROL_DB"]
-    boom = _versions(tmp_path / "boom", ("control", "0003_boom.sql", BOOM))
+    base = _packaged_control()
+    boom_name = f"{base + 1:04d}_boom.sql"
+    boom = _versions(tmp_path / "boom", ("control", boom_name, BOOM))
     failed = stack.cli(names, versions=boom)
     assert failed.returncode == 1, failed.stderr
-    assert "0003_boom.sql" in failed.stderr
+    assert boom_name in failed.stderr
     assert not _has(stack, control, "boom")
-    assert len(stack.ledger(control)) == 2
-    ok = _versions(tmp_path / "ok", ("control", "0003_ok.sql", OK))
+    assert len(stack.ledger(control)) == base
+    ok_name = f"{base + 1:04d}_ok.sql"
+    ok = _versions(tmp_path / "ok", ("control", ok_name, OK))
     done = stack.cli(names, versions=ok)
     assert done.returncode == 0, done.stderr
-    assert _has(stack, control, "ok_thing") and len(stack.ledger(control)) == 3
+    assert _has(stack, control, "ok_thing") and len(stack.ledger(control)) == base + 1
     again = stack.cli(names, versions=ok)
     assert again.returncode == 0 and "up to date" in again.stdout, again.stdout
 
@@ -645,7 +693,8 @@ def test_c02_an_applied_version_that_changed_stops_the_run(stack, tmp_path, chan
     control = names["KROKER_CONTROL_DB"]
     assert stack.cli(names).returncode == 0
     before = _state(stack, names)
-    edited = _versions(tmp_path / "edited", ("control", "0003_ok.sql", OK))
+    base = _packaged_control()
+    edited = _versions(tmp_path / "edited", ("control", f"{base + 1:04d}_ok.sql", OK))
     frozen = edited / "control" / "0001_frozen_ddl.sql"
     if change == "removed":
         frozen.unlink()
@@ -665,7 +714,8 @@ def test_c03_a_held_lock_refuses_the_run_quickly_and_nothing_applies(stack, tmp_
     names = stack.name("c03")
     control = names["KROKER_CONTROL_DB"]
     assert stack.cli(names).returncode == 0
-    pending = _versions(tmp_path / "pending", ("control", "0003_ok.sql", OK))
+    base = _packaged_control()
+    pending = _versions(tmp_path / "pending", ("control", f"{base + 1:04d}_ok.sql", OK))
     with stack.connect(control) as conn:
         conn.execute("SELECT pg_advisory_lock(%s)", (mod().LOCK_KEY,))
         started = time.monotonic()
@@ -673,10 +723,10 @@ def test_c03_a_held_lock_refuses_the_run_quickly_and_nothing_applies(stack, tmp_
         elapsed = time.monotonic() - started
     assert held.returncode == 1 and elapsed < 15, held.stderr
     assert "another" in held.stderr
-    assert len(stack.ledger(control)) == 2 and not _has(stack, control, "ok_thing")
+    assert len(stack.ledger(control)) == base and not _has(stack, control, "ok_thing")
     done = stack.cli(names, versions=pending)
     assert done.returncode == 0, done.stderr
-    assert _has(stack, control, "ok_thing") and len(stack.ledger(control)) == 3
+    assert _has(stack, control, "ok_thing") and len(stack.ledger(control)) == base + 1
 
 
 @requires_docker
@@ -686,13 +736,14 @@ def test_c04_a_failed_control_version_leaves_the_data_store_untouched(stack, tmp
     names = stack.name("c04")
     data = names["KROKER_DATA_DB"]
     assert stack.cli(names).returncode == 0
+    boom_name = f"{_packaged_control() + 1:04d}_boom.sql"
     both = _versions(
         tmp_path / "both",
-        ("control", "0003_boom.sql", BOOM),
+        ("control", boom_name, BOOM),
         ("data", "0002_ok.sql", "CREATE TABLE public.data_ok (i int);\n"),
     )
     done = stack.cli(names, versions=both)
-    assert done.returncode == 1 and "0003_boom.sql" in done.stderr, done.stderr
+    assert done.returncode == 1 and boom_name in done.stderr, done.stderr
     assert len(stack.ledger(data)) == 1
     assert not _has(stack, data, "data_ok")
 

@@ -3,8 +3,8 @@ Postgres and real HTTP (Django's test client) in child interpreters; projects_pr
 runs there. The acceptance rows complete a real OIDC sign-in through the stub, which runs in this
 process. Rows: c (GET and PATCH /company), g (GET /projects and GET /projects/{p}), p (GET
 /people), m (member lists), i (invites), r (removals), a (acceptance at sign-in), k (the
-contract). Create and update of projects and changeMemberRole stay pending (CR-P3-08, CR-P3-09):
-nothing here tests them."""
+contract). Create and update of projects are in test_project_writes.py (CR-P3-08);
+changeMemberRole stays pending (CR-P3-09): nothing here tests it."""
 
 from __future__ import annotations
 
@@ -36,6 +36,8 @@ BUILDABLE = {
     "projects_removeMember": "delete",
     "projects_getProject": "get",
     "projects_listProjects": "get",
+    "projects_createProject": "post",
+    "projects_updateProject": "patch",
 }
 
 

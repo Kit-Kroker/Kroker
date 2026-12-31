@@ -96,6 +96,7 @@ CREATE TABLE project (
     goal text, -- class:B
     description text, -- class:B
     colour text, -- class:C
+    settings jsonb NOT NULL DEFAULT '{}', -- class:C
     PRIMARY KEY (company_id, id)
 );
 
