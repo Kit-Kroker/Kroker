@@ -214,16 +214,17 @@ if [ "$COMMAND" = units ]; then
   exit 0
 fi
 
-# every variable the example lists with an empty value must be set, but the optional object-store
-# password and the keys that only the workers read through env_file: which of those a stack
-# needs is the doctor's row's to say (step 3), because it reads the names out of the agent
-# registry. A key the compose file itself references (HINDSIGHT_API_LLM_API_KEY) is required
+# every variable the example lists with an empty value must be set, except the keys that only
+# the workers read through env_file: which of those a stack needs is the doctor's row's to say
+# (step 3), because it reads the names out of the agent registry. The gateway's object-store
+# password is required like the workers' ones (card 2026-12-31-gateway-object-store-credential,
+# option A: the gateway's prod login is read-only and install makes sure it exists). A key the
+# compose file itself references (HINDSIGHT_API_LLM_API_KEY) is required
 # here like any other variable: that row judges the registry alone (the reviewer's round 1).
 # The tools here are the basic ones alone: the "Docker missing" rows run with nothing more.
 REFERENCED=$(grep -o -E '\$\{[A-Za-z_][A-Za-z0-9_]*' "$COMPOSE_ABS" | tr -d '${')
 REQUIRED=""
 for name in $(grep -E '^[A-Z][A-Z0-9_]*=$' "$EXAMPLE" | sed 's/=$//'); do
-  [ "$name" != KROKER_S3_PASSWORD_GATEWAY ] || continue
   # listed for the compose file's sake, and unset by design (027 BE-4)
   case $name in KROKER_PUBLIC_URL | KROKER_SECRETS_KEY_PREVIOUS) continue ;; esac
   case $name in

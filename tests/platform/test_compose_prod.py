@@ -109,7 +109,9 @@ WAITS = {
     "worker-core": {"temporal-setup": DONE, "rustfs-init": DONE, "hindsight": HEALTHY},
     "worker-harness": {"temporal-setup": DONE, "rustfs-init": DONE, "hindsight": HEALTHY},
     "sandbox-egress": {},  # 027 T208: on nothing of the system zone
-    "kroker-gateway": {"postgres": HEALTHY, "postgres-init": DONE, "migrate": DONE},  # 027 T403
+    "kroker-gateway": {
+        "postgres": HEALTHY, "postgres-init": DONE, "migrate": DONE, "rustfs-init": DONE,
+    },  # 027 T403; rustfs-init since the object-store credential card (2026-12-31)
 }
 S3 = {
     "SDLC_S3_ENDPOINT": "https://s3.example.invalid", "SDLC_S3_ACCESS_KEY": "AKIA-QA",
