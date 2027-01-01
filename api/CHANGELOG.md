@@ -14,6 +14,14 @@ against `api-v1.0.0`). T102 opens `1.1.0` with the data-model changes of
 CR-P3-01; T424 extends `1.1.0` with the HTTP changes of CR-P3-02; T201 adds the
 queue-map rows of CR-P3-03.
 
+### HTTP (CR-P3-14, landed after T412)
+
+Signed 2026-12-31. Additive.
+
+- The 403 of `projects_updateProject` admits `scope_missing` beside `csrf_rejected`, with an
+  example of each. The server's answer is unchanged: it already refused a member without
+  `project.update` with `scope_missing`.
+
 ### Data model (CR-P3-13, option 1, landed by T426)
 
 Signed 2026-12-30. No OpenAPI document changes.

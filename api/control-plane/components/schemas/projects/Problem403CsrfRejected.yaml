@@ -1,4 +1,6 @@
-# The 403 of PATCH /projects/{project_id}: a write under the session cookie carried no valid CSRF token.
+# The 403 of PATCH /projects/{project_id}: the caller lacks project.update (scope_missing), or a
+# write under the session cookie carried no valid CSRF token (csrf_rejected). A client tells the
+# two apart by the code (CR-P3-14).
 Problem403CsrfRejected:
   allOf:
     - $ref: '../core/core.yaml#/Problem'
@@ -9,4 +11,5 @@ Problem403CsrfRejected:
           const: 403
         code:
           type: string
-          const: csrf_rejected
+          enum: [scope_missing, csrf_rejected]
+          x-open-enum: true

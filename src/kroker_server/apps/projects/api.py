@@ -16,7 +16,7 @@ from dmr.plugins.pydantic import PydanticSerializer
 
 from kroker_api.control_plane.core import (
     Problem401Unauthenticated,
-    Problem403CsrfRejected,
+    Problem403CsrfRejected2,
     Problem403Forbidden2,
     Problem403PersonOnly2,
     Problem404NotFound,
@@ -197,7 +197,7 @@ class ProjectRoute(Controller[PydanticSerializer]):
     @validate(
         ResponseSpec(Project, status_code=HTTPStatus.OK, headers={"ETag": HeaderSpec()}),
         _UNAUTHENTICATED,
-        ResponseSpec(Problem403CsrfRejected, status_code=HTTPStatus.FORBIDDEN),
+        ResponseSpec(Problem403CsrfRejected2, status_code=HTTPStatus.FORBIDDEN),
         _NOT_FOUND,
         ResponseSpec(Problem412StaleIfMatch, status_code=HTTPStatus.PRECONDITION_FAILED),
         ResponseSpec(Problem422ValidationFailed, status_code=HTTPStatus.UNPROCESSABLE_ENTITY),

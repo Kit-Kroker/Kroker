@@ -399,12 +399,14 @@
               unauthenticated:
                 $ref: '../../examples/control-plane/projects/projects_updateProject.unauthenticated-401.yaml'
       '403':
-        description: Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected).
+        description: Forbidden - the caller lacks project.update (scope_missing), or a write under the session cookie carried no valid CSRF token (csrf_rejected).
         content:
           application/problem+json:
             schema:
               $ref: '../components/schemas/projects/Problem403CsrfRejected.yaml#/Problem403CsrfRejected'
             examples:
+              scope-missing:
+                $ref: '../../examples/control-plane/projects/projects_updateProject.scope-missing-403.yaml'
               csrf-rejected:
                 $ref: '../../examples/control-plane/projects/projects_updateProject.csrf-rejected-403.yaml'
       '404':

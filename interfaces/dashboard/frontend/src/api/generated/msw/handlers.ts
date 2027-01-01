@@ -397,6 +397,7 @@ handlers.push(
       'gate-deadline-422': { status: 422, body: {"type": "about:blank", "title": "Unprocessable Entity", "status": 422, "detail": "settings.gate_deadline_days is 3; the minimum is 7 (NFR-P7-01).", "code": "validation_failed"} },
       'not-found-404': { status: 404, body: {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "No project of the caller's has that id; the id is unknown, or outside the caller's projects (FR-X-006).", "code": "not_found"} },
       'ok': { status: 200, body: {"id": "prj_billing_01", "name": "Billing", "goal": "Ship billing in the EU by March", "description": "Invoices, dunning and the finance exports.", "colour": "#4C6FFF", "settings": {"escalation_timeout_minutes": 30, "budget_increment_usd": 10, "swarm_idle_limit_days": 14, "gate_deadline_days": 14}} },
+      'scope-missing-403': { status: 403, body: {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "Your role does not allow this.", "code": "scope_missing"} },
       'stale-if-match-412': { status: 412, body: {"type": "about:blank", "title": "Precondition Failed", "status": 412, "detail": "The project changed since the caller read it; read it again and retry with its current ETag.", "code": "stale_if_match"} },
       'unauthenticated-401': { status: 401, body: {"type": "about:blank", "title": "Unauthenticated", "status": 401, "detail": "Present a session cookie or a personal access token that is valid.", "code": "unauthenticated"} },
     }

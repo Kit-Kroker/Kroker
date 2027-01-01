@@ -2376,6 +2376,12 @@ export interface components {
             colour?: components["schemas"]["colour"];
             settings?: components["schemas"]["settings"];
         };
+        "Problem403CsrfRejected-2": components["schemas"]["Problem"] & {
+            /** @constant */
+            status?: 403;
+            /** @enum {string} */
+            code?: "scope_missing" | "csrf_rejected";
+        };
         Member: {
             id: string;
             person: components["schemas"]["Principal"];
@@ -5759,13 +5765,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem401Unauthenticated"];
                 };
             };
-            /** @description Forbidden - a write under the session cookie carried no valid CSRF token (csrf_rejected). */
+            /** @description Forbidden - the caller lacks project.update (scope_missing), or a write under the session cookie carried no valid CSRF token (csrf_rejected). */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem403CsrfRejected"];
+                    "application/problem+json": components["schemas"]["Problem403CsrfRejected-2"];
                 };
             };
             /** @description Not found - nothing of the caller's has that id (not_found). */

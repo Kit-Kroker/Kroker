@@ -1263,6 +1263,10 @@ describe('generated MSW coverage', () => {
     const response = await control_plane.PATCH('/projects/{project_id}', { body: {} as never, params: { path: { 'project_id': 'x' }, header: { 'If-Match': 'x' } } as never, headers: { 'x-kroker-example': 'not-found-404' } }).then((r) => r.response)
     expect(response.status).toBe(404)
   })
+  it('selects scope-missing-403 with x-kroker-example', async () => {
+    const response = await control_plane.PATCH('/projects/{project_id}', { body: {} as never, params: { path: { 'project_id': 'x' }, header: { 'If-Match': 'x' } } as never, headers: { 'x-kroker-example': 'scope-missing-403' } }).then((r) => r.response)
+    expect(response.status).toBe(403)
+  })
   it('selects stale-if-match-412 with x-kroker-example', async () => {
     const response = await control_plane.PATCH('/projects/{project_id}', { body: {} as never, params: { path: { 'project_id': 'x' }, header: { 'If-Match': 'x' } } as never, headers: { 'x-kroker-example': 'stale-if-match-412' } }).then((r) => r.response)
     expect(response.status).toBe(412)

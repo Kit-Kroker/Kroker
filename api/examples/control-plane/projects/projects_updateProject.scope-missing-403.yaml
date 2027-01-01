@@ -1,0 +1,9 @@
+# CR-P3-14: a member without project.update, and the company Owner with no role in the project,
+# is refused where every other guarded write refuses: scope_missing.
+summary: The caller's role does not allow this
+value:
+  type: 'about:blank'
+  title: Forbidden
+  status: 403
+  detail: Your role does not allow this.
+  code: scope_missing

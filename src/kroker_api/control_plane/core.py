@@ -367,6 +367,22 @@ class Settings(ContractModel):
     ]
 
 
+class Problem403CsrfRejected2(ContractModel):
+    type: str
+    title: str
+    status: Literal[403]
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    code: Annotated[
+        CoreCodeModel1,
+        Field(description='Stable Kroker error code; one of the registered codes.'),
+    ]
+
+
 class Email(RootModel[str]):
     root: str
 
