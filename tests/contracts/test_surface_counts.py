@@ -69,4 +69,6 @@ def test_the_three_planes_hold_one_hundred_ninety_one_operations_and_155_paths()
 
 
 def test_the_examples_number_nine_hundred_fifty_nine():
-    assert _examples() == 959
+    # Three arrived with portion 1's CRs: CR-P3-14 added the updateProject scope-missing
+    # 403 example, CR-P3-15 one internal-error 500 example on each of the two artifact reads.
+    assert _examples() == 962

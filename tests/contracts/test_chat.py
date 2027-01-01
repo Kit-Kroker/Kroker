@@ -78,7 +78,9 @@ PROBLEM_CODES_AT_HEAD = frozenset(
     }
 )
 # CR-P3-06: the registry is HEAD's twenty-four and engine_unavailable, the 503 of the engine.
-PROBLEM_CODES_NOW = PROBLEM_CODES_AT_HEAD | {"engine_unavailable"}
+# CR-P3-15 adds internal_error, the 500 an unreadable artifact body answers (the artifact
+# reads of the data plane; no chat operation admits it).
+PROBLEM_CODES_NOW = PROBLEM_CODES_AT_HEAD | {"engine_unavailable"} | {"internal_error"}
 
 
 def load(path: Path) -> dict[str, Any]:

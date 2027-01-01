@@ -468,6 +468,9 @@ def test_k02_the_compose_service_is_the_prod_gateway_on_the_internal_network() -
         "postgres": {"condition": "service_healthy"},
         "postgres-init": {"condition": "service_completed_successfully"},
         "migrate": {"condition": "service_completed_successfully"},
+        # the object-store credential (card 2026-12-31): the buckets and the gateway's read-only
+        # login must exist before the gateway starts
+        "rustfs-init": {"condition": "service_completed_successfully"},
     }, gateway.get("depends_on")
     assert gateway["networks"] == ["kroker-internal"]
     assert "ports" not in gateway

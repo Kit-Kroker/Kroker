@@ -62,8 +62,10 @@ FIVE_STATUSES: dict[str, set[str]] = {
 }
 # The codes core.yaml's ProblemCode registers at HEAD (M5): T057's refusals register none.
 REGISTERED_AT_HEAD = 24
-# ... and the one CR-P3-06 registers since: engine_unavailable, the 503 of the engine operations.
-REGISTERED = REGISTERED_AT_HEAD + 1
+# ... and the ones the CRs register since: engine_unavailable, the 503 of the engine operations
+# (CR-P3-06), and internal_error, the 500 an unreadable artifact body answers (CR-P3-15, the
+# data plane; no agents operation admits it).
+REGISTERED = REGISTERED_AT_HEAD + 2
 # The seven problem schemas (D6): the file's name, its status, and the codes it admits.
 PROBLEMS: dict[str, tuple[int, set[str]]] = {
     "Problem401Unauthenticated": (401, {"unauthenticated"}),
@@ -692,9 +694,10 @@ def test_h25_the_response_sets_of_the_five_are_the_d8_table() -> None:
 
 
 # H26 — D6: the domain's SEVEN problem schemas STAND (T056's; no new one minted); every code the
-# five admit is REGISTERED in core.yaml's ProblemCode, which holds the twenty-four codes of HEAD
-# and engine_unavailable (CR-P3-06); every problem response of the five $refs one of the seven; no
-# operation of the five documents a 412 or a 429. Premise: the five operations.
+# five admit is REGISTERED in core.yaml's ProblemCode, which holds the twenty-four codes of HEAD,
+# engine_unavailable (CR-P3-06) and internal_error (CR-P3-15); every problem response of the five
+# $refs one of the seven; no operation of the five documents a 412 or a 429. Premise: the five
+# operations.
 def test_h26_the_five_refusals_are_the_seven_registered_problem_schemas() -> None:
     failures: list[str] = []
     for name in PROBLEMS:

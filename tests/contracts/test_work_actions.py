@@ -89,6 +89,9 @@ SHARED_PROBLEMS = ("Problem401Unauthenticated", "Problem404NotFound", "Problem42
 FOUR_403 = frozenset({"not_a_person", "automation_context", "scope_missing", "csrf_rejected"})
 THREE = frozenset({"run_not_active", "task_locked", "lock_not_held"})
 ENGINE = frozenset({"engine_unavailable"})  # CR-P3-06: the 503 an unreachable engine answers
+# CR-P3-15: the 500 an unreadable artifact body answers (the data plane; no work operation
+# admits it).
+GATEWAY = frozenset({"internal_error"})
 HEAD_CODES = frozenset(
     {
         "validation_failed",
@@ -769,9 +772,11 @@ def test_h23_the_content_classes_the_shared_schemas_and_the_registry_hold() -> N
         failures.append("core.yaml holds no ProblemCode")
     else:
         codes = list(registry.get("enum", []))
-        if set(codes) != HEAD_CODES | THREE | ENGINE or len(codes) != 25:
-            drift = sorted(set(codes) ^ (HEAD_CODES | THREE | ENGINE))
-            failures.append(f"ProblemCode differs from the 21, three and engine by {drift}")
+        if set(codes) != HEAD_CODES | THREE | ENGINE | GATEWAY or len(codes) != 26:
+            drift = sorted(set(codes) ^ (HEAD_CODES | THREE | ENGINE | GATEWAY))
+            failures.append(
+                f"ProblemCode differs from the 21, three, engine and gateway by {drift}"
+            )
         description = str(registry.get("description", ""))
         if "409:" not in description:
             failures.append("ProblemCode's description holds no 409 list")
