@@ -7,7 +7,8 @@
 # end to end, on two throwaway stacks (projects of their own: their networks, their volumes, and
 # nothing published, since the edge is not started):
 #
-#   1. the kroker image from this tree, and the pinned images
+#   1. the images this checkout builds (the kroker one and the Temporal server), and the
+#      pinned ones
 #   2. a source stack; the token-free demo runs once (real workflow state, real objects)
 #   3. sentinels: a row in each of the four databases other than Temporal's, an object in each
 #      of the six buckets, a variable in the environment file
@@ -151,11 +152,14 @@ trap 'exit 1' HUP INT TERM
 
 # === 1. the images ==========================================================================
 
-step "1. the images: the kroker image from this tree, and the pinned ones"
+step "1. the images: the ones this checkout builds, and the pinned ones"
 make_env "$SRC_ENV"
-docker compose -p "$SRC" --env-file "$SRC_ENV" -f "$COMPOSE_FILE" build migrate >/dev/null ||
-  die "the kroker image could not be built from this tree"
-docker compose -p "$SRC" --env-file "$SRC_ENV" -f "$COMPOSE_FILE" pull -q postgres temporal-schema temporal temporal-namespace rustfs rustfs-init >/dev/null 2>&1 ||
+# migrate tags the shared kroker-worker image (temporal-setup and worker-core use its name);
+# temporal is built from deploy/temporal/authorizer and is not on GHCR (install.sh's rule:
+# the Temporal server image is built from this checkout). The pinned externals are pulled.
+docker compose -p "$SRC" --env-file "$SRC_ENV" -f "$COMPOSE_FILE" build migrate temporal >/dev/null ||
+  die "the kroker and Temporal images could not be built from this tree"
+docker compose -p "$SRC" --env-file "$SRC_ENV" -f "$COMPOSE_FILE" pull -q postgres temporal-schema temporal-namespace rustfs rustfs-init >/dev/null 2>&1 ||
   die "the pinned images could not be pulled"
 docker run --rm -v "$WORK:/work" -e "TARGET_UID=$(id -u)" -e "TARGET_GID=$(id -g)" --entrypoint sh "$PG_IMAGE" -c '
   set -eu
