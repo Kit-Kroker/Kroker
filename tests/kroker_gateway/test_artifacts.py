@@ -94,7 +94,7 @@ WORLD: list[tuple[Any, ...]] = [
         None,
         "2026-12-30T13:00:00Z",
         PLAN_JSON,
-    ),  # fmt: skip - rejected: no approval
+    ),  # fmt: skip - no approval: the CR's published form
     (
         "plan_b1",
         BILLING,
@@ -251,6 +251,13 @@ LISTED = [
         "approved by Ann Martin · 2026-12-31T08:00:00Z",
     ),  # fmt: skip
     (
+        "plan_rej",
+        "run_a",
+        "Plan",
+        "Billing export",
+        "published · 2026-12-30T13:00:00Z",
+    ),  # fmt: skip - CR-P3-15: a decision without an approval
+    (
         "pr",
         "run_c",
         "Pull request",
@@ -405,36 +412,46 @@ def test_l01_list_all_serves_one_row_per_run_and_key_newest_decision_first(world
     assert body["page"] == {"next_cursor": None}
 
 
-def test_l02_the_status_line_is_one_of_the_two_forms_of_as_rd_01(world):
+def test_l02_the_status_line_is_one_of_the_three_forms_of_the_contract(world):
     body = _ok(world["results"]["list_all"])
     served = {item["id"]: item["status"] for item in body["items"]}
     for alias, _run, _kind, _title, status in LISTED:
         assert served[f"art_{world['ids'][alias]}"] == status, alias
     stamp = re.compile(r"^approved by .+ · \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
     soft = re.compile(r"^auto-approved · SOFT \d\.\d{2}$")
+    published = re.compile(r"^published · \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
     for status in served.values():
-        assert stamp.match(status) or soft.match(status), status
+        assert stamp.match(status) or soft.match(status) or published.match(status), status
+    assert any(published.match(status) for status in served.values()), (
+        "no published-form line is served, so the third form is not exercised"
+    )
 
 
 def test_l03_a_run_and_key_serves_its_latest_servable_version(world):
     body = _ok(world["results"]["list_all"])
     plans = [item for item in body["items"] if item["kind"] == "Plan"]
     assert [(item["run"], item["id"]) for item in plans] == [
-        ("run_b", f"art_{world['ids']['plan_b2']}")
+        ("run_b", f"art_{world['ids']['plan_b2']}"),
+        ("run_a", f"art_{world['ids']['plan_rej']}"),
     ]  # fmt: skip
     assert plans[0]["status"] == "approved by Ann Martin · 2026-12-31T08:00:00Z"
 
 
-def test_l04_rejected_undecided_and_superseded_versions_are_not_served(world):
+def test_l04_undecided_and_superseded_versions_are_not_served(world):
+    """plan_rej moved out of this set in CR-P3-15: a decision without an approval is the
+    published form and serves (g04c). Only a version with no decision time stays off."""
     listed = {item["id"] for item in _ok(world["results"]["list_all"])["items"]}
-    for alias in ("plan_rej", "plan_b1", "plan_b3", "undecided", "plain_req"):
+    for alias in ("plan_b1", "plan_b3", "undecided", "plain_req"):
         assert f"art_{world['ids'][alias]}" not in listed, alias
 
 
 def test_l05_a_chip_filters_and_the_codebase_chip_serves_the_one_space_spelling(world):
     res = world["results"]
     plan = _ok(res["list_plan"])["items"]
-    assert [item["id"] for item in plan] == [f"art_{world['ids']['plan_b2']}"]
+    assert [item["id"] for item in plan] == [
+        f"art_{world['ids']['plan_b2']}",
+        f"art_{world['ids']['plan_rej']}",
+    ]
     codebase = _ok(res["list_codebase"])["items"]
     assert [item["id"] for item in codebase] == [f"art_{world['ids']['cmap']}"]
     assert codebase[0]["kind"] == "Codebase map"
@@ -513,12 +530,24 @@ def test_g04_unknown_malformed_unservable_or_foreign_ids_are_404_on_both_routes(
     res = world["results"]
     for name in (
         "get_missing", "get_zero", "get_text", "get_bare", "get_empty", "get_nul",
-        "get_negative", "get_plan_rej", "get_undecided", "get_plan_b3",
+        "get_negative", "get_undecided", "get_plan_b3",
         "get_plain_req",
     ):  # fmt: skip
         _problem(res[name], 404)
-    for name in ("content_missing", "content_plan_rej", "content_plain_req"):
+    for name in ("content_missing", "content_plain_req"):
         _problem(res[name], 404)
+
+
+def test_g04c_a_decision_without_an_approval_is_served_as_published(world):
+    """CR-P3-15: plan_rej has a decision time and no approval -- the third form, and the
+    Plan renderer's Markdown, where before the CR it was a 404 on both routes."""
+    body = _ok(world["results"]["get_plan_rej"])
+    assert body["status"] == "published · 2026-12-30T13:00:00Z"
+    assert body["body"].startswith("# Implementation plan -- "), body["body"][:80]
+    content = world["results"]["content_plan_rej"]
+    assert content["status"] == 200, content["text"][:200]
+    assert content["content_type"].startswith("text/markdown"), content["content_type"]
+    assert content["text"] == body["body"]
 
 
 def test_g04b_a_superseded_version_that_was_approved_is_still_served_by_its_id(world):

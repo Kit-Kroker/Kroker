@@ -346,6 +346,7 @@ from typing import get_args
 from pydantic import BaseModel
 
 from sdlc.board.render import _OMITTED, RENDERERS
+from tests.test_board_render_published import _EXPECTED_PUBLISHED
 
 # Every (model, field) that IS rendered, mapped to a string that must appear
 # in the rendered output of the fully-populated fixture. Adding a field to
@@ -355,6 +356,10 @@ from sdlc.board.render import _OMITTED, RENDERERS
 # Free-text fields use their sentinel. Closed-vocabulary fields (role,
 # dimension) must use a LABELLED anchor: "dev" and "test" occur incidentally
 # in other output, so a bare value would pass even if the field were dropped.
+#
+# CR-P3-15's three renderers (codebase_map, research_brief, report) anchor in
+# the published module's _EXPECTED_PUBLISHED -- one probe table per module
+# would drift, so this file imports it instead of copying it.
 _EXPECTED: dict[tuple[str, str], str] = {
     ("ClarifiedRequirements", "summary"): "SENTINEL_SUMMARY",
     ("ClarifiedRequirements", "functional_requirements"): "SENTINEL_FR",
@@ -458,7 +463,9 @@ def test_no_field_is_silently_dropped():
 
     Recursion is what gives this teeth: DevTask's nine fields and
     OpenQuestion's nine are only reachable through nesting, and two of the
-    three omissions sit two levels down in ValidationContract.
+    three omissions sit two levels down in ValidationContract. Since CR-P3-15
+    the walk covers the three published artifacts too, whose anchors live in
+    the published module's _EXPECTED_PUBLISHED (this file imports it).
     """
     undeclared = []
     for model_cls in all_artifact_models():
@@ -467,7 +474,7 @@ def test_no_field_is_silently_dropped():
         for field in model_cls.model_fields:
             if field in omitted:
                 continue
-            if (name, field) not in _EXPECTED:
+            if (name, field) not in _EXPECTED and (name, field) not in _EXPECTED_PUBLISHED:
                 undeclared.append(f"{name}.{field}")
     assert not undeclared, (
         "these artifact model fields are neither rendered nor in _OMITTED: "
@@ -477,14 +484,30 @@ def test_no_field_is_silently_dropped():
 
 
 def test_every_declared_field_actually_reaches_the_output():
+    from tests.test_board_render_published import (
+        _render as render_published,
+    )
+    from tests.test_board_render_published import (
+        codebase_map,
+        research_brief,
+        run_summary,
+    )
+
     rendered = "\n".join(
         [
             render_requirements(full_requirements()),
             render_architecture(full_architecture()),
             render_plan(full_plan()),
+            render_published("codebase_map", codebase_map()),
+            render_published("research_brief", research_brief()),
+            render_published("report", run_summary()),
         ]
     )
-    missing = [f"{m}.{f}" for (m, f), probe in _EXPECTED.items() if probe not in rendered]
+    missing = []
+    for (model, field), probe in [*_EXPECTED.items(), *_EXPECTED_PUBLISHED.items()]:
+        forms = (probe,) if isinstance(probe, str) else probe
+        if not any(form in rendered for form in forms):
+            missing.append(f"{model}.{field}")
     assert not missing, f"declared as rendered but absent from output: {missing}"
 
 
@@ -506,10 +529,11 @@ def test_the_omission_set_is_exactly_the_six_documented_entries():
     assert sum(len(v) for v in _OMITTED.values()) == 6
 
 
-def test_the_walk_reaches_exactly_the_eight_artifact_models():
-    # Spec section 4.3 says eight. If ArtifactRef appears here, _walk has
-    # stopped skipping omitted fields' subtrees and is walking into
-    # claim-check plumbing.
+def test_the_walk_reaches_exactly_the_twenty_six_artifact_models():
+    # Spec section 4.3 named the eight of the three original artifacts; the
+    # comment's ArtifactRef warning predates CR-P3-15, whose research brief
+    # renders its brief_ref on purpose (a reader can pull the stored bytes),
+    # so ArtifactRef is now a legitimate member of the rendered surface.
     assert {m.__name__ for m in all_artifact_models()} == {
         "ClarifiedRequirements",
         "OpenQuestion",
@@ -519,4 +543,22 @@ def test_the_walk_reaches_exactly_the_eight_artifact_models():
         "ImplementationPlan",
         "DevTask",
         "ValidationContract",
+        "CodebaseMap",
+        "MapModule",
+        "MapContract",
+        "HotSpot",
+        "Measurement",
+        "ResearchBrief",
+        "SubQuestion",
+        "ConsultedSource",
+        "GroundedFinding",
+        "InferredFinding",
+        "Contradiction",
+        "Gap",
+        "ArtifactRef",
+        "RunSummary",
+        "StageOutcome",
+        "ClarificationOutcome",
+        "GateOutcomeSummary",
+        "RoleUsage",
     }

@@ -22,9 +22,10 @@ Signed 2026-12-31. Additive.
   example of each. The server's answer is unchanged: it already refused a member without
   `project.update` with `scope_missing`.
 
-### HTTP (CR-P3-15, contract applied; the gateway's serving follows)
+### HTTP (CR-P3-15)
 
-Signed 2026-12-31. Three edits on `api/data-plane`; the chip rename is a breaking finding the
+Signed 2026-12-31; the contract landed in `720db588` and the
+gateway's serving on 2027-01-01. Three edits on `api/data-plane`; the chip rename is a breaking finding the
 gate tolerates by name under the CR (§2 option A): the query `kind` loses the three-space
 `Codebase   map`.
 
@@ -47,7 +48,8 @@ Signed 2026-12-30. No OpenAPI document changes.
   pull request and run report, behind the patch `artifact-chips`. Replay goldens re-baselined:
   each gains one to three `publish_artifact_version` activities and nothing else; five
   pre-change histories are frozen under `tests/replay/fixtures/pre_artifact_chips/`.
-- Versions nothing gated are not listed yet (CR-P3-15).
+- Versions nothing gated are listed with the third status form, `published · ‹time›`
+  (CR-P3-15): the publish stamps their decision time, the gateway's rule is that time.
 
 ### Engine contracts (CR-P3-05)
 

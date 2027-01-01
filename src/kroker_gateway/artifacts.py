@@ -51,10 +51,11 @@ _COLUMNS = (
     "id, project, key, n, run_id, sha256, uri, supersedes, created_at,"
     " title, kind, approved_by, soft_score, decided_at"
 )
-# what has a status line: someone or something passed it
-_SERVABLE = (
-    "kind IS NOT NULL AND decided_at IS NOT NULL AND (approved_by <> '' OR soft_score IS NOT NULL)"
-)
+# what has a status line: something passed it (an approval or the policy's
+# score), or nothing gated it and the publish stamped its decision time
+# (CR-P3-15). A row with no decision time has no line to show and no body
+# worth serving -- a refused gate writes history, not artifacts.
+_SERVABLE = "kind IS NOT NULL AND decided_at IS NOT NULL"
 
 
 @contextmanager
@@ -72,10 +73,14 @@ def _not_found() -> GatewayProblem:
 
 
 def _status(row: dict[str, Any]) -> str:
+    when = row["decided_at"].astimezone(UTC).isoformat(timespec="seconds")
     if row["approved_by"]:
-        when = row["decided_at"].astimezone(UTC).isoformat(timespec="seconds")
         return f"approved by {row['approved_by']} · {when.replace('+00:00', 'Z')}"
-    return f"auto-approved · SOFT {row['soft_score']:.2f}"
+    if row["soft_score"] is not None:
+        return f"auto-approved · SOFT {row['soft_score']:.2f}"
+    # AS-RD-01's third form (CR-P3-15): a version nothing gated -- the
+    # requirements, the codebase map, the research brief, the run report.
+    return f"published · {when.replace('+00:00', 'Z')}"
 
 
 def _summary(row: dict[str, Any]) -> dict[str, Any]:
@@ -131,7 +136,7 @@ def _markdown(row: dict[str, Any]) -> str:
     a 500 that says nothing of where the blob lives."""
     key = row["key"]
     if key != "pull_request" and key not in RENDERERS:
-        raise _not_found()  # published, but nothing renders it yet (CR-P3-15)
+        raise _not_found()  # no renderer for this key (every board key renders since CR-P3-15)
     try:
         return _render(key, row)
     except Exception:  # whatever the store or the renderer says stays in the log

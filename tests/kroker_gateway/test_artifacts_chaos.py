@@ -288,6 +288,13 @@ def test_l01_the_list_serves_one_row_per_run_and_key_at_its_latest_servable_vers
     body = json.loads(_require(world, "list_all")["text"])
     expected = [
         (
+            "blank",
+            "Spec",
+            "wf-billing-8",
+            "published · 2026-12-31T13:00:00Z",
+            "Blank approval",
+        ),
+        (
             "pr1",
             "Pull request",
             "wf-billing-1",
@@ -304,6 +311,7 @@ def test_l01_the_list_serves_one_row_per_run_and_key_at_its_latest_servable_vers
         ("plan1", "Plan", "wf-billing-1", "auto-approved · SOFT 0.88", "Billing plan"),
         ("arch1", "Spec", "wf-billing-1", "approved by ann · 2026-12-30T10:00:00Z", "Billing rewrite"),  # noqa: E501
         ("rep1", "Report", "wf-billing-2", "auto-approved · SOFT 0.50", "Run summary"),
+        ("rb1", "Research brief", "wf-billing-2", "published · 2026-12-29T00:00:00Z", "Research"),
         ("pr_big", "Pull request", "wf-billing-7", "approved by human · 2026-12-28T09:00:00Z", "Oversize pull request"),  # noqa: E501
         ("missing", "Requirements", "wf-billing-4", "approved by ann · 2026-12-28T00:00:00Z", "Missing body"),  # noqa: E501
         ("corrupt", "Spec", "wf-billing-5", "approved by ann · 2026-12-27T00:00:00Z", "Corrupt body"),  # noqa: E501
@@ -315,12 +323,17 @@ def test_l01_the_list_serves_one_row_per_run_and_key_at_its_latest_servable_vers
     ]
 
 
-def test_l02_every_status_line_is_one_of_the_two_forms_with_a_two_decimal_score(world):
+def test_l02_every_status_line_is_one_of_the_three_forms_with_a_two_decimal_score(world):
     items = json.loads(_require(world, "list_all")["text"])["items"]
     form = re.compile(
-        r"^(approved by \S+ · \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z|auto-approved · SOFT \d\.\d{2})$"
+        r"^(approved by \S+ · \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"
+        r"|auto-approved · SOFT \d\.\d{2}"
+        r"|published · \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)$"
     )
     assert items and all(form.match(item["status"]) for item in items), [i["status"] for i in items]
+    assert any(item["status"].startswith("published · ") for item in items), (
+        "no published-form line is served, so the third form is not exercised"
+    )
 
 
 def test_l03_the_list_is_newest_decision_first(world):
@@ -339,22 +352,27 @@ def test_l04_a_newer_unservable_version_does_not_hide_the_servable_one(world):
     assert _art(world, "arch2") not in ids, "the unapproved newest version is listed"
 
 
-def test_l05_versions_with_no_decision_or_no_approval_are_not_listed(world):
+def test_l05_versions_with_no_decision_are_not_listed(world):
+    """CR-P3-15: the rule is the decision time. A version with a decision but no approval
+    (rb1) is listed with the published form (l01); one with no decision is not, approval or
+    not."""
     ids = {item["id"] for item in json.loads(_require(world, "list_all")["text"])["items"]}
-    for name in ("req1", "rb1", "orphan", "arch2"):
-        assert _art(world, name) not in ids, f"{name} is listed though it is not servable"
+    for name in ("req1", "orphan", "arch2"):
+        assert _art(world, name) not in ids, f"{name} is listed though it has no decision"
 
 
-def test_l15_a_version_with_a_blank_approver_and_no_score_is_not_listed_and_404_by_id(world):
-    _require(world, "get_arch")  # precondition: the world serves; the list is checked below
-    for case, unknown_case in (("get_blank", "get_unknown"), ("content_blank", "content_unknown")):
-        outcome, unknown = _got(world, case), _got(world, unknown_case)
-        assert outcome["status"] == 404, (case, outcome["status"], outcome["text"][:200])
-        assert outcome["text"] == unknown["text"], f"{case} is not the same 404 as an unknown id"
+def test_l15_a_blank_approver_with_a_decision_serves_as_published_never_as_an_approval(world):
+    _require(world, "get_arch")  # precondition: the world serves
+    outcome = _got(world, "get_blank")
+    assert outcome["status"] == 200, (outcome["status"], outcome["text"][:200])
+    body = json.loads(outcome["text"])
+    assert body["status"].startswith("published · "), body["status"]
+    assert not body["status"].startswith("approved by"), body["status"]
     listed = _got(world, "list_all")
     assert listed["status"] == 200, f"the list fails on a blank approver: {listed['status']}"
-    ids = {item["id"] for item in json.loads(listed["text"])["items"]}
-    assert _art(world, "blank") not in ids, "a blank approver is listed as an approval"
+    items = {item["id"]: item for item in json.loads(listed["text"])["items"]}
+    assert items[_art(world, "blank")]["status"] == body["status"], "the list disagrees with get"
+    assert _got(world, "content_blank")["status"] == 200, _got(world, "content_blank")["status"]
 
 
 def test_l06_the_page_is_one_page_with_no_cursor(world):
@@ -469,10 +487,13 @@ def test_g06_a_pull_request_body_renders_its_url_and_its_title(world):
     assert "https://git.example.test/o/r/pull/7" in body and "Add billing" in body, body
 
 
-def test_g07_a_codebase_map_has_no_body_renderer_so_it_is_404(world):
+def test_g07_a_published_body_that_is_not_map_json_is_a_500_problem_not_a_404(world):
+    """CR-P3-15: the codebase map has a renderer now, so map1's junk bytes reach the parse:
+    the refusal moves from 404 (no renderer) to 500 internal_error (unreadable body)."""
     _require(world, "get_arch")
     outcome = _got(world, "get_map")
-    assert outcome["status"] == 404 and _problem(outcome)["code"] == "not_found", outcome
+    assert outcome["status"] == 500, (outcome["status"], outcome["text"][:200])
+    assert _problem(outcome)["code"] == "internal_error", outcome
 
 
 def test_g10_an_oversize_pull_request_is_a_500_problem_and_is_not_served(world):

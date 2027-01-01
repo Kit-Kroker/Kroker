@@ -163,6 +163,23 @@ def _row_of(meta: ArtifactMeta | None) -> tuple[object, ...]:
     return (meta.title, meta.kind, meta.approved_by, meta.soft_score, meta.decided_at)
 
 
+def _stamped(meta: ArtifactMeta | None, status: ArtifactStatus) -> ArtifactMeta | None:
+    """The meta as the row should record it (CR-P3-15): a CURRENT version nothing gated --
+    a chip and a title, but no approval and no decision of its own -- is stamped with the
+    publish time, so the gateway can show it as ``published · ‹time›``. A REJECTED version
+    (a refused gate) has no decision and stays undecided; an approval, a soft score or a
+    given decided_at is recorded exactly as handed in; no meta writes no stamp."""
+    if (
+        meta is None
+        or status is not ArtifactStatus.CURRENT
+        or meta.approved_by is not None
+        or meta.soft_score is not None
+        or meta.decided_at is not None
+    ):
+        return meta
+    return meta.model_copy(update={"decided_at": _now()})
+
+
 class PostgresBoard:
     """The board on the data store, with the methods and the behaviour of the ``dev`` backend."""
 
@@ -288,7 +305,7 @@ class PostgresBoard:
                     ref.uri,
                     supersedes,
                     _now(),
-                    *_row_of(meta),
+                    *_row_of(_stamped(meta, status)),
                 ),
             ).fetchone()
             assert version is not None
