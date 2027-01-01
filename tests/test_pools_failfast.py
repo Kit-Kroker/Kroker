@@ -15,7 +15,14 @@ activity, no workflows running; three consecutive runs identical):
   completes and then ages out at the freshness boundary; the entry does
   not vanish early or linger indefinitely (leg c).
 
-Refresh this record if the environment changes materially.
+Refreshed 2027-01-01, the environment changed materially: the dev-server
+(Temporal CLI 1.11.0 / Server 1.33.0) withdraws the worker's poller at
+shutdown, so leg (c)'s raise lands almost immediately (0.002 s). The old
+1.0 s floor — "did not vanish suspiciously fast" — was calibrated to the
+2026-11-16 linger and failed on every run of the new server; it was the
+server's behavior, not a platform requirement. Leg (c) now asserts the
+fail-fast bound (linger <= freshness_s + one poll's timeout, with
+margin), which holds on both server generations.
 
 Since 027 T220 the signal has one reader, the ``worker pools`` row of ``doctor``: no start
 path resolves a queue or checks a poller any more, so the start paths' fail-fast rows of round
@@ -89,8 +96,17 @@ async def test_poller_freshness() -> None:
             lag = await _eventually_passes(client, budget_s=5)
         assert lag < 5.0, f"observed lag {lag:.2f}s exceeds the 5s budget"
 
-        # (c) After that worker shuts down: it raises once freshness_s has
-        # elapsed (the entry may read fresh until the last poll ages out).
+        # (c) After that worker shuts down: it raises once the signal says
+        # the worker is gone, within a bounded window — the fail-fast the
+        # platform needs. The floor is gone: the 2026-11-16 dev-server kept
+        # the entry until the last poll aged out at the freshness boundary
+        # (linger 2.79 s), but the 1.11.0 CLI / 1.33.0 server withdraws the
+        # poller at shutdown, so the raise lands almost immediately
+        # (0.002 s observed 2027-01-01). Lingering was the server's
+        # behavior, not a requirement — nothing needs the entry to linger,
+        # and a shorter raise is the better fail-fast. What must hold is
+        # the bound: the configured staleness plus one poll's timeout,
+        # with margin.
         start = time.monotonic()
         linger: float | None = None
         while time.monotonic() - start < 15:
@@ -101,9 +117,40 @@ async def test_poller_freshness() -> None:
                 linger = time.monotonic() - start
                 break
         assert linger is not None, "no HarnessQueueUnpolled within 15s of shutdown"
-        assert linger is not None and linger >= 1.0, (
-            f"raised after only {linger:.2f}s — the signal vanished suspiciously fast"
+        assert linger is not None and linger <= FRESHNESS_S + 5.0, (
+            f"raised after {linger:.2f}s — past the freshness boundary plus a poll's "
+            "timeout, the signal outlives its own staleness budget"
         )
+
+
+async def test_poller_signal_recovers_after_a_shutdown() -> None:
+    """The negative is not sticky: after the raise, a restarted worker is seen fresh again,
+    and a second shutdown raises again (024 T010's signal, both directions)."""
+
+    async def _await_unpolled(client, budget_s: float) -> None:
+        start = time.monotonic()
+        while time.monotonic() - start < budget_s:
+            try:
+                await require_harness_poller(client, QUEUE, freshness_s=FRESHNESS_S, timeout_s=5)
+                await asyncio.sleep(0.25)
+            except HarnessQueueUnpolled:
+                return
+        pytest.fail(f"no HarnessQueueUnpolled within {budget_s}s of a shutdown")
+
+    async with await WorkflowEnvironment.start_local() as env:
+        client = env.client
+        worker = Worker(client, task_queue=QUEUE, activities=[_noop])
+        async with worker:
+            await _eventually_passes(client, budget_s=5)
+        # shutdown: the raise comes (the fixed leg (c)'s own proof, once more)
+        await _await_unpolled(client, budget_s=15)
+        # recovery: a fresh worker is seen within the leg (b) budget
+        worker2 = Worker(client, task_queue=QUEUE, activities=[_noop])
+        async with worker2:
+            lag = await _eventually_passes(client, budget_s=5)
+        assert lag < 5.0, f"observed lag {lag:.2f}s exceeds the 5s budget"
+        # second shutdown: the signal comes back, so it is not a one-shot
+        await _await_unpolled(client, budget_s=15)
 
 
 # ------------------------------------------------------------------ start paths
