@@ -265,7 +265,7 @@ LISTED = [
         "Billing export",
         "approved by Ann Martin · 2026-12-30T10:00:00Z",
     ),  # fmt: skip
-    ("cmap", "run_d", "Codebase   map", "Billing export", "auto-approved · SOFT 0.80"),
+    ("cmap", "run_d", "Codebase map", "Billing export", "auto-approved · SOFT 0.80"),
     (
         "corrupt",
         "run_h",
@@ -431,20 +431,20 @@ def test_l04_rejected_undecided_and_superseded_versions_are_not_served(world):
         assert f"art_{world['ids'][alias]}" not in listed, alias
 
 
-def test_l05_a_chip_filters_and_the_three_space_codebase_chip_serves_its_spelling(world):
+def test_l05_a_chip_filters_and_the_codebase_chip_serves_the_one_space_spelling(world):
     res = world["results"]
     plan = _ok(res["list_plan"])["items"]
     assert [item["id"] for item in plan] == [f"art_{world['ids']['plan_b2']}"]
     codebase = _ok(res["list_codebase"])["items"]
     assert [item["id"] for item in codebase] == [f"art_{world['ids']['cmap']}"]
-    assert codebase[0]["kind"] == "Codebase   map"
+    assert codebase[0]["kind"] == "Codebase map"
     report = _ok(res["list_report"])["items"]
     assert [item["id"] for item in report] == [f"art_{world['ids']['report']}"]
 
 
 def test_l06_a_kind_outside_the_chips_or_a_missing_kind_or_project_is_422(world):
     res = world["results"]
-    for name in ("list_lowercase", "list_one_space", "list_no_kind", "list_no_project"):
+    for name in ("list_lowercase", "list_three_space", "list_no_kind", "list_no_project"):
         _problem(res[name], 422)
 
 

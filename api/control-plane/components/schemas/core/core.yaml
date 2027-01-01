@@ -100,7 +100,8 @@ ProblemCode:
     run_not_active (a steer or a cancel on a run with no live session), task_locked (a pull on a
     task already pulled), lock_not_held (a push or a release while no lock of the caller's holds).
     412: stale_if_match. 422: validation_failed,
-    roster_family_uncovered. 429: quota_wait. 503:
+    roster_family_uncovered. 429: quota_wait. 500:
+    internal_error (a stored artifact body could not be read). 503:
     engine_unavailable (the workflow engine could not be reached).
   enum:
     - validation_failed
@@ -128,6 +129,7 @@ ProblemCode:
     - task_locked
     - lock_not_held
     - engine_unavailable
+    - internal_error
   x-open-enum: true
 DecisionRef:
   type: object

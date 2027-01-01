@@ -22,7 +22,7 @@ const KIND_CHIPS: { value: ArtifactKindQuery; label: string }[] = [
   { value: 'Spec', label: 'Spec' },
   { value: 'Plan', label: 'Plan' },
   { value: 'Requirements', label: 'Requirements' },
-  { value: 'Codebase   map', label: 'Codebase map' },
+  { value: 'Codebase map', label: 'Codebase map' },
   { value: 'Pull request', label: 'Pull request' },
   { value: 'Research brief', label: 'Research brief' },
   { value: 'Report', label: 'Report' },

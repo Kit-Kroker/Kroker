@@ -27,8 +27,12 @@ from sdlc.core.models import ArtifactRef
 from .auth import Claims, authorize
 from .http import GatewayProblem
 
-# the contract's chips as it spells them (one has three spaces), by the name the engine records
-_WIRE = {
+# the contract's chips as the contract spells them, by the name the engine records: rows recorded
+# before CR-P3-15 keep the three-space `Codebase   map` name, and new rows record the one-space
+# chip. _WIRE is serving's map from a recorded name to the chip the list serves (the list filters
+# on those served kinds); _STORED, its inverse, names the chips' query spellings through
+# _STORED.keys() and keeps the recorded name of each chip in one place.
+_STORED = {
     "Spec": "Spec",
     "Plan": "Plan",
     "Requirements": "Requirements",
@@ -37,9 +41,10 @@ _WIRE = {
     "Research brief": "Research brief",
     "Report": "Report",
 }
+_WIRE = {recorded: chip for chip, recorded in _STORED.items()}
 ALL = "All"
 _log = logging.getLogger(__name__)
-CHIPS = (ALL, *_WIRE.values())
+CHIPS = (ALL, *_STORED.keys())
 _ID = re.compile(r"art_([1-9][0-9]{0,18})")
 _BIGINT = 2**63 - 1
 _COLUMNS = (

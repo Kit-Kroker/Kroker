@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from kroker_api._base import ContractModel
 from pydantic import ConfigDict, Field
@@ -16,7 +16,7 @@ class ArtifactsKind(StrEnum):
     Spec = 'Spec'
     Plan = 'Plan'
     Requirements = 'Requirements'
-    Codebase___map = 'Codebase   map'
+    Codebase_map = 'Codebase map'
     Pull_request = 'Pull request'
     Research_brief = 'Research brief'
     Report = 'Report'
@@ -48,7 +48,7 @@ class ArtifactSummary(ContractModel):
     status: Annotated[
         str,
         Field(
-            description='The status line in one of AS-RD-01\'s two forms: "approved by ‹name› · ‹time›" or "auto-approved · SOFT ‹score›".'
+            description='The status line in one of AS-RD-01\'s three forms: "approved by ‹name› · ‹time›", "auto-approved · SOFT ‹score›" or "published · ‹time›" for a version nothing gated.'
         ),
     ]
     title: Annotated[
@@ -101,7 +101,7 @@ class Artifact(ContractModel):
     status: Annotated[
         str,
         Field(
-            description='The status line in one of AS-RD-01\'s two forms: "approved by ‹name› · ‹time›" or "auto-approved · SOFT ‹score›".'
+            description='The status line in one of AS-RD-01\'s three forms: "approved by ‹name› · ‹time›", "auto-approved · SOFT ‹score›" or "published · ‹time›" for a version nothing gated.'
         ),
     ]
     title: Annotated[
@@ -113,4 +113,20 @@ class Artifact(ContractModel):
         Field(
             description="The artifact's body, markdown - content of class A, read from the data plane (FR-RD-002; D6)."
         ),
+    ]
+
+
+class Problem500InternalError(ContractModel):
+    type: str
+    title: str
+    status: Literal[500]
+    detail: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    instance: Annotated[
+        str | None, Field(json_schema_extra={'x-kroker-nonnull': True})
+    ] = None
+    code: Annotated[
+        Literal['internal_error'],
+        Field(description='Stable Kroker error code; one of the registered codes.'),
     ]

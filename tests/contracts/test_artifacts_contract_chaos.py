@@ -3,7 +3,8 @@ gate and the report's best-effort publish. Fast tier, no database.
 
 Contract: .workspace/tmp/be4/t426/contract.md. Rows:
 - a: the three operations (api/data-plane/paths/artifacts.yaml) are declared and served, and the
-  pending list and the gateway router agree with that;
+  pending list and the gateway router agree with that; a02 pins the kind filter's chip as
+  `Codebase map` with one space (CR-P3-15 §2; it was three spaces before);
 - m: migration versions/data/0002_artifact_meta.sql and docs/data-model/data.sql add five nullable
   columns to system.board_artifact_version, and data 0001 stays frozen;
 - p: ArtifactMeta and PublishArtifactInput.meta exist, with None defaults;
@@ -109,13 +110,13 @@ def test_a01_the_three_operations_are_declared_on_the_data_plane_with_the_gatewa
     assert text.count("- gatewayJwt: []") == 3
 
 
-def test_a02_the_kind_filter_spells_the_codebase_map_chip_with_three_spaces():
+def test_a02_the_kind_filter_spells_the_codebase_map_chip_with_one_space():
     text = (API / "paths" / "artifacts.yaml").read_text(encoding="utf-8")
     enums = [line for line in text.splitlines() if "enum: [" in line]
-    assert any("Codebase   map" in line for line in enums), (
+    assert any("Codebase map" in line for line in enums), (
         enums
-    )  # precondition: the contract's spelling
-    assert all("Codebase map" not in line for line in enums), enums
+    )  # CR-P3-15 §2: the chip is spelled with one space, as FR-RD-001 says
+    assert all("Codebase   map" not in line for line in enums), enums
 
 
 def test_a03_the_three_artifacts_operations_leave_the_pending_list():

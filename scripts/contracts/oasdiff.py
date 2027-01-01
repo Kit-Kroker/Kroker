@@ -324,6 +324,14 @@ SIGNED_OFF: frozenset[tuple[str, str, str, str]] = frozenset(
             "POST",
             "/bootstrap/owner",
         ),
+        # CR-P3-15 §2: the chip is spelled `Codebase map` (FR-RD-001); the three-space spelling
+        # was never in a released contract a client could have coded against
+        (
+            "api/data-plane/openapi.yaml",
+            "request-parameter-enum-value-removed",
+            "GET",
+            "/artifacts",
+        ),
     }
 )
 

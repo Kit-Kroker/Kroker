@@ -3619,6 +3619,10 @@ describe('generated MSW coverage', () => {
     const response = await data_plane.GET('/artifacts', { params: { query: { 'project': 'x', 'kind': 'x' } } as never, headers: { 'x-kroker-example': 'validation-failed-422' } }).then((r) => r.response)
     expect(response.status).toBe(422)
   })
+  it('selects internal-error-500 with x-kroker-example', async () => {
+    const response = await data_plane.GET('/artifacts/{artifact_id}', { params: { path: { 'artifact_id': 'x' } } as never, headers: { 'x-kroker-example': 'internal-error-500' } }).then((r) => r.response)
+    expect(response.status).toBe(500)
+  })
   it('selects not-found-404 with x-kroker-example', async () => {
     const response = await data_plane.GET('/artifacts/{artifact_id}', { params: { path: { 'artifact_id': 'x' } } as never, headers: { 'x-kroker-example': 'not-found-404' } }).then((r) => r.response)
     expect(response.status).toBe(404)
@@ -3626,6 +3630,10 @@ describe('generated MSW coverage', () => {
   it('selects unauthenticated-401 with x-kroker-example', async () => {
     const response = await data_plane.GET('/artifacts/{artifact_id}', { params: { path: { 'artifact_id': 'x' } } as never, headers: { 'x-kroker-example': 'unauthenticated-401' } }).then((r) => r.response)
     expect(response.status).toBe(401)
+  })
+  it('selects internal-error-500 with x-kroker-example', async () => {
+    const response = await data_plane.GET('/artifacts/{artifact_id}/content', { params: { path: { 'artifact_id': 'x' } } as never, headers: { 'x-kroker-example': 'internal-error-500' } }).then((r) => r.response)
+    expect(response.status).toBe(500)
   })
   it('selects not-found-404 with x-kroker-example', async () => {
     const response = await data_plane.GET('/artifacts/{artifact_id}/content', { params: { path: { 'artifact_id': 'x' } } as never, headers: { 'x-kroker-example': 'not-found-404' } }).then((r) => r.response)

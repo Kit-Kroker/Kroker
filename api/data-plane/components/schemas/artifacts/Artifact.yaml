@@ -13,13 +13,13 @@ Artifact:
     kind:
       description: "The artifact's kind - FR-RD-001's chips among the kinds that grow: OPEN, a client renders a kind it does not know (x-open-enum: true)."
       type: string
-      enum: [Spec, Plan, Requirements, Codebase   map, Pull request, Research brief, Report]
+      enum: [Spec, Plan, Requirements, Codebase map, Pull request, Research brief, Report]
       x-open-enum: true
     run:
       description: "The run that produced it - the run's id by $ref to the one owner that typed it (the Temporal workflow id, never a second run id; CONVENTIONS, ids)."
       $ref: '../../../../control-plane/components/schemas/work/RunCard.yaml#/RunCard/properties/id'
     status:
-      description: "The status line in one of AS-RD-01's two forms: \"approved by ‹name› · ‹time›\" or \"auto-approved · SOFT ‹score›\"."
+      description: "The status line in one of AS-RD-01's three forms: \"approved by ‹name› · ‹time›\", \"auto-approved · SOFT ‹score›\" or \"published · ‹time›\" for a version nothing gated."
       type: string
       x-kroker-content-class: D
     title:

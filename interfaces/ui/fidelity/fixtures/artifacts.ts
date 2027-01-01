@@ -33,7 +33,7 @@ const LIST: ArtifactList = {
     },
     {
       id: 'art_01h9k4q8',
-      kind: 'Codebase   map',
+      kind: 'Codebase map',
       run: 'run-7f3c',
       status: 'approved by Dana · 2026-12-09T11:02:00Z',
       title: 'Codebase map - the export surface',

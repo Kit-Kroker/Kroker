@@ -686,10 +686,10 @@ export interface components {
              * @description The artifact's kind - FR-RD-001's chips among the kinds that grow: OPEN, a client renders a kind it does not know (x-open-enum: true).
              * @enum {string}
              */
-            kind: "Spec" | "Plan" | "Requirements" | "Codebase   map" | "Pull request" | "Research brief" | "Report";
+            kind: "Spec" | "Plan" | "Requirements" | "Codebase map" | "Pull request" | "Research brief" | "Report";
             /** @description The run that produced it - the run's id by $ref to the one owner that typed it (the Temporal workflow id, never a second run id; CONVENTIONS, ids). */
             run: components["schemas"]["id-2"];
-            /** @description The status line in one of AS-RD-01's two forms: "approved by ‹name› · ‹time›" or "auto-approved · SOFT ‹score›". */
+            /** @description The status line in one of AS-RD-01's three forms: "approved by ‹name› · ‹time›", "auto-approved · SOFT ‹score›" or "published · ‹time›" for a version nothing gated. */
             status: string;
             /** @description The artifact's title - content of class A (D6, F-T63-7). */
             title: string;
@@ -706,10 +706,10 @@ export interface components {
             page: components["schemas"]["PageInfo"];
         };
         /**
-         * @description The registered problem codes. Open: a client must handle a code it does not know as a generic problem of its status. By status. 401: unauthenticated. 403: not_a_person (person principals only), automation_context, not_in_mapped_role, scope_missing (the token lacks the scope this operation needs), csrf_rejected (a write under the session cookie without a valid CSRF token), bootstrap_link_invalid (the one-time install link is spent or unknown), provider_refused (the OIDC provider refused the sign-in). 404: capability_off, not_found. 409: decision_stale, card_already_confirmed, idempotency_mismatch, already_member, last_company_owner, proposal_not_measured (an apply on a proposal not yet measured), proposal_closed (a measure, an apply or a dismiss on a proposal already applied or dismissed), run_not_active (a steer or a cancel on a run with no live session), task_locked (a pull on a task already pulled), lock_not_held (a push or a release while no lock of the caller's holds). 412: stale_if_match. 422: validation_failed, roster_family_uncovered. 429: quota_wait. 503: engine_unavailable (the workflow engine could not be reached).
+         * @description The registered problem codes. Open: a client must handle a code it does not know as a generic problem of its status. By status. 401: unauthenticated. 403: not_a_person (person principals only), automation_context, not_in_mapped_role, scope_missing (the token lacks the scope this operation needs), csrf_rejected (a write under the session cookie without a valid CSRF token), bootstrap_link_invalid (the one-time install link is spent or unknown), provider_refused (the OIDC provider refused the sign-in). 404: capability_off, not_found. 409: decision_stale, card_already_confirmed, idempotency_mismatch, already_member, last_company_owner, proposal_not_measured (an apply on a proposal not yet measured), proposal_closed (a measure, an apply or a dismiss on a proposal already applied or dismissed), run_not_active (a steer or a cancel on a run with no live session), task_locked (a pull on a task already pulled), lock_not_held (a push or a release while no lock of the caller's holds). 412: stale_if_match. 422: validation_failed, roster_family_uncovered. 429: quota_wait. 500: internal_error (a stored artifact body could not be read). 503: engine_unavailable (the workflow engine could not be reached).
          * @enum {string}
          */
-        ProblemCode: "validation_failed" | "not_a_person" | "automation_context" | "not_in_mapped_role" | "scope_missing" | "csrf_rejected" | "capability_off" | "decision_stale" | "card_already_confirmed" | "idempotency_mismatch" | "already_member" | "last_company_owner" | "proposal_not_measured" | "proposal_closed" | "stale_if_match" | "roster_family_uncovered" | "quota_wait" | "unauthenticated" | "not_found" | "bootstrap_link_invalid" | "provider_refused" | "run_not_active" | "task_locked" | "lock_not_held" | "engine_unavailable";
+        ProblemCode: "validation_failed" | "not_a_person" | "automation_context" | "not_in_mapped_role" | "scope_missing" | "csrf_rejected" | "capability_off" | "decision_stale" | "card_already_confirmed" | "idempotency_mismatch" | "already_member" | "last_company_owner" | "proposal_not_measured" | "proposal_closed" | "stale_if_match" | "roster_family_uncovered" | "quota_wait" | "unauthenticated" | "not_found" | "bootstrap_link_invalid" | "provider_refused" | "run_not_active" | "task_locked" | "lock_not_held" | "engine_unavailable" | "internal_error";
         /** @description RFC 9457 problem+json with a stable machine-readable code. */
         Problem: {
             /** Format: uri-reference */
@@ -749,15 +749,21 @@ export interface components {
              * @description The artifact's kind - FR-RD-001's chips among the kinds that grow: OPEN, a client renders a kind it does not know (x-open-enum: true).
              * @enum {string}
              */
-            kind: "Spec" | "Plan" | "Requirements" | "Codebase   map" | "Pull request" | "Research brief" | "Report";
+            kind: "Spec" | "Plan" | "Requirements" | "Codebase map" | "Pull request" | "Research brief" | "Report";
             /** @description The run that produced it - the run's id by $ref to the one owner that typed it (the Temporal workflow id, never a second run id; CONVENTIONS, ids). */
             run: components["schemas"]["id-2"];
-            /** @description The status line in one of AS-RD-01's two forms: "approved by ‹name› · ‹time›" or "auto-approved · SOFT ‹score›". */
+            /** @description The status line in one of AS-RD-01's three forms: "approved by ‹name› · ‹time›", "auto-approved · SOFT ‹score›" or "published · ‹time›" for a version nothing gated. */
             status: string;
             /** @description The artifact's title - content of class A (D6, F-T63-7). */
             title: string;
             /** @description The artifact's body, markdown - content of class A, read from the data plane (FR-RD-002; D6). */
             body: string;
+        };
+        Problem500InternalError: components["schemas"]["Problem"] & {
+            /** @constant */
+            status?: 500;
+            /** @constant */
+            code?: "internal_error";
         };
         /** @description The session's id (CONVENTIONS, ids) - the conventions' own ses_ prefix. */
         "id-4": string;
@@ -1470,7 +1476,7 @@ export interface operations {
                 /** @description The project - the REQUIRED query parameter, by reference to the project's id; a project of no such id is 404. */
                 project: components["schemas"]["id"];
                 /** @description The artifact kind to list - one of FR-RD-001's filter chips, a closed set: All lists every kind, another value is 422. */
-                kind: "All" | "Spec" | "Plan" | "Requirements" | "Codebase   map" | "Pull request" | "Research brief" | "Report";
+                kind: "All" | "Spec" | "Plan" | "Requirements" | "Codebase map" | "Pull request" | "Research brief" | "Report";
             };
             header?: never;
             path?: never;
@@ -1555,6 +1561,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem404NotFound"];
                 };
             };
+            /** @description Internal error - the artifact's body could not be read from the store. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem500InternalError"];
+                };
+            };
         };
     };
     artifacts_getArtifactContent: {
@@ -1594,6 +1609,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem404NotFound"];
+                };
+            };
+            /** @description Internal error - the artifact's body could not be read from the store. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem500InternalError"];
                 };
             };
         };

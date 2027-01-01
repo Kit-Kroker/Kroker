@@ -296,7 +296,7 @@ def test_l01_the_list_serves_one_row_per_run_and_key_at_its_latest_servable_vers
         ),
         (
             "map1",
-            "Codebase   map",
+            "Codebase map",
             "wf-billing-2",
             "approved by human · 2026-12-31T09:00:00Z",
             "Codebase map of billing",
@@ -362,11 +362,13 @@ def test_l06_the_page_is_one_page_with_no_cursor(world):
     assert body["page"] == {"next_cursor": None}, body["page"]
 
 
-def test_l07_the_codebase_map_chip_is_spelled_with_three_spaces_on_the_wire(world):
-    body = json.loads(_require(world, "list_three_space")["text"])
+def test_l07_the_recorded_three_space_name_serves_the_one_space_chip_and_a_three_space_query_is_422(
+    world,
+):
+    body = json.loads(_require(world, "list_single_space")["text"])
     assert [item["id"] for item in body["items"]] == [_art(world, "map1")], body
-    assert body["items"][0]["kind"] == "Codebase   map"
-    assert _got(world, "list_single_space")["status"] == 422, _got(world, "list_single_space")
+    assert body["items"][0]["kind"] == "Codebase map"
+    assert _got(world, "list_three_space")["status"] == 422, _got(world, "list_three_space")
 
 
 def test_l08_a_plan_filter_lists_only_plans(world):

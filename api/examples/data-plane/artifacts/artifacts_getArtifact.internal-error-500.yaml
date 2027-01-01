@@ -1,0 +1,7 @@
+summary: 'The body could not be read'
+value:
+  type: 'about:blank'
+  title: Internal Server Error
+  status: 500
+  detail: 'The artifact could not be read.'
+  code: internal_error

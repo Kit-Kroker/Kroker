@@ -3631,6 +3631,7 @@ const pattern_artifacts_getArtifact = route_artifacts_getArtifact.replace(/\{([^
 handlers.push(
   http.get('*/data/v1/' + pattern_artifacts_getArtifact, ({ request }) => {
     const cases: Record<string, { status: number; headers?: Record<string, string>; body: unknown }> = {
+      'internal-error-500': { status: 500, body: {"type": "about:blank", "title": "Internal Server Error", "status": 500, "detail": "The artifact could not be read.", "code": "internal_error"} },
       'not-found-404': { status: 404, body: {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "No artifact, run, task or session has the id addressed; the artifact was not read.", "code": "not_found"} },
       'ok': { status: 200, body: {"id": "art_01h9k2m4", "kind": "Plan", "run": "run-7", "status": "auto-approved · SOFT 0.86", "title": "Implementation plan - billing exports", "body": "# Implementation plan - billing exports\n\n## Wave 1\n\n- T1 Write the billing export job\n- T2 Render the export history\n"} },
       'unauthenticated-401': { status: 401, body: {"type": "about:blank", "title": "Unauthenticated", "status": 401, "detail": "Reading the artifact needs the root's gatewayJwt scheme - a gateway token minted for the caller; a cookie session or a PAT is not accepted.", "code": "unauthenticated"} },
@@ -3654,6 +3655,7 @@ const pattern_artifacts_getArtifactContent = route_artifacts_getArtifactContent.
 handlers.push(
   http.get('*/data/v1/' + pattern_artifacts_getArtifactContent, ({ request }) => {
     const cases: Record<string, { status: number; headers?: Record<string, string>; body: unknown }> = {
+      'internal-error-500': { status: 500, body: {"type": "about:blank", "title": "Internal Server Error", "status": 500, "detail": "The artifact could not be read.", "code": "internal_error"} },
       'not-found-404': { status: 404, body: {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "No artifact, run, task or session has the id addressed; the content was not read.", "code": "not_found"} },
       'ok': { status: 200, body: "# Implementation plan - billing exports\n\n## Wave 1\n\n- T1 Write the billing export job\n- T2 Render the export history\n" },
       'unauthenticated-401': { status: 401, body: {"type": "about:blank", "title": "Unauthenticated", "status": 401, "detail": "Reading the artifact's content needs the root's gatewayJwt scheme - a gateway token minted for the caller; a cookie session or a PAT is not accepted.", "code": "unauthenticated"} },

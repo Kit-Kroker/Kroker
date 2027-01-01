@@ -93,6 +93,7 @@ class ProblemCode(StrEnum):
     task_locked = 'task_locked'
     lock_not_held = 'lock_not_held'
     engine_unavailable = 'engine_unavailable'
+    internal_error = 'internal_error'
 
 
 class Problem(ContractModel):

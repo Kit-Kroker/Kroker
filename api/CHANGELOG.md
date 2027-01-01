@@ -22,6 +22,20 @@ Signed 2026-12-31. Additive.
   example of each. The server's answer is unchanged: it already refused a member without
   `project.update` with `scope_missing`.
 
+### HTTP (CR-P3-15, contract applied; the gateway's serving follows)
+
+Signed 2026-12-31. Three edits on `api/data-plane`; the chip rename is a breaking finding the
+gate tolerates by name under the CR (§2 option A): the query `kind` loses the three-space
+`Codebase   map`.
+
+- The artifact kind is spelled `Codebase map` (one space, FR-RD-001) in the kind query and in
+  both artifact schemas.
+- The status line names a third form, "published · ‹time›", for a version nothing gated.
+- `artifacts_getArtifact` and `artifacts_getArtifactContent` declare `500` with the new
+  `Problem500InternalError`, and `ProblemCode` registers `internal_error`.
+- The gateway serves and filters the one-space chip (a recorded row under either spelling serves
+  `Codebase map`; the three-space query is 422) and declares the 500 it already answers.
+
 ### Data model (CR-P3-13, option 1, landed by T426)
 
 Signed 2026-12-30. No OpenAPI document changes.

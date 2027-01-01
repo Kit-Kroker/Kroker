@@ -39,8 +39,9 @@ from tests.contracts.test_data_plane import (
 # D8's table, by operationId: the response sets the thirteen document, verbatim.
 STATUSES: dict[str, set[str]] = {
     "artifacts_listArtifacts": {"200", "401", "404", "422"},
-    "artifacts_getArtifact": {"200", "401", "404"},
-    "artifacts_getArtifactContent": {"200", "401", "404"},
+    # CR-P3-15: an unreadable body is a declared 500 on both reads
+    "artifacts_getArtifact": {"200", "401", "404", "500"},
+    "artifacts_getArtifactContent": {"200", "401", "404", "500"},
     "memory_listRecall": {"200", "401", "404", "422"},
     "board_listProjects": {"200", "401"},
     "board_listTasks": {"200", "401", "404"},
@@ -53,6 +54,7 @@ STATUSES: dict[str, set[str]] = {
     "sessions_streamEvents": {"200", "401", "404"},
 }
 # D6: the one code each problem status admits; the claim's 409 admits its two conflicts.
+# CR-P3-15: the artifacts' 500 admits internal_error.
 CODES: dict[str, set[str]] = {
     "401": {"unauthenticated"},
     "403": {"not_a_person"},
@@ -60,10 +62,12 @@ CODES: dict[str, set[str]] = {
     "409": {"idempotency_mismatch", "task_locked"},
     "412": {"stale_if_match"},
     "422": {"validation_failed"},
+    "500": {"internal_error"},
 }
-# D1 (b), D6: the problem statuses each domain mints its own set for (the registry gains nothing).
+# D1 (b), D6: the problem statuses each domain mints its own set for (CR-P3-15 grew the registry:
+# core's ProblemCode now also registers internal_error, the artifacts' 500).
 DOMAIN_STATUSES: dict[str, set[str]] = {
-    "artifacts": {"401", "404", "422"},
+    "artifacts": {"401", "404", "422", "500"},
     "memory": {"401", "404", "422"},
     "board": {"401", "403", "404", "409", "412", "422"},
     "swarm": {"401", "404"},
@@ -275,10 +279,11 @@ def test_h07_the_response_sets_are_the_d8_table() -> None:
 
 
 # H08 — D1 (b), D6: each of the five domains mints its own problem schemas, one for each status its
-# rows document (401, 404, 422 - the board's 403, 409 and 412 too); each admits exactly the codes
-# CODES gives its status, every code REGISTERED in core's ProblemCode (the registry gains nothing);
-# every problem response of the thirteen `$ref`s a schema of its OWN domain's, at its status; no
-# CsrfRejected is minted, and no row documents a 429. Premise: the five directories.
+# rows document (401, 404, 422 - the board's 403, 409 and 412, the artifacts' 500 too); each admits
+# exactly the codes CODES gives its status, every code REGISTERED in core's ProblemCode (CR-P3-15
+# registered internal_error there); every problem response of the thirteen `$ref`s a schema of its
+# OWN domain's, at its status; no CsrfRejected is minted, and no row documents a 429. Premise: the
+# five directories.
 def test_h08_each_domain_mints_its_problem_schemas_and_they_register() -> None:
     failures: list[str] = []
     registry = _registry()

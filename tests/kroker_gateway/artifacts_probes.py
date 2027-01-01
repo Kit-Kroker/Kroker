@@ -71,10 +71,10 @@ def listing() -> None:
     everything = {"project": billing, "kind": "All"}
     call("list_all", BASE, token=ann, query=everything)
     call("list_plan", BASE, token=ann, query={"project": billing, "kind": "Plan"})
-    call("list_codebase", BASE, token=ann, query={"project": billing, "kind": "Codebase   map"})
+    call("list_codebase", BASE, token=ann, query={"project": billing, "kind": "Codebase map"})
     call("list_report", BASE, token=ann, query={"project": billing, "kind": "Report"})
     call("list_lowercase", BASE, token=ann, query={"project": billing, "kind": "plan"})
-    call("list_one_space", BASE, token=ann, query={"project": billing, "kind": "Codebase map"})
+    call("list_three_space", BASE, token=ann, query={"project": billing, "kind": "Codebase   map"})
     call("list_no_kind", BASE, token=ann, query={"project": billing})
     call("list_no_project", BASE, token=ann, query={"kind": "All"})
     call("list_plain", BASE, token=ann, query={"project": plain, "kind": "All"})

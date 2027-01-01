@@ -14,7 +14,7 @@ from dmr.exceptions import RequestSerializationError, ValidationError
 from dmr.plugins.pydantic import PydanticSerializer
 from dmr.renderers import FileRenderer
 
-from kroker_api.data_plane.artifacts import Artifact, ArtifactList
+from kroker_api.data_plane.artifacts import Artifact, ArtifactList, Problem500InternalError
 from kroker_api.data_plane.board import (
     BoardEventList,
     BoardStats,
@@ -44,6 +44,9 @@ from .http import problem
 
 _UNAUTHENTICATED = ResponseSpec(Problem401Unauthenticated, status_code=HTTPStatus.UNAUTHORIZED)
 _NOT_FOUND = ResponseSpec(Problem404NotFound, status_code=HTTPStatus.NOT_FOUND)
+_INTERNAL_ERROR = ResponseSpec(
+    Problem500InternalError, status_code=HTTPStatus.INTERNAL_SERVER_ERROR
+)
 _NOT_A_PERSON = ResponseSpec(Problem403NotAPerson, status_code=HTTPStatus.FORBIDDEN)
 
 
@@ -229,11 +232,12 @@ class ArtifactsRoute(Controller[PydanticSerializer]):
 class ArtifactRoute(Controller[PydanticSerializer]):
     auth = [GatewayAuth()]
 
-    # an unreadable blob is a 500 problem the contract declares no response for: validation
-    # would turn it into a 422
+    # the 500 is declared and raised as a GatewayProblem, but dmr's response validation does not
+    # know the problem media type for a 500 (only the 4xx set is excluded, settings.py), so under
+    # a validating profile it would turn the declared 500 into a 422; validation stays off
     @modify(
         operation_id="artifacts_getArtifact",
-        extra_responses=[_UNAUTHENTICATED, _NOT_FOUND],
+        extra_responses=[_UNAUTHENTICATED, _NOT_FOUND, _INTERNAL_ERROR],
         validate_responses=False,
     )
     def get(self, parsed_path: Path[ArtifactPath]) -> Artifact:
@@ -245,10 +249,14 @@ class ArtifactContentRoute(Controller[PydanticSerializer]):
     auth = [GatewayAuth()]
     renderers = [FileRenderer("text/markdown")]
 
+    # the 500 is declared, but dmr cannot validate this route's answers: the FileRenderer body
+    # has no schema to check (to_error raises NotImplementedError), so response validation is
+    # off and the route's own handlers are the guarantee
     @validate(
         ResponseSpec(str, status_code=HTTPStatus.OK),
         _UNAUTHENTICATED,
         _NOT_FOUND,
+        _INTERNAL_ERROR,
         operation_id="artifacts_getArtifactContent",
         validate_responses=False,
     )

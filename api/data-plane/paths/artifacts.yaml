@@ -25,7 +25,7 @@
       description: "The artifact kind to list - one of FR-RD-001's filter chips, a closed set: All lists every kind, another value is 422."
       schema:
         type: string
-        enum: [All, Spec, Plan, Requirements, Codebase   map, Pull request, Research brief, Report]
+        enum: [All, Spec, Plan, Requirements, Codebase map, Pull request, Research brief, Report]
         x-open-enum: false
     x-kroker-parity: /projects/{project}/artifacts/{key}
     responses:
@@ -111,6 +111,15 @@
             examples:
               not-found-404:
                 $ref: ../../examples/data-plane/artifacts/artifacts_getArtifact.not-found-404.yaml
+      '500':
+        description: "Internal error - the artifact's body could not be read from the store."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/artifacts/Problem500InternalError.yaml#/Problem500InternalError
+            examples:
+              internal-error-500:
+                $ref: ../../examples/data-plane/artifacts/artifacts_getArtifact.internal-error-500.yaml
 /artifacts/{artifact_id}/content:
   get:
     operationId: artifacts_getArtifactContent
@@ -158,3 +167,12 @@
             examples:
               not-found-404:
                 $ref: ../../examples/data-plane/artifacts/artifacts_getArtifactContent.not-found-404.yaml
+      '500':
+        description: "Internal error - the artifact's body could not be read from the store."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/artifacts/Problem500InternalError.yaml#/Problem500InternalError
+            examples:
+              internal-error-500:
+                $ref: ../../examples/data-plane/artifacts/artifacts_getArtifactContent.internal-error-500.yaml
