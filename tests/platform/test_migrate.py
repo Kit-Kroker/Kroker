@@ -526,7 +526,8 @@ def test_h08_a_bad_versions_directory_is_refused_before_anything_connects(tmp_pa
 
 def test_h09_logins_sh_is_an_executable_posix_script_with_no_literal_password():
     need(SCRIPT)
-    assert stat.S_IMODE(SCRIPT.stat().st_mode) == 0o755
+    # On-disk mode follows the cloning umask (0002 writes 775); the exec bit is the intent (h09b).
+    assert stat.S_IMODE(SCRIPT.stat().st_mode) & 0o100, "logins.sh is not executable"
     text = SCRIPT.read_text(encoding="ascii")
     assert text.startswith("#!/bin/sh\n") and "\nset -eu\n" in text
     assert subprocess.run(["sh", "-n", str(SCRIPT)], capture_output=True).returncode == 0
